@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+
 const Dashboard = () => {
   return (
     <div className="flex-1 p-8 md:p-12 space-y-16 max-w-7xl mx-auto w-full">
@@ -15,7 +17,7 @@ const Dashboard = () => {
       <section className="space-y-6">
         <div className="flex items-center justify-between">
           <h3 className="font-headline text-xl text-on-surface font-medium">Training Week</h3>
-          <button className="text-primary font-label text-sm hover:underline flex items-center gap-1">
+          <button className="text-primary font-label text-sm hover:underline flex items-center gap-1 cursor-pointer">
             Full Plan <span className="material-symbols-outlined text-sm">arrow_forward</span>
           </button>
         </div>
@@ -61,7 +63,7 @@ const Dashboard = () => {
                 Focus on mobility and light stretching. Keep heart rate below Zone 1 if cross-training.
               </p>
               <div className="mt-auto">
-                <button className="w-full py-2 bg-surface-container-high hover:bg-surface-variant text-on-surface rounded-full font-label text-sm transition-colors">
+                <button className="w-full py-2 bg-surface-container-high hover:bg-surface-variant text-on-surface rounded-full font-label text-sm transition-colors cursor-pointer">
                   Log Cross-Training
                 </button>
               </div>
@@ -121,12 +123,12 @@ const Dashboard = () => {
                 </div>
               </div>
               <div className="flex gap-2 w-full sm:w-auto mt-4 sm:mt-0">
-                <button className="flex-1 sm:flex-none px-4 py-2 bg-surface-container-high hover:bg-surface-variant text-on-surface rounded-full font-label text-sm transition-colors">
+                <button className="flex-1 sm:flex-none px-4 py-2 bg-surface-container-high hover:bg-surface-variant text-on-surface rounded-full font-label text-sm transition-colors cursor-pointer">
                   Edit
                 </button>
-                <button className="flex-1 sm:flex-none px-4 py-2 bg-primary text-on-primary rounded-full font-label text-sm hover:bg-primary-container transition-colors shadow-sm">
+                <Link to="/approve" className="flex-1 sm:flex-none px-4 py-2 bg-primary text-on-primary rounded-full font-label text-sm hover:bg-primary-container transition-colors shadow-sm flex items-center justify-center">
                   Approve
-                </button>
+                </Link>
               </div>
             </div>
             {/* Activity Item 2 */}
@@ -148,12 +150,12 @@ const Dashboard = () => {
                 </div>
               </div>
               <div className="flex gap-2 w-full sm:w-auto mt-4 sm:mt-0">
-                <button className="flex-1 sm:flex-none px-4 py-2 bg-surface-container-high hover:bg-surface-variant text-on-surface rounded-full font-label text-sm transition-colors">
+                <button className="flex-1 sm:flex-none px-4 py-2 bg-surface-container-high hover:bg-surface-variant text-on-surface rounded-full font-label text-sm transition-colors cursor-pointer">
                   Edit
                 </button>
-                <button className="flex-1 sm:flex-none px-4 py-2 bg-primary text-on-primary rounded-full font-label text-sm hover:bg-primary-container transition-colors shadow-sm">
+                <Link to="/approve" className="flex-1 sm:flex-none px-4 py-2 bg-primary text-on-primary rounded-full font-label text-sm hover:bg-primary-container transition-colors shadow-sm flex items-center justify-center">
                   Approve
-                </button>
+                </Link>
               </div>
             </div>
           </div>
@@ -188,7 +190,7 @@ const Dashboard = () => {
               <span className="w-2 h-2 rounded-full bg-secondary"></span>
             </div>
             <div className="pt-4 mt-4 border-t border-outline-variant/15 text-center">
-              <button className="text-primary text-sm font-label hover:text-primary-container transition-colors">Manage Data Sources</button>
+              <Link to="/settings" className="text-primary text-sm font-label hover:text-primary-container transition-colors">Manage Data Sources</Link>
             </div>
           </div>
         </div>

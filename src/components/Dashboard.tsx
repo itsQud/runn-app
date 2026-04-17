@@ -1,6 +1,6 @@
 const Dashboard = () => {
   return (
-    <div className="flex-1 p-8 md:p-12 space-y-16 max-w-7xl mx-auto w-full">
+    <div className="flex-1 pt-24 p-8 md:p-12 space-y-16 max-w-7xl mx-auto w-full">
       {/* Hero / Date Header */}
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>

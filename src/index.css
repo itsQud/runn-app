@@ -1,0 +1,68 @@
+@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&family=Manrope:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --color-surface-variant: #e1e2ea;
+  --color-on-secondary: #ffffff;
+  --color-on-primary-container: #ced9ff;
+  --color-secondary-fixed-dim: #88d982;
+  --color-surface-dim: #d8dae2;
+  --color-surface-container-low: #f2f3fb;
+  --color-on-secondary-container: #217128;
+  --color-on-surface-variant: #424752;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #0055d8;
+  --color-surface: #f9f9ff;
+  --color-on-surface: #191c21;
+  --color-surface-container-high: #e7e8f0;
+  --color-inverse-on-surface: #eff0f8;
+  --color-primary-fixed-dim: #b3c5ff;
+  --color-on-error: #ffffff;
+  --color-on-primary-fixed: #001849;
+  --color-inverse-surface: #2e3037;
+  --color-on-primary-fixed-variant: #003fa4;
+  --color-tertiary-container: #006976;
+  --color-on-background: #191c21;
+  --color-tertiary-fixed-dim: #55d7ed;
+  --color-secondary-container: #a0f399;
+  --color-surface-container-lowest: #ffffff;
+  --color-on-error-container: #93000a;
+  --color-secondary: #1b6d24;
+  --color-surface-tint: #0054d6;
+  --color-on-tertiary-fixed-variant: #004e59;
+  --color-primary-fixed: #dae1ff;
+  --color-on-tertiary: #ffffff;
+  --color-on-secondary-fixed-variant: #005312;
+  --color-inverse-primary: #b3c5ff;
+  --color-on-tertiary-fixed: #001f24;
+  --color-outline: #727783;
+  --color-on-secondary-fixed: #002204;
+  --color-secondary-fixed: #a3f69c;
+  --color-on-tertiary-container: #74eaff;
+  --color-tertiary: #004f5a;
+  --color-primary: #0040a6;
+  --color-outline-variant: #c2c6d4;
+  --color-surface-container-highest: #e1e2ea;
+  --color-tertiary-fixed: #9eefff;
+  --color-error: #ba1a1a;
+  --color-surface-bright: #f9f9ff;
+  --color-error-container: #ffdad6;
+  --color-surface-container: #ecedf6;
+  --color-background: #f9f9ff;
+
+  --radius-DEFAULT: 0.125rem;
+  --radius-lg: 0.25rem;
+  --radius-xl: 0.5rem;
+  --radius-full: 0.75rem;
+
+  --font-headline: "Lexend", sans-serif;
+  --font-body: "Manrope", sans-serif;
+  --font-label: "Manrope", sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-surface text-on-surface font-body antialiased;
+  }
+}

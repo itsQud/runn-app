@@ -1,4 +1,9 @@
+import ConnectionsWidget from './ConnectionsWidget';
+import { useSession } from '../session/SessionContext';
+
 const Dashboard = () => {
+  const { role } = useSession();
+
   return (
     <div className="flex-1 p-8 md:p-12 space-y-16 max-w-7xl mx-auto w-full">
       {/* Hero / Date Header */}
@@ -97,7 +102,7 @@ const Dashboard = () => {
       {/* Lower Grid: Action Center & Connections */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Action Center */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className={`${role === 'runner' ? 'lg:col-span-2' : 'lg:col-span-3'} space-y-6`}>
           <h3 className="font-headline text-xl text-on-surface font-medium">Needs Approval</h3>
           <div className="space-y-4">
             {/* Activity Item 1 */}
@@ -159,39 +164,8 @@ const Dashboard = () => {
           </div>
         </div>
 
-        {/* Connections Widget */}
-        <div className="space-y-6">
-          <h3 className="font-headline text-xl text-on-surface font-medium">Connections</h3>
-          <div className="bg-surface-container-low rounded-xl p-6 space-y-6">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-surface flex items-center justify-center">
-                  <span className="material-symbols-outlined text-on-surface">watch</span>
-                </div>
-                <div>
-                  <p className="font-label font-semibold text-on-surface">Garmin Connect</p>
-                  <p className="text-xs font-label text-on-surface-variant">Last sync: 2h ago</p>
-                </div>
-              </div>
-              <span className="w-2 h-2 rounded-full bg-secondary"></span>
-            </div>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-surface flex items-center justify-center">
-                  <span className="material-symbols-outlined text-on-surface">route</span>
-                </div>
-                <div>
-                  <p className="font-label font-semibold text-on-surface">Strava</p>
-                  <p className="text-xs font-label text-on-surface-variant">Last sync: 2h ago</p>
-                </div>
-              </div>
-              <span className="w-2 h-2 rounded-full bg-secondary"></span>
-            </div>
-            <div className="pt-4 mt-4 border-t border-outline-variant/15 text-center">
-              <button className="text-primary text-sm font-label hover:text-primary-container transition-colors">Manage Data Sources</button>
-            </div>
-          </div>
-        </div>
+        {/* Connections Widget (runners only: integrations belong to the runner) */}
+        {role === 'runner' && <ConnectionsWidget />}
       </section>
     </div>
   );

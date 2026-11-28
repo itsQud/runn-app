@@ -7,6 +7,8 @@ The product plan behind it is in [docs/PLAN.md](docs/PLAN.md).
 - **No trainer?** Runners can switch on the **Runn coach**. The free, built-in **Simple Runn program** turns their last six weeks into the next block; an optional **AI coach** (Claude, about $0.10–0.30 a plan on your Anthropic account) can write it instead. Either way the runner reviews the plan before it goes into the calendar.
 - **Trainers** manage a roster: they build and edit each runner's plan, see plan adherence and fitness, and set a goal race. The app predicts the finish time and how likely the goal is.
 
+- **Languages:** Lithuanian (default) and English. Switch with LT | EN in the top bar (on phones: in the account menu); the choice is saved to the account, and the server answers in it too (errors, predictions, generated plans, coach texts).
+
 ## Run it
 
 Requires Node.js 22.5+ (uses the built-in SQLite).
@@ -33,18 +35,21 @@ Demo sign-ins: `demo@demo.com` (trainer) and `demo-alex@example.com`, `demo-jami
 | `npm run test:server` | Tests for plan matching, fitness, predictions and the plan generator |
 | `npm run build` | Typecheck and production build of the web app |
 | `npm run lint` | ESLint |
+| `npm run i18n:check` | Lists texts missing from the Lithuanian dictionaries |
 
 ## How it fits together
 
 ```
 src/                     React + Tailwind web app (hash routes)
   auth/                  session context (sign in / sign up / me)
+  i18n/                  t()/tn() helpers, LT | EN switch, Lithuanian dictionary (lt.ts)
   pages/runner/          Today, Calendar, Activities, Progress
   pages/trainer/         Roster, Runner detail (plan, progress, activities)
   pages/settings/        Profile & trainer link, Data sources (Garmin/Strava wizards)
   components/runner/     calendar, day editor, plan builder, goal card, activity list
 server/                  Express API
   db.ts                  SQLite schema (server/.data/runn.db, git-ignored)
+  i18n.ts, lt.ts         per-request language (X-Runn-Lang header) and Lithuanian server texts
   auth.ts                scrypt passwords, cookie sessions, access rules
   routes/                auth, integrations (Garmin, Strava, MCP), runners (plan, availability, goal, insights)
   activities.ts          import from Garmin/Strava, merge duplicates across services

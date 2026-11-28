@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { t } from '../../i18n/i18n';
 
 export const inputClass =
   'w-full rounded-lg bg-surface-container-low border border-outline-variant/40 px-3 py-2.5 font-body text-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/40';
@@ -48,11 +49,11 @@ export function Wizard({ title, icon, steps, current, onClose, children, footer 
                 {title}
               </h2>
             </div>
-            <button type="button" aria-label="Close" onClick={onClose} className="text-on-surface-variant hover:text-on-surface">
+            <button type="button" aria-label={t('Close')} onClick={onClose} className="text-on-surface-variant hover:text-on-surface">
               <span className="material-symbols-outlined">close</span>
             </button>
           </div>
-          <ol className="flex items-center gap-2" aria-label="Progress">
+          <ol className="flex items-center gap-2" aria-label={t('Progress')}>
             {steps.map((label, i) => (
               <li key={label} className="flex items-center gap-2 flex-1 min-w-0" aria-current={i === current ? 'step' : undefined}>
                 <span

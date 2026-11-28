@@ -1,4 +1,5 @@
 import type { Units, WorkoutKind } from './api';
+import { locale, num, t, tn } from '../i18n/i18n';
 
 const M_PER_MI = 1609.344;
 
@@ -8,7 +9,7 @@ export const unitToMetres = (v: number, u: Units) => (u === 'mi' ? v * M_PER_MI 
 
 export function formatDistance(m: number | undefined | null, u: Units, digits = 1): string {
   if (m == null) return '–';
-  return `${metresToUnit(m, u).toFixed(digits)} ${unitLabel(u)}`;
+  return `${num(metresToUnit(m, u), digits)} ${unitLabel(u)}`;
 }
 
 /** h:mm:ss or m:ss */
@@ -65,21 +66,22 @@ export const startOfWeek = (date: string) => addDays(date, -weekdayMon0(date));
 export const daysBetween = (a: string, b: string) => Math.round((toUtc(b).getTime() - toUtc(a).getTime()) / 86400_000);
 
 export function formatDate(date: string, opts: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short', day: 'numeric' }): string {
-  return toUtc(date).toLocaleDateString(undefined, { ...opts, timeZone: 'UTC' });
+  return toUtc(date).toLocaleDateString(locale(), { ...opts, timeZone: 'UTC' });
 }
 
 export function formatMonth(date: string): string {
-  return toUtc(date).toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const s = toUtc(date).toLocaleDateString(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 export function timeAgo(iso?: string | null): string {
-  if (!iso) return 'never';
+  if (!iso) return t('never');
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins} min ago`;
+  if (mins < 1) return t('just now');
+  if (mins < 60) return t('{n} min ago', { n: mins });
   const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours} h ago`;
-  return `${Math.round(hours / 24)} d ago`;
+  if (hours < 24) return t('{n} h ago', { n: hours });
+  return tn(Math.round(hours / 24), '{n} day ago', '{n} days ago');
 }
 
 export const percent = (x: number | null | undefined) => (x == null ? '–' : `${Math.round(x * 100)}%`);
@@ -87,20 +89,20 @@ export const percent = (x: number | null | undefined) => (x == null ? '–' : `$
 // ---------- Workout kinds ----------
 
 export const KIND_META: Record<WorkoutKind, { label: string; icon: string; chip: string; dot: string }> = {
-  easy: { label: 'Easy', icon: 'directions_run', chip: 'bg-primary-fixed text-on-primary-fixed-variant', dot: 'bg-primary-container' },
-  recovery: { label: 'Recovery', icon: 'spa', chip: 'bg-secondary-fixed text-on-secondary-fixed-variant', dot: 'bg-secondary' },
-  long: { label: 'Long', icon: 'route', chip: 'bg-primary text-on-primary', dot: 'bg-primary' },
-  tempo: { label: 'Tempo', icon: 'speed', chip: 'bg-tertiary-fixed text-on-tertiary-fixed-variant', dot: 'bg-tertiary-container' },
-  intervals: { label: 'Intervals', icon: 'timer', chip: 'bg-tertiary-container text-white', dot: 'bg-tertiary' },
-  race: { label: 'Race', icon: 'emoji_events', chip: 'bg-[#7a4b00] text-white', dot: 'bg-[#7a4b00]' },
-  rest: { label: 'Rest', icon: 'bedtime', chip: 'bg-surface-container-high text-on-surface-variant', dot: 'bg-outline-variant' },
+  easy: { get label() { return t('Easy'); }, icon: 'directions_run', chip: 'bg-primary-fixed text-on-primary-fixed-variant', dot: 'bg-primary-container' },
+  recovery: { get label() { return t('Recovery'); }, icon: 'spa', chip: 'bg-secondary-fixed text-on-secondary-fixed-variant', dot: 'bg-secondary' },
+  long: { get label() { return t('Long'); }, icon: 'route', chip: 'bg-primary text-on-primary', dot: 'bg-primary' },
+  tempo: { get label() { return t('Tempo'); }, icon: 'speed', chip: 'bg-tertiary-fixed text-on-tertiary-fixed-variant', dot: 'bg-tertiary-container' },
+  intervals: { get label() { return t('Intervals'); }, icon: 'timer', chip: 'bg-tertiary-container text-white', dot: 'bg-tertiary' },
+  race: { get label() { return t('Race'); }, icon: 'emoji_events', chip: 'bg-[#7a4b00] text-white', dot: 'bg-[#7a4b00]' },
+  rest: { get label() { return t('Rest'); }, icon: 'bedtime', chip: 'bg-surface-container-high text-on-surface-variant', dot: 'bg-outline-variant' },
 };
 
 export const RACE_PRESETS = [
   { label: '5K', distanceM: 5000 },
   { label: '10K', distanceM: 10000 },
-  { label: 'Half marathon', distanceM: 21097.5 },
-  { label: 'Marathon', distanceM: 42195 },
+  { get label() { return t('Half marathon'); }, distanceM: 21097.5 },
+  { get label() { return t('Marathon'); }, distanceM: 42195 },
 ];
 
 export function raceDistanceLabel(m: number, u: Units): string {

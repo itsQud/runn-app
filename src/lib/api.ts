@@ -1,4 +1,7 @@
-// Typed client for the app's backend (server/). All requests send the session cookie.
+// Typed client for the app's backend (server/). All requests send the session cookie
+// and the current language, so server messages come back translated.
+
+import { getLang, t } from '../i18n/i18n';
 
 export class ApiError extends Error {
   status: number;
@@ -15,14 +18,14 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     res = await fetch(path, {
       credentials: 'same-origin',
       ...rest,
-      headers: json !== undefined ? { 'Content-Type': 'application/json', ...rest.headers } : rest.headers,
+      headers: { 'X-Runn-Lang': getLang(), ...(json !== undefined ? { 'Content-Type': 'application/json' } : {}), ...rest.headers },
       body: json !== undefined ? JSON.stringify(json) : rest.body,
     });
   } catch {
-    throw new ApiError(0, 'Cannot reach the app server. Is it running (npm run dev)?');
+    throw new ApiError(0, t('Cannot reach the app server. Is it running (npm run dev)?'));
   }
   const body = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new ApiError(res.status, body.error ?? `Request failed (${res.status}).`);
+  if (!res.ok) throw new ApiError(res.status, body.error ?? t('Request failed ({status}).', { status: res.status }));
   return body;
 }
 
@@ -43,6 +46,7 @@ export interface Me {
   coachId: string | null;
   maxHr: number | null;
   aiCoach: boolean;
+  language: 'lt' | 'en';
   isDemo: boolean;
   lastSyncAt: string | null;
 }

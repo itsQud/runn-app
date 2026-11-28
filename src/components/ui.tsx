@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { t } from '../i18n/i18n';
 
 
 
@@ -50,18 +51,18 @@ export function ErrorNote({ message, onRetry }: { message?: string; onRetry?: ()
       <span className="flex-1">{message}</span>
       {onRetry && (
         <button type="button" onClick={onRetry} className="font-semibold underline">
-          Try again
+          {t('Try again')}
         </button>
       )}
     </div>
   );
 }
 
-export function Loading({ label = 'Loading…' }: { label?: string }) {
+export function Loading({ label }: { label?: string }) {
   return (
     <div className="flex items-center gap-3 text-sm font-label text-on-surface-variant py-8" role="status">
       <span className="w-4 h-4 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
-      {label}
+      {label ?? t('Loading…')}
     </div>
   );
 }
@@ -79,7 +80,7 @@ export function EmptyState({ icon, title, children }: { icon: string; title: str
 export function DemoBadge() {
   return (
     <span className="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant text-[10px] font-label font-semibold uppercase tracking-wide">
-      Demo
+      {t('Demo')}
     </span>
   );
 }
@@ -140,7 +141,7 @@ export function Modal({
             </h2>
             {subtitle && <p className="text-sm font-label text-on-surface-variant mt-1">{subtitle}</p>}
           </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="text-on-surface-variant hover:text-on-surface p-1 -m-1">
+          <button type="button" aria-label={t('Close')} onClick={onClose} className="text-on-surface-variant hover:text-on-surface p-1 -m-1">
             <Icon name="close" />
           </button>
         </div>

@@ -7,6 +7,7 @@ import { href } from '../../router';
 import { OutlookPill } from '../../components/runner/status';
 import { Card, DemoBadge, EmptyState, ErrorNote, Icon, Loading, Page, PageHeader } from '../../components/ui';
 import { btn } from '../../components/styles';
+import { num, t, tn } from '../../i18n/i18n';
 
 function attentionScore(r: RosterRunner) {
   let s = 0;
@@ -25,13 +26,13 @@ function InviteCard() {
     <Card className="p-5 flex flex-col sm:flex-row sm:items-center gap-4 bg-tertiary-fixed/30 border-tertiary/20">
       <Icon name="person_add" className="text-tertiary text-3xl" />
       <div className="flex-1">
-        <p className="font-headline text-on-surface">Invite a runner</p>
+        <p className="font-headline text-on-surface">{t('Invite a runner')}</p>
         <p className="text-sm font-body text-on-surface-variant">
-          Share your code. The runner enters it in <em>Settings → Trainer</em> and appears here.
+          {t('Share your code. The runner enters it in Settings → Coach and appears here.')}
         </p>
       </div>
       <div className="flex items-center gap-2">
-        <code className="px-4 py-2 rounded-lg bg-surface-container-lowest font-headline text-lg tracking-[0.2em] text-on-surface border border-outline-variant/30">
+        <code className="px-3 sm:px-4 py-2 rounded-lg bg-surface-container-lowest font-headline text-lg tracking-[0.12em] sm:tracking-[0.2em] whitespace-nowrap text-on-surface border border-outline-variant/30">
           {me.inviteCode}
         </code>
         <button
@@ -45,7 +46,7 @@ function InviteCard() {
           }
         >
           <Icon name={copied ? 'check' : 'content_copy'} className="text-base" />
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? t('Copied') : t('Copy')}
         </button>
       </div>
     </Card>
@@ -54,11 +55,11 @@ function InviteCard() {
 
 function Alerts({ r }: { r: RosterRunner }) {
   const items: { icon: string; text: string; tone: string }[] = [];
-  if (r.alerts.missedLastWeek) items.push({ icon: 'cancel', text: `${r.alerts.missedLastWeek} missed last 7 days`, tone: 'text-error' });
-  if (r.alerts.upcomingUnavailable) items.push({ icon: 'block', text: `${r.alerts.upcomingUnavailable} can’t-train day${r.alerts.upcomingUnavailable > 1 ? 's' : ''} ahead`, tone: 'text-on-error-container' });
-  if (r.alerts.upcomingLow) items.push({ icon: 'battery_3_bar', text: `${r.alerts.upcomingLow} low day${r.alerts.upcomingLow > 1 ? 's' : ''} ahead`, tone: 'text-[#5c3b00]' });
-  if (r.alerts.planDaysAhead < 7) items.push({ icon: 'event_note', text: r.alerts.planDaysAhead ? `Plan ends in ${r.alerts.planDaysAhead} days` : 'No plan ahead', tone: 'text-primary' });
-  if (!items.length) return <span className="text-xs font-label text-on-surface-variant">All good</span>;
+  if (r.alerts.missedLastWeek) items.push({ icon: 'cancel', text: tn(r.alerts.missedLastWeek, '{n} missed in the last 7 days', '{n} missed in the last 7 days'), tone: 'text-error' });
+  if (r.alerts.upcomingUnavailable) items.push({ icon: 'block', text: tn(r.alerts.upcomingUnavailable, '{n} can’t-train day ahead', '{n} can’t-train days ahead'), tone: 'text-on-error-container' });
+  if (r.alerts.upcomingLow) items.push({ icon: 'battery_3_bar', text: tn(r.alerts.upcomingLow, '{n} low day ahead', '{n} low days ahead'), tone: 'text-[#5c3b00]' });
+  if (r.alerts.planDaysAhead < 7) items.push({ icon: 'event_note', text: r.alerts.planDaysAhead ? tn(r.alerts.planDaysAhead, 'Plan ends in {n} day', 'Plan ends in {n} days') : t('No plan ahead'), tone: 'text-primary' });
+  if (!items.length) return <span className="text-xs font-label text-on-surface-variant">{t('All good')}</span>;
   return (
     <ul className="space-y-0.5">
       {items.map((i) => (
@@ -88,15 +89,15 @@ export function Roster() {
 
   return (
     <Page wide>
-      <PageHeader eyebrow="Trainer workspace" title="Your runners" subtitle={data ? `${runners.length} runner${runners.length === 1 ? '' : 's'}` : undefined} />
+      <PageHeader eyebrow={t('Trainer workspace')} title={t('Your runners')} subtitle={data ? tn(runners.length, '{n} runner', '{n} runners') : undefined} />
 
       <InviteCard />
       <ErrorNote message={error} onRetry={reload} />
-      {loading && !data && <Loading label="Loading your runners…" />}
+      {loading && !data && <Loading label={t('Loading your runners…')} />}
 
       {data && runners.length === 0 && (
-        <EmptyState icon="groups" title="No runners yet">
-          <p>Share your invite code above. Runners join from their Settings page and then show up here with their plan, progress and goal.</p>
+        <EmptyState icon="groups" title={t('No runners yet')}>
+          <p>{t('Share your invite code above. Runners join from their Settings page and then show up here with their plan, progress and goal.')}</p>
         </EmptyState>
       )}
 
@@ -104,10 +105,10 @@ export function Roster() {
         <>
           <dl className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[
-              { label: 'Runners', value: runners.length, icon: 'groups' },
-              { label: 'On track for goal', value: onTrack, icon: 'trending_up' },
-              { label: 'At risk', value: atRisk, icon: 'trending_down' },
-              { label: 'Avg adherence (6 wk)', value: percent(avgAdh), icon: 'event_available' },
+              { label: t('Runners'), value: runners.length, icon: 'groups' },
+              { label: t('On track for goal'), value: onTrack, icon: 'trending_up' },
+              { label: t('At risk'), value: atRisk, icon: 'trending_down' },
+              { label: t('Avg adherence (6 wk)'), value: percent(avgAdh), icon: 'event_available' },
             ].map((s) => (
               <Card key={s.label} as="div" className="p-4 flex items-center gap-3">
                 <Icon name={s.icon} className="text-primary" />
@@ -121,11 +122,11 @@ export function Roster() {
 
           <div className="flex items-center justify-end gap-2 text-sm font-label">
             <label htmlFor="roster-sort" className="text-on-surface-variant">
-              Sort by
+              {t('Sort by')}
             </label>
             <select id="roster-sort" value={sort} onChange={(e) => setSort(e.target.value as 'attention' | 'name')} className="rounded-lg bg-surface-container-low border border-outline-variant/40 px-2 py-1.5 text-sm">
-              <option value="attention">Needs attention</option>
-              <option value="name">Name</option>
+              <option value="attention">{t('Needs attention')}</option>
+              <option value="name">{t('Name')}</option>
             </select>
           </div>
 
@@ -134,13 +135,13 @@ export function Roster() {
             <table className="w-full text-sm font-label">
               <thead className="bg-surface-container-low text-xs text-on-surface-variant">
                 <tr>
-                  <th scope="col" className="text-left font-semibold px-5 py-3">Runner</th>
-                  <th scope="col" className="text-left font-semibold px-3 py-3">Goal</th>
-                  <th scope="col" className="text-right font-semibold px-3 py-3">Adherence</th>
-                  <th scope="col" className="text-right font-semibold px-3 py-3">This week</th>
-                  <th scope="col" className="text-right font-semibold px-3 py-3">Fitness</th>
-                  <th scope="col" className="text-left font-semibold px-3 py-3">Attention</th>
-                  <th scope="col" className="sr-only">Open</th>
+                  <th scope="col" className="text-left font-semibold px-5 py-3">{t('Runner')}</th>
+                  <th scope="col" className="text-left font-semibold px-3 py-3">{t('Goal')}</th>
+                  <th scope="col" className="text-right font-semibold px-3 py-3">{t('Adherence')}</th>
+                  <th scope="col" className="text-right font-semibold px-3 py-3">{t('This week')}</th>
+                  <th scope="col" className="text-right font-semibold px-3 py-3">{t('Fitness')}</th>
+                  <th scope="col" className="text-left font-semibold px-3 py-3">{t('Attention')}</th>
+                  <th scope="col" className="sr-only">{t('Open')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -150,7 +151,7 @@ export function Roster() {
                       <a href={href.runner(r.id)} className="font-semibold text-on-surface hover:text-primary flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                         {r.name} {r.isDemo && <DemoBadge />}
                       </a>
-                      <p className="text-xs text-on-surface-variant">{r.lastActivity ? `Last run ${formatDate(r.lastActivity.date)}` : 'No activities yet'}</p>
+                      <p className="text-xs text-on-surface-variant">{r.lastActivity ? t('Last run {date}', { date: formatDate(r.lastActivity.date) }) : t('No activities yet')}</p>
                     </td>
                     <td className="px-3 py-4">
                       {r.goal ? (
@@ -160,22 +161,22 @@ export function Roster() {
                           </p>
                           <div className="flex items-center gap-2">
                             {r.prediction && <OutlookPill outlook={r.prediction.outlook} probability={r.prediction.probability} />}
-                            {r.prediction?.predictedTimeS && <span className="text-xs text-on-surface-variant">pred. {formatRaceTime(r.prediction.predictedTimeS)}</span>}
+                            {r.prediction?.predictedTimeS && <span className="text-xs text-on-surface-variant">{t('pred. {time}', { time: formatRaceTime(r.prediction.predictedTimeS) })}</span>}
                           </div>
                         </div>
                       ) : (
-                        <span className="text-on-surface-variant">No goal set</span>
+                        <span className="text-on-surface-variant">{t('No goal set')}</span>
                       )}
                     </td>
                     <td className="px-3 py-4 text-right font-headline text-base text-on-surface">{percent(r.adherence6w)}</td>
                     <td className="px-3 py-4 text-right">
-                      <span className="font-headline text-base text-on-surface">{metresToUnit(r.weekKm * 1000, u).toFixed(0)}</span>
+                      <span className="font-headline text-base text-on-surface">{num(metresToUnit(r.weekKm * 1000, u), 0)}</span>
                       <span className="text-xs text-on-surface-variant">
                         {' '}
-                        / {metresToUnit(r.weekPlannedKm * 1000, u).toFixed(0)} {unitLabel(u)}
+                        / {num(metresToUnit(r.weekPlannedKm * 1000, u), 0)} {unitLabel(u)}
                       </span>
                     </td>
-                    <td className="px-3 py-4 text-right font-headline text-base text-on-surface">{r.vdot ? r.vdot.toFixed(1) : '–'}</td>
+                    <td className="px-3 py-4 text-right font-headline text-base text-on-surface">{r.vdot ? num(r.vdot, 1) : '–'}</td>
                     <td className="px-3 py-4">
                       <Alerts r={r} />
                     </td>
@@ -200,25 +201,25 @@ export function Roster() {
                           {r.name} {r.isDemo && <DemoBadge />}
                         </p>
                         <p className="text-xs font-label text-on-surface-variant">
-                          {r.goal ? `${r.goal.raceName} · ${raceDistanceLabel(r.goal.distanceM, u)} · ${formatRaceTime(r.goal.targetTimeS)}` : 'No goal set'}
+                          {r.goal ? `${r.goal.raceName} · ${raceDistanceLabel(r.goal.distanceM, u)} · ${formatRaceTime(r.goal.targetTimeS)}` : t('No goal set')}
                         </p>
                       </div>
                       {r.prediction && <OutlookPill outlook={r.prediction.outlook} probability={r.prediction.probability} />}
                     </div>
                     <dl className="grid grid-cols-3 gap-2 text-center">
                       <div>
-                        <dt className="text-[11px] font-label text-on-surface-variant">Adherence</dt>
+                        <dt className="text-[11px] font-label text-on-surface-variant">{t('Adherence')}</dt>
                         <dd className="font-headline text-on-surface">{percent(r.adherence6w)}</dd>
                       </div>
                       <div>
-                        <dt className="text-[11px] font-label text-on-surface-variant">This week</dt>
+                        <dt className="text-[11px] font-label text-on-surface-variant">{t('This week')}</dt>
                         <dd className="font-headline text-on-surface">
-                          {metresToUnit(r.weekKm * 1000, u).toFixed(0)}/{metresToUnit(r.weekPlannedKm * 1000, u).toFixed(0)}
+                          {num(metresToUnit(r.weekKm * 1000, u), 0)}/{num(metresToUnit(r.weekPlannedKm * 1000, u), 0)}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-[11px] font-label text-on-surface-variant">Fitness</dt>
-                        <dd className="font-headline text-on-surface">{r.vdot ? r.vdot.toFixed(1) : '–'}</dd>
+                        <dt className="text-[11px] font-label text-on-surface-variant">{t('Fitness')}</dt>
+                        <dd className="font-headline text-on-surface">{r.vdot ? num(r.vdot, 1) : '–'}</dd>
                       </div>
                     </dl>
                     <Alerts r={r} />
@@ -227,7 +228,7 @@ export function Roster() {
               </li>
             ))}
           </ul>
-          <p className="text-xs font-label text-on-surface-variant">Runners’ Garmin and Strava data refreshes when you open the roster (at most every 30 minutes).</p>
+          <p className="text-xs font-label text-on-surface-variant">{t('Runners’ Garmin and Strava data refreshes when you open the roster (at most every 30 minutes).')}</p>
         </>
       )}
     </Page>

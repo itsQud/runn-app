@@ -12,6 +12,7 @@
 import type { Availability, Workout } from './compliance.ts';
 import { addDays, daysBetween, startOfWeek } from './dates.ts';
 import { paceAtFraction, timeForVdot } from './fitness.ts';
+import { dayLabel, num, t } from '../i18n.ts';
 
 export type Quality = 'mixed' | 'intervals' | 'sprints' | 'hills' | 'tempo';
 
@@ -51,12 +52,12 @@ const TEMPLATES: Record<number, [number, Role][]> = {
   7: [[0, 'long'], [6, 'easy'], [5, 'q1'], [4, 'easy'], [3, 'q2'], [2, 'easy'], [1, 'recovery']],
 };
 
-const QUALITY_LABEL: Record<Quality, string> = {
-  mixed: 'tempo and intervals',
-  intervals: 'intervals',
-  sprints: 'sprints',
-  hills: 'hill repeats',
-  tempo: 'tempo runs',
+const QUALITY_LABEL: Record<Quality, () => string> = {
+  mixed: () => t('tempo and intervals'),
+  intervals: () => t('intervals'),
+  sprints: () => t('sprints'),
+  hills: () => t('hill repeats'),
+  tempo: () => t('tempo runs'),
 };
 
 const r05 = (x: number) => Math.round(x * 2) / 2;
@@ -72,7 +73,7 @@ const fmtTime = (s: number) => {
   const m = Math.round((s % 3600) / 60);
   return h ? `${h}:${String(m).padStart(2, '0')}` : `${m} min`;
 };
-const dayName = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const dayName = dayLabel;
 
 function raceProfile(distanceM: number) {
   if (distanceM >= 30000) return { capKm: 85, longCapKm: 32, taper: [0.8, 0.65, 0.45] };
@@ -158,19 +159,19 @@ export function simplePlan(input: SimpleCoachInput): CoachPlan {
     switch (kind) {
       case 'tempo': {
         const min = 15 + 5 * s;
-        return { kind: 'tempo', title: `${min} min tempo`, distanceM: km * 1000, paceSPerKm: pace?.tempo, notes: `15 min easy, then ${min} min at ${at(pace?.tempo, 'comfortably hard effort (you could say a few words)')}, 10 min easy cool-down.` };
+        return { kind: 'tempo', title: t('{min} min tempo', { min }), distanceM: km * 1000, paceSPerKm: pace?.tempo, notes: t('15 min easy, then {min} min at {at}, 10 min easy cool-down.', { min, at: at(pace?.tempo, t('comfortably hard effort (you could say a few words)')) }) };
       }
       case 'intervals': {
         const reps = 5 + s;
-        return { kind: 'intervals', title: `${reps} × 800 m`, distanceM: km * 1000, paceSPerKm: pace?.interval, notes: `15 min easy warm-up, ${reps} × 800 m at ${at(pace?.interval, 'hard but controlled effort')} with 400 m easy jog between, 10 min cool-down.` };
+        return { kind: 'intervals', title: `${reps} × 800 m`, distanceM: km * 1000, paceSPerKm: pace?.interval, notes: t('15 min easy warm-up, {reps} × 800 m at {at} with 400 m easy jog between, 10 min cool-down.', { reps, at: at(pace?.interval, t('hard but controlled effort')) }) };
       }
       case 'sprints': {
         const reps = 8 + 2 * s;
-        return { kind: 'intervals', title: `${reps} × 30 s sprints`, distanceM: km * 1000, paceSPerKm: pace?.easy, notes: `20 min easy, then ${reps} × 30 s fast and relaxed (about 90% effort, not all-out) with 90 s walk or jog between. Easy cool-down. The pace shown is for the easy parts.` };
+        return { kind: 'intervals', title: t('{reps} × 30 s sprints', { reps }), distanceM: km * 1000, paceSPerKm: pace?.easy, notes: t('20 min easy, then {reps} × 30 s fast and relaxed (about 90% effort, not all-out) with 90 s walk or jog between. Easy cool-down. The pace shown is for the easy parts.', { reps }) };
       }
       case 'hills': {
         const reps = 6 + 2 * s;
-        return { kind: 'intervals', title: `${reps} × 60 s hills`, distanceM: km * 1000, paceSPerKm: pace?.easy, notes: `15 min easy to a steady hill, ${reps} × 60 s uphill at hard effort, jog back down to recover. Easy cool-down. The pace shown is for the easy parts.` };
+        return { kind: 'intervals', title: t('{reps} × 60 s hills', { reps }), distanceM: km * 1000, paceSPerKm: pace?.easy, notes: t('15 min easy to a steady hill, {reps} × 60 s uphill at hard effort, jog back down to recover. Easy cool-down. The pace shown is for the easy parts.', { reps }) };
       }
     }
     throw new Error('unknown quality');
@@ -178,10 +179,12 @@ export function simplePlan(input: SimpleCoachInput): CoachPlan {
 
   const easyRun = (km: number, strides = false): Omit<Workout, 'id' | 'date'> => ({
     kind: 'easy',
-    title: strides ? 'Easy run + strides' : 'Easy run',
+    title: strides ? t('Easy run + strides') : t('Easy run'),
     distanceM: km * 1000,
     paceSPerKm: pace?.easy,
-    notes: strides ? `Easy at ${at(pace?.easy, 'conversational effort')}, then 6 × 20 s relaxed strides with full recovery.` : `Conversational, ${at(pace?.easy, 'you should be able to chat')}.`,
+    notes: strides
+      ? t('Easy at {at}, then 6 × 20 s relaxed strides with full recovery.', { at: at(pace?.easy, t('conversational effort')) })
+      : t('Conversational, {at}.', { at: at(pace?.easy, t('you should be able to chat')) }),
   });
 
   weeks.forEach((wk, wi) => {
@@ -213,25 +216,25 @@ export function simplePlan(input: SimpleCoachInput): CoachPlan {
           const gpKm = input.goal && input.goal.distanceM >= 30000 ? 5 : 3;
           session = {
             kind: 'long',
-            title: lateBuild ? `Long run with ${gpKm} km at goal pace` : 'Long run',
+            title: lateBuild ? t('Long run with {km} km at goal pace', { km: gpKm }) : t('Long run'),
             distanceM: r05(longKm) * 1000,
             paceSPerKm: pace?.long,
             notes: lateBuild
-              ? `Easy at ${at(pace?.long, 'steady effort')}, then the last ${gpKm} km at goal pace ${fmtPace(goalPace!)}/km. Take water and a gel on runs over 75 minutes.`
-              : `Steady and relaxed, ${at(pace?.long, 'easy enough to talk')}. Take water and a gel on runs over 75 minutes.`,
+              ? t('Easy at {at}, then the last {km} km at goal pace {gp}/km. Take water and a gel on runs over 75 minutes.', { at: at(pace?.long, t('steady effort')), km: gpKm, gp: fmtPace(goalPace!) })
+              : t('Steady and relaxed, {at}. Take water and a gel on runs over 75 minutes.', { at: at(pace?.long, t('easy enough to talk')) }),
           };
         }
       } else if (slot.role === 'q1' || slot.role === 'q2') {
         if (wk.phase === 'recovery') session = easyRun(r05(fillKm('easy')), true);
         else if (wk.phase === 'taper' || wk.phase === 'race') {
           session = goalPace
-            ? { kind: 'tempo', title: '3 × 1 km at goal pace', distanceM: r05(Math.min(qKm, 8)) * 1000, paceSPerKm: goalPace, notes: `15 min easy, 3 × 1 km at goal pace ${fmtPace(goalPace)}/km with 2 min jog, easy cool-down. Stay sharp, don't push.` }
+            ? { kind: 'tempo', title: t('3 × 1 km at goal pace'), distanceM: r05(Math.min(qKm, 8)) * 1000, paceSPerKm: goalPace, notes: t("15 min easy, 3 × 1 km at goal pace {gp}/km with 2 min jog, easy cool-down. Stay sharp, don't push.", { gp: fmtPace(goalPace) }) }
             : easyRun(r05(Math.min(qKm, 7)), true);
         } else if (slot.role === 'q2') {
-          session = { kind: 'tempo', title: 'Progression run', distanceM: r05(qKm) * 1000, paceSPerKm: pace?.marathon, notes: `Start easy and get gradually faster; run the last 15 min around ${at(pace?.marathon, 'a strong but steady effort')}.` };
+          session = { kind: 'tempo', title: t('Progression run'), distanceM: r05(qKm) * 1000, paceSPerKm: pace?.marathon, notes: t('Start easy and get gradually faster; run the last 15 min around {at}.', { at: at(pace?.marathon, t('a strong but steady effort')) }) };
         } else session = qualitySession(wk.buildIdx, r05(qKm));
       } else if (slot.role === 'recovery') {
-        session = { kind: 'recovery', title: 'Recovery run', distanceM: r05(fillKm('recovery')) * 1000, paceSPerKm: pace?.recovery, notes: 'Very easy. Shorten it if your legs feel heavy.' };
+        session = { kind: 'recovery', title: t('Recovery run'), distanceM: r05(fillKm('recovery')) * 1000, paceSPerKm: pace?.recovery, notes: t('Very easy. Shorten it if your legs feel heavy.') };
       } else session = easyRun(r05(fillKm('easy')), wk.phase === 'build' && daysPerWeek <= 3);
 
       // Availability
@@ -242,28 +245,28 @@ export function simplePlan(input: SimpleCoachInput): CoachPlan {
             .map((o) => addDays(date, o))
             .find((d) => d >= input.from && d <= input.to && !planned.has(d) && !slots.some((s) => s.date === d) && !avail.get(d) && (!goal || daysBetween(d, goal.raceDate) > 1));
           if (alt) {
-            adjustments.push(`Moved the ${session.title.toLowerCase()} from ${dayName(date)} to ${dayName(alt)}: you can't train on ${dayName(date)}.`);
+            adjustments.push(t("Moved “{title}” from {from} to {to}: you can't train on {from}.", { title: session.title, from: dayName(date), to: dayName(alt) }));
             date = alt;
           } else {
-            adjustments.push(`No ${session.title.toLowerCase()} on ${dayName(date)}: you marked it as can't train.`);
+            adjustments.push(t("No “{title}” on {day}: you marked it as can't train.", { title: session.title, day: dayName(date) }));
             continue;
           }
         } else {
-          adjustments.push(`${dayName(date)} left free: you marked it as can't train.`);
+          adjustments.push(t("{day} left free: you marked it as can't train.", { day: dayName(date) }));
           continue;
         }
       } else if (flag?.status === 'low' && session.kind !== 'easy' && session.kind !== 'recovery') {
-        adjustments.push(`${dayName(date)} is a short recovery run: you asked for low intensity.`);
-        session = { kind: 'recovery', title: 'Recovery run', distanceM: Math.min(session.distanceM ?? 5000, 5000), paceSPerKm: pace?.recovery, notes: 'Keep it very easy and short, or skip it if you still feel off.' };
+        adjustments.push(t('{day} is a short recovery run: you asked for low intensity.', { day: dayName(date) }));
+        session = { kind: 'recovery', title: t('Recovery run'), distanceM: Math.min(session.distanceM ?? 5000, 5000), paceSPerKm: pace?.recovery, notes: t('Keep it very easy and short, or skip it if you still feel off.') };
       } else if (flag?.status === 'low') {
-        session = { ...session, distanceM: Math.min(session.distanceM ?? 5000, 5000), title: session.kind === 'easy' ? 'Short easy run' : session.title };
+        session = { ...session, distanceM: Math.min(session.distanceM ?? 5000, 5000), title: session.kind === 'easy' ? t('Short easy run') : session.title };
       }
       planned.add(date);
       workouts.push({ date, ...session });
     }
 
     if (goal && wi === raceWeekIdx) {
-      workouts.push({ date: goal.raceDate, kind: 'race', title: goal.raceName, distanceM: goal.distanceM, paceSPerKm: goalPace ?? undefined, notes: `Goal pace ${fmtPace(goalPace!)}/km (${fmtTime(goal.targetTimeS)}). Start a little slower than goal pace for the first km or two.` });
+      workouts.push({ date: goal.raceDate, kind: 'race', title: goal.raceName, distanceM: goal.distanceM, paceSPerKm: goalPace ?? undefined, notes: t('Goal pace {gp}/km ({time}). Start a little slower than goal pace for the first km or two.', { gp: fmtPace(goalPace!), time: fmtTime(goal.targetTimeS) }) });
     }
   });
   workouts.sort((a, b) => a.date.localeCompare(b.date));
@@ -274,28 +277,53 @@ export function simplePlan(input: SimpleCoachInput): CoachPlan {
   const maxLongIdx = weeks.findIndex((wk) => workouts.some((w) => w.kind === 'long' && startOfWeek(w.date) === wk.start && (w.distanceM ?? 0) / 1000 === longest));
 
   const parts: string[] = [];
-  if (newRunner) parts.push('There are hardly any runs in the last six weeks, so this starts gently.');
+  if (newRunner) parts.push(t('There are hardly any runs in the last six weeks, so this starts gently.'));
   else {
-    parts.push(`You averaged ${r1(avg6)} km a week over the last six weeks${returning ? `, but only ${r1(input.last14Km)} km in the last two` : ` and ${r1(recent)} km a week over the last two`}.`);
+    parts.push(
+      returning
+        ? t('You averaged {avg} km a week over the last six weeks, but only {last} km in the last two.', { avg: num(avg6), last: num(input.last14Km) })
+        : t('You averaged {avg} km a week over the last six weeks and {recent} km a week over the last two.', { avg: num(avg6), recent: num(recent) }),
+    );
   }
-  parts.push(input.adherence != null ? `You completed ${Math.round(input.adherence * 100)}% of your planned sessions.` : 'There was no plan to compare against yet.');
+  parts.push(input.adherence != null ? t('You completed {pct}% of your planned sessions.', { pct: Math.round(input.adherence * 100) }) : t('There was no plan to compare against yet.'));
   if (input.vdot && pace) {
-    const trend = input.vdotMonthAgo != null && Math.abs(input.vdot - input.vdotMonthAgo) >= 0.5 ? (input.vdot > input.vdotMonthAgo ? `, up from ${r1(input.vdotMonthAgo)} a month ago` : `, down from ${r1(input.vdotMonthAgo)} a month ago`) : '';
-    parts.push(`Your fitness score is about ${r1(input.vdot)}${trend}, which puts your easy pace around ${fmtPace(pace.easy)}/km.`);
-  } else parts.push('Runs with heart rate or steady paces will let the program set exact paces; until then, go by feel.');
+    const moved = input.vdotMonthAgo != null && Math.abs(input.vdot - input.vdotMonthAgo) >= 0.5;
+    const vars = { vdot: num(input.vdot), before: input.vdotMonthAgo != null ? num(input.vdotMonthAgo) : '', easy: fmtPace(pace.easy) };
+    parts.push(
+      !moved
+        ? t('Your fitness score is about {vdot}, which puts your easy pace around {easy}/km.', vars)
+        : input.vdot > input.vdotMonthAgo!
+          ? t('Your fitness score is about {vdot}, up from {before} a month ago, which puts your easy pace around {easy}/km.', vars)
+          : t('Your fitness score is about {vdot}, down from {before} a month ago, which puts your easy pace around {easy}/km.', vars),
+    );
+  } else parts.push(t('Runs with heart rate or steady paces will let the program set exact paces; until then, go by feel.'));
 
-  const qPerWeek = weeks.some((w) => w.q2) ? 'one or two speed sessions' : 'one speed session';
+  const vars = {
+    start: Math.round(weekTotals[leadIn] ?? weekTotals[0] ?? base),
+    peak: Math.round(Math.max(...weekTotals)),
+    style: QUALITY_LABEL[input.quality](),
+    long: num(r05(longest)),
+  };
+  const two = weeks.some((w) => w.q2);
   const msg: string[] = [];
-  msg.push(`This block starts around ${Math.round(weekTotals[leadIn] ?? weekTotals[0] ?? base)} km a week${weekTotals.length > 1 ? ` and peaks near ${Math.round(Math.max(...weekTotals))} km` : ''}, with ${qPerWeek} a week (${QUALITY_LABEL[input.quality]}) and a long run up to ${r05(longest)} km.`);
-  if (returning) msg.push('You had a quieter couple of weeks, so it eases you back in before building.');
-  else if (input.adherence != null && input.adherence < 0.6) msg.push('The last plan was hard to fit in, so this one is a little lighter. Hitting most sessions beats a few big ones.');
-  if (weeks.some((w) => w.phase === 'recovery')) msg.push('Every fourth week is lighter so the work can sink in.');
+  msg.push(
+    weekTotals.length > 1
+      ? two
+        ? t('This block starts around {start} km a week and peaks near {peak} km, with one or two speed sessions a week ({style}) and a long run up to {long} km.', vars)
+        : t('This block starts around {start} km a week and peaks near {peak} km, with one speed session a week ({style}) and a long run up to {long} km.', vars)
+      : two
+        ? t('This block is about {start} km a week, with one or two speed sessions a week ({style}) and a long run up to {long} km.', vars)
+        : t('This block is about {start} km a week, with one speed session a week ({style}) and a long run up to {long} km.', vars),
+  );
+  if (returning) msg.push(t('You had a quieter couple of weeks, so it eases you back in before building.'));
+  else if (input.adherence != null && input.adherence < 0.6) msg.push(t('The last plan was hard to fit in, so this one is a little lighter. Hitting most sessions beats a few big ones.'));
+  if (weeks.some((w) => w.phase === 'recovery')) msg.push(t('Every fourth week is lighter so the work can sink in.'));
   if (input.goal) {
-    const g = `${fmtTime(input.goal.targetTimeS)} at ${input.goal.raceName}`;
-    if (goal) msg.push(`It tapers into race day so you arrive fresh for ${g}.`);
-    else if (input.goal.outlook === 'on_track') msg.push(`You're on track for ${g}; consistency will keep you there.`);
-    else if (input.goal.outlook === 'within_reach') msg.push(`${g} is within reach; steady weeks and the long runs matter most.`);
-    else if (input.goal.outlook === 'at_risk') msg.push(`${g} looks ambitious from your current fitness, so this block builds safely rather than chasing the target pace.`);
+    const g = { time: fmtTime(input.goal.targetTimeS), race: input.goal.raceName };
+    if (goal) msg.push(t('It tapers into race day so you arrive fresh for {time} at {race}.', g));
+    else if (input.goal.outlook === 'on_track') msg.push(t("You're on track for {time} at {race}; consistency will keep you there.", g));
+    else if (input.goal.outlook === 'within_reach') msg.push(t('{time} at {race} is within reach; steady weeks and the long runs matter most.', g));
+    else if (input.goal.outlook === 'at_risk') msg.push(t('{time} at {race} looks ambitious from your current fitness, so this block builds safely rather than chasing the target pace.', g));
   }
 
   return {
@@ -305,20 +333,20 @@ export function simplePlan(input: SimpleCoachInput): CoachPlan {
       weekStart: wk.start,
       focus:
         wk.phase === 'race'
-          ? 'Race week'
+          ? t('Race week')
           : wk.phase === 'taper'
-            ? 'Taper: less volume, stay sharp'
+            ? t('Taper: less volume, stay sharp')
             : wk.phase === 'recovery'
-              ? 'Lighter week to absorb'
+              ? t('Lighter week to absorb')
               : i === leadIn
                 ? returning || newRunner
-                  ? 'Ease back in'
-                  : 'Settle into the routine'
+                  ? t('Ease back in')
+                  : t('Settle into the routine')
                 : i < leadIn
-                  ? 'Warm-up days'
+                  ? t('Warm-up days')
                   : i === maxLongIdx
-                  ? 'Longest run of the block'
-                  : 'Build',
+                    ? t('Longest run of the block')
+                    : t('Build'),
       targetKm: r1(weekTotals[i] ?? 0),
     })),
     workouts,

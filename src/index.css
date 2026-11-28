@@ -56,6 +56,16 @@
   --radius-xl: 0.5rem;
   --radius-full: 0.75rem;
 
+  /* Brand (landing page and sign-in) */
+  --color-brand: #673de6;
+  --color-brand-bright: #8c6bff;
+  --color-brand-deep: #2f1c6a;
+  --color-brand-night: #170d3a;
+  --color-brand-soft: #ebe4ff;
+  --color-brand-mist: #f6f3ff;
+  --color-ink: #1d1e20;
+  --color-mint: #00c48c;
+
   --font-headline: "Lexend", sans-serif;
   --font-body: "Manrope", sans-serif;
   --font-label: "Manrope", sans-serif;
@@ -65,4 +75,48 @@
   body {
     @apply bg-surface text-on-surface font-body antialiased;
   }
+}
+
+
+/* ---------- Landing page motion ---------- */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px) scale(0.98);
+  filter: blur(6px);
+  transition:
+    opacity 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
+    filter 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: var(--delay, 0s);
+}
+.reveal[data-shown='true'] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+@keyframes word-in {
+  from { opacity: 0; transform: translateY(0.45em); filter: blur(8px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.word-in {
+  display: inline-block;
+  opacity: 0;
+  animation: word-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+  animation-delay: var(--delay, 0s);
+}
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+.float-y { animation: float-y 6s ease-in-out infinite; }
+@keyframes glow-pan {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+.glow-pan { background-size: 200% 100%; animation: glow-pan 8s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; filter: none; transition: none; }
+  .word-in { opacity: 1; animation: none; }
+  .float-y, .glow-pan { animation: none; }
 }

@@ -7,6 +7,7 @@ import { Card, EmptyState, ErrorNote, Icon, Loading } from '../ui';
 import { btn } from '../styles';
 import { ActivityLabelPill } from './status';
 import { typeIcon } from './statusMeta';
+import { stored, t, tMaybe, tn } from '../../i18n/i18n';
 
 const SOURCE_LABEL: Record<Source, string> = { garmin: 'Garmin', strava: 'Strava' };
 
@@ -32,9 +33,9 @@ export function ActivityCard({ a }: { a: LabeledActivity }) {
           </span>
           <div className="min-w-0">
             <p className="text-xs font-label text-on-surface-variant">
-              {formatDate(a.date)} · {a.start.slice(11, 16)} · {a.type}
+              {formatDate(a.date)} · {a.start.slice(11, 16)} · {tMaybe(a.type)}
             </p>
-            <h3 className="font-headline text-lg text-on-surface leading-snug break-words">{a.name}</h3>
+            <h3 className="font-headline text-lg text-on-surface leading-snug break-words">{stored(a.name)}</h3>
             <div className="flex flex-wrap gap-1.5 mt-1.5">
               {a.sources.map((s) => (
                 <span key={s} className="px-2 py-0.5 rounded-md bg-surface-container text-[11px] font-label text-on-surface-variant">
@@ -47,18 +48,18 @@ export function ActivityCard({ a }: { a: LabeledActivity }) {
         <div className="flex flex-col items-start sm:items-end gap-1">
           <ActivityLabelPill label={a.plan.label} />
           <span className="text-xs font-label text-on-surface-variant sm:text-right max-w-60">
-            {a.plan.planned && a.plan.label !== 'cross_training' ? `${a.plan.planned} · ` : ''}
+            {a.plan.planned && a.plan.label !== 'cross_training' ? `${stored(a.plan.planned)} · ` : ''}
             {a.plan.detail}
           </span>
         </div>
       </div>
       <dl className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-3 mt-4 pt-3 border-t border-outline-variant/15">
-        <Metric label="Distance" value={a.distanceM != null && formatDistance(a.distanceM, u, 2)} />
-        <Metric label="Time" value={a.durationS != null && formatDuration(a.durationS)} />
-        <Metric label="Pace" value={a.paceSPerKm != null && formatPace(a.paceSPerKm, u)} />
-        <Metric label="Avg HR" value={a.avgHr != null && `${Math.round(a.avgHr)} bpm`} />
-        <Metric label="Elevation" value={a.elevationM != null && `${Math.round(u === 'mi' ? a.elevationM * 3.28084 : a.elevationM)} ${u === 'mi' ? 'ft' : 'm'}`} />
-        <Metric label="Calories" value={a.calories != null && String(Math.round(a.calories))} />
+        <Metric label={t('Distance')} value={a.distanceM != null && formatDistance(a.distanceM, u, 2)} />
+        <Metric label={t('Time')} value={a.durationS != null && formatDuration(a.durationS)} />
+        <Metric label={t('Pace')} value={a.paceSPerKm != null && formatPace(a.paceSPerKm, u)} />
+        <Metric label={t('Avg HR')} value={a.avgHr != null && t('{n} bpm', { n: Math.round(a.avgHr) })} />
+        <Metric label={t('Elevation')} value={a.elevationM != null && `${Math.round(u === 'mi' ? a.elevationM * 3.28084 : a.elevationM)} ${u === 'mi' ? 'ft' : 'm'}`} />
+        <Metric label={t('Calories')} value={a.calories != null && String(Math.round(a.calories))} />
       </dl>
     </Card>
   );
@@ -74,16 +75,16 @@ export function ActivityList({ runnerId, emptyHint }: { runnerId: string; emptyH
   return (
     <div className="space-y-4">
       <ErrorNote message={error} onRetry={reload} />
-      {loading && !data && <Loading label="Loading activities…" />}
+      {loading && !data && <Loading label={t('Loading activities…')} />}
       {data && activities.length === 0 && (
-        <EmptyState icon="directions_run" title="No activities yet">
+        <EmptyState icon="directions_run" title={t('No activities yet')}>
           {emptyHint}
         </EmptyState>
       )}
       {activities.length > 0 && (
         <>
           <p className="text-sm font-label text-on-surface-variant">
-            Last {activities.length} activities · <strong className="text-on-surface">{onPlan}</strong> of {runs} runs matched the plan
+            {tn(activities.length, 'Last {n} activity', 'Last {n} activities')} · {tn(runs, '{matched} of {n} run matched the plan', '{matched} of {n} runs matched the plan', { matched: onPlan })}
           </p>
           <ul className="space-y-3">
             {activities.map((a) => (
@@ -93,7 +94,7 @@ export function ActivityList({ runnerId, emptyHint }: { runnerId: string; emptyH
           {activities.length >= limit && (
             <div className="text-center">
               <button type="button" className={btn.secondary} disabled={loading} onClick={() => setLimit((l) => l + 20)}>
-                {loading ? 'Loading…' : 'Show more'}
+                {loading ? t('Loading…') : t('Show more')}
               </button>
             </div>
           )}

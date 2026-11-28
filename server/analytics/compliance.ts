@@ -1,4 +1,5 @@
 import type { Activity } from '../activities.ts';
+import { t } from '../i18n.ts';
 import { addDays, eachDay, startOfWeek } from './dates.ts';
 
 export type WorkoutKind = 'easy' | 'long' | 'tempo' | 'intervals' | 'recovery' | 'race' | 'rest';
@@ -58,15 +59,15 @@ export function evaluateDay(
     return {
       ...base,
       status: 'partial',
-      detail: `${Math.round(Math.abs(diff) * 100)}% ${diff > 0 ? 'over' : 'short of'} target`,
+      detail: diff > 0 ? t('{pct}% over target', { pct: Math.round(Math.abs(diff) * 100) }) : t('{pct}% short of target', { pct: Math.round(Math.abs(diff) * 100) }),
     };
   }
   if (planned) {
-    if (availability?.status === 'unavailable') return { ...base, status: 'excused', detail: 'Marked as can’t train' };
+    if (availability?.status === 'unavailable') return { ...base, status: 'excused', detail: t('Marked as can’t train') };
     if (date === today) return { ...base, status: 'pending' };
     return { ...base, status: 'missed' };
   }
-  if (runs.length) return { ...base, status: 'unplanned', detail: workout?.kind === 'rest' ? 'Run on a rest day' : 'No run planned' };
+  if (runs.length) return { ...base, status: 'unplanned', detail: workout?.kind === 'rest' ? t('Run on a rest day') : t('No run planned') };
   if (workout?.kind === 'rest' && date < today) return { ...base, status: 'rest' };
   return base;
 }
@@ -148,13 +149,13 @@ export type ActivityLabel = 'on_plan' | 'partial' | 'off_plan' | 'cross_training
 
 /** How a single activity relates to the plan, based on its day's result. */
 export function labelActivity(activity: Activity, day: DayResult | undefined): { label: ActivityLabel; detail: string } {
-  if (!activity.isRun) return { label: 'cross_training', detail: 'Cross-training' };
+  if (!activity.isRun) return { label: 'cross_training', detail: t('Cross-training') };
   switch (day?.status) {
     case 'completed':
-      return { label: 'on_plan', detail: 'Matches the planned workout' };
+      return { label: 'on_plan', detail: t('Matches the planned workout') };
     case 'partial':
-      return { label: 'partial', detail: day.detail ?? 'Different from the plan' };
+      return { label: 'partial', detail: day.detail ?? t('Different from the plan') };
     default:
-      return { label: 'off_plan', detail: day?.detail ?? 'No run planned' };
+      return { label: 'off_plan', detail: day?.detail ?? t('No run planned') };
   }
 }

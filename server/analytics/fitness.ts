@@ -1,5 +1,6 @@
 import type { Activity } from '../activities.ts';
 import { addDays, daysBetween } from './dates.ts';
+import { num, t, tn } from '../i18n.ts';
 
 // Fitness and race predictions based on Jack Daniels' VDOT model.
 // All of this is an estimate and the app labels it that way.
@@ -108,8 +109,8 @@ export function estimateFitness(activities: Activity[], asOf: string, maxHr?: nu
 export const RACE_DISTANCES = [
   { key: '5k', label: '5K', distanceM: 5000 },
   { key: '10k', label: '10K', distanceM: 10000 },
-  { key: 'half', label: 'Half marathon', distanceM: 21097.5 },
-  { key: 'marathon', label: 'Marathon', distanceM: 42195 },
+  { key: 'half', get label() { return t('Half marathon'); }, distanceM: 21097.5 },
+  { key: 'marathon', get label() { return t('Marathon'); }, distanceM: 42195 },
 ] as const;
 
 export function racePredictions(vdot: number) {
@@ -198,7 +199,7 @@ export function predictGoal(goal: GoalInput, ctx: GoalContext): GoalPrediction {
       currentVdot: null,
       projectedVdot: null,
       requiredVdot: requiredVdotRaw,
-      factors: [{ impact: 'neutral', text: 'Not enough recent runs (20+ minutes, last 6 weeks) to estimate fitness yet.' }],
+      factors: [{ impact: 'neutral', text: t('Not enough recent runs (20+ minutes, last 6 weeks) to estimate fitness yet.') }],
     };
   }
 
@@ -224,38 +225,39 @@ export function predictGoal(goal: GoalInput, ctx: GoalContext): GoalPrediction {
   // ---- Explain ----
   factors.push({
     impact: ctx.fitness.vdot >= requiredVdotRaw ? 'positive' : projectedVdot >= requiredVdotRaw ? 'neutral' : 'negative',
-    text: `Current fitness score ${ctx.fitness.vdot.toFixed(1)} vs ${requiredVdotRaw.toFixed(1)} needed for the target (from ${ctx.fitness.basedOn} recent runs${
-      ctx.fitness.method === 'heart_rate' ? ', using heart rate' : ''
-    }).`,
+    text: (ctx.fitness.method === 'heart_rate'
+      ? t('Current fitness score {now} vs {need} needed for the target (from {runs} recent runs, using heart rate).', { now: num(ctx.fitness.vdot), need: num(requiredVdotRaw), runs: ctx.fitness.basedOn })
+      : t('Current fitness score {now} vs {need} needed for the target (from {runs} recent runs).', { now: num(ctx.fitness.vdot), need: num(requiredVdotRaw), runs: ctx.fitness.basedOn })),
   });
   if (weeksToRace > 0) {
     factors.push({
       impact: gain >= 1.5 ? 'positive' : 'neutral',
-      text: `${Math.round(weeksToRace)} weeks to go: expected fitness gain +${gain.toFixed(1)} at ${Math.round(reliability * 100)}% ${
-        ctx.adherence != null ? 'plan adherence' : 'training consistency'
-      }.`,
+      text:
+        ctx.adherence != null
+          ? tn(Math.round(weeksToRace), '{n} week to go: expected fitness gain +{gain} at {pct}% plan adherence.', '{n} weeks to go: expected fitness gain +{gain} at {pct}% plan adherence.', { gain: num(gain), pct: Math.round(reliability * 100) })
+          : tn(Math.round(weeksToRace), '{n} week to go: expected fitness gain +{gain} at {pct}% training consistency.', '{n} weeks to go: expected fitness gain +{gain} at {pct}% training consistency.', { gain: num(gain), pct: Math.round(reliability * 100) }),
     });
   }
   if (ctx.adherence != null) {
     factors.push({
       impact: ctx.adherence >= 0.8 ? 'positive' : ctx.adherence >= 0.6 ? 'neutral' : 'negative',
-      text: `Plan followed ${Math.round(ctx.adherence * 100)}% over the last 6 weeks.`,
+      text: t('Plan followed {pct}% over the last 6 weeks.', { pct: Math.round(ctx.adherence * 100) }),
     });
   } else {
-    factors.push({ impact: 'neutral', text: 'No plan in the last 6 weeks, so consistency (weeks with 3+ runs) is used instead.' });
+    factors.push({ impact: 'neutral', text: t('No plan in the last 6 weeks, so consistency (weeks with 3+ runs) is used instead.') });
   }
   if (raceAdj.volumeTarget) {
     factors.push({
       impact: weeklyKm >= raceAdj.volumeTarget ? 'positive' : raceAdj.volume > 0.04 ? 'negative' : 'neutral',
-      text: `Weekly volume ${Math.round(ctx.avgWeeklyKm)} km now${
-        ctx.plannedWeeklyKm ? `, plan builds to ~${Math.round(ctx.plannedWeeklyKm)} km` : ''
-      } (aim for ${raceAdj.volumeTarget}+ km).`,
+      text: ctx.plannedWeeklyKm
+        ? t('Weekly volume {now} km now, plan builds to ~{plan} km (aim for {aim}+ km).', { now: Math.round(ctx.avgWeeklyKm), plan: Math.round(ctx.plannedWeeklyKm), aim: raceAdj.volumeTarget })
+        : t('Weekly volume {now} km now (aim for {aim}+ km).', { now: Math.round(ctx.avgWeeklyKm), aim: raceAdj.volumeTarget }),
     });
     factors.push({
       impact: longestKm >= raceAdj.longTarget ? 'positive' : 'negative',
-      text: `Longest run ${ctx.longestRunKm.toFixed(1)} km in the last 6 weeks${
-        ctx.plannedLongestKm ? `, plan includes ${Math.round(ctx.plannedLongestKm)} km` : ''
-      } (aim for ${raceAdj.longTarget}+ km).`,
+      text: ctx.plannedLongestKm
+        ? t('Longest run {now} km in the last 6 weeks, plan includes {plan} km (aim for {aim}+ km).', { now: num(ctx.longestRunKm), plan: Math.round(ctx.plannedLongestKm), aim: raceAdj.longTarget })
+        : t('Longest run {now} km in the last 6 weeks (aim for {aim}+ km).', { now: num(ctx.longestRunKm), aim: raceAdj.longTarget }),
     });
   }
 

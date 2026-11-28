@@ -1,6 +1,7 @@
 import type { Availability, Workout, WorkoutKind } from './compliance.ts';
 import { addDays, daysBetween, weekdayMon0 } from './dates.ts';
 import { paceAtFraction, timeForVdot, vdotFromRace } from './fitness.ts';
+import { t } from '../i18n.ts';
 
 // Builds a training block toward a race: base → build → peak → taper.
 // The trainer can then edit any day. Days the runner marked "can't train"
@@ -87,10 +88,10 @@ export function generatePlan(input: GenerateInput): Draft[] {
       drafts.push({
         date,
         kind: 'race',
-        title: 'Race day',
+        title: t('Race day'),
         distanceM: input.distanceM,
         paceSPerKm: pace.race,
-        notes: `Goal pace ${fmtPace(pace.race)}/km. Start controlled for the first few km.`,
+        notes: t('Goal pace {pace}/km. Start controlled for the first few km.', { pace: fmtPace(pace.race) }),
       });
       continue;
     }
@@ -108,7 +109,7 @@ export function generatePlan(input: GenerateInput): Draft[] {
     const avail = availability.get(date);
     if (avail?.status === 'unavailable') continue;
     if (kind === 'rest') {
-      drafts.push({ date, kind: 'rest', title: 'Rest', notes: 'Full rest or light mobility.' });
+      drafts.push({ date, kind: 'rest', title: t('Rest'), notes: t('Full rest or light mobility.') });
       continue;
     }
 
@@ -128,39 +129,39 @@ export function generatePlan(input: GenerateInput): Draft[] {
     switch (kind) {
       case 'easy':
         Object.assign(draft, {
-          title: avail?.status === 'low' ? 'Easy run (low day)' : 'Easy run',
+          title: avail?.status === 'low' ? t('Easy run (low day)') : t('Easy run'),
           paceSPerKm: pace.easy,
-          notes: avail?.status === 'low' ? 'You asked for a low day: keep it relaxed, walk breaks are fine.' : 'Conversational pace.',
+          notes: avail?.status === 'low' ? t('You asked for a low day: keep it relaxed, walk breaks are fine.') : t('Conversational pace.'),
         });
         break;
       case 'recovery':
-        Object.assign(draft, { title: 'Recovery run', paceSPerKm: pace.recovery, notes: 'Very easy. Shorten it if your legs feel heavy.' });
+        Object.assign(draft, { title: t('Recovery run'), paceSPerKm: pace.recovery, notes: t('Very easy. Shorten it if your legs feel heavy.') });
         break;
       case 'long':
         Object.assign(draft, {
-          title: 'Long run',
+          title: t('Long run'),
           paceSPerKm: pace.long,
           notes:
             phase === 'build' && input.distanceM >= 30000 && km >= 20
-              ? `Steady at ${fmtPace(pace.long)}/km; last 5 km at marathon pace ${fmtPace(pace.marathon)}/km.`
-              : `Steady at ${fmtPace(pace.long)}/km.`,
+              ? t('Steady at {pace}/km; last 5 km at marathon pace {mp}/km.', { pace: fmtPace(pace.long), mp: fmtPace(pace.marathon) })
+              : t('Steady at {pace}/km.', { pace: fmtPace(pace.long) }),
         });
         break;
       case 'tempo': {
         const tempoKm = Math.max(3, Math.round(km * 0.5));
         Object.assign(draft, {
-          title: 'Tempo run',
+          title: t('Tempo run'),
           paceSPerKm: pace.tempo,
-          notes: `Warm up 2 km · ${tempoKm} km at ${fmtPace(pace.tempo)}/km · cool down.`,
+          notes: t('Warm up 2 km · {km} km at {pace}/km · cool down.', { km: tempoKm, pace: fmtPace(pace.tempo) }),
         });
         break;
       }
       case 'intervals': {
         const reps = Math.min(8, Math.max(4, Math.round(km * 0.45)));
         Object.assign(draft, {
-          title: 'Intervals',
+          title: t('Intervals'),
           paceSPerKm: pace.intervals,
-          notes: `Warm up 2 km · ${reps} × 1 km at ${fmtPace(pace.intervals)}/km with 2 min jog · cool down.`,
+          notes: t('Warm up 2 km · {reps} × 1 km at {pace}/km with 2 min jog · cool down.', { reps, pace: fmtPace(pace.intervals) }),
         });
         break;
       }

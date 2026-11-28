@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { get, run } from './db.ts';
+import { t } from './i18n.ts';
 
 export interface User {
   id: string;
@@ -12,12 +13,13 @@ export interface User {
   coach_id: string | null;
   max_hr: number | null;
   ai_coach: number;
+  language: 'lt' | 'en';
   is_demo: number;
   last_sync_at: string | null;
   created_at: string;
 }
 
-export const USER_COLUMNS = 'id, email, name, role, units, invite_code, coach_id, max_hr, ai_coach, is_demo, last_sync_at, created_at';
+export const USER_COLUMNS = 'id, email, name, role, units, invite_code, coach_id, max_hr, ai_coach, language, is_demo, last_sync_at, created_at';
 
 const COOKIE = 'runn_session';
 const SESSION_DAYS = 30;
@@ -101,14 +103,14 @@ declare module 'express-serve-static-core' {
 
 export function requireUser(req: Request, _res: Response, next: NextFunction) {
   const user = userFromRequest(req);
-  if (!user) return next(new HttpError(401, 'Please sign in.'));
+  if (!user) return next(new HttpError(401, t('Please sign in.')));
   req.user = user;
   next();
 }
 
 export function requireRole(role: User['role']) {
   return (req: Request, _res: Response, next: NextFunction) => {
-    if (req.user?.role !== role) return next(new HttpError(403, `Only ${role}s can do this.`));
+    if (req.user?.role !== role) return next(new HttpError(403, role === 'trainer' ? t('Only trainers can do this.') : t('Only runners can do this.')));
     next();
   };
 }
@@ -116,10 +118,10 @@ export function requireRole(role: User['role']) {
 /** A runner can access themselves; a trainer can access the runners linked to them. */
 export function assertRunnerAccess(user: User, runnerId: string): User {
   const runner = get<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = ? AND role = 'runner'`, runnerId);
-  if (!runner) throw new HttpError(404, 'Runner not found.');
+  if (!runner) throw new HttpError(404, t('Runner not found.'));
   if (user.id === runner.id) return runner;
   if (user.role === 'trainer' && runner.coach_id === user.id) return runner;
-  throw new HttpError(403, "You don't have access to this runner.");
+  throw new HttpError(403, t("You don't have access to this runner."));
 }
 
 export function publicUser(u: User) {
@@ -133,6 +135,7 @@ export function publicUser(u: User) {
     coachId: u.coach_id,
     maxHr: u.max_hr,
     aiCoach: u.role === 'runner' && !u.coach_id && Boolean(u.ai_coach),
+    language: u.language,
     isDemo: Boolean(u.is_demo),
     lastSyncAt: u.last_sync_at,
   };

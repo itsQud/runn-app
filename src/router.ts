@@ -10,6 +10,8 @@ export type Route =
   | { name: 'runner'; id: string; tab: RunnerTab }
   | { name: 'data-sources' }
   | { name: 'profile' }
+  | { name: 'login' }
+  | { name: 'signup' }
   | { name: 'not-found' };
 
 export type RunnerTab = 'calendar' | 'activities' | 'progress';
@@ -20,6 +22,8 @@ export function parseHash(hash: string): Route {
   const parts = path.split('/').filter(Boolean);
   if (parts.length === 0) return { name: 'home' };
   const [a, b, c] = parts;
+  if (a === 'login' && !b) return { name: 'login' };
+  if (a === 'signup' && !b) return { name: 'signup' };
   if (a === 'calendar' && !b) return { name: 'calendar' };
   if (a === 'activities' && !b) return { name: 'activities' };
   if (a === 'progress' && !b) return { name: 'progress' };
@@ -36,6 +40,8 @@ export const href = {
   progress: '#/progress',
   dataSources: '#/settings/data-sources',
   profile: '#/settings/profile',
+  login: '#/login',
+  signup: '#/signup',
   runner: (id: string, tab: RunnerTab = 'calendar') => `#/runners/${encodeURIComponent(id)}/${tab}`,
 };
 

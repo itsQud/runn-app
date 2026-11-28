@@ -1,6 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import OAuth from 'oauth-1.0a';
 import { CookieSession, MOBILE_USER_AGENT } from './http.ts';
+import { t } from '../i18n.ts';
 
 // Garmin Connect sign-in, following the flow used by the open-source `garth`
 // library (MIT). Garmin offers no public OAuth for individuals, so this signs in
@@ -95,7 +96,7 @@ export async function startLogin(email: string, password: string): Promise<Login
   await session.request(`${SSO_EMBED}?${EMBED_PARAMS}`);
   const signinPage = await session.request(`${SSO}/signin?${SIGNIN_PARAMS}`);
   const csrf = csrfOf(signinPage.text);
-  if (!csrf) throw new GarminAuthError('Garmin sign-in page changed or is unavailable. Try again later.');
+  if (!csrf) throw new GarminAuthError(t('Garmin sign-in page changed or is unavailable. Try again later.'));
 
   const res = await session.request(`${SSO}/signin?${SIGNIN_PARAMS}`, {
     method: 'POST',
@@ -117,10 +118,10 @@ export async function submitMfa(loginId: string, code: string): Promise<GarminTo
   const p = pending.get(loginId);
   if (!p || Date.now() - p.createdAt > PENDING_TTL_MS) {
     pending.delete(loginId);
-    throw new GarminAuthError('The sign-in timed out. Please start again.');
+    throw new GarminAuthError(t('The sign-in timed out. Please start again.'));
   }
   const csrf = csrfOf(p.html);
-  if (!csrf) throw new GarminAuthError('Garmin verification page changed. Please start again.');
+  if (!csrf) throw new GarminAuthError(t('Garmin verification page changed. Please start again.'));
 
   const res = await p.session.request(`${SSO}/verifyMFA/loginEnterMfaCode?${SIGNIN_PARAMS}`, {
     method: 'POST',
@@ -130,7 +131,7 @@ export async function submitMfa(loginId: string, code: string): Promise<GarminTo
   const title = titleOf(res.text);
   if (title.includes('MFA')) {
     p.html = res.text; // wrong code: allow another try
-    throw new GarminAuthError('That code did not work. Check it and try again.');
+    throw new GarminAuthError(t('That code did not work. Check it and try again.'));
   }
   pending.delete(loginId);
   return finish(res.text, title);
@@ -138,11 +139,11 @@ export async function submitMfa(loginId: string, code: string): Promise<GarminTo
 
 async function finish(html: string, title: string): Promise<GarminTokens> {
   if (title !== 'Success') {
-    if (/locked/i.test(html)) throw new GarminAuthError('Your Garmin account is locked. Unlock it at connect.garmin.com, then try again.');
-    throw new GarminAuthError('Garmin did not accept that email and password.');
+    if (/locked/i.test(html)) throw new GarminAuthError(t('Your Garmin account is locked. Unlock it at connect.garmin.com, then try again.'));
+    throw new GarminAuthError(t('Garmin did not accept that email and password.'));
   }
   const ticket = ticketOf(html);
-  if (!ticket) throw new GarminAuthError('Garmin sign-in did not return a ticket. Try again.');
+  if (!ticket) throw new GarminAuthError(t('Garmin sign-in did not return a ticket. Try again.'));
   const oauth1 = await getOAuth1(ticket);
   const oauth2 = await exchangeOAuth2(oauth1);
   return { oauth1, oauth2 };

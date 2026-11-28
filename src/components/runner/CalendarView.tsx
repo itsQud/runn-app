@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMe } from '../../auth/AuthContext';
 import { api, errorText, type CalendarDay, type Goal } from '../../lib/api';
-import { addDays, formatDate, formatDistance, formatMonth, KIND_META, metresToUnit, startOfWeek, todayIso, unitLabel } from '../../lib/format';
+import { addDays, formatDate, formatDistance, formatMonth, KIND_META, metresToUnit, startOfWeek, todayIso } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { ErrorNote, Icon, Loading } from '../ui';
 import { btn } from '../styles';
@@ -9,8 +9,10 @@ import { DayModal } from './DayModal';
 import { GeneratePlanModal } from './GeneratePlanModal';
 import { StatusIcon } from './status';
 import { DAY_STATUS } from './statusMeta';
+import { num, stored, t, tMaybe, tn } from '../../i18n/i18n';
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+// Short weekday names in the current language, Monday first (2024-01-01 was a Monday).
+const weekdays = () => Array.from({ length: 7 }, (_, i) => formatDate(`2024-01-0${i + 1}`, { weekday: 'short' }));
 
 function monthStart(date: string) {
   return `${date.slice(0, 7)}-01`;
@@ -60,10 +62,10 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal 
   }, [data]);
 
   const clearFuture = async () => {
-    if (!window.confirm('Remove all planned workouts from tomorrow on? Past days stay as they are.')) return;
+    if (!window.confirm(t('Remove all planned workouts from tomorrow on? Past days stay as they are.'))) return;
     try {
       const r = await api<{ deleted: number }>(`/api/runners/${runnerId}/plan`, { method: 'DELETE' });
-      setToast(`Removed ${r.deleted} planned days.`);
+      setToast(tn(r.deleted, 'Removed {n} planned day.', 'Removed {n} planned days.'));
       reload();
     } catch (err) {
       setActionError(errorText(err));
@@ -82,16 +84,16 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <button type="button" aria-label="Previous month" className="p-2 rounded-full hover:bg-surface-container-low" onClick={() => setMonth(shiftMonth(month, -1))}>
+          <button type="button" aria-label={t('Previous month')} className="p-2 rounded-full hover:bg-surface-container-low" onClick={() => setMonth(shiftMonth(month, -1))}>
             <Icon name="chevron_left" />
           </button>
           <h2 className="font-headline text-xl text-on-surface min-w-44 text-center">{formatMonth(month)}</h2>
-          <button type="button" aria-label="Next month" className="p-2 rounded-full hover:bg-surface-container-low" onClick={() => setMonth(shiftMonth(month, 1))}>
+          <button type="button" aria-label={t('Next month')} className="p-2 rounded-full hover:bg-surface-container-low" onClick={() => setMonth(shiftMonth(month, 1))}>
             <Icon name="chevron_right" />
           </button>
           {monthKey !== today.slice(0, 7) && (
             <button type="button" className={btn.ghost} onClick={() => setMonth(monthStart(today))}>
-              Today
+              {t('Today')}
             </button>
           )}
         </div>
@@ -99,10 +101,10 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal 
           {canEditPlan && (
             <>
               <button type="button" className={btn.secondary} onClick={() => void clearFuture()}>
-                <Icon name="delete_sweep" className="text-base" /> Clear upcoming
+                <Icon name="delete_sweep" className="text-base" /> {t('Clear upcoming')}
               </button>
               <button type="button" className={btn.primary} onClick={() => setGenerating(true)}>
-                <Icon name="auto_awesome" className="text-base" /> Build plan
+                <Icon name="auto_awesome" className="text-base" /> {t('Build plan')}
               </button>
             </>
           )}
@@ -111,18 +113,18 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal 
 
       <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs font-label text-on-surface-variant">
         <span>
-          Planned <strong className="text-on-surface">{metresToUnit(monthStats.planned, u).toFixed(0)} {unitLabel(u)}</strong>
+          {t('Planned')} <strong className="text-on-surface">{formatDistance(monthStats.planned, u, 0)}</strong>
         </span>
         <span>
-          Ran <strong className="text-on-surface">{metresToUnit(monthStats.done, u).toFixed(0)} {unitLabel(u)}</strong>
+          {t('Ran')} <strong className="text-on-surface">{formatDistance(monthStats.done, u, 0)}</strong>
         </span>
         {monthStats.flags > 0 && (
           <span>
-            Availability notes <strong className="text-on-surface">{monthStats.flags}</strong>
+            {t('Availability notes')} <strong className="text-on-surface">{monthStats.flags}</strong>
           </span>
         )}
-        {canEditAvailability && <span className="text-primary">Tap a day to mark it as low intensity or can’t train.</span>}
-        {canEditPlan && !canEditAvailability && <span className="text-primary">Click a day to plan or edit a workout.</span>}
+        {canEditAvailability && <span className="text-primary">{t('Tap a day to mark it as low intensity or can’t train.')}</span>}
+        {canEditPlan && !canEditAvailability && <span className="text-primary">{t('Click a day to plan or edit a workout.')}</span>}
       </div>
 
       {toast && (
@@ -131,19 +133,19 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal 
         </p>
       )}
       <ErrorNote message={error ?? actionError} onRetry={error ? reload : undefined} />
-      {loading && !data && <Loading label="Loading calendar…" />}
+      {loading && !data && <Loading label={t('Loading calendar…')} />}
 
       {data && (
         <>
           {/* Desktop month grid */}
           <div className="hidden md:block rounded-2xl border border-outline-variant/20 overflow-hidden bg-surface-container-lowest">
             <div className="grid grid-cols-[repeat(7,1fr)_72px] bg-surface-container-low text-xs font-label font-semibold text-on-surface-variant">
-              {WEEKDAYS.map((d) => (
+              {weekdays().map((d) => (
                 <div key={d} className="px-3 py-2">
                   {d}
                 </div>
               ))}
-              <div className="px-2 py-2 text-right">Week</div>
+              <div className="px-2 py-2 text-right">{t('Week')}</div>
             </div>
             {Array.from({ length: 6 }, (_, row) => {
               const totals = weekTotals(row * 7);
@@ -153,8 +155,8 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal 
                     <DayCell key={d.date} day={d} today={today} inMonth={d.date.startsWith(monthKey)} onOpen={() => setOpenDate(d.date)} />
                   ))}
                   <div className="px-2 py-2 text-right text-[11px] font-label text-on-surface-variant bg-surface-container-low/50 flex flex-col justify-center">
-                    <span className="text-on-surface font-semibold">{metresToUnit(totals.done, u).toFixed(0)}</span>
-                    <span>of {metresToUnit(totals.planned, u).toFixed(0)} {unitLabel(u)}</span>
+                    <span className="text-on-surface font-semibold">{num(metresToUnit(totals.done, u), 0)}</span>
+                    <span>{t('of {distance}', { distance: formatDistance(totals.planned, u, 0) })}</span>
                   </div>
                 </div>
               );
@@ -217,7 +219,7 @@ function DayCell({ day, today, inMonth, onOpen }: { day: CalendarDay; today: str
     <button
       type="button"
       onClick={onOpen}
-      aria-label={`${formatDate(day.date, { weekday: 'long', month: 'long', day: 'numeric' })}${w ? `, ${w.title}` : ''}${day.status ? `, ${DAY_STATUS[day.status].label}` : ''}${
+      aria-label={`${formatDate(day.date, { weekday: 'long', month: 'long', day: 'numeric' })}${w ? `, ${stored(w.title)}` : ''}${day.status ? `, ${DAY_STATUS[day.status].label}` : ''}${
         day.availability ? `, ${day.availability.status === 'unavailable' ? 'can’t train' : 'low intensity'}` : ''
       }`}
       className={`relative text-left min-h-[112px] p-2 border-r border-outline-variant/15 hover:bg-primary-fixed/20 focus-visible:outline-2 focus-visible:outline-primary transition-colors ${availabilityStyle(day)} ${
@@ -237,19 +239,19 @@ function DayCell({ day, today, inMonth, onOpen }: { day: CalendarDay; today: str
       {day.availability && (
         <p className={`text-[10px] font-label font-semibold mb-1 flex items-center gap-0.5 ${day.availability.status === 'unavailable' ? 'text-on-error-container' : 'text-[#5c3b00]'}`}>
           <Icon name={day.availability.status === 'unavailable' ? 'block' : 'battery_3_bar'} className="text-[12px]" />
-          {day.availability.status === 'unavailable' ? 'Can’t train' : 'Low'}
+          {day.availability.status === 'unavailable' ? t('Can’t train') : t('Low')}
         </p>
       )}
       {w && (
         <div className={`rounded-md px-1.5 py-1 text-[11px] font-label leading-tight ${KIND_META[w.kind].chip}`}>
-          <p className="font-semibold truncate">{w.title}</p>
+          <p className="font-semibold truncate">{stored(w.title)}</p>
           {w.distanceM != null && <p className="opacity-85">{formatDistance(w.distanceM, me.units, w.distanceM % 1000 ? 1 : 0)}</p>}
         </div>
       )}
       {(ran > 0 || other.length > 0) && (
         <p className="mt-1 text-[11px] font-label text-on-surface flex items-center gap-1">
           <Icon name="directions_run" className="text-[13px] text-primary" />
-          {ran > 0 ? formatDistance(ran, me.units) : other[0].type}
+          {ran > 0 ? formatDistance(ran, me.units) : tMaybe(other[0].type)}
         </p>
       )}
     </button>
@@ -277,15 +279,15 @@ function AgendaRow({ day, today, onOpen }: { day: CalendarDay; today: string; on
         {w ? (
           <p className="text-sm font-label font-semibold text-on-surface truncate flex items-center gap-1.5">
             <span className={`w-2 h-2 rounded-full ${KIND_META[w.kind].dot}`} />
-            {w.title}
+            {stored(w.title)}
             {w.distanceM != null && <span className="font-normal text-on-surface-variant">· {formatDistance(w.distanceM, me.units)}</span>}
           </p>
         ) : (
-          <p className="text-sm font-label text-on-surface-variant">No workout</p>
+          <p className="text-sm font-label text-on-surface-variant">{t('No workout')}</p>
         )}
         <p className="text-xs font-label text-on-surface-variant truncate">
-          {day.availability ? (day.availability.status === 'unavailable' ? 'Can’t train' : 'Low intensity') + (day.availability.note ? ` · ${day.availability.note}` : '') : ''}
-          {ran > 0 ? `${day.availability ? ' · ' : ''}Ran ${formatDistance(ran, me.units)}` : ''}
+          {day.availability ? (day.availability.status === 'unavailable' ? t('Can’t train') : t('Low intensity')) + (day.availability.note ? ` · ${stored(day.availability.note)}` : '') : ''}
+          {ran > 0 ? `${day.availability ? ' · ' : ''}${t('Ran {distance}', { distance: formatDistance(ran, me.units) })}` : ''}
         </p>
       </div>
       {day.status && day.status !== 'upcoming' && day.status !== 'rest' && <StatusIcon status={day.status} />}
@@ -295,17 +297,17 @@ function AgendaRow({ day, today, onOpen }: { day: CalendarDay; today: string; on
 
 function CalendarLegend() {
   return (
-    <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-label text-on-surface-variant" aria-label="Legend">
+    <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-label text-on-surface-variant" aria-label={t('Legend')}>
       {(['completed', 'partial', 'missed', 'excused', 'unplanned'] as const).map((s) => (
         <li key={s} className="flex items-center gap-1.5">
           <StatusIcon status={s} /> {DAY_STATUS[s].label}
         </li>
       ))}
       <li className="flex items-center gap-1.5">
-        <span className="w-3 h-3 rounded-sm bg-error-container" /> Can’t train
+        <span className="w-3 h-3 rounded-sm bg-error-container" /> {t('Can’t train')}
       </li>
       <li className="flex items-center gap-1.5">
-        <span className="w-3 h-3 rounded-sm bg-[#ffe7c2]" /> Low intensity
+        <span className="w-3 h-3 rounded-sm bg-[#ffe7c2]" /> {t('Low intensity')}
       </li>
     </ul>
   );

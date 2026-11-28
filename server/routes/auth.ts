@@ -16,6 +16,7 @@ import {
 import { get, run } from '../db.ts';
 import { claimLegacyConnections } from '../legacy.ts';
 import { num, route, str } from './util.ts';
+import { asLang, currentLang, t } from '../i18n.ts';
 
 export const authRouter = Router();
 
@@ -33,20 +34,21 @@ authRouter.post(
     const email = str(req.body?.email, 'Email', { max: 200 }).toLowerCase();
     const password = str(req.body?.password, 'Password', { max: 200 });
     const role = req.body?.role === 'trainer' ? 'trainer' : 'runner';
-    if (!EMAIL_RE.test(email)) throw new HttpError(400, 'Enter a valid email address.');
-    if (password.length < 8) throw new HttpError(400, 'Use at least 8 characters for your password.');
-    if (get('SELECT 1 FROM users WHERE email = ?', email)) throw new HttpError(409, 'An account with this email already exists. Sign in instead.');
+    if (!EMAIL_RE.test(email)) throw new HttpError(400, t('Enter a valid email address.'));
+    if (password.length < 8) throw new HttpError(400, t('Use at least 8 characters for your password.'));
+    if (get('SELECT 1 FROM users WHERE email = ?', email)) throw new HttpError(409, t('An account with this email already exists. Sign in instead.'));
 
     const id = randomUUID();
     const isFirstRealRunner = role === 'runner' && !get("SELECT 1 FROM users WHERE role = 'runner' AND is_demo = 0");
     run(
-      'INSERT INTO users (id, email, name, role, password_hash, invite_code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO users (id, email, name, role, password_hash, invite_code, language, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       id,
       email,
       name,
       role,
       hashPassword(password),
       role === 'trainer' ? newInviteCode() : null,
+      asLang(req.body?.language) ?? currentLang(),
       new Date().toISOString(),
     );
     if (isFirstRealRunner) claimLegacyConnections(id);
@@ -61,7 +63,7 @@ authRouter.post(
     const email = str(req.body?.email, 'Email').toLowerCase();
     const password = str(req.body?.password, 'Password');
     const row = get<User & { password_hash: string }>(`SELECT ${USER_COLUMNS}, password_hash FROM users WHERE email = ?`, email);
-    if (!row || !verifyPassword(password, row.password_hash)) throw new HttpError(401, 'Email or password is not right.');
+    if (!row || !verifyPassword(password, row.password_hash)) throw new HttpError(401, t('Email or password is not right.'));
     createSession(res, row.id);
     res.json(meResponse(row));
   }),
@@ -91,11 +93,12 @@ authRouter.patch(
     const maxHr = req.body?.maxHr !== undefined ? num(req.body.maxHr, 'Max heart rate', { min: 120, max: 230, optional: true }) : u.max_hr;
     let aiCoach = u.ai_coach;
     if (req.body?.aiCoach !== undefined) {
-      if (u.role !== 'runner') throw new HttpError(400, 'The Runn coach is for runners.');
-      if (req.body.aiCoach && u.coach_id) throw new HttpError(400, 'Leave your trainer first; the Runn coach replaces a human trainer.');
+      if (u.role !== 'runner') throw new HttpError(400, t('The Runn coach is for runners.'));
+      if (req.body.aiCoach && u.coach_id) throw new HttpError(400, t('Leave your trainer first; the Runn coach replaces a human trainer.'));
       aiCoach = req.body.aiCoach ? 1 : 0;
     }
-    run('UPDATE users SET name = ?, units = ?, max_hr = ?, ai_coach = ? WHERE id = ?', name, units, maxHr, aiCoach, u.id);
+    const language = asLang(req.body?.language) ?? u.language;
+    run('UPDATE users SET name = ?, units = ?, max_hr = ?, ai_coach = ?, language = ? WHERE id = ?', name, units, maxHr, aiCoach, language, u.id);
     res.json(meResponse(get<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`, u.id)!));
   }),
 );
@@ -108,7 +111,7 @@ authRouter.post(
     const code = str(req.body?.inviteCode, 'Invite code').toUpperCase().replace(/\s+/g, '');
     const normalized = code.includes('-') ? code : `${code.slice(0, 4)}-${code.slice(4)}`;
     const trainer = get<{ id: string }>("SELECT id FROM users WHERE role = 'trainer' AND invite_code = ?", normalized);
-    if (!trainer) throw new HttpError(404, 'No trainer has that invite code. Check it with your trainer.');
+    if (!trainer) throw new HttpError(404, t('No trainer has that invite code. Check it with your trainer.'));
     run('UPDATE users SET coach_id = ?, ai_coach = 0 WHERE id = ?', trainer.id, req.user!.id);
     res.json(meResponse(get<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`, req.user!.id)!));
   }),

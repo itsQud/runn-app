@@ -110,6 +110,7 @@ CREATE TABLE IF NOT EXISTS app_settings (
 // Columns added after the first release.
 const userCols = new Set((db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name));
 if (!userCols.has('ai_coach')) db.exec('ALTER TABLE users ADD COLUMN ai_coach INTEGER NOT NULL DEFAULT 0');
+if (!userCols.has('language')) db.exec("ALTER TABLE users ADD COLUMN language TEXT NOT NULL DEFAULT 'lt'");
 
 export type Row = Record<string, unknown>;
 

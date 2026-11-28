@@ -7,15 +7,17 @@ import { href } from '../../router';
 import { Card, ErrorNote, Field, Icon, Loading, Modal } from '../ui';
 import { btn, inputClass } from '../styles';
 import { ENGINE_META, priceRange, usd } from './coachMeta';
+import { stored, t, tn } from '../../i18n/i18n';
 
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+// Full weekday names in the current language, Monday first (2024-01-01 was a Monday).
+const weekdays = () => Array.from({ length: 7 }, (_, i) => formatDate(`2024-01-0${i + 1}`, { weekday: 'long' }));
 const DEFAULT_REQUEST: AiPlanRequest = { engine: 'simple', quality: 'mixed', weeks: 4, daysPerWeek: 4, longRunDay: 6, notes: '' };
-const QUALITY_OPTIONS: { value: Quality; label: string }[] = [
-  { value: 'mixed', label: 'Mix it up' },
-  { value: 'intervals', label: 'Intervals' },
-  { value: 'sprints', label: 'Sprints' },
-  { value: 'hills', label: 'Hills' },
-  { value: 'tempo', label: 'Tempo' },
+const qualityOptions = (): { value: Quality; label: string }[] => [
+  { value: 'mixed', label: t('Mix it up') },
+  { value: 'intervals', label: t('Intervals') },
+  { value: 'sprints', label: t('Sprints') },
+  { value: 'hills', label: t('Hills') },
+  { value: 'tempo', label: t('Tempo') },
 ];
 
 
@@ -55,16 +57,16 @@ export function AiKeyForm({ onSaved, price }: { onSaved: () => void; price?: { l
   return (
     <form onSubmit={submit} className="space-y-3">
       <p className="text-sm font-body text-on-surface-variant">
-        The AI coach runs on Claude by Anthropic and needs an Anthropic account with billing set up. Create a key at{' '}
+        {t('The AI coach runs on Claude by Anthropic and needs an Anthropic account with billing set up. Create a key at')}{' '}
         <a className="text-primary font-semibold underline" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">
           console.anthropic.com
         </a>{' '}
-        and add some credit under Plans &amp; Billing. Each plan costs about {priceRange(price ?? { low: 0.1, high: 0.3 })}. The key stays on this app’s server and is never shown again.
+        {t('and add some credit under Plans & Billing. Each plan costs about {price}. The key stays on this app’s server and is never shown again.', { price: priceRange(price ?? { low: 0.1, high: 0.3 }) })}
       </p>
       <div className="flex flex-col sm:flex-row gap-2">
         <input
           className={`${inputClass} font-mono`}
-          aria-label="Anthropic API key"
+          aria-label={t('Anthropic API key')}
           type="password"
           autoComplete="off"
           placeholder="sk-ant-…"
@@ -72,7 +74,7 @@ export function AiKeyForm({ onSaved, price }: { onSaved: () => void; price?: { l
           onChange={(e) => setKey(e.target.value)}
         />
         <button type="submit" className={btn.primary} disabled={busy || key.trim().length < 20}>
-          {busy ? 'Checking…' : 'Save key'}
+          {busy ? t('Checking…') : t('Save key')}
         </button>
       </div>
       <ErrorNote message={error} />
@@ -102,8 +104,8 @@ function Thinking() {
         <CoachAvatar engine="ai" size="lg" />
         <span className="absolute -inset-2 rounded-3xl border-2 border-primary/30 animate-ping" />
       </div>
-      <p className="font-headline text-lg text-on-surface">{THINKING_STEPS[step]}</p>
-      <p className="text-sm font-body text-on-surface-variant max-w-sm">This usually takes under a minute. You can keep this window open.</p>
+      <p className="font-headline text-lg text-on-surface">{t(THINKING_STEPS[step])}</p>
+      <p className="text-sm font-body text-on-surface-variant max-w-sm">{t('This usually takes under a minute. You can keep this window open.')}</p>
     </div>
   );
 }
@@ -186,17 +188,17 @@ export function AiPlanRequestModal({
 
   return (
     <Modal
-      title="Get a new plan"
-      subtitle="Built from your recent runs, fitness, plan adherence and the days you marked."
+      title={t('Get a new plan')}
+      subtitle={t('Built from your recent runs, fitness, plan adherence and the days you marked.')}
       onClose={busy ? () => undefined : onClose}
       footer={
         !busy && (
           <>
             <button type="button" className={btn.secondary} onClick={onClose}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button type="button" className={btn.primary} onClick={() => void submit()}>
-              <Icon name="auto_awesome" className="text-base" /> Write my plan
+              <Icon name="auto_awesome" className="text-base" /> {t('Write my plan')}
             </button>
           </>
         )
@@ -206,12 +208,12 @@ export function AiPlanRequestModal({
         <Thinking />
       ) : (
         <>
-          <div role="radiogroup" aria-label="Who writes the plan" className="grid sm:grid-cols-2 gap-3">
+          <div role="radiogroup" aria-label={t('Who writes the plan')} className="grid sm:grid-cols-2 gap-3">
             <EngineOption
               engine="simple"
               selected={!ai}
               onSelect={() => set({ engine: 'simple' })}
-              detail="Free. Runs inside Runn, no account or key needed. Rule-based, ready instantly."
+              detail={t('Free. Runs inside Runn, no account or key needed. Rule-based, ready instantly.')}
             />
             <EngineOption
               engine="ai"
@@ -220,15 +222,15 @@ export function AiPlanRequestModal({
               onSelect={() => set({ engine: 'ai' })}
               detail={
                 state.configured
-                  ? `Reads your notes too. About ${priceRange(state.aiPrice)} per plan, billed to your Anthropic account.`
-                  : 'Needs an Anthropic API key with billing. Add one in Settings → Coach.'
+                  ? t('Reads your notes too. About {price} per plan, billed to your Anthropic account.', { price: priceRange(state.aiPrice) })
+                  : t('Needs an Anthropic API key with billing. Add one in Settings → Coach.')
               }
             />
           </div>
           {!state.configured && (
             <p className="-mt-1 text-xs font-label">
               <a className="text-primary font-semibold" href={href.profile}>
-                Set up the AI coach
+                {t('Set up the AI coach')}
               </a>
             </p>
           )}
@@ -236,21 +238,20 @@ export function AiPlanRequestModal({
             <div className="rounded-xl bg-surface-container-low p-4 text-sm font-body text-on-surface-variant flex gap-3">
               <Icon name="flag" className="text-primary" />
               <span>
-                No goal race set, so the plan builds general fitness.{' '}
+                {t('No goal race set, so the plan builds general fitness.')}{' '}
                 <a className="text-primary font-semibold" href={href.progress}>
-                  Set a goal
-                </a>{' '}
-                to train toward a race.
+                  {t('Set a goal to train toward a race.')}
+                </a>
               </span>
             </div>
           )}
-          <Chips label="How far ahead" value={req.weeks} onChange={(weeks) => set({ weeks })} options={[2, 4, 8, 12].map((w) => ({ value: w, label: `${w} weeks` }))} />
-          <Chips label="Training days per week" value={req.daysPerWeek} onChange={(daysPerWeek) => set({ daysPerWeek })} options={[3, 4, 5, 6].map((d) => ({ value: d, label: String(d) }))} />
-          <Chips label="Favourite speed work" value={req.quality} onChange={(quality) => set({ quality })} options={QUALITY_OPTIONS} />
-          <Field label="Long run on">
+          <Chips label={t('How far ahead')} value={req.weeks} onChange={(weeks) => set({ weeks })} options={[2, 4, 8, 12].map((w) => ({ value: w, label: tn(w, '{n} week', '{n} weeks') }))} />
+          <Chips label={t('Training days per week')} value={req.daysPerWeek} onChange={(daysPerWeek) => set({ daysPerWeek })} options={[3, 4, 5, 6].map((d) => ({ value: d, label: String(d) }))} />
+          <Chips label={t('Favourite speed work')} value={req.quality} onChange={(quality) => set({ quality })} options={qualityOptions()} />
+          <Field label={t('Long run on')}>
             <select className={inputClass} value={req.longRunDay ?? ''} onChange={(e) => set({ longRunDay: e.target.value === '' ? null : Number(e.target.value) })}>
-              <option value="">{ai ? 'Coach decides' : 'Sunday (default)'}</option>
-              {WEEKDAYS.map((d, i) => (
+              <option value="">{ai ? t('Coach decides') : t('Sunday (default)')}</option>
+              {weekdays().map((d, i) => (
                 <option key={d} value={i}>
                   {d}
                 </option>
@@ -258,19 +259,19 @@ export function AiPlanRequestModal({
             </select>
           </Field>
           {ai && (
-            <Field label="Anything your coach should know?" hint="(optional)">
+            <Field label={t('Anything your coach should know?')} hint={t('(optional)')}>
               <textarea
                 className={`${inputClass} min-h-20`}
                 maxLength={500}
                 value={req.notes}
-                placeholder="e.g. Left calf is a bit tight. I can only run before work on weekdays."
+                placeholder={t('e.g. Left calf is a bit tight. I can only run before work on weekdays.')}
                 onChange={(e) => set({ notes: e.target.value })}
               />
             </Field>
           )}
           <p className="text-xs font-body text-on-surface-variant flex gap-2">
             <Icon name="info" className="text-sm" />
-            Nothing changes in your calendar until you approve the plan. Days marked “can’t train” always stay free.
+            {t('Nothing changes in your calendar until you approve the plan. Days marked “can’t train” always stay free.')}
           </p>
         </>
       )}
@@ -280,7 +281,7 @@ export function AiPlanRequestModal({
           {error.noCredit && (
             <div className="flex flex-wrap gap-2">
               <a className={btn.secondary} href="https://console.anthropic.com/settings/billing" target="_blank" rel="noreferrer">
-                <Icon name="open_in_new" className="text-base" /> Open Anthropic billing
+                <Icon name="open_in_new" className="text-base" /> {t('Open Anthropic billing')}
               </a>
               <button
                 type="button"
@@ -290,7 +291,7 @@ export function AiPlanRequestModal({
                   setError(undefined);
                 }}
               >
-                Use the free Simple Runn program
+                {t('Use the free Simple Runn program')}
               </button>
             </div>
           )}
@@ -320,11 +321,11 @@ function PlanWeeks({ plan }: { plan: AiPlan }) {
           <li key={key} className="rounded-xl border border-outline-variant/30 overflow-hidden">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-2.5 bg-surface-container-low">
               <p className="font-label text-sm text-on-surface">
-                <span className="font-semibold">Week {i + 1}</span>
+                <span className="font-semibold">{t('Week {n}', { n: i + 1 })}</span>
                 {meta?.focus && <span className="text-on-surface-variant"> · {meta.focus}</span>}
               </p>
               <p className="text-xs font-label text-on-surface-variant">
-                {formatDate(key, { month: 'short', day: 'numeric' })} · {items.length} {items.length === 1 ? 'run' : 'runs'} · {formatDistance(total, me.units, 0)}
+                {formatDate(key, { month: 'short', day: 'numeric' })} · {tn(items.length, '{n} run', '{n} runs')} · {formatDistance(total, me.units, 0)}
               </p>
             </div>
             <ul className="divide-y divide-outline-variant/20">
@@ -334,17 +335,17 @@ function PlanWeeks({ plan }: { plan: AiPlan }) {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`px-2 py-0.5 rounded-full text-[11px] font-label font-semibold ${KIND_META[w.kind].chip}`}>{KIND_META[w.kind].label}</span>
-                      <span className="font-label font-semibold text-sm text-on-surface">{w.title}</span>
+                      <span className="font-label font-semibold text-sm text-on-surface">{stored(w.title)}</span>
                       <span className="text-xs font-label text-on-surface-variant">
                         {w.distanceM != null && formatDistance(w.distanceM, me.units)}
                         {w.paceSPerKm != null && ` · ${formatPace(w.paceSPerKm, me.units)}`}
                       </span>
                     </div>
-                    {w.notes && <p className="mt-1 text-xs font-body text-on-surface-variant leading-relaxed">{w.notes}</p>}
+                    {w.notes && <p className="mt-1 text-xs font-body text-on-surface-variant leading-relaxed">{stored(w.notes)}</p>}
                   </div>
                 </li>
               ))}
-              {!items.length && <li className="px-4 py-3 text-xs font-body text-on-surface-variant">Rest week</li>}
+              {!items.length && <li className="px-4 py-3 text-xs font-body text-on-surface-variant">{t('Rest week')}</li>}
             </ul>
           </li>
         );
@@ -363,10 +364,10 @@ export function AiPlanPreviewModal({ plan, onClose, onChanged, onRetry }: { plan
     try {
       if (kind === 'apply') {
         const r = await api<{ applied: number }>(`/api/runners/${me.id}/ai-coach/plans/${plan.id}/apply`, { method: 'POST' });
-        onChanged(`Your new plan is in your calendar: ${r.applied} sessions.`);
+        onChanged(tn(r.applied, 'Your new plan is in your calendar: {n} session.', 'Your new plan is in your calendar: {n} sessions.'));
       } else {
         await api(`/api/runners/${me.id}/ai-coach/plans/${plan.id}`, { method: 'DELETE' });
-        onChanged('Plan discarded. Your calendar is unchanged.');
+        onChanged(t('Plan discarded. Your calendar is unchanged.'));
       }
     } catch (err) {
       setError(errorText(err));
@@ -379,26 +380,26 @@ export function AiPlanPreviewModal({ plan, onClose, onChanged, onRetry }: { plan
   return (
     <Modal
       size="lg"
-      title={draft ? 'Your new plan' : 'Current plan'}
-      subtitle={`${formatDate(plan.from, { month: 'long', day: 'numeric' })} – ${formatDate(plan.to, { month: 'long', day: 'numeric' })} · by ${meta.name}`}
+      title={draft ? t('Your new plan') : t('Current plan')}
+      subtitle={`${formatDate(plan.from, { month: 'long', day: 'numeric' })} – ${formatDate(plan.to, { month: 'long', day: 'numeric' })} · ${t('by {name}', { name: meta.name })}`}
       onClose={onClose}
       footer={
         draft ? (
           <>
             <button type="button" className={btn.danger} disabled={busy !== null} onClick={() => void act('discard')}>
-              Discard
+              {t('Discard')}
             </button>
             <button type="button" className={btn.secondary} disabled={busy !== null} onClick={onRetry}>
-              <Icon name="tune" className="text-base" /> Change & retry
+              <Icon name="tune" className="text-base" /> {t('Change & retry')}
             </button>
             <button type="button" className={btn.primary} disabled={busy !== null} onClick={() => void act('apply')}>
               <Icon name="event_available" className="text-base" />
-              {busy === 'apply' ? 'Adding…' : 'Add to my calendar'}
+              {busy === 'apply' ? t('Adding…') : t('Add to my calendar')}
             </button>
           </>
         ) : (
           <button type="button" className={btn.secondary} onClick={onClose}>
-            Close
+            {t('Close')}
           </button>
         )
       }
@@ -408,7 +409,7 @@ export function AiPlanPreviewModal({ plan, onClose, onChanged, onRetry }: { plan
         <div className="space-y-2 min-w-0">
           <p className="font-body text-on-surface leading-relaxed">{plan.message}</p>
           <p className="text-sm font-body text-on-surface-variant leading-relaxed">
-            <span className="font-label font-semibold text-on-surface">Your recent running: </span>
+            <span className="font-label font-semibold text-on-surface">{t('Your recent running:')} </span>
             {plan.assessment}
           </p>
         </div>
@@ -425,15 +426,17 @@ export function AiPlanPreviewModal({ plan, onClose, onChanged, onRetry }: { plan
       {draft && plan.replacesCount > 0 && (
         <p className="text-sm font-label text-on-surface-variant flex gap-2 items-center">
           <Icon name="swap_horiz" className="text-base text-primary" />
-          Replaces {plan.replacesCount} session{plan.replacesCount === 1 ? '' : 's'} already planned for these dates.
+          {tn(plan.replacesCount, 'Replaces {n} session already planned for these dates.', 'Replaces {n} sessions already planned for these dates.')}
         </p>
       )}
       <PlanWeeks plan={plan} />
       <p className="text-xs font-body text-on-surface-variant">
         {plan.engine === 'ai'
-          ? `Written by AI from your data${plan.costUsd != null ? `; this plan cost about ${usd(plan.costUsd)} on your Anthropic account` : ''}.`
-          : 'Built by the Simple Runn program from your data: free, and it never leaves this app.'}{' '}
-        It can’t feel how your body is doing, so listen to it and mark low days when you need them. You can edit any day after adding the plan.
+          ? plan.costUsd != null
+            ? t('Written by AI from your data; this plan cost about {cost} on your Anthropic account.', { cost: usd(plan.costUsd) })
+            : t('Written by AI from your data.')
+          : t('Built by the Simple Runn program from your data: free, and it never leaves this app.')}{' '}
+        {t('It can’t feel how your body is doing, so listen to it and mark low days when you need them. You can edit any day after adding the plan.')}
       </p>
       <ErrorNote message={error} />
     </Modal>
@@ -469,11 +472,11 @@ export function AiCoachCard({ onPlanChanged, compact }: { onPlanChanged?: () => 
   if (s.draft) {
     body = (
       <>
-        <p className="font-headline text-on-surface">A new plan is ready for you to review</p>
+        <p className="font-headline text-on-surface">{t('A new plan is ready for you to review')}</p>
         <p className="mt-1 text-sm font-body text-on-surface-variant line-clamp-2">{s.draft.message}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className={btn.primary} onClick={() => setOpen({ kind: 'preview', plan: s.draft! })}>
-            Review plan
+            {t('Review plan')}
           </button>
         </div>
       </>
@@ -482,20 +485,20 @@ export function AiCoachCard({ onPlanChanged, compact }: { onPlanChanged?: () => 
     body = (
       <>
         <p className="text-xs font-label text-on-surface-variant">
-          {ENGINE_META[s.current.engine].name} · written {timeAgo(s.current.appliedAt ?? s.current.createdAt)} · runs until {formatDate(s.current.to, { month: 'short', day: 'numeric' })}
+          {ENGINE_META[s.current.engine].name} · {t('written {ago}', { ago: timeAgo(s.current.appliedAt ?? s.current.createdAt) })} · {t('runs until {date}', { date: formatDate(s.current.to, { month: 'short', day: 'numeric' }) })}
         </p>
         <p className={`mt-1 font-body text-on-surface leading-relaxed ${compact ? 'line-clamp-3' : ''}`}>{s.current.message}</p>
         {daysLeft != null && daysLeft <= 7 && (
           <p className="mt-2 text-sm font-label text-[#7a4b00] flex items-center gap-1.5">
-            <Icon name="schedule" className="text-base" /> {daysLeft <= 0 ? 'Your plan has ended.' : `Your plan ends in ${daysLeft} day${daysLeft === 1 ? '' : 's'}.`} Ask for the next block.
+            <Icon name="schedule" className="text-base" /> {daysLeft <= 0 ? t('Your plan has ended.') : tn(daysLeft, 'Your plan ends in {n} day.', 'Your plan ends in {n} days.')} {t('Ask for the next block.')}
           </p>
         )}
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className={btn.primary} onClick={() => setOpen({ kind: 'request', initial: lastRequest })}>
-            <Icon name="autorenew" className="text-base" /> Re-plan from my latest runs
+            <Icon name="autorenew" className="text-base" /> {t('Re-plan from my latest runs')}
           </button>
           <button type="button" className={btn.ghost} onClick={() => setOpen({ kind: 'preview', plan: s.current! })}>
-            See the plan
+            {t('See the plan')}
           </button>
         </div>
       </>
@@ -503,13 +506,15 @@ export function AiCoachCard({ onPlanChanged, compact }: { onPlanChanged?: () => 
   } else {
     body = (
       <>
-        <p className="font-headline text-on-surface">Get a plan built around your recent running</p>
+        <p className="font-headline text-on-surface">{t('Get a plan built around your recent running')}</p>
         <p className="mt-1 text-sm font-body text-on-surface-variant">
-          Your coach looks at your last six weeks, your fitness and {s.hasGoal ? 'your goal race' : 'how you’ve been training'}, then writes the next weeks. The Simple Runn program is free and built in; the AI coach is optional. You approve the plan before anything changes.
+          {s.hasGoal
+            ? t('Your coach looks at your last six weeks, your fitness and your goal race, then writes the next weeks. The Simple Runn program is free and built in; the AI coach is optional. You approve the plan before anything changes.')
+            : t('Your coach looks at your last six weeks, your fitness and how you’ve been training, then writes the next weeks. The Simple Runn program is free and built in; the AI coach is optional. You approve the plan before anything changes.')}
         </p>
         <div className="mt-4">
           <button type="button" className={btn.primary} onClick={() => setOpen({ kind: 'request' })}>
-            <Icon name="auto_awesome" className="text-base" /> Get my plan
+            <Icon name="auto_awesome" className="text-base" /> {t('Get my plan')}
           </button>
         </div>
       </>
@@ -523,7 +528,7 @@ export function AiCoachCard({ onPlanChanged, compact }: { onPlanChanged?: () => 
           <CoachAvatar engine={engine} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-label font-bold uppercase tracking-widest text-primary mb-1">Runn coach</p>
+          <p className="text-[11px] font-label font-bold uppercase tracking-widest text-primary mb-1">{t('Runn coach')}</p>
           {body}
           {notice && (
             <p role="status" className="mt-3 text-sm font-label text-secondary flex items-center gap-1.5">

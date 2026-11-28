@@ -7,6 +7,7 @@ import { priceRange } from '../../components/runner/coachMeta';
 import { Card, CardTitle, ErrorNote, Field, Icon, Page, PageHeader } from '../../components/ui';
 import { btn, inputClass } from '../../components/styles';
 import { SettingsTabs } from './SettingsTabs';
+import { t } from '../../i18n/i18n';
 
 function ProfileCard() {
   const me = useMe();
@@ -35,16 +36,16 @@ function ProfileCard() {
 
   return (
     <Card className="p-6">
-      <CardTitle>Profile</CardTitle>
+      <CardTitle>{t('Profile')}</CardTitle>
       <form onSubmit={submit} className="space-y-4 max-w-lg">
-        <Field label="Name">
+        <Field label={t('Name')}>
           <input className={inputClass} required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="Email">
+        <Field label={t('Email')}>
           <input className={`${inputClass} opacity-70`} value={me.email} disabled />
         </Field>
         <fieldset>
-          <legend className="text-sm font-label font-semibold text-on-surface mb-2">Distance units</legend>
+          <legend className="text-sm font-label font-semibold text-on-surface mb-2">{t('Distance units')}</legend>
           <div className="inline-flex rounded-full bg-surface-container p-1">
             {(['km', 'mi'] as const).map((u) => (
               <button
@@ -54,25 +55,25 @@ function ProfileCard() {
                 onClick={() => setUnits(u)}
                 className={`px-4 py-1.5 rounded-full text-sm font-label ${units === u ? 'bg-surface-container-lowest shadow-sm text-on-surface font-semibold' : 'text-on-surface-variant'}`}
               >
-                {u === 'km' ? 'Kilometres' : 'Miles'}
+                {u === 'km' ? t('Kilometres') : t('Miles')}
               </button>
             ))}
           </div>
         </fieldset>
         {me.role === 'runner' && (
-          <Field label="Max heart rate" hint="(optional, bpm)">
-            <input className={inputClass} inputMode="numeric" value={maxHr} onChange={(e) => setMaxHr(e.target.value.replace(/\D/g, ''))} placeholder="Found automatically from your runs" />
-            <span className="block text-xs font-body text-on-surface-variant">Improves the fitness estimate. Leave empty to use the highest heart rate from your recent activities.</span>
+          <Field label={t('Max heart rate')} hint={t('(optional, bpm)')}>
+            <input className={inputClass} inputMode="numeric" value={maxHr} onChange={(e) => setMaxHr(e.target.value.replace(/\D/g, ''))} placeholder={t('Found automatically from your runs')} />
+            <span className="block text-xs font-body text-on-surface-variant">{t('Improves the fitness estimate. Leave empty to use the highest heart rate from your recent activities.')}</span>
           </Field>
         )}
         <ErrorNote message={error} />
         <div className="flex items-center gap-3">
           <button type="submit" className={btn.primary} disabled={busy}>
-            {busy ? 'Saving…' : 'Save'}
+            {busy ? t('Saving…') : t('Save')}
           </button>
           {saved && (
             <span role="status" className="text-sm font-label text-secondary flex items-center gap-1">
-              <Icon name="check" className="text-base" /> Saved
+              <Icon name="check" className="text-base" /> {t('Saved')}
             </span>
           )}
         </div>
@@ -89,7 +90,7 @@ function AiCoachSettings() {
   const [replacing, setReplacing] = useState(false);
 
   const turnOff = async () => {
-    if (!window.confirm('Stop using the Runn coach? Your planned workouts stay in your calendar and you can edit them yourself.')) return;
+    if (!window.confirm(t('Stop using the Runn coach? Your planned workouts stay in your calendar and you can edit them yourself.'))) return;
     setBusy(true);
     try {
       await updateMe({ aiCoach: false });
@@ -99,7 +100,7 @@ function AiCoachSettings() {
     }
   };
   const removeKey = async () => {
-    if (!window.confirm('Remove the Anthropic API key from this app? The AI coach stops working until a new key is added.')) return;
+    if (!window.confirm(t('Remove the Anthropic API key from this app? The AI coach stops working until a new key is added.'))) return;
     await api('/api/ai-coach/key', { method: 'DELETE' }).catch((err: unknown) => setError(errorText(err)));
     status.reload();
   };
@@ -111,46 +112,46 @@ function AiCoachSettings() {
           <Icon name="sprint" />
         </span>
         <div className="flex-1">
-          <p className="font-label font-semibold text-on-surface">Runn coach is on</p>
-          <p className="text-sm font-body text-on-surface-variant">Ask for a new plan any time on the Today or Calendar page. It is built from your recent runs.</p>
+          <p className="font-label font-semibold text-on-surface">{t('Runn coach is on')}</p>
+          <p className="text-sm font-body text-on-surface-variant">{t('Ask for a new plan any time on the Today or Calendar page. It is built from your recent runs.')}</p>
         </div>
         <button type="button" className={btn.danger} disabled={busy} onClick={() => void turnOff()}>
-          Stop using Runn coach
+          {t('Stop using Runn coach')}
         </button>
       </div>
       <div className="grid md:grid-cols-2 gap-4">
         <div className="rounded-2xl border border-outline-variant/40 p-5">
           <div className="flex items-center gap-2 mb-2">
             <Icon name="sprint" className="text-primary" />
-            <p className="font-label font-semibold text-on-surface">Simple Runn program</p>
-            <span className="ml-auto whitespace-nowrap px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-label font-semibold">Free · always on</span>
+            <p className="font-label font-semibold text-on-surface">{t('Simple Runn program')}</p>
+            <span className="ml-auto whitespace-nowrap px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-label font-semibold">{t('Free · always on')}</span>
           </div>
           <p className="text-sm font-body text-on-surface-variant">
-            Built into Runn. Uses your last six weeks of volume, long runs, plan adherence and fitness to set the next weeks, with lighter weeks, a taper before races and paces from your current fitness. No account, no key, nothing leaves the app.
+            {t('Built into Runn. Uses your last six weeks of volume, long runs, plan adherence and fitness to set the next weeks, with lighter weeks, a taper before races and paces from your current fitness. No account, no key, nothing leaves the app.')}
           </p>
         </div>
         <div className="rounded-2xl border border-outline-variant/40 p-5 space-y-3">
           <div className="flex items-center gap-2">
             <Icon name="neurology" className="text-primary" />
-            <p className="font-label font-semibold text-on-surface">AI coach</p>
+            <p className="font-label font-semibold text-on-surface">{t('AI coach')}</p>
             <span className="ml-auto whitespace-nowrap px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-[11px] font-label font-semibold">
-              Optional{status.data ? ` · ~${priceRange(status.data.aiPrice)} a plan` : ''}
+              {t('Optional')}{status.data ? ` · ${t('~{price} a plan', { price: priceRange(status.data.aiPrice) })}` : ''}
             </span>
           </div>
-          <p className="text-sm font-body text-on-surface-variant">Claude reads the same data plus your notes and writes a more personal plan. Needs your own Anthropic account with billing.</p>
+          <p className="text-sm font-body text-on-surface-variant">{t('Claude reads the same data plus your notes and writes a more personal plan. Needs your own Anthropic account with billing.')}</p>
       {status.data && (status.data.configured && !replacing ? (
         <div className="rounded-xl bg-surface-container-low p-4 flex flex-wrap items-center gap-3">
           <Icon name="key" className="text-secondary" />
           <p className="flex-1 text-sm font-body text-on-surface">
-            {status.data.source === 'env' ? 'Using the Anthropic API key from the server’s environment.' : 'Anthropic API key saved.'}
+            {status.data.source === 'env' ? t('Using the Anthropic API key from the server’s environment.') : t('Anthropic API key saved.')}
           </p>
           {status.data.source === 'app' && (
             <>
               <button type="button" className={btn.ghost} onClick={() => setReplacing(true)}>
-                Replace key
+                {t('Replace key')}
               </button>
               <button type="button" className={btn.ghost} onClick={() => void removeKey()}>
-                Remove
+                {t('Remove')}
               </button>
             </>
           )}
@@ -193,7 +194,7 @@ function CoachCard() {
 
   return (
     <Card className="p-6">
-      <CardTitle>Coach</CardTitle>
+      <CardTitle>{t('Coach')}</CardTitle>
       {coach ? (
         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
           <span className="w-12 h-12 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant flex items-center justify-center">
@@ -201,15 +202,15 @@ function CoachCard() {
           </span>
           <div className="flex-1">
             <p className="font-label font-semibold text-on-surface">{coach.name}</p>
-            <p className="text-sm font-body text-on-surface-variant">Your trainer manages your plan and goal and can see your activities and availability.</p>
+            <p className="text-sm font-body text-on-surface-variant">{t('Your trainer manages your plan and goal and can see your activities and availability.')}</p>
           </div>
           <button
             type="button"
             className={btn.danger}
             disabled={busy}
-            onClick={() => window.confirm(`Stop training with ${coach.name}? Your planned workouts stay in your calendar.`) && void run(leaveCoach)}
+            onClick={() => window.confirm(t('Stop training with {name}? Your planned workouts stay in your calendar.', { name: coach.name })) && void run(leaveCoach)}
           >
-            Leave trainer
+            {t('Leave trainer')}
           </button>
         </div>
       ) : me.aiCoach ? (
@@ -227,20 +228,20 @@ function CoachCard() {
               <span className="w-10 h-10 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant flex items-center justify-center">
                 <Icon name="sports" />
               </span>
-              <p className="font-label font-semibold text-on-surface">Human trainer</p>
+              <p className="font-label font-semibold text-on-surface">{t('Human trainer')}</p>
             </div>
-            <p className="text-sm font-body text-on-surface-variant flex-1">Got an invite code from your trainer? They’ll manage your plan and see your training.</p>
+            <p className="text-sm font-body text-on-surface-variant flex-1">{t('Got an invite code from your trainer? They’ll manage your plan and see your training.')}</p>
             <div className="flex gap-2">
               <input
                 className={`${inputClass} uppercase tracking-[0.2em] font-headline`}
-                aria-label="Invite code"
+                aria-label={t('Invite code')}
                 placeholder="ABCD-EFGH"
                 maxLength={9}
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
               />
               <button type="submit" className={btn.primary} disabled={busy || code.replace('-', '').length < 8}>
-                {busy ? 'Joining…' : 'Join'}
+                {busy ? t('Joining…') : t('Join')}
               </button>
             </div>
           </form>
@@ -249,16 +250,16 @@ function CoachCard() {
               <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary to-tertiary-container text-on-primary flex items-center justify-center">
                 <Icon name="sprint" />
               </span>
-              <p className="font-label font-semibold text-on-surface">Runn coach</p>
+              <p className="font-label font-semibold text-on-surface">{t('Runn coach')}</p>
             </div>
             <p className="text-sm font-body text-on-surface-variant flex-1">
-              No trainer? Runn writes your plan from your recent runs, fitness and goal. The Simple Runn program is free; an AI coach is optional.
+              {t('No trainer? Runn writes your plan from your recent runs, fitness and goal. The Simple Runn program is free; an AI coach is optional.')}
             </p>
             <button type="button" className={btn.primary} disabled={busy} onClick={() => void run(() => updateMe({ aiCoach: true }))}>
-              <Icon name="auto_awesome" className="text-base" /> Use Runn coach
+              <Icon name="auto_awesome" className="text-base" /> {t('Use Runn coach')}
             </button>
           </div>
-          <p className="md:col-span-2 text-xs font-body text-on-surface-variant">Or skip both and build and edit your own plan in the calendar.</p>
+          <p className="md:col-span-2 text-xs font-body text-on-surface-variant">{t('Or skip both and build and edit your own plan in the calendar.')}</p>
         </div>
       )}
       <ErrorNote message={error} />
@@ -272,24 +273,24 @@ function InviteCodeCard() {
   const [busy, setBusy] = useState(false);
   return (
     <Card className="p-6">
-      <CardTitle>Invite code</CardTitle>
-      <p className="text-sm font-body text-on-surface-variant mb-4">Runners enter this code in their settings to join your roster.</p>
+      <CardTitle>{t('Invite code')}</CardTitle>
+      <p className="text-sm font-body text-on-surface-variant mb-4">{t('Runners enter this code in their settings to join your roster.')}</p>
       <div className="flex flex-wrap items-center gap-3">
         <code className="px-4 py-2 rounded-lg bg-surface-container-low font-headline text-xl tracking-[0.25em] text-on-surface">{me.inviteCode}</code>
         <button type="button" className={btn.secondary} onClick={() => void navigator.clipboard.writeText(me.inviteCode ?? '')}>
-          <Icon name="content_copy" className="text-base" /> Copy
+          <Icon name="content_copy" className="text-base" /> {t('Copy')}
         </button>
         <button
           type="button"
           className={btn.ghost}
           disabled={busy}
           onClick={async () => {
-            if (!window.confirm('Make a new code? The old one stops working; runners already on your roster stay.')) return;
+            if (!window.confirm(t('Make a new code? The old one stops working; runners already on your roster stay.'))) return;
             setBusy(true);
             await newInviteCode().finally(() => setBusy(false));
           }}
         >
-          <Icon name="refresh" className="text-base" /> New code
+          <Icon name="refresh" className="text-base" /> {t('New code')}
         </button>
       </div>
     </Card>
@@ -300,7 +301,7 @@ export function ProfileSettings() {
   const me = useMe();
   return (
     <Page>
-      <PageHeader eyebrow="Settings" title={me.role === 'runner' ? 'Profile & coach' : 'Profile'} />
+      <PageHeader eyebrow={t('Settings')} title={me.role === 'runner' ? t('Profile & coach') : t('Profile')} />
       <SettingsTabs active="profile" />
       <ProfileCard />
       {me.role === 'runner' ? <CoachCard /> : <InviteCodeCard />}

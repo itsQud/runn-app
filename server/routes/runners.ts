@@ -7,6 +7,7 @@ import { addDays, daysBetween, isDate, todayLocal } from '../analytics/dates.ts'
 import { generatePlan } from '../analytics/planGenerator.ts';
 import { buildInsights, getAvailability, getGoal, getWorkouts, rosterSummary } from '../runnerData.ts';
 import { num, param, route, str } from './util.ts';
+import { t } from '../i18n.ts';
 
 export const runnersRouter = Router();
 runnersRouter.use(requireUser);
@@ -23,7 +24,7 @@ function assertPlanEditor(req: Request, runner: User) {
   const u = req.user!;
   if (u.role === 'trainer' && runner.coach_id === u.id) return;
   if (u.id === runner.id && !runner.coach_id) return;
-  throw new HttpError(403, u.role === 'runner' ? 'Your trainer manages your plan and goal.' : "You can't edit this runner's plan.");
+  throw new HttpError(403, u.role === 'runner' ? t('Your trainer manages your plan and goal.') : t("You can't edit this runner's plan."));
 }
 
 function maybeBackgroundSync(runner: User) {
@@ -121,7 +122,7 @@ runnersRouter.get(
     const runner = runnerFor(req);
     const from = String(req.query.from ?? '');
     const to = String(req.query.to ?? '');
-    if (!isDate(from) || !isDate(to) || to < from || daysBetween(from, to) > 120) throw new HttpError(400, 'Pick a date range of up to 120 days.');
+    if (!isDate(from) || !isDate(to) || to < from || daysBetween(from, to) > 120) throw new HttpError(400, t('Pick a date range of up to 120 days.'));
     const today = todayLocal();
     const workouts = getWorkouts(runner.id, from, to);
     const availability = getAvailability(runner.id, from, to);
@@ -151,9 +152,9 @@ runnersRouter.put(
     const runner = runnerFor(req);
     assertPlanEditor(req, runner);
     const date = param(req, 'date');
-    if (!isDate(date)) throw new HttpError(400, 'Invalid date.');
+    if (!isDate(date)) throw new HttpError(400, t('Invalid date.'));
     const kind = req.body?.kind as WorkoutKind;
-    if (!KINDS.includes(kind)) throw new HttpError(400, 'Pick a workout type.');
+    if (!KINDS.includes(kind)) throw new HttpError(400, t('Pick a workout type.'));
     const title = str(req.body?.title, 'Title', { max: 80, optional: true }) || defaultTitle(kind);
     const distanceM = kind === 'rest' ? null : num(req.body?.distanceM, 'Distance', { min: 100, max: 200_000, optional: true });
     const durationS = kind === 'rest' ? null : num(req.body?.durationS, 'Duration', { min: 60, max: 86_400, optional: true });
@@ -195,7 +196,7 @@ runnersRouter.post(
     const runner = runnerFor(req);
     assertPlanEditor(req, runner);
     const goal = getGoal(runner.id);
-    if (!goal) throw new HttpError(400, 'Set a goal race first; the plan is built toward it.');
+    if (!goal) throw new HttpError(400, t('Set a goal race first; the plan is built toward it.'));
     const today = todayLocal();
     const startDate = isDate(req.body?.startDate) && req.body.startDate > today ? req.body.startDate : addDays(today, 1);
     const replace = req.body?.replace === true;
@@ -252,12 +253,12 @@ runnersRouter.put(
   '/runners/:id/availability/:date',
   route((req, res) => {
     const runner = runnerFor(req);
-    if (req.user!.id !== runner.id) throw new HttpError(403, 'Only the runner can set their availability.');
+    if (req.user!.id !== runner.id) throw new HttpError(403, t('Only the runner can set their availability.'));
     const date = param(req, 'date');
-    if (!isDate(date)) throw new HttpError(400, 'Invalid date.');
-    if (date < todayLocal()) throw new HttpError(400, 'You can only change today or future days.');
+    if (!isDate(date)) throw new HttpError(400, t('Invalid date.'));
+    if (date < todayLocal()) throw new HttpError(400, t('You can only change today or future days.'));
     const status = req.body?.status;
-    if (status !== 'unavailable' && status !== 'low') throw new HttpError(400, 'Pick “Can’t train” or “Low intensity”.');
+    if (status !== 'unavailable' && status !== 'low') throw new HttpError(400, t('Pick “Can’t train” or “Low intensity”.'));
     const note = str(req.body?.note, 'Note', { max: 300, optional: true }) || null;
     run(
       `INSERT INTO availability (runner_id, date, status, note) VALUES (?, ?, ?, ?)
@@ -275,7 +276,7 @@ runnersRouter.delete(
   '/runners/:id/availability/:date',
   route((req, res) => {
     const runner = runnerFor(req);
-    if (req.user!.id !== runner.id) throw new HttpError(403, 'Only the runner can set their availability.');
+    if (req.user!.id !== runner.id) throw new HttpError(403, t('Only the runner can set their availability.'));
     run('DELETE FROM availability WHERE runner_id = ? AND date = ?', runner.id, param(req, 'date'));
     res.json({ ok: true });
   }),
@@ -297,7 +298,7 @@ runnersRouter.put(
     assertPlanEditor(req, runner);
     const raceName = str(req.body?.raceName, 'Race name', { max: 100 });
     const raceDate = String(req.body?.raceDate ?? '');
-    if (!isDate(raceDate) || raceDate <= todayLocal()) throw new HttpError(400, 'Pick a race date in the future.');
+    if (!isDate(raceDate) || raceDate <= todayLocal()) throw new HttpError(400, t('Pick a race date in the future.'));
     const distanceM = num(req.body?.distanceM, 'Distance', { min: 1000, max: 250_000 })!;
     const targetTimeS = num(req.body?.targetTimeS, 'Target time', { min: 180, max: 86_400 })!;
     run(
@@ -326,5 +327,5 @@ runnersRouter.delete(
 );
 
 function defaultTitle(kind: WorkoutKind) {
-  return { easy: 'Easy run', long: 'Long run', tempo: 'Tempo run', intervals: 'Intervals', recovery: 'Recovery run', race: 'Race', rest: 'Rest' }[kind];
+  return t({ easy: 'Easy run', long: 'Long run', tempo: 'Tempo run', intervals: 'Intervals', recovery: 'Recovery run', race: 'Race', rest: 'Rest' }[kind]);
 }

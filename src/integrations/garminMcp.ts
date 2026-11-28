@@ -1,5 +1,6 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { t } from '../i18n/i18n';
 
 // Garmin has no public OAuth for individual athletes, so the app talks to a
 // Garmin MCP server that the runner runs (or hosts) themselves. That server
@@ -43,10 +44,10 @@ export async function probeGarminMcp(config: GarminMcpConfig): Promise<GarminMcp
 export function describeMcpError(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
   if (/Failed to fetch|NetworkError|Load failed/i.test(message)) {
-    return 'Could not reach the MCP server. Check the URL, that it is running with HTTP transport, and that it allows requests from this site (CORS).';
+    return t('Could not reach the MCP server. Check the URL, that it is running with HTTP transport, and that it allows requests from this site (CORS).');
   }
   if (/401|403|unauthori[sz]ed|forbidden/i.test(message)) {
-    return 'The MCP server rejected the token.';
+    return t('The MCP server rejected the token.');
   }
   return message;
 }

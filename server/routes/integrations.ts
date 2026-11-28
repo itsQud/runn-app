@@ -19,6 +19,7 @@ import {
 } from '../strava.ts';
 import { HttpError } from '../auth.ts';
 import { route, str } from './util.ts';
+import { t } from '../i18n.ts';
 
 export function integrationsRouter(appOrigin: string) {
   const r = Router();
@@ -110,10 +111,10 @@ export function integrationsRouter(appOrigin: string) {
       const clientId = str(req.body?.clientId, 'Client ID');
       const clientSecret = str(req.body?.clientSecret, 'Client Secret');
       if (!/^\d+$/.test(clientId) || clientSecret.length < 20) {
-        throw new HttpError(400, 'Client ID should be a number and Client Secret a long code. Copy both from strava.com/settings/api.');
+        throw new HttpError(400, t('Client ID should be a number and Client Secret a long code. Copy both from strava.com/settings/api.'));
       }
       if (!(await verifyAppCredentials({ clientId, clientSecret }))) {
-        throw new HttpError(400, 'Strava did not recognise that Client ID and Client Secret.');
+        throw new HttpError(400, t('Strava did not recognise that Client ID and Client Secret.'));
       }
       saveStravaApp({ clientId, clientSecret });
       res.json({ ok: true });

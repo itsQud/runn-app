@@ -1,30 +1,31 @@
 import type { ActivityLabel, DayStatus, Outlook } from '../../lib/api';
+import { t } from '../../i18n/i18n';
 
 // Each status carries an icon and a word, never colour alone.
 
 export const DAY_STATUS: Record<DayStatus, { label: string; icon: string; className: string }> = {
-  completed: { label: 'Completed', icon: 'check_circle', className: 'text-secondary' },
-  partial: { label: 'Partly done', icon: 'contrast', className: 'text-[#8a5a00]' },
-  missed: { label: 'Missed', icon: 'cancel', className: 'text-error' },
-  excused: { label: 'Excused', icon: 'event_busy', className: 'text-on-surface-variant' },
-  unplanned: { label: 'Unplanned run', icon: 'add_circle', className: 'text-tertiary-container' },
-  rest: { label: 'Rested', icon: 'bedtime', className: 'text-on-surface-variant' },
-  pending: { label: 'Today', icon: 'radio_button_unchecked', className: 'text-primary' },
-  upcoming: { label: 'Planned', icon: 'schedule', className: 'text-on-surface-variant' },
+  completed: { get label() { return t('Completed'); }, icon: 'check_circle', className: 'text-secondary' },
+  partial: { get label() { return t('Partly done'); }, icon: 'contrast', className: 'text-[#8a5a00]' },
+  missed: { get label() { return t('Missed'); }, icon: 'cancel', className: 'text-error' },
+  excused: { get label() { return t('Excused'); }, icon: 'event_busy', className: 'text-on-surface-variant' },
+  unplanned: { get label() { return t('Unplanned run'); }, icon: 'add_circle', className: 'text-tertiary-container' },
+  rest: { get label() { return t('Rested'); }, icon: 'bedtime', className: 'text-on-surface-variant' },
+  pending: { get label() { return t('Today'); }, icon: 'radio_button_unchecked', className: 'text-primary' },
+  upcoming: { get label() { return t('Planned'); }, icon: 'schedule', className: 'text-on-surface-variant' },
 };
 
 export const ACTIVITY_LABEL: Record<ActivityLabel, { label: string; icon: string; className: string }> = {
-  on_plan: { label: 'On plan', icon: 'event_available', className: 'bg-secondary-container text-on-secondary-container' },
-  partial: { label: 'Partly on plan', icon: 'contrast', className: 'bg-[#ffe7c2] text-[#5c3b00]' },
-  off_plan: { label: 'Off plan', icon: 'event_busy', className: 'bg-tertiary-fixed text-on-tertiary-fixed-variant' },
-  cross_training: { label: 'Cross-training', icon: 'fitness_center', className: 'bg-surface-container-high text-on-surface-variant' },
+  on_plan: { get label() { return t('On plan'); }, icon: 'event_available', className: 'bg-secondary-container text-on-secondary-container' },
+  partial: { get label() { return t('Partly on plan'); }, icon: 'contrast', className: 'bg-[#ffe7c2] text-[#5c3b00]' },
+  off_plan: { get label() { return t('Off plan'); }, icon: 'event_busy', className: 'bg-tertiary-fixed text-on-tertiary-fixed-variant' },
+  cross_training: { get label() { return t('Cross-training'); }, icon: 'fitness_center', className: 'bg-surface-container-high text-on-surface-variant' },
 };
 
 export const OUTLOOK: Record<Outlook, { label: string; icon: string; className: string }> = {
-  on_track: { label: 'On track', icon: 'trending_up', className: 'bg-secondary-container text-on-secondary-container' },
-  within_reach: { label: 'Within reach', icon: 'trending_flat', className: 'bg-primary-fixed text-on-primary-fixed-variant' },
-  at_risk: { label: 'At risk', icon: 'trending_down', className: 'bg-error-container text-on-error-container' },
-  unknown: { label: 'Not enough data', icon: 'help', className: 'bg-surface-container-high text-on-surface-variant' },
+  on_track: { get label() { return t('On track'); }, icon: 'trending_up', className: 'bg-secondary-container text-on-secondary-container' },
+  within_reach: { get label() { return t('Within reach'); }, icon: 'trending_flat', className: 'bg-primary-fixed text-on-primary-fixed-variant' },
+  at_risk: { get label() { return t('At risk'); }, icon: 'trending_down', className: 'bg-error-container text-on-error-container' },
+  unknown: { get label() { return t('Not enough data'); }, icon: 'help', className: 'bg-surface-container-high text-on-surface-variant' },
 };
 
 export function typeIcon(type: string): string {

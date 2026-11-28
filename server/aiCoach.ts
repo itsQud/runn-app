@@ -13,6 +13,7 @@ import { addDays, eachDay, todayLocal, weekdayMon0 } from './analytics/dates.ts'
 import { paceAtFraction, timeForVdot } from './analytics/fitness.ts';
 import { simplePlan, type CoachPlan, type Quality } from './analytics/simpleCoach.ts';
 import { buildInsights, getAvailability, getWorkouts } from './runnerData.ts';
+import { currentLang, dayLabel, t } from './i18n.ts';
 
 export const AI_MODEL = 'claude-opus-5-5';
 const KEY_SETTING = 'anthropicApiKey';
@@ -28,7 +29,7 @@ export function aiKeyStatus(): { configured: boolean; source: 'app' | 'env' | nu
 
 function client(apiKey?: string) {
   const key = apiKey ?? getSetting<string>(KEY_SETTING) ?? process.env.ANTHROPIC_API_KEY;
-  if (!key) throw new HttpError(400, 'The AI coach is not set up yet. Add an Anthropic API key first.');
+  if (!key) throw new HttpError(400, t('The AI coach is not set up yet. Add an Anthropic API key first.'));
   return new Anthropic({ apiKey: key, timeout: 5 * 60 * 1000 });
 }
 
@@ -37,10 +38,10 @@ export async function saveAiKey(apiKey: string) {
     await client(apiKey).models.retrieve(AI_MODEL);
   } catch (err) {
     if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
-      throw new HttpError(400, 'Anthropic rejected that API key. Check it and try again.');
+      throw new HttpError(400, t('Anthropic rejected that API key. Check it and try again.'));
     }
-    if (err instanceof Anthropic.NotFoundError) throw new HttpError(400, `That key can't use ${AI_MODEL}.`);
-    if (err instanceof Anthropic.APIConnectionError) throw new HttpError(502, "Couldn't reach Anthropic. Check your internet connection.");
+    if (err instanceof Anthropic.NotFoundError) throw new HttpError(400, t("That key can't use {model}.", { model: AI_MODEL }));
+    if (err instanceof Anthropic.APIConnectionError) throw new HttpError(502, t("Couldn't reach Anthropic. Check your internet connection."));
     throw err;
   }
   setSetting(KEY_SETTING, apiKey);
@@ -275,35 +276,42 @@ export async function requestAiPlan(runner: User, req: AiPlanRequest): Promise<{
       messages: [
         {
           role: 'user',
-          content: `Write my plan for ${window.from} to ${window.to}. Here is my training data:\n\n${JSON.stringify(context, null, 1)}`,
+          content: `Write my plan for ${window.from} to ${window.to}. Here is my training data:\n\n${JSON.stringify(context, null, 1)}${
+            currentLang() === 'lt'
+              ? '\n\nWrite every text field (assessment, message, week focus, workout titles and notes) in Lithuanian, using natural Lithuanian running terms.'
+              : ''
+          }`,
         },
       ],
     });
   } catch (err) {
     if (err instanceof HttpError) throw err;
     if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
-      throw new HttpError(400, 'Anthropic rejected the API key. Update it in Settings → Coach.');
+      throw new HttpError(400, t('Anthropic rejected the API key. Update it in Settings → Coach.'));
     }
-    if (err instanceof Anthropic.RateLimitError) throw new HttpError(429, 'The AI coach is busy right now. Try again in a minute.');
-    if (err instanceof Anthropic.APIConnectionError) throw new HttpError(502, "Couldn't reach the AI coach. Check your internet connection.");
+    if (err instanceof Anthropic.RateLimitError) throw new HttpError(429, t('The AI coach is busy right now. Try again in a minute.'));
+    if (err instanceof Anthropic.APIConnectionError) throw new HttpError(502, t("Couldn't reach the AI coach. Check your internet connection."));
     if (err instanceof Anthropic.APIError) {
       const detail = (err.error as { error?: { message?: string } } | undefined)?.error?.message ?? err.message;
       console.error('[ai-coach]', err.status, detail);
       if (/credit balance/i.test(detail)) {
         throw new HttpError(
           402,
-          `The AI coach can't run yet: the Anthropic account behind your API key has no credit. Go to console.anthropic.com → Plans & Billing, add a payment method and buy some credit ($5 is plenty: one plan costs about $${AI_PRICE.typicalLowUsd.toFixed(2)}–$${AI_PRICE.typicalHighUsd.toFixed(2)}). Then try again, or use the free Simple Runn program meanwhile.`,
+          t(
+            "The AI coach can't run yet: the Anthropic account behind your API key has no credit. Go to console.anthropic.com → Plans & Billing, add a payment method and buy some credit ($5 is plenty: one plan costs about {low}–{high}). Then try again, or use the free Simple Runn program meanwhile.",
+            { low: `$${AI_PRICE.typicalLowUsd.toFixed(2)}`, high: `$${AI_PRICE.typicalHighUsd.toFixed(2)}` },
+          ),
         );
       }
-      if (err instanceof Anthropic.BadRequestError) throw new HttpError(400, `Anthropic couldn’t take the request: ${detail}`);
-      throw new HttpError(502, `The AI coach failed (${err.status ?? 'network'}). Try again in a moment.`);
+      if (err instanceof Anthropic.BadRequestError) throw new HttpError(400, t('Anthropic couldn’t take the request: {detail}', { detail }));
+      throw new HttpError(502, t('The AI coach failed ({status}). Try again in a moment.', { status: err.status ?? t('network') }));
     }
     throw err;
   }
 
-  if (response.stop_reason === 'refusal') throw new HttpError(502, 'The AI coach declined to write this plan. Try rewording your note.');
-  if (response.stop_reason === 'max_tokens') throw new HttpError(502, 'The plan came out too long. Try fewer weeks.');
-  if (!response.parsed_output) throw new HttpError(502, 'The AI coach sent back a plan the app could not read. Try again.');
+  if (response.stop_reason === 'refusal') throw new HttpError(502, t('The AI coach declined to write this plan. Try rewording your note.'));
+  if (response.stop_reason === 'max_tokens') throw new HttpError(502, t('The plan came out too long. Try fewer weeks.'));
+  if (!response.parsed_output) throw new HttpError(502, t('The AI coach sent back a plan the app could not read. Try again.'));
 
   const plan = normalizePlan(response.parsed_output, { from: window.from, to: window.to, availability, raceDate });
   const u = response.usage;
@@ -322,30 +330,29 @@ export function normalizePlan(
   const adjustments: string[] = [];
   const seen = new Set<string>();
   const workouts: Omit<Workout, 'id'>[] = [];
-  const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
   const clean = (s: string, max: number) => s.replace(/\s+/g, ' ').trim().slice(0, max);
 
   for (const w of [...raw.workouts].sort((a, b) => a.date.localeCompare(b.date))) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(w.date) || w.date < opts.from || w.date > opts.to || seen.has(w.date)) continue;
     const flag = av.get(w.date);
     if (flag?.status === 'unavailable') {
-      adjustments.push(`Removed the ${day(w.date)} session: you marked that day as can't train.`);
+      adjustments.push(t("Removed the {day} session: you marked that day as can't train.", { day: dayLabel(w.date) }));
       continue;
     }
     let kind: WorkoutKind = w.kind;
     let distanceKm = w.distanceKm != null && w.distanceKm > 0 ? Math.min(w.distanceKm, 45) : null;
     let pace = w.paceSPerKm != null && w.paceSPerKm >= 150 && w.paceSPerKm <= 900 ? Math.round(w.paceSPerKm) : null;
-    let title = clean(w.title, 80) || 'Run';
+    let title = clean(w.title, 80) || t('Run');
     let notes = clean(w.notes, 1000);
 
     if (kind === 'race' && w.date !== opts.raceDate) kind = 'tempo';
     if (flag?.status === 'low' && kind !== 'easy' && kind !== 'recovery') {
-      adjustments.push(`Made ${day(w.date)} an easy recovery run: you asked for low intensity that day.`);
+      adjustments.push(t('Made {day} an easy recovery run: you asked for low intensity that day.', { day: dayLabel(w.date) }));
       kind = 'recovery';
-      title = 'Recovery run';
+      title = t('Recovery run');
       distanceKm = Math.min(distanceKm ?? 5, 6);
       pace = null;
-      notes = 'Keep it very easy and short, or skip it if you still feel off.';
+      notes = t('Keep it very easy and short, or skip it if you still feel off.');
     }
     seen.add(w.date);
     workouts.push({
@@ -357,7 +364,7 @@ export function normalizePlan(
       notes: notes || undefined,
     });
   }
-  if (!workouts.length) throw new HttpError(502, 'The AI coach returned an empty plan. Try again.');
+  if (!workouts.length) throw new HttpError(502, t('The AI coach returned an empty plan. Try again.'));
 
   return {
     assessment: clean(raw.assessment, 800),

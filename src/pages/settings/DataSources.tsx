@@ -5,12 +5,13 @@ import { StravaWizard } from '../../components/wizard/StravaWizard';
 import { primaryButton, secondaryButton } from '../../components/wizard/Wizard';
 import { Page, PageHeader } from '../../components/ui';
 import { SettingsTabs } from './SettingsTabs';
+import { t, tn } from '../../i18n/i18n';
 
 function StatusPill({ connected }: { connected: boolean }) {
   return connected ? (
-    <span className="px-2.5 py-1 rounded-md text-xs font-label font-semibold bg-secondary-container text-on-secondary-container">Connected</span>
+    <span className="px-2.5 py-1 rounded-md text-xs font-label font-semibold bg-secondary-container text-on-secondary-container">{t('Connected')}</span>
   ) : (
-    <span className="px-2.5 py-1 rounded-md text-xs font-label font-semibold bg-surface-container-high text-on-surface-variant">Not connected</span>
+    <span className="px-2.5 py-1 rounded-md text-xs font-label font-semibold bg-surface-container-high text-on-surface-variant">{t('Not connected')}</span>
   );
 }
 
@@ -65,7 +66,7 @@ function GarminMcpDetails({ url, token }: { url: string; token: string }) {
           .then((info) => !cancelled && setTools(info.tools))
           .catch((err: unknown) => !cancelled && setError(describeMcpError(err))),
       )
-      .catch(() => !cancelled && setError('Could not load the MCP client.'));
+      .catch(() => !cancelled && setError(t('Could not load the MCP client.')));
     return () => {
       cancelled = true;
     };
@@ -74,31 +75,31 @@ function GarminMcpDetails({ url, token }: { url: string; token: string }) {
   return (
     <details className="rounded-lg bg-surface-container-low p-4 text-sm font-label">
       <summary className="cursor-pointer text-on-surface font-semibold">
-        MCP connection {tools ? `· ${tools.length} tools` : error ? '· problem' : '· checking…'}
+        {t('MCP connection')} {tools ? `· ${tn(tools.length, '{n} tool', '{n} tools')}` : error ? `· ${t('problem')}` : `· ${t('checking…')}`}
       </summary>
       <div className="mt-3 space-y-3">
-        <p className="text-on-surface-variant font-body">Use these to add your Garmin data to Claude or another MCP app.</p>
+        <p className="text-on-surface-variant font-body">{t('Use these to add your Garmin data to Claude or another MCP app.')}</p>
         <div>
-          <p className="text-on-surface-variant">Server URL</p>
+          <p className="text-on-surface-variant">{t('Server URL')}</p>
           <code className="text-on-surface break-all">{url}</code>
         </div>
         <div>
-          <p className="text-on-surface-variant">Token</p>
+          <p className="text-on-surface-variant">{t('Token')}</p>
           <div className="flex items-center gap-3">
             <code className="text-on-surface break-all">{showToken ? token : '••••••••••••••••'}</code>
             <button type="button" className="text-primary font-semibold hover:underline" onClick={() => setShowToken((s) => !s)}>
-              {showToken ? 'Hide' : 'Show'}
+              {showToken ? t('Hide') : t('Show')}
             </button>
             <button type="button" className="text-primary font-semibold hover:underline" onClick={() => void navigator.clipboard.writeText(token)}>
-              Copy
+              {t('Copy')}
             </button>
           </div>
         </div>
         {tools && (
           <div className="flex flex-wrap gap-2">
-            {tools.map((t) => (
-              <code key={t} className="px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface-variant">
-                {t}
+            {tools.map((tool) => (
+              <code key={tool} className="px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface-variant">
+                {tool}
               </code>
             ))}
           </div>
@@ -122,7 +123,7 @@ export const DataSources = () => {
 
   return (
     <Page>
-      <PageHeader eyebrow="Settings" title="Data sources" subtitle="Connect once; new runs are imported automatically and matched to your plan." />
+      <PageHeader eyebrow={t('Settings')} title={t('Data sources')} subtitle={t('Connect once; new runs are imported automatically and matched to your plan.')} />
       <SettingsTabs active="data-sources" />
 
       {loadError ? (
@@ -130,25 +131,25 @@ export const DataSources = () => {
           {loadError}
         </p>
       ) : loading ? (
-        <p className="text-sm font-label text-on-surface-variant">Loading…</p>
+        <p className="text-sm font-label text-on-surface-variant">{t('Loading…')}</p>
       ) : (
         <div className="space-y-6">
           <SourceCard
             icon="watch"
             name="Garmin Connect"
-            description={garmin.connected ? `${garmin.displayName} · connected ${timeAgo(garmin.connectedAt)}` : 'Runs, heart rate and recovery'}
+            description={garmin.connected ? `${garmin.displayName} · ${t('connected {ago}', { ago: timeAgo(garmin.connectedAt) })}` : t('Runs, heart rate and recovery')}
             connected={garmin.connected}
           >
             {garmin.connected ? (
               <>
                 {garmin.mcpUrl && garmin.mcpToken && <GarminMcpDetails url={garmin.mcpUrl} token={garmin.mcpToken} />}
                 <button type="button" className={secondaryButton} disabled={garminAction.busy} onClick={() => void garminAction.run(disconnectGarmin)}>
-                  {garminAction.busy ? 'Disconnecting…' : 'Disconnect'}
+                  {garminAction.busy ? t('Disconnecting…') : t('Disconnect')}
                 </button>
               </>
             ) : (
               <button type="button" className={primaryButton} onClick={() => setOpen('garmin')}>
-                Connect
+                {t('Connect')}
               </button>
             )}
             {garminAction.error && <p className="text-sm font-label text-error">{garminAction.error}</p>}
@@ -157,16 +158,16 @@ export const DataSources = () => {
           <SourceCard
             icon="route"
             name="Strava"
-            description={strava.connected ? `${strava.athlete?.name} · connected ${timeAgo(strava.connectedAt)}` : 'Runs and routes'}
+            description={strava.connected ? `${strava.athlete?.name} · ${t('connected {ago}', { ago: timeAgo(strava.connectedAt) })}` : t('Runs and routes')}
             connected={strava.connected}
           >
             {strava.connected ? (
               <button type="button" className={secondaryButton} disabled={stravaAction.busy} onClick={() => void stravaAction.run(disconnectStrava)}>
-                {stravaAction.busy ? 'Disconnecting…' : 'Disconnect'}
+                {stravaAction.busy ? t('Disconnecting…') : t('Disconnect')}
               </button>
             ) : (
               <button type="button" className={primaryButton} onClick={() => setOpen('strava')}>
-                Connect
+                {t('Connect')}
               </button>
             )}
             {stravaAction.error && <p className="text-sm font-label text-error">{stravaAction.error}</p>}

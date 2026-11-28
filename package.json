@@ -11,7 +11,8 @@
     "dev:web": "vite",
     "dev:api": "tsx watch server/index.ts",
     "seed": "tsx server/seed.ts",
-    "test:server": "RUNN_DB=:memory: tsx --test server/analytics/analytics.test.ts server/aiCoach.test.ts server/analytics/simpleCoach.test.ts"
+    "i18n:check": "node scripts/i18n-check.mjs",
+    "test:server": "RUNN_DB=:memory: RUNN_DEFAULT_LANG=en tsx --test server/analytics/analytics.test.ts server/aiCoach.test.ts server/analytics/simpleCoach.test.ts server/i18n.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

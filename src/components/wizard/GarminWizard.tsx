@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useIntegrations } from '../../integrations/IntegrationsContext';
 import { DoneBlock, ErrorNote, inputClass, primaryButton, secondaryButton, Wizard } from './Wizard';
+import { t } from '../../i18n/i18n';
 
 type Step = 'intro' | 'signin' | 'mfa' | 'done';
 const STEP_INDEX: Record<Step, number> = { intro: 0, signin: 1, mfa: 1, done: 2 };
@@ -53,32 +54,32 @@ export function GarminWizard({ onClose }: { onClose: () => void }) {
 
   return (
     <Wizard
-      title="Connect Garmin"
+      title={t('Connect Garmin')}
       icon="watch"
-      steps={['Overview', 'Sign in', 'Done']}
+      steps={[t('Overview'), t('Sign in'), t('Done')]}
       current={STEP_INDEX[step]}
       onClose={onClose}
       footer={
         step === 'intro' ? (
           <>
             <button type="button" className={secondaryButton} onClick={onClose}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button type="button" data-autofocus className={primaryButton} onClick={() => setStep('signin')}>
-              Next
+              {t('Next')}
             </button>
           </>
         ) : step === 'done' ? (
           <button type="button" data-autofocus className={primaryButton} onClick={onClose}>
-            Finish
+            {t('Finish')}
           </button>
         ) : (
           <>
             <button type="button" className={secondaryButton} disabled={busy} onClick={() => setStep(step === 'mfa' ? 'signin' : 'intro')}>
-              Back
+              {t('Back')}
             </button>
             <button type="submit" form={formId} className={primaryButton} disabled={busy}>
-              {busy ? 'Connecting…' : step === 'mfa' ? 'Verify' : 'Connect'}
+              {busy ? t('Connecting…') : step === 'mfa' ? t('Verify') : t('Connect')}
             </button>
           </>
         )
@@ -86,20 +87,19 @@ export function GarminWizard({ onClose }: { onClose: () => void }) {
     >
       {step === 'intro' && (
         <>
-          <p className="font-body text-on-surface">Bring your Garmin runs, heart rate and recovery data into your training.</p>
+          <p className="font-body text-on-surface">{t('Bring your Garmin runs, heart rate and recovery data into your training.')}</p>
           <ul className="space-y-3 text-sm font-body text-on-surface-variant">
             <li className="flex gap-3">
               <span className="material-symbols-outlined text-primary text-xl">directions_run</span>
-              Activities with distance, pace and heart rate
+              {t('Activities with distance, pace and heart rate')}
             </li>
             <li className="flex gap-3">
               <span className="material-symbols-outlined text-primary text-xl">favorite</span>
-              Daily resting heart rate
+              {t('Daily resting heart rate')}
             </li>
             <li className="flex gap-3">
               <span className="material-symbols-outlined text-primary text-xl">lock</span>
-              Your password goes to Garmin once to sign in and is never saved. We keep only a sign-in token, which you can remove any
-              time by disconnecting.
+              {t('Your password goes to Garmin once to sign in and is never saved. We keep only a sign-in token, which you can remove any time by disconnecting.')}
             </li>
           </ul>
         </>
@@ -107,13 +107,13 @@ export function GarminWizard({ onClose }: { onClose: () => void }) {
 
       {step === 'signin' && (
         <form id={formId} onSubmit={submitSignIn} className="space-y-4">
-          <p className="text-sm font-body text-on-surface-variant">Use the email and password you use for the Garmin Connect app.</p>
+          <p className="text-sm font-body text-on-surface-variant">{t('Use the email and password you use for the Garmin Connect app.')}</p>
           <label className="block space-y-1">
-            <span className="text-sm font-label font-semibold text-on-surface">Garmin email</span>
+            <span className="text-sm font-label font-semibold text-on-surface">{t('Garmin email')}</span>
             <input className={inputClass} type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
           <label className="block space-y-1">
-            <span className="text-sm font-label font-semibold text-on-surface">Garmin password</span>
+            <span className="text-sm font-label font-semibold text-on-surface">{t('Garmin password')}</span>
             <input
               className={inputClass}
               type="password"
@@ -130,10 +130,10 @@ export function GarminWizard({ onClose }: { onClose: () => void }) {
       {step === 'mfa' && (
         <form id={formId} onSubmit={submitMfa} className="space-y-4">
           <p className="text-sm font-body text-on-surface-variant">
-            Garmin sent a verification code to your email or phone. Enter it below.
+            {t('Garmin sent a verification code to your email or phone. Enter it below.')}
           </p>
           <label className="block space-y-1">
-            <span className="text-sm font-label font-semibold text-on-surface">Verification code</span>
+            <span className="text-sm font-label font-semibold text-on-surface">{t('Verification code')}</span>
             <input
               className={`${inputClass} tracking-[0.4em] text-lg`}
               inputMode="numeric"
@@ -149,13 +149,13 @@ export function GarminWizard({ onClose }: { onClose: () => void }) {
       )}
 
       {step === 'done' && (
-        <DoneBlock title="Garmin is connected">
+        <DoneBlock title={t('Garmin is connected')}>
           {garmin.displayName ? (
             <>
-              Signed in as <span className="font-semibold text-on-surface">{garmin.displayName}</span>.
+              {t('Signed in as')} <span className="font-semibold text-on-surface">{garmin.displayName}</span>.
             </>
           ) : null}{' '}
-          Your activities will appear in your training.
+          {t('Your activities will appear in your training.')}
         </DoneBlock>
       )}
     </Wizard>

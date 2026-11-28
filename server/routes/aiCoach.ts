@@ -4,6 +4,7 @@ import { all, get, run, tx } from '../db.ts';
 import { AI_PRICE, aiKeyStatus, buildSimplePlan, existingPlanCount, QUALITIES, removeAiKey, requestAiPlan, saveAiKey, SIMPLE_MODEL, type AiPlan, type AiPlanRequest } from '../aiCoach.ts';
 import { getGoal } from '../runnerData.ts';
 import { num, param, route, str } from './util.ts';
+import { t } from '../i18n.ts';
 
 export const aiCoachRouter = Router();
 aiCoachRouter.use('/ai-coach', requireUser, requireRole('runner'));
@@ -38,9 +39,9 @@ const toPlan = (r: PlanRow, runnerId: string) => ({
 /** Only the runner themselves, with the AI coach switched on and no human trainer. */
 function aiRunner(req: Request): User {
   const u = req.user!;
-  if (param(req, 'id') !== u.id) throw new HttpError(403, 'You can only use your own AI coach.');
-  if (u.coach_id) throw new HttpError(403, 'Your trainer manages your plan. Leave your trainer to use the AI coach.');
-  if (!u.ai_coach) throw new HttpError(400, 'Turn on the Runn coach in Settings first.');
+  if (param(req, 'id') !== u.id) throw new HttpError(403, t('You can only use your own AI coach.'));
+  if (u.coach_id) throw new HttpError(403, t('Your trainer manages your plan. Leave your trainer to use the AI coach.'));
+  if (!u.ai_coach) throw new HttpError(400, t('Turn on the Runn coach in Settings first.'));
   return u;
 }
 
@@ -55,7 +56,7 @@ aiCoachRouter.put(
   '/ai-coach/key',
   route(async (req, res) => {
     const key = str(req.body?.apiKey, 'API key', { max: 300 });
-    if (!key.startsWith('sk-ant-')) throw new HttpError(400, 'Anthropic API keys start with “sk-ant-”.');
+    if (!key.startsWith('sk-ant-')) throw new HttpError(400, t('Anthropic API keys start with “sk-ant-”.'));
     await saveAiKey(key);
     res.json(aiKeyStatus());
   }),
@@ -73,7 +74,7 @@ aiCoachRouter.get(
   '/runners/:id/ai-coach',
   route((req, res) => {
     const u = req.user!;
-    if (param(req, 'id') !== u.id) throw new HttpError(403, 'You can only see your own AI coach.');
+    if (param(req, 'id') !== u.id) throw new HttpError(403, t('You can only see your own AI coach.'));
     const rows = all<PlanRow>(
       `SELECT * FROM ai_plans WHERE runner_id = ? AND status != 'discarded' ORDER BY created_at DESC LIMIT 5`,
       u.id,
@@ -106,7 +107,7 @@ aiCoachRouter.post(
     };
     request.weeks = Math.round(request.weeks);
     request.daysPerWeek = Math.round(request.daysPerWeek);
-    if (request.engine === 'ai' && generating.has(runner.id)) throw new HttpError(409, 'Your AI coach is already writing a plan.');
+    if (request.engine === 'ai' && generating.has(runner.id)) throw new HttpError(409, t('Your AI coach is already writing a plan.'));
     if (request.engine === 'ai') generating.add(runner.id);
     try {
       const { plan, from, to, model } = request.engine === 'ai' ? await requestAiPlan(runner, request) : buildSimplePlan(runner, request);
@@ -134,8 +135,8 @@ aiCoachRouter.post(
 
 function draftFor(req: Request, runner: User) {
   const row = get<PlanRow>('SELECT * FROM ai_plans WHERE id = ? AND runner_id = ?', param(req, 'planId'), runner.id);
-  if (!row) throw new HttpError(404, 'That plan no longer exists.');
-  if (row.status !== 'draft') throw new HttpError(409, 'That plan was already applied or discarded.');
+  if (!row) throw new HttpError(404, t('That plan no longer exists.'));
+  if (row.status !== 'draft') throw new HttpError(409, t('That plan was already applied or discarded.'));
   return row;
 }
 

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { SERIES } from './styles';
+import { num } from '../i18n/i18n';
 
 // Lightweight SVG charts following the dataviz rules: thin marks with rounded
 // data ends, recessive grid, a hover tooltip on every mark, legends for 2+
@@ -150,7 +151,7 @@ export function LineChart({
   height = 180,
   ariaLabel,
   color = SERIES.actual,
-  format = (v: number) => v.toFixed(1),
+  format = (v: number) => num(v, 1),
   reference,
 }: {
   points: { label: string; value: number | null; tooltip: ReactNode }[];

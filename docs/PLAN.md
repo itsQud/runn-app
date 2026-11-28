@@ -88,6 +88,12 @@ The runner asks for a block (2–12 weeks, training days per week, long-run day,
 5. **Probability**: projected time vs target, with uncertainty that grows the further away the race is (2% + 0.25% per week). ≥ 70% **On track**, 40–70% **Within reach**, < 40% **At risk**.
 These are estimates and the app labels them that way.
 
+### Languages
+- Lithuanian is the default; English is the alternative. English text is the key; Lithuanian lives in `src/i18n/lt.ts` (screens) and `server/lt.ts` (server). Lithuanian plurals use three forms (1 / 2–9 / 0 and 10–20).
+- The web app sends `X-Runn-Lang` with every request, so server errors, predictions, generated plans and Simple program texts come back in that language; the AI coach is asked to write in it.
+- The account remembers the choice. Saved plan text is stored in the language it was written in; standard titles and notes are shown in the current language when they match the dictionary.
+- `npm run i18n:check` lists any text missing from the dictionaries.
+
 ## 5. Screens
 
 **Shared:** sign in / sign up, top bar (role badge, name, sign out), side menu on desktop, bottom tab bar on phones.

@@ -4,6 +4,7 @@ import { AppShell } from './components/layout/AppShell';
 import { EmptyState, Icon, Loading, Page } from './components/ui';
 import { btn } from './components/styles';
 import { AuthPage } from './pages/AuthPage';
+import { Landing } from './pages/landing/Landing';
 import { RunnerHome } from './pages/runner/RunnerHome';
 import { RunnerActivitiesPage, RunnerCalendarPage, RunnerProgressPage } from './pages/runner/RunnerPages';
 import { DataSources } from './pages/settings/DataSources';
@@ -11,13 +12,15 @@ import { ProfileSettings } from './pages/settings/ProfileSettings';
 import { Roster } from './pages/trainer/Roster';
 import { RunnerDetail } from './pages/trainer/RunnerDetail';
 import { href, useRoute, type Route } from './router';
+import { t, useLang } from './i18n/i18n';
+import { useEffect } from 'react';
 
 function NotFound() {
   return (
     <Page>
-      <EmptyState icon="explore_off" title="This page doesn’t exist">
+      <EmptyState icon="explore_off" title={t('This page doesn’t exist')}>
         <a href={href.home} className={btn.primary}>
-          Go home
+          {t('Go home')}
         </a>
       </EmptyState>
     </Page>
@@ -27,6 +30,8 @@ function NotFound() {
 function RunnerRoutes({ route }: { route: Route }) {
   switch (route.name) {
     case 'home':
+    case 'login':
+    case 'signup':
       return <RunnerHome />;
     case 'calendar':
       return <RunnerCalendarPage />;
@@ -46,6 +51,8 @@ function RunnerRoutes({ route }: { route: Route }) {
 function TrainerRoutes({ route }: { route: Route }) {
   switch (route.name) {
     case 'home':
+    case 'login':
+    case 'signup':
       return <Roster />;
     case 'runner':
       return <RunnerDetail key={route.id} id={route.id} tab={route.tab} />;
@@ -74,10 +81,11 @@ function SignedIn() {
 
 function Gate() {
   const { status, error, retry } = useAuth();
+  const route = useRoute();
   if (status === 'loading')
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface">
-        <Loading label="Starting Runn…" />
+        <Loading label={t('Starting Runn…')} />
       </div>
     );
   if (status === 'offline')
@@ -85,22 +93,30 @@ function Gate() {
       <div className="min-h-screen flex items-center justify-center bg-surface p-6">
         <div className="max-w-md text-center space-y-4">
           <Icon name="cloud_off" className="text-5xl text-on-surface-variant" />
-          <p className="font-headline text-xl text-on-surface">Can’t reach the app server</p>
+          <p className="font-headline text-xl text-on-surface">{t('Can’t reach the app server')}</p>
           <p className="text-sm font-body text-on-surface-variant">{error}</p>
           <button type="button" className={btn.primary} onClick={retry}>
-            Try again
+            {t('Try again')}
           </button>
         </div>
       </div>
     );
-  if (status === 'signed_out') return <AuthPage />;
+  if (status === 'signed_out') {
+    if (route.name === 'login' || route.name === 'signup') return <AuthPage key={route.name} mode={route.name} />;
+    return <Landing />;
+  }
   return <SignedIn />;
 }
 
 export default function App() {
+  // Switching language remounts the pages so everything (including server text) reloads in it.
+  const lang = useLang();
+  useEffect(() => {
+    document.title = t('Runn · training plans that know if they work');
+  }, [lang]);
   return (
     <AuthProvider>
-      <Gate />
+      <Gate key={lang} />
     </AuthProvider>
   );
 }

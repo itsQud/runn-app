@@ -9,11 +9,12 @@ import { OutlookPill } from '../../components/runner/status';
 import { SyncButton } from '../../components/runner/SyncButton';
 import { DemoBadge, ErrorNote, Icon, Loading, Page } from '../../components/ui';
 import { btn } from '../../components/styles';
+import { t } from '../../i18n/i18n';
 
-const TABS: { tab: RunnerTab; label: string; icon: string }[] = [
-  { tab: 'calendar', label: 'Plan & calendar', icon: 'calendar_month' },
-  { tab: 'progress', label: 'Progress & goal', icon: 'monitoring' },
-  { tab: 'activities', label: 'Activities', icon: 'directions_run' },
+const TABS: { tab: RunnerTab; label: () => string; icon: string }[] = [
+  { tab: 'calendar', label: () => t('Plan & calendar'), icon: 'calendar_month' },
+  { tab: 'progress', label: () => t('Progress & goal'), icon: 'monitoring' },
+  { tab: 'activities', label: () => t('Activities'), icon: 'directions_run' },
 ];
 
 export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
@@ -28,7 +29,7 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
       <Page>
         <ErrorNote message={overview.error} onRetry={overview.reload} />
         <a href={href.home} className={btn.ghost}>
-          <Icon name="arrow_back" className="text-base" /> Back to roster
+          <Icon name="arrow_back" className="text-base" /> {t('Back to roster')}
         </a>
       </Page>
     );
@@ -38,7 +39,7 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
   const connected = [runner.connections.garmin && 'Garmin', runner.connections.strava && 'Strava'].filter(Boolean).join(' & ');
 
   const remove = async () => {
-    if (!window.confirm(`Remove ${runner.name} from your roster? Their data stays with them.`)) return;
+    if (!window.confirm(t('Remove {name} from your roster? Their data stays with them.', { name: runner.name }))) return;
     try {
       await api(`/api/runners/${id}/coach`, { method: 'DELETE' });
       window.location.hash = href.home;
@@ -51,7 +52,7 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
     <Page wide>
       <div className="space-y-4">
         <a href={href.home} className="inline-flex items-center gap-1 text-sm font-label text-on-surface-variant hover:text-primary">
-          <Icon name="arrow_back" className="text-base" /> Roster
+          <Icon name="arrow_back" className="text-base" /> {t('Roster')}
         </a>
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
@@ -67,7 +68,7 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
                 {runner.name} {runner.isDemo && <DemoBadge />}
               </h1>
               <div className="flex flex-wrap items-center gap-2 mt-1 text-sm font-label text-on-surface-variant">
-                <span>{runner.isDemo ? 'Demo data' : connected ? `Data from ${connected}` : 'No data source connected'}</span>
+                <span>{runner.isDemo ? t('Demo data') : connected ? t('Data from {sources}', { sources: connected }) : t('No data source connected')}</span>
                 {insights.data?.goal && pred && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -90,7 +91,7 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
                 }}
               />
             )}
-            <button type="button" className={btn.secondary} onClick={() => void remove()} aria-label="Remove runner from roster">
+            <button type="button" className={btn.secondary} onClick={() => void remove()} aria-label={t('Remove runner from roster')}>
               <Icon name="person_remove" className="text-base" />
             </button>
           </div>
@@ -98,18 +99,18 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
         <ErrorNote message={removeError} />
       </div>
 
-      <nav aria-label="Runner sections" className="flex gap-1 border-b border-outline-variant/20 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
-        {TABS.map((t) => (
+      <nav aria-label={t('Runner sections')} className="flex gap-1 border-b border-outline-variant/20 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+        {TABS.map((item) => (
           <a
-            key={t.tab}
-            href={href.runner(id, t.tab)}
-            aria-current={tab === t.tab ? 'page' : undefined}
+            key={item.tab}
+            href={href.runner(id, item.tab)}
+            aria-current={tab === item.tab ? 'page' : undefined}
             className={`flex items-center gap-2 px-4 py-3 text-sm font-label whitespace-nowrap border-b-2 -mb-px transition-colors ${
-              tab === t.tab ? 'border-primary text-primary font-semibold' : 'border-transparent text-on-surface-variant hover:text-on-surface'
+              tab === item.tab ? 'border-primary text-primary font-semibold' : 'border-transparent text-on-surface-variant hover:text-on-surface'
             }`}
           >
-            <Icon name={t.icon} className="text-lg" filled={tab === t.tab} />
-            {t.label}
+            <Icon name={item.icon} className="text-lg" filled={tab === item.tab} />
+            {item.label()}
           </a>
         ))}
       </nav>

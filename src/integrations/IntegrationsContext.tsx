@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { getLang, t } from '../i18n/i18n';
+import { timeAgo as formatTimeAgo } from '../lib/format';
 
 // All connection state lives on the backend (server/index.ts). This context
 // mirrors it and exposes the actions the Connect wizards need.
@@ -45,13 +47,13 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(path, {
       ...init,
-      headers: init?.body ? { 'Content-Type': 'application/json', ...init.headers } : init?.headers,
+      headers: { 'X-Runn-Lang': getLang(), ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...init?.headers },
     });
   } catch {
-    throw new Error('Cannot reach the app server. Is it running (npm run dev)?');
+    throw new Error(t('Cannot reach the app server. Is it running (npm run dev)?'));
   }
   const body = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status}).`);
+  if (!res.ok) throw new Error(body.error ?? t('Request failed ({status}).', { status: res.status }));
   return body;
 }
 
@@ -175,11 +177,5 @@ export function useIntegrations(): IntegrationsValue {
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function timeAgo(iso?: string): string {
-  if (!iso) return '';
-  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
+  return iso ? formatTimeAgo(iso) : '';
 }

@@ -4,6 +4,7 @@ import { api, errorText, type Goal } from '../../lib/api';
 import { addDays, formatRaceTime, metresToUnit, parseTime, RACE_PRESETS, todayIso, unitLabel, unitToMetres } from '../../lib/format';
 import { ErrorNote, Field, Modal } from '../ui';
 import { btn, inputClass } from '../styles';
+import { t } from '../../i18n/i18n';
 
 export function GoalEditor({ runnerId, goal, onClose, onSaved }: { runnerId: string; goal: Goal | null; onClose: () => void; onSaved: () => void }) {
   const me = useMe();
@@ -20,9 +21,9 @@ export function GoalEditor({ runnerId, goal, onClose, onSaved }: { runnerId: str
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const targetTimeS = parseTime(target);
-    if (!targetTimeS) return setError('Write the target time as h:mm:ss (e.g. 3:30:00) or mm:ss.');
+    if (!targetTimeS) return setError(t('Write the target time as h:mm:ss (e.g. 3:30:00) or mm:ss.'));
     const distanceM = preset === 'custom' ? unitToMetres(Number(customDistance), u) : preset;
-    if (!distanceM || distanceM < 1000) return setError('Enter the race distance.');
+    if (!distanceM || distanceM < 1000) return setError(t('Enter the race distance.'));
     setBusy(true);
     setError(undefined);
     try {
@@ -36,7 +37,7 @@ export function GoalEditor({ runnerId, goal, onClose, onSaved }: { runnerId: str
   };
 
   const remove = async () => {
-    if (!window.confirm('Remove this goal? The plan stays, but there will be no prediction.')) return;
+    if (!window.confirm(t('Remove this goal? The plan stays, but there will be no prediction.'))) return;
     setBusy(true);
     try {
       await api(`/api/runners/${runnerId}/goal`, { method: 'DELETE' });
@@ -50,34 +51,34 @@ export function GoalEditor({ runnerId, goal, onClose, onSaved }: { runnerId: str
 
   return (
     <Modal
-      title={goal ? 'Edit goal' : 'Set a goal race'}
-      subtitle="The prediction compares the runner’s training with this target."
+      title={goal ? t('Edit goal') : t('Set a goal race')}
+      subtitle={t('The prediction compares the runner’s training with this target.')}
       onClose={onClose}
       footer={
         <>
           {goal && (
             <button type="button" className={`${btn.danger} mr-auto`} onClick={() => void remove()} disabled={busy}>
-              Remove goal
+              {t('Remove goal')}
             </button>
           )}
           <button type="button" className={btn.secondary} onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button type="submit" form="goal-form" className={btn.primary} disabled={busy}>
-            {busy ? 'Saving…' : 'Save goal'}
+            {busy ? t('Saving…') : t('Save goal')}
           </button>
         </>
       }
     >
       <form id="goal-form" onSubmit={submit} className="space-y-4">
-        <Field label="Race">
-          <input className={inputClass} required maxLength={100} value={raceName} onChange={(e) => setRaceName(e.target.value)} placeholder="e.g. Vilnius Marathon" />
+        <Field label={t('Race')}>
+          <input className={inputClass} required maxLength={100} value={raceName} onChange={(e) => setRaceName(e.target.value)} placeholder={t('e.g. Vilnius Marathon')} />
         </Field>
-        <Field label="Race date">
+        <Field label={t('Race date')}>
           <input type="date" className={inputClass} required min={addDays(todayIso(), 1)} value={raceDate} onChange={(e) => setRaceDate(e.target.value)} />
         </Field>
         <fieldset>
-          <legend className="text-sm font-label font-semibold text-on-surface mb-2">Distance</legend>
+          <legend className="text-sm font-label font-semibold text-on-surface mb-2">{t('Distance')}</legend>
           <div className="flex flex-wrap gap-2">
             {RACE_PRESETS.map((p) => (
               <button
@@ -100,21 +101,21 @@ export function GoalEditor({ runnerId, goal, onClose, onSaved }: { runnerId: str
                 preset === 'custom' ? 'border-primary bg-primary-fixed text-on-primary-fixed-variant font-semibold' : 'border-outline-variant/50 text-on-surface-variant'
               }`}
             >
-              Other
+              {t('Other')}
             </button>
           </div>
           {preset === 'custom' && (
             <input
               className={`${inputClass} mt-2`}
               inputMode="decimal"
-              aria-label={`Distance in ${unitLabel(u)}`}
-              placeholder={`Distance in ${unitLabel(u)}`}
+              aria-label={t('Distance in {unit}', { unit: unitLabel(u) })}
+              placeholder={t('Distance in {unit}', { unit: unitLabel(u) })}
               value={customDistance}
               onChange={(e) => setCustomDistance(e.target.value.replace(',', '.'))}
             />
           )}
         </fieldset>
-        <Field label="Target time" hint="(h:mm:ss)">
+        <Field label={t('Target time')} hint={t('(h:mm:ss)')}>
           <input className={inputClass} required value={target} onChange={(e) => setTarget(e.target.value)} placeholder="3:30:00" />
         </Field>
         <ErrorNote message={error} />

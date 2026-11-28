@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { href, type Route } from '../../router';
 import { DemoBadge, Icon } from '../ui';
+import { t } from '../../i18n/i18n';
+import { LanguageSwitch } from '../../i18n/LanguageSwitch';
 
 interface NavItem {
   label: string;
@@ -13,22 +15,22 @@ interface NavItem {
 function navItems(role: 'runner' | 'trainer', route: Route): NavItem[] {
   if (role === 'trainer') {
     return [
-      { label: 'Roster', icon: 'groups', href: href.home, active: route.name === 'home' || route.name === 'runner' },
-      { label: 'Settings', icon: 'settings', href: href.profile, active: route.name === 'profile' },
+      { label: t('Roster'), icon: 'groups', href: href.home, active: route.name === 'home' || route.name === 'runner' },
+      { label: t('Settings'), icon: 'settings', href: href.profile, active: route.name === 'profile' },
     ];
   }
   return [
-    { label: 'Today', icon: 'today', href: href.home, active: route.name === 'home' },
-    { label: 'Calendar', icon: 'calendar_month', href: href.calendar, active: route.name === 'calendar' },
-    { label: 'Activities', icon: 'directions_run', href: href.activities, active: route.name === 'activities' },
-    { label: 'Progress', icon: 'monitoring', href: href.progress, active: route.name === 'progress' },
-    { label: 'Settings', icon: 'settings', href: href.profile, active: route.name === 'profile' || route.name === 'data-sources' },
+    { label: t('Today'), icon: 'today', href: href.home, active: route.name === 'home' },
+    { label: t('Calendar'), icon: 'calendar_month', href: href.calendar, active: route.name === 'calendar' },
+    { label: t('Activities'), icon: 'directions_run', href: href.activities, active: route.name === 'activities' },
+    { label: t('Progress'), icon: 'monitoring', href: href.progress, active: route.name === 'progress' },
+    { label: t('Settings'), icon: 'settings', href: href.profile, active: route.name === 'profile' || route.name === 'data-sources' },
   ];
 }
 
 function Logo() {
   return (
-    <a href={href.home} className="flex items-center gap-2.5 group" aria-label="Runn home">
+    <a href={href.home} className="flex items-center gap-2.5 group" aria-label={t('Runn home')}>
       <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary flex items-center justify-center shadow-sm">
         <Icon name="sprint" className="text-xl" />
       </span>
@@ -38,7 +40,7 @@ function Logo() {
 }
 
 function UserMenu() {
-  const { logout } = useAuth();
+  const { logout, updateMe } = useAuth();
   const me = useMe();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -83,8 +85,12 @@ function UserMenu() {
             <p className="text-sm font-label font-semibold text-on-surface truncate">{me.name}</p>
             <p className="text-xs font-label text-on-surface-variant truncate">{me.email}</p>
           </div>
+          <div className="sm:hidden flex items-center justify-between gap-3 px-4 py-2 border-b border-outline-variant/20 mb-1">
+            <span className="text-sm font-label text-on-surface">{t('Language')}</span>
+            <LanguageSwitch onChange={(language) => void updateMe({ language }).catch(() => undefined)} />
+          </div>
           <a role="menuitem" href={href.profile} onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2 text-sm font-label text-on-surface hover:bg-surface-container-low">
-            <Icon name="person" className="text-lg" /> Profile & settings
+            <Icon name="person" className="text-lg" /> {t('Profile & settings')}
           </a>
           <button
             role="menuitem"
@@ -92,7 +98,7 @@ function UserMenu() {
             onClick={() => void logout()}
             className="w-full flex items-center gap-3 px-4 py-2 text-sm font-label text-on-surface hover:bg-surface-container-low"
           >
-            <Icon name="logout" className="text-lg" /> Sign out
+            <Icon name="logout" className="text-lg" /> {t('Sign out')}
           </button>
         </div>
       )}
@@ -102,12 +108,13 @@ function UserMenu() {
 
 export function AppShell({ route, children }: { route: Route; children: ReactNode }) {
   const me = useMe();
+  const { updateMe } = useAuth();
   const items = navItems(me.role, route);
 
   return (
     <div className="min-h-screen bg-surface selection:bg-primary-container selection:text-on-primary-container">
       {/* Desktop side menu */}
-      <nav aria-label="Main" className="hidden md:flex flex-col fixed left-0 top-0 h-full w-60 bg-surface border-r border-outline-variant/15 z-40 py-6">
+      <nav aria-label={t('Main')} className="hidden md:flex flex-col fixed left-0 top-0 h-full w-60 bg-surface border-r border-outline-variant/15 z-40 py-6">
         <div className="px-6 mb-10">
           <Logo />
         </div>
@@ -128,7 +135,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
           ))}
         </ul>
         <div className="px-6 text-[11px] font-label text-on-surface-variant leading-relaxed">
-          {me.role === 'trainer' ? 'Trainer workspace' : 'Runner workspace'}
+          {me.role === 'trainer' ? t('Trainer workspace') : t('Runner workspace')}
         </div>
       </nav>
 
@@ -146,12 +153,17 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
                 }`}
               >
                 <Icon name={me.role === 'runner' ? 'directions_run' : 'sports'} className="text-sm" />
-                {me.role === 'runner' ? 'Runner' : 'Trainer'}
-                <span className="hidden sm:inline -ml-1">&nbsp;session</span>
+                <span className="sm:hidden">{me.role === 'runner' ? t('Runner') : t('Trainer')}</span>
+                <span className="hidden sm:inline">{me.role === 'runner' ? t('Runner session') : t('Trainer session')}</span>
               </span>
               {me.isDemo && <DemoBadge />}
             </div>
-            <UserMenu />
+            <div className="flex items-center gap-2">
+              <span className="hidden sm:block">
+                <LanguageSwitch onChange={(language) => void updateMe({ language }).catch(() => undefined)} />
+              </span>
+              <UserMenu />
+            </div>
           </div>
         </header>
 
@@ -159,7 +171,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
       </div>
 
       {/* Mobile tab bar */}
-      <nav aria-label="Main" className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest/95 backdrop-blur border-t border-outline-variant/20 pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label={t('Main')} className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest/95 backdrop-blur border-t border-outline-variant/20 pb-[env(safe-area-inset-bottom)]">
         <ul className="flex">
           {items.map((item) => (
             <li key={item.label} className="flex-1">

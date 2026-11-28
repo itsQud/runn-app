@@ -6,10 +6,16 @@ import { ErrorNote, Field, Icon, Modal } from '../ui';
 import { btn, inputClass } from '../styles';
 import { StatusIcon } from './status';
 import { DAY_STATUS, typeIcon } from './statusMeta';
+import { stored, t, tMaybe } from '../../i18n/i18n';
 
 const KINDS: WorkoutKind[] = ['easy', 'recovery', 'long', 'tempo', 'intervals', 'race', 'rest'];
-// Titles the app generates; when the type changes these follow it instead of sticking.
-const AUTO_TITLES = new Set(['easy run', 'easy run (low day)', 'recovery run', 'long run', 'tempo run', 'intervals', 'race', 'race day', 'rest', '']);
+const DEFAULT_TITLE: Record<WorkoutKind, string> = { easy: 'Easy run', recovery: 'Recovery run', long: 'Long run', tempo: 'Tempo run', intervals: 'Intervals', race: 'Race', rest: 'Rest' };
+// Titles the app generates (in either language); when the type changes these follow it instead of sticking.
+const AUTO_TITLES = [...Object.values(DEFAULT_TITLE), 'Easy run (low day)', 'Race day'];
+const isAutoTitle = (title: string) => {
+  const v = title.trim().toLowerCase();
+  return !v || AUTO_TITLES.some((en) => en.toLowerCase() === v || t(en).toLowerCase() === v);
+};
 
 interface Props {
   runnerId: string;
@@ -54,7 +60,7 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
   const saveWorkout = (e: FormEvent) => {
     e.preventDefault();
     const paceS = pace.trim() ? parsePace(pace, u) : null;
-    if (pace.trim() && !paceS) return setError(`Write pace as m:ss per ${unitLabel(u)}, e.g. 5:30.`);
+    if (pace.trim() && !paceS) return setError(t('Write pace as m:ss per {unit}, e.g. 5:30.', { unit: unitLabel(u) }));
     void act(() =>
       api(`/api/runners/${runnerId}/workouts/${day.date}`, {
         method: 'PUT',
@@ -80,7 +86,7 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
   const workoutForm = (
     <form id="workout-form" onSubmit={saveWorkout} className="space-y-4">
       <fieldset>
-        <legend className="text-sm font-label font-semibold text-on-surface mb-2">Workout type</legend>
+        <legend className="text-sm font-label font-semibold text-on-surface mb-2">{t('Workout type')}</legend>
         <div className="flex flex-wrap gap-2">
           {KINDS.map((k) => (
             <button
@@ -89,7 +95,7 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
               aria-pressed={kind === k}
               onClick={() => {
                 setKind(k);
-                if (AUTO_TITLES.has(title.trim().toLowerCase())) setTitle('');
+                if (isAutoTitle(title)) setTitle('');
               }}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-label font-semibold border transition-colors ${
                 kind === k ? 'border-primary bg-primary-fixed text-on-primary-fixed-variant' : 'border-outline-variant/50 text-on-surface-variant hover:bg-surface-container-low'
@@ -101,24 +107,24 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
           ))}
         </div>
       </fieldset>
-      <Field label="Title" hint="(optional)">
-        <input className={inputClass} value={title} maxLength={80} placeholder={KIND_META[kind].label + (kind === 'rest' ? '' : ' run')} onChange={(e) => setTitle(e.target.value)} />
+      <Field label={t('Title')} hint={t('(optional)')}>
+        <input className={inputClass} value={title} maxLength={80} placeholder={t(DEFAULT_TITLE[kind])} onChange={(e) => setTitle(e.target.value)} />
       </Field>
       {kind !== 'rest' && (
         <div className="grid grid-cols-3 gap-3">
-          <Field label={`Distance (${unitLabel(u)})`}>
+          <Field label={t('Distance ({unit})', { unit: unitLabel(u) })}>
             <input className={inputClass} inputMode="decimal" value={distance} onChange={(e) => setDistance(e.target.value.replace(',', '.'))} placeholder="10" />
           </Field>
-          <Field label="Time (min)">
+          <Field label={t('Time (min)')}>
             <input className={inputClass} inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value.replace(/\D/g, ''))} placeholder="50" />
           </Field>
-          <Field label={`Pace (/${unitLabel(u)})`}>
+          <Field label={t('Pace (/{unit})', { unit: unitLabel(u) })}>
             <input className={inputClass} value={pace} onChange={(e) => setPace(e.target.value)} placeholder="5:30" />
           </Field>
         </div>
       )}
-      <Field label="Notes for the runner" hint="(optional)">
-        <textarea className={`${inputClass} min-h-20`} value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} placeholder="Warm up 2 km · 5 × 1 km at 4:30 · cool down" />
+      <Field label={t('Notes for the runner')} hint={t('(optional)')}>
+        <textarea className={`${inputClass} min-h-20`} value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} placeholder={t('Warm up 2 km · 5 × 1 km at 4:30 · cool down')} />
       </Field>
     </form>
   );
@@ -126,7 +132,7 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
   return (
     <Modal
       title={formatDate(day.date, { weekday: 'long', month: 'long', day: 'numeric' })}
-      subtitle={day.status ? DAY_STATUS[day.status].label + (day.detail ? ` · ${day.detail}` : '') : day.date === today ? 'Today' : undefined}
+      subtitle={day.status ? DAY_STATUS[day.status].label + (day.detail ? ` · ${day.detail}` : '') : day.date === today ? t('Today') : undefined}
       onClose={onClose}
       footer={
         editing ? (
@@ -138,14 +144,14 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
                 disabled={busy}
                 onClick={() => void act(() => api(`/api/runners/${runnerId}/workouts/${day.date}`, { method: 'DELETE' }))}
               >
-                Remove
+                {t('Remove')}
               </button>
             )}
             <button type="button" className={btn.secondary} onClick={() => (w ? setEditing(false) : onClose())}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button type="submit" form="workout-form" className={btn.primary} disabled={busy}>
-              {busy ? 'Saving…' : 'Save workout'}
+              {busy ? t('Saving…') : t('Save workout')}
             </button>
           </>
         ) : undefined
@@ -153,7 +159,7 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
     >
       {/* Planned */}
       <section className="space-y-2">
-        <h3 className="text-xs font-label font-semibold uppercase tracking-wider text-on-surface-variant">Planned</h3>
+        <h3 className="text-xs font-label font-semibold uppercase tracking-wider text-on-surface-variant">{t('Planned')}</h3>
         {editing ? (
           workoutForm
         ) : w ? (
@@ -164,7 +170,7 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
                   <Icon name={KIND_META[w.kind].icon} className="text-lg" />
                 </span>
                 <div>
-                  <p className="font-headline text-on-surface">{w.title}</p>
+                  <p className="font-headline text-on-surface">{stored(w.title)}</p>
                   <p className="text-xs font-label text-on-surface-variant">
                     {[w.distanceM && formatDistance(w.distanceM, u), w.durationS && formatDuration(w.durationS), w.paceSPerKm && formatPace(w.paceSPerKm, u)]
                       .filter(Boolean)
@@ -174,30 +180,30 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
               </div>
               {canEditPlan && (
                 <button type="button" className={btn.ghost} onClick={() => setEditing(true)}>
-                  <Icon name="edit" className="text-base" /> Edit
+                  <Icon name="edit" className="text-base" /> {t('Edit')}
                 </button>
               )}
             </div>
-            {w.notes && <p className="text-sm font-body text-on-surface-variant whitespace-pre-line">{w.notes}</p>}
+            {w.notes && <p className="text-sm font-body text-on-surface-variant whitespace-pre-line">{stored(w.notes)}</p>}
           </div>
         ) : (
-          <p className="text-sm font-body text-on-surface-variant">Nothing planned.</p>
+          <p className="text-sm font-body text-on-surface-variant">{t('Nothing planned.')}</p>
         )}
       </section>
 
       {/* Actual */}
       {(isPast || day.date === today) && (
         <section className="space-y-2">
-          <h3 className="text-xs font-label font-semibold uppercase tracking-wider text-on-surface-variant">Done</h3>
+          <h3 className="text-xs font-label font-semibold uppercase tracking-wider text-on-surface-variant">{t('Done')}</h3>
           {day.activities.length ? (
             <ul className="space-y-2">
               {day.activities.map((a) => (
                 <li key={a.id} className="flex items-center gap-3 rounded-xl border border-outline-variant/30 p-3">
                   <Icon name={typeIcon(a.type)} className="text-primary" />
                   <div className="min-w-0 flex-1">
-                    <p className="font-label font-semibold text-sm text-on-surface truncate">{a.name}</p>
+                    <p className="font-label font-semibold text-sm text-on-surface truncate">{stored(a.name)}</p>
                     <p className="text-xs font-label text-on-surface-variant">
-                      {[a.type, a.distanceM && formatDistance(a.distanceM, u, 2), a.durationS && formatDuration(a.durationS), a.paceSPerKm && formatPace(a.paceSPerKm, u), a.avgHr && `${Math.round(a.avgHr)} bpm`]
+                      {[tMaybe(a.type), a.distanceM && formatDistance(a.distanceM, u, 2), a.durationS && formatDuration(a.durationS), a.paceSPerKm && formatPace(a.paceSPerKm, u), a.avgHr && t('{n} bpm', { n: Math.round(a.avgHr) })]
                         .filter(Boolean)
                         .join(' · ')}
                     </p>
@@ -207,7 +213,7 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
             </ul>
           ) : (
             <p className="text-sm font-body text-on-surface-variant flex items-center gap-2">
-              {day.status && <StatusIcon status={day.status} />} No activity recorded.
+              {day.status && <StatusIcon status={day.status} />} {t('No activity recorded.')}
             </p>
           )}
         </section>
@@ -215,15 +221,15 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
 
       {/* Availability */}
       <section className="space-y-2">
-        <h3 className="text-xs font-label font-semibold uppercase tracking-wider text-on-surface-variant">Availability</h3>
+        <h3 className="text-xs font-label font-semibold uppercase tracking-wider text-on-surface-variant">{t('Availability')}</h3>
         {canEditAvailability && !isPast ? (
           <div className="space-y-3">
-            <div role="radiogroup" aria-label="How do you feel about this day?" className="grid grid-cols-3 gap-2">
+            <div role="radiogroup" aria-label={t('How do you feel about this day?')} className="grid grid-cols-3 gap-2">
               {(
                 [
-                  { v: 'normal', label: 'Can train', icon: 'check' },
-                  { v: 'low', label: 'Low intensity', icon: 'battery_3_bar' },
-                  { v: 'unavailable', label: 'Can’t train', icon: 'block' },
+                  { v: 'normal', label: t('Can train'), icon: 'check' },
+                  { v: 'low', label: t('Low intensity'), icon: 'battery_3_bar' },
+                  { v: 'unavailable', label: t('Can’t train'), icon: 'block' },
                 ] as const
               ).map((o) => (
                 <button
@@ -248,13 +254,13 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
               ))}
             </div>
             {avStatus !== 'normal' && (
-              <Field label="Note for your trainer" hint="(optional)">
-                <input className={inputClass} value={avNote} maxLength={300} onChange={(e) => setAvNote(e.target.value)} placeholder="e.g. Work trip, sore calf" />
+              <Field label={me.aiCoach ? t('Note (optional)') : t('Note for your trainer')} hint={me.aiCoach ? undefined : t('(optional)')}>
+                <input className={inputClass} value={avNote} maxLength={300} onChange={(e) => setAvNote(e.target.value)} placeholder={t('e.g. Work trip, sore calf')} />
               </Field>
             )}
             {(avStatus !== (day.availability?.status ?? 'normal') || avNote !== (day.availability?.note ?? '')) && (
               <button type="button" className={btn.primary} disabled={busy} onClick={() => void saveAvailability()}>
-                {busy ? 'Saving…' : 'Save availability'}
+                {busy ? t('Saving…') : t('Save availability')}
               </button>
             )}
           </div>
@@ -266,12 +272,12 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
           >
             <Icon name={day.availability.status === 'unavailable' ? 'block' : 'battery_3_bar'} className="text-base" />
             <span>
-              {day.availability.status === 'unavailable' ? 'Can’t train' : 'Asked for low intensity'}
-              {day.availability.note ? ` · “${day.availability.note}”` : ''}
+              {day.availability.status === 'unavailable' ? t('Can’t train') : t('Asked for low intensity')}
+              {day.availability.note ? ` · “${stored(day.availability.note)}”` : ''}
             </span>
           </p>
         ) : (
-          <p className="text-sm font-body text-on-surface-variant">{canEditAvailability ? 'Past days can’t be changed.' : 'No availability notes.'}</p>
+          <p className="text-sm font-body text-on-surface-variant">{canEditAvailability ? t('Past days can’t be changed.') : t('No availability notes.')}</p>
         )}
       </section>
 

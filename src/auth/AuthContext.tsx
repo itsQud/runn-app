@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError, type Me, type Role } from '../lib/api';
+import { getLang, setLang } from '../i18n/i18n';
 
 interface Coach {
   id: string;
@@ -15,7 +16,7 @@ interface AuthValue {
   login: (email: string, password: string) => Promise<void>;
   signup: (input: { name: string; email: string; password: string; role: Role }) => Promise<void>;
   logout: () => Promise<void>;
-  updateMe: (patch: Partial<Pick<Me, 'name' | 'units' | 'maxHr' | 'aiCoach'>>) => Promise<void>;
+  updateMe: (patch: Partial<Pick<Me, 'name' | 'units' | 'maxHr' | 'aiCoach' | 'language'>>) => Promise<void>;
   joinCoach: (inviteCode: string) => Promise<void>;
   leaveCoach: () => Promise<void>;
   newInviteCode: () => Promise<void>;
@@ -34,6 +35,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
 
   const apply = useCallback((r: MeResponse) => {
+    // The account remembers its language across devices.
+    if (r.user.language && r.user.language !== getLang()) setLang(r.user.language);
     setMe(r.user);
     setCoach(r.coach);
     setStatus('signed_in');
@@ -62,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     coach,
     error,
     login: async (email, password) => apply(await api<MeResponse>('/api/auth/login', { method: 'POST', json: { email, password } })),
-    signup: async (input) => apply(await api<MeResponse>('/api/auth/signup', { method: 'POST', json: input })),
+    signup: async (input) => apply(await api<MeResponse>('/api/auth/signup', { method: 'POST', json: { ...input, language: getLang() } })),
     logout: async () => {
       await api('/api/auth/logout', { method: 'POST' });
       setMe(null);

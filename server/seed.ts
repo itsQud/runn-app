@@ -8,6 +8,7 @@ import type { Activity } from './activities.ts';
 import { addDays, todayLocal } from './analytics/dates.ts';
 import { paceAtFraction } from './analytics/fitness.ts';
 import { generatePlan } from './analytics/planGenerator.ts';
+import { t } from './i18n.ts';
 
 export const DEMO_PASSWORD = 'demo';
 const TRAINER_EMAIL = 'demo@demo.com';
@@ -72,7 +73,7 @@ export function seed() {
       `INSERT INTO users (id, email, name, role, password_hash, invite_code, is_demo, created_at) VALUES (?, ?, ?, 'trainer', ?, ?, 1, ?)`,
       trainerId,
       TRAINER_EMAIL,
-      'Coach Demo',
+      t('Coach Demo'),
       hashPassword(DEMO_PASSWORD),
       newInviteCode(),
       now,
@@ -107,8 +108,8 @@ export function seed() {
 
       // A few availability flags in the coming weeks.
       const flags = [
-        { offset: 3 + idx, status: 'unavailable', note: 'Work trip' },
-        { offset: 9 + idx, status: 'low', note: 'Legs heavy after the weekend' },
+        { offset: 3 + idx, status: 'unavailable', note: t('Work trip') },
+        { offset: 9 + idx, status: 'low', note: t('Legs heavy after the weekend') },
       ];
       for (const f of flags) run('INSERT INTO availability (runner_id, date, status, note) VALUES (?, ?, ?, ?)', id, addDays(today, f.offset), f.status, f.note);
 
@@ -155,7 +156,7 @@ export function seed() {
           a.id,
           id,
           random() < 0.7 ? 'garmin' : 'strava',
-          kind === 'long' ? 'Long run' : kind === 'intervals' ? 'Track intervals' : kind === 'tempo' ? 'Tempo' : 'Morning run',
+          t(kind === 'long' ? 'Long run' : kind === 'intervals' ? 'Track intervals' : kind === 'tempo' ? 'Tempo' : 'Morning run'),
           `${date}T${String(hour).padStart(2, '0')}:${String(Math.floor(random() * 60)).padStart(2, '0')}:00`,
           date,
           Math.round(distanceM),

@@ -10,6 +10,7 @@ import { ProgressView } from '../../components/runner/ProgressView';
 import { SyncButton } from '../../components/runner/SyncButton';
 import { Page, PageHeader } from '../../components/ui';
 import { btn } from '../../components/styles';
+import { t } from '../../i18n/i18n';
 
 function useOverview() {
   const me = useMe();
@@ -26,14 +27,14 @@ export function RunnerCalendarPage() {
   return (
     <Page wide>
       <PageHeader
-        eyebrow="Your training"
-        title="Calendar"
+        eyebrow={t('Your training')}
+        title={t('Calendar')}
         subtitle={
           coach
-            ? `Plan by ${coach.name}. Mark days you can’t train or want to take easy.`
+            ? t('Plan by {name}. Mark days you can’t train or want to take easy.', { name: coach.name })
             : me.aiCoach
-              ? 'Plan by your AI coach. Mark days you can’t train or want to take easy, then re-plan.'
-              : 'You’re self-coached: build your own plan and edit any day.'
+              ? t('Plan by your Runn coach. Mark days you can’t train or want to take easy, then re-plan.')
+              : t('You’re self-coached: build your own plan and edit any day.')
         }
       />
       <AiCoachCard compact onPlanChanged={() => setCalendarKey((k) => k + 1)} />
@@ -50,8 +51,8 @@ export function RunnerActivitiesPage() {
   return (
     <Page>
       <PageHeader
-        eyebrow="Imported from Garmin & Strava"
-        title="Activities"
+        eyebrow={t('Imported from Garmin & Strava')}
+        title={t('Activities')}
         actions={
           overview.data && (connected?.garmin || connected?.strava) ? (
             <SyncButton
@@ -70,9 +71,9 @@ export function RunnerActivitiesPage() {
         runnerId={me.id}
         emptyHint={
           <>
-            <p>Connect Garmin or Strava and your runs will show up here.</p>
+            <p>{t('Connect Garmin or Strava and your runs will show up here.')}</p>
             <a className={btn.primary} href={href.dataSources}>
-              Connect a data source
+              {t('Connect a data source')}
             </a>
           </>
         }
@@ -86,7 +87,7 @@ export function RunnerProgressPage() {
   const overview = useOverview();
   return (
     <Page wide>
-      <PageHeader eyebrow="How it’s going" title="Progress" />
+      <PageHeader eyebrow={t('How it’s going')} title={t('Progress')} />
       {overview.data && <ProgressView runnerId={me.id} canEditGoal={overview.data.canEditPlan} />}
     </Page>
   );

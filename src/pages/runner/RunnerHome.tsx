@@ -1,0 +1,252 @@
+import { useState } from 'react';
+import { useAuth, useMe } from '../../auth/AuthContext';
+import type { CalendarDay, Insights, LabeledActivity, RunnerOverview } from '../../lib/api';
+import { addDays, formatDate, formatDistance, formatDuration, formatPace, KIND_META, metresToUnit, percent, startOfWeek, todayIso, unitLabel } from '../../lib/format';
+import { useApi } from '../../lib/useApi';
+import { href } from '../../router';
+import { Ring } from '../../components/charts';
+import { ActivityCard } from '../../components/runner/ActivityList';
+import { AiCoachCard } from '../../components/runner/AiCoach';
+import { DayModal } from '../../components/runner/DayModal';
+import { GoalCard } from '../../components/runner/GoalCard';
+import { StatusIcon } from '../../components/runner/status';
+import { SyncButton } from '../../components/runner/SyncButton';
+import { Card, CardTitle, ErrorNote, Icon, Loading, Page, PageHeader } from '../../components/ui';
+import { btn } from '../../components/styles';
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+export function RunnerHome() {
+  const me = useMe();
+  const { coach } = useAuth();
+  const u = me.units;
+  const today = todayIso();
+  const weekStart = startOfWeek(today);
+  const overview = useApi<RunnerOverview>(`/api/runners/${me.id}`);
+  const week = useApi<{ today: string; days: CalendarDay[] }>(`/api/runners/${me.id}/calendar?from=${weekStart}&to=${addDays(weekStart, 6)}`);
+  const insights = useApi<Insights>(`/api/runners/${me.id}/insights`);
+  const recent = useApi<{ activities: LabeledActivity[] }>(`/api/runners/${me.id}/activities?limit=3`);
+  const [openDate, setOpenDate] = useState<string | null>(null);
+
+  const reloadAll = () => {
+    overview.reload();
+    week.reload();
+    insights.reload();
+    recent.reload();
+  };
+
+  const days = week.data?.days ?? [];
+  const todayDay = days.find((d) => d.date === today);
+  const openDay = days.find((d) => d.date === openDate);
+  const connected = overview.data?.runner.connections;
+  const noConnections = connected && !connected.garmin && !connected.strava && !overview.data?.runner.isDemo;
+  const thisWeek = insights.data?.weeks.at(-1);
+
+  return (
+    <Page wide>
+      <PageHeader
+        eyebrow={formatDate(today, { weekday: 'long', month: 'long', day: 'numeric' })}
+        title={
+          <>
+            {greeting()}, <span className="font-semibold text-primary">{me.name.split(' ')[0]}</span>
+          </>
+        }
+        actions={overview.data && !noConnections ? <SyncButton runnerId={me.id} lastSyncAt={overview.data.runner.lastSyncAt} onSynced={reloadAll} /> : undefined}
+      />
+
+      {noConnections && (
+        <Card className="p-5 flex flex-col sm:flex-row sm:items-center gap-4 bg-primary-fixed/30 border-primary/20">
+          <Icon name="link" className="text-primary text-3xl" />
+          <div className="flex-1">
+            <p className="font-headline text-on-surface">Connect Garmin or Strava</p>
+            <p className="text-sm font-body text-on-surface-variant">Your runs will appear here automatically and be matched to your plan.</p>
+          </div>
+          <a href={href.dataSources} className={btn.primary}>
+            Connect
+          </a>
+        </Card>
+      )}
+
+      <AiCoachCard onPlanChanged={reloadAll} />
+
+      <div className="grid lg:grid-cols-[1.3fr_1fr] gap-6">
+        {/* Today */}
+        <Card className="p-6 flex flex-col">
+          <CardTitle action={todayDay?.status && <StatusIcon status={todayDay.status} />}>Today</CardTitle>
+          {week.loading && !week.data ? (
+            <Loading />
+          ) : todayDay?.workout && todayDay.workout.kind !== 'rest' ? (
+            <div className="flex-1 flex flex-col">
+              <div className="flex items-start gap-4">
+                <span className={`w-14 h-14 rounded-2xl flex items-center justify-center ${KIND_META[todayDay.workout.kind].chip}`}>
+                  <Icon name={KIND_META[todayDay.workout.kind].icon} className="text-2xl" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-headline text-2xl text-on-surface">{todayDay.workout.title}</p>
+                  <p className="text-sm font-label text-on-surface-variant mt-0.5">
+                    {[
+                      todayDay.workout.distanceM && formatDistance(todayDay.workout.distanceM, u),
+                      todayDay.workout.durationS && formatDuration(todayDay.workout.durationS),
+                      todayDay.workout.paceSPerKm && `at ${formatPace(todayDay.workout.paceSPerKm, u)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </div>
+              </div>
+              {todayDay.workout.notes && <p className="text-sm font-body text-on-surface-variant mt-4 leading-relaxed">{todayDay.workout.notes}</p>}
+              {todayDay.activities.some((a) => a.isRun) && (
+                <p className="text-sm font-label text-secondary mt-4 flex items-center gap-1.5">
+                  <Icon name="check_circle" className="text-base" filled /> Done:{' '}
+                  {formatDistance(todayDay.activities.filter((a) => a.isRun).reduce((s, a) => s + (a.distanceM ?? 0), 0), u)}
+                </p>
+              )}
+              <div className="mt-auto pt-5 flex flex-wrap gap-2">
+                <button type="button" className={btn.secondary} onClick={() => setOpenDate(today)}>
+                  <Icon name="battery_3_bar" className="text-base" /> Not feeling it?
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex-1 flex flex-col">
+              <div className="flex items-center gap-4">
+                <span className="w-14 h-14 rounded-2xl bg-surface-container-high flex items-center justify-center text-on-surface-variant">
+                  <Icon name="bedtime" className="text-2xl" />
+                </span>
+                <div>
+                  <p className="font-headline text-2xl text-on-surface">{todayDay?.workout ? 'Rest day' : 'Nothing planned'}</p>
+                  <p className="text-sm font-label text-on-surface-variant">
+                    {todayDay?.workout?.notes ?? (coach ? 'Enjoy it, or check with your trainer.' : 'Recover well.')}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+          {todayDay?.availability && (
+            <p className="mt-4 text-xs font-label rounded-lg bg-surface-container-low p-2.5 text-on-surface-variant">
+              You marked today as {todayDay.availability.status === 'unavailable' ? '“can’t train”' : '“low intensity”'}
+              {todayDay.availability.note ? `: ${todayDay.availability.note}` : ''}.
+            </p>
+          )}
+        </Card>
+
+        {/* This week summary */}
+        <Card className="p-6">
+          <CardTitle action={<a className={btn.ghost} href={href.progress}>Progress</a>}>This week</CardTitle>
+          <div className="flex items-center gap-5">
+            <Ring value={thisWeek?.adherence.rate ?? null} label={`This week's adherence ${percent(thisWeek?.adherence.rate)}`} />
+            <dl className="space-y-2">
+              <div>
+                <dt className="text-xs font-label text-on-surface-variant">Ran</dt>
+                <dd className="font-headline text-2xl text-on-surface">
+                  {thisWeek ? metresToUnit(thisWeek.actualDistanceM, u).toFixed(1) : '–'}{' '}
+                  <span className="text-sm text-on-surface-variant">
+                    of {thisWeek ? metresToUnit(thisWeek.plannedDistanceM, u).toFixed(0) : '–'} {unitLabel(u)} planned
+                  </span>
+                </dd>
+              </div>
+              <div className="text-xs font-label text-on-surface-variant">
+                {thisWeek ? `${thisWeek.adherence.completed} done · ${thisWeek.adherence.missed} missed so far` : ''}
+              </div>
+            </dl>
+          </div>
+        </Card>
+      </div>
+
+      {/* Week strip */}
+      <section aria-label="This week" className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-headline text-lg text-on-surface">Week at a glance</h2>
+          <a href={href.calendar} className={btn.ghost}>
+            Full calendar <Icon name="arrow_forward" className="text-base" />
+          </a>
+        </div>
+        <ErrorNote message={week.error} onRetry={week.reload} />
+        <div className="grid grid-cols-7 gap-2">
+          {days.map((d) => {
+            const w = d.workout;
+            const isToday = d.date === today;
+            return (
+              <button
+                key={d.date}
+                type="button"
+                onClick={() => setOpenDate(d.date)}
+                className={`rounded-xl p-2 md:p-3 text-left border transition-colors min-h-24 flex flex-col ${
+                  isToday ? 'border-primary bg-surface-container-lowest ring-1 ring-primary' : 'border-outline-variant/20 bg-surface-container-low hover:bg-surface-container'
+                } ${d.availability?.status === 'unavailable' ? 'bg-error-container/50' : d.availability?.status === 'low' ? 'bg-[#fff3df]' : ''}`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className={`text-[11px] font-label ${isToday ? 'text-primary font-bold' : 'text-on-surface-variant'}`}>{formatDate(d.date, { weekday: 'short' })}</span>
+                  {d.status && d.status !== 'upcoming' && d.status !== 'rest' && <StatusIcon status={d.status} className="scale-90" />}
+                </div>
+                {w ? (
+                  <>
+                    <span className={`mt-2 w-2 h-2 rounded-full ${KIND_META[w.kind].dot}`} />
+                    <span className="mt-1 text-[11px] md:text-xs font-label font-semibold text-on-surface leading-tight line-clamp-2">{w.title}</span>
+                    {w.distanceM != null && <span className="text-[10px] md:text-[11px] font-label text-on-surface-variant">{formatDistance(w.distanceM, u, 0)}</span>}
+                  </>
+                ) : (
+                  <span className="mt-2 text-[11px] font-label text-on-surface-variant">–</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <div className="grid lg:grid-cols-[1.3fr_1fr] gap-6 items-start">
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-headline text-lg text-on-surface">Recent activities</h2>
+            <a href={href.activities} className={btn.ghost}>
+              All activities <Icon name="arrow_forward" className="text-base" />
+            </a>
+          </div>
+          {recent.data?.activities.length ? (
+            <ul className="space-y-3">
+              {recent.data.activities.map((a) => (
+                <ActivityCard key={a.id} a={a} />
+              ))}
+            </ul>
+          ) : recent.loading ? (
+            <Loading />
+          ) : (
+            <p className="text-sm font-body text-on-surface-variant">No activities yet.</p>
+          )}
+        </section>
+        <div className="space-y-6">
+          {insights.data && <GoalCard insights={insights.data} canEdit={false} compact />}
+          {!me.aiCoach && (
+            <Card className="p-5 flex items-center gap-4">
+              <span className="w-11 h-11 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant flex items-center justify-center">
+                <Icon name="sports" />
+              </span>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-label text-on-surface-variant">{coach ? 'Your trainer' : 'Coach'}</p>
+                <p className="font-label font-semibold text-on-surface truncate">{coach ? coach.name : 'You’re coaching yourself'}</p>
+              </div>
+              <a href={href.profile} className={btn.ghost}>
+                {coach ? 'Manage' : 'Get a coach'}
+              </a>
+            </Card>
+          )}
+        </div>
+      </div>
+
+      {openDay && (
+        <DayModal
+          runnerId={me.id}
+          day={openDay}
+          today={week.data?.today ?? today}
+          canEditPlan={overview.data?.canEditPlan ?? false}
+          canEditAvailability
+          onClose={() => setOpenDate(null)}
+          onChanged={reloadAll}
+        />
+      )}
+    </Page>
+  );
+}

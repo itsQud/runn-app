@@ -1,0 +1,330 @@
+import { Router, type Request } from 'express';
+import { assertRunnerAccess, HttpError, randomUUID, requireRole, requireUser, USER_COLUMNS, type User } from '../auth.ts';
+import { all, get, getIntegration, run, tx } from '../db.ts';
+import { listActivities, syncActivities } from '../activities.ts';
+import { evaluateRange, labelActivity, type WorkoutKind } from '../analytics/compliance.ts';
+import { addDays, daysBetween, isDate, todayLocal } from '../analytics/dates.ts';
+import { generatePlan } from '../analytics/planGenerator.ts';
+import { buildInsights, getAvailability, getGoal, getWorkouts, rosterSummary } from '../runnerData.ts';
+import { num, param, route, str } from './util.ts';
+
+export const runnersRouter = Router();
+runnersRouter.use(requireUser);
+
+const KINDS: WorkoutKind[] = ['easy', 'long', 'tempo', 'intervals', 'recovery', 'race', 'rest'];
+const SYNC_STALE_MS = 30 * 60 * 1000;
+
+function runnerFor(req: Request): User {
+  return assertRunnerAccess(req.user!, param(req, 'id'));
+}
+
+/** The runner's trainer edits the plan; a runner without a trainer can coach themselves. */
+function assertPlanEditor(req: Request, runner: User) {
+  const u = req.user!;
+  if (u.role === 'trainer' && runner.coach_id === u.id) return;
+  if (u.id === runner.id && !runner.coach_id) return;
+  throw new HttpError(403, u.role === 'runner' ? 'Your trainer manages your plan and goal.' : "You can't edit this runner's plan.");
+}
+
+function maybeBackgroundSync(runner: User) {
+  if (runner.is_demo) return;
+  const stale = !runner.last_sync_at || Date.now() - Date.parse(runner.last_sync_at) > SYNC_STALE_MS;
+  if (stale && (getIntegration(runner.id, 'garmin') || getIntegration(runner.id, 'strava'))) {
+    syncActivities(runner.id).catch((err) => console.error('[sync]', err));
+  }
+}
+
+// ---------- Roster (trainer) ----------
+
+runnersRouter.get(
+  '/runners',
+  requireRole('trainer'),
+  route((req, res) => {
+    const runners = all<User>(`SELECT ${USER_COLUMNS} FROM users WHERE coach_id = ? ORDER BY name`, req.user!.id);
+    runners.forEach(maybeBackgroundSync);
+    res.json({ runners: runners.map((r) => rosterSummary(r)) });
+  }),
+);
+
+runnersRouter.delete(
+  '/runners/:id/coach',
+  requireRole('trainer'),
+  route((req, res) => {
+    const runner = runnerFor(req);
+    run('UPDATE users SET coach_id = NULL WHERE id = ?', runner.id);
+    res.json({ ok: true });
+  }),
+);
+
+// ---------- Runner overview ----------
+
+runnersRouter.get(
+  '/runners/:id',
+  route((req, res) => {
+    const runner = runnerFor(req);
+    maybeBackgroundSync(runner);
+    const coach = runner.coach_id ? get<{ id: string; name: string }>('SELECT id, name FROM users WHERE id = ?', runner.coach_id) : null;
+    res.json({
+      runner: {
+        id: runner.id,
+        name: runner.name,
+        email: runner.email,
+        units: runner.units,
+        isDemo: Boolean(runner.is_demo),
+        lastSyncAt: runner.last_sync_at,
+        connections: { garmin: Boolean(getIntegration(runner.id, 'garmin')), strava: Boolean(getIntegration(runner.id, 'strava')) },
+      },
+      coach,
+      canEditPlan: (req.user!.role === 'trainer' && runner.coach_id === req.user!.id) || (req.user!.id === runner.id && !runner.coach_id),
+      canEditAvailability: req.user!.id === runner.id,
+    });
+  }),
+);
+
+runnersRouter.post(
+  '/runners/:id/sync',
+  route(async (req, res) => {
+    const runner = runnerFor(req);
+    if (runner.is_demo) return res.json({ imported: 0, errors: [] });
+    res.json(await syncActivities(runner.id));
+  }),
+);
+
+// ---------- Activities ----------
+
+runnersRouter.get(
+  '/runners/:id/activities',
+  route((req, res) => {
+    const runner = runnerFor(req);
+    const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 200);
+    const activities = listActivities(runner.id, { limit });
+    const today = todayLocal();
+    const from = activities.length ? activities[activities.length - 1].date : today;
+    const to = activities.length ? activities[0].date : today;
+    const days = new Map(
+      evaluateRange(from, to, today, getWorkouts(runner.id, from, to), listActivities(runner.id, { from, to }), getAvailability(runner.id, from, to)).map(
+        (d) => [d.date, d],
+      ),
+    );
+    const workouts = new Map(getWorkouts(runner.id, from, to).map((w) => [w.date, w]));
+    res.json({
+      activities: activities.map((a) => ({ ...a, plan: { ...labelActivity(a, days.get(a.date)), planned: workouts.get(a.date)?.title ?? null } })),
+    });
+  }),
+);
+
+// ---------- Calendar ----------
+
+runnersRouter.get(
+  '/runners/:id/calendar',
+  route((req, res) => {
+    const runner = runnerFor(req);
+    const from = String(req.query.from ?? '');
+    const to = String(req.query.to ?? '');
+    if (!isDate(from) || !isDate(to) || to < from || daysBetween(from, to) > 120) throw new HttpError(400, 'Pick a date range of up to 120 days.');
+    const today = todayLocal();
+    const workouts = getWorkouts(runner.id, from, to);
+    const availability = getAvailability(runner.id, from, to);
+    const activities = listActivities(runner.id, { from, to });
+    const results = evaluateRange(from, to, today, workouts, activities, availability);
+    const w = new Map(workouts.map((x) => [x.date, x]));
+    const av = new Map(availability.map((x) => [x.date, x]));
+    res.json({
+      today,
+      days: results.map((d) => ({
+        date: d.date,
+        workout: w.get(d.date) ?? null,
+        availability: av.get(d.date) ?? null,
+        activities: activities.filter((a) => a.date === d.date),
+        status: d.status ?? null,
+        detail: d.detail ?? null,
+      })),
+    });
+  }),
+);
+
+// ---------- Plan (trainer, or self-coached runner) ----------
+
+runnersRouter.put(
+  '/runners/:id/workouts/:date',
+  route((req, res) => {
+    const runner = runnerFor(req);
+    assertPlanEditor(req, runner);
+    const date = param(req, 'date');
+    if (!isDate(date)) throw new HttpError(400, 'Invalid date.');
+    const kind = req.body?.kind as WorkoutKind;
+    if (!KINDS.includes(kind)) throw new HttpError(400, 'Pick a workout type.');
+    const title = str(req.body?.title, 'Title', { max: 80, optional: true }) || defaultTitle(kind);
+    const distanceM = kind === 'rest' ? null : num(req.body?.distanceM, 'Distance', { min: 100, max: 200_000, optional: true });
+    const durationS = kind === 'rest' ? null : num(req.body?.durationS, 'Duration', { min: 60, max: 86_400, optional: true });
+    const paceSPerKm = kind === 'rest' ? null : num(req.body?.paceSPerKm, 'Pace', { min: 120, max: 900, optional: true });
+    const notes = str(req.body?.notes, 'Notes', { max: 1000, optional: true }) || null;
+    run(
+      `INSERT INTO workouts (id, runner_id, date, kind, title, distance_m, duration_s, pace_s_per_km, notes, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(runner_id, date) DO UPDATE SET kind = excluded.kind, title = excluded.title, distance_m = excluded.distance_m,
+         duration_s = excluded.duration_s, pace_s_per_km = excluded.pace_s_per_km, notes = excluded.notes, updated_at = excluded.updated_at`,
+      randomUUID(),
+      runner.id,
+      date,
+      kind,
+      title,
+      distanceM,
+      durationS,
+      paceSPerKm,
+      notes,
+      new Date().toISOString(),
+    );
+    res.json({ workout: getWorkouts(runner.id, date, date)[0] });
+  }),
+);
+
+runnersRouter.delete(
+  '/runners/:id/workouts/:date',
+  route((req, res) => {
+    const runner = runnerFor(req);
+    assertPlanEditor(req, runner);
+    run('DELETE FROM workouts WHERE runner_id = ? AND date = ?', runner.id, param(req, 'date'));
+    res.json({ ok: true });
+  }),
+);
+
+runnersRouter.post(
+  '/runners/:id/plan/generate',
+  route((req, res) => {
+    const runner = runnerFor(req);
+    assertPlanEditor(req, runner);
+    const goal = getGoal(runner.id);
+    if (!goal) throw new HttpError(400, 'Set a goal race first; the plan is built toward it.');
+    const today = todayLocal();
+    const startDate = isDate(req.body?.startDate) && req.body.startDate > today ? req.body.startDate : addDays(today, 1);
+    const replace = req.body?.replace === true;
+    const insights = buildInsights(runner, today);
+    const drafts = generatePlan({
+      startDate,
+      raceDate: goal.raceDate,
+      distanceM: goal.distanceM,
+      targetTimeS: goal.targetTimeS,
+      currentWeeklyKm: insights.avgWeeklyKm,
+      availability: getAvailability(runner.id, startDate, goal.raceDate),
+    });
+    const existing = new Set(getWorkouts(runner.id, startDate, goal.raceDate).map((w) => w.date));
+    let created = 0;
+    tx(() => {
+      if (replace) run('DELETE FROM workouts WHERE runner_id = ? AND date >= ? AND date <= ?', runner.id, startDate, goal.raceDate);
+      for (const d of drafts) {
+        if (!replace && existing.has(d.date)) continue;
+        run(
+          `INSERT INTO workouts (id, runner_id, date, kind, title, distance_m, duration_s, pace_s_per_km, notes, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          randomUUID(),
+          runner.id,
+          d.date,
+          d.kind,
+          d.title,
+          d.distanceM ?? null,
+          d.durationS ?? null,
+          d.paceSPerKm ?? null,
+          d.notes ?? null,
+          new Date().toISOString(),
+        );
+        created++;
+      }
+    });
+    res.json({ created, from: startDate, to: goal.raceDate });
+  }),
+);
+
+runnersRouter.delete(
+  '/runners/:id/plan',
+  route((req, res) => {
+    const runner = runnerFor(req);
+    assertPlanEditor(req, runner);
+    const from = isDate(req.query.from) ? String(req.query.from) : addDays(todayLocal(), 1);
+    const result = run('DELETE FROM workouts WHERE runner_id = ? AND date >= ?', runner.id, from);
+    res.json({ deleted: Number(result.changes) });
+  }),
+);
+
+// ---------- Availability (the runner themselves) ----------
+
+runnersRouter.put(
+  '/runners/:id/availability/:date',
+  route((req, res) => {
+    const runner = runnerFor(req);
+    if (req.user!.id !== runner.id) throw new HttpError(403, 'Only the runner can set their availability.');
+    const date = param(req, 'date');
+    if (!isDate(date)) throw new HttpError(400, 'Invalid date.');
+    if (date < todayLocal()) throw new HttpError(400, 'You can only change today or future days.');
+    const status = req.body?.status;
+    if (status !== 'unavailable' && status !== 'low') throw new HttpError(400, 'Pick “Can’t train” or “Low intensity”.');
+    const note = str(req.body?.note, 'Note', { max: 300, optional: true }) || null;
+    run(
+      `INSERT INTO availability (runner_id, date, status, note) VALUES (?, ?, ?, ?)
+       ON CONFLICT(runner_id, date) DO UPDATE SET status = excluded.status, note = excluded.note`,
+      runner.id,
+      date,
+      status,
+      note,
+    );
+    res.json({ availability: { date, status, note } });
+  }),
+);
+
+runnersRouter.delete(
+  '/runners/:id/availability/:date',
+  route((req, res) => {
+    const runner = runnerFor(req);
+    if (req.user!.id !== runner.id) throw new HttpError(403, 'Only the runner can set their availability.');
+    run('DELETE FROM availability WHERE runner_id = ? AND date = ?', runner.id, param(req, 'date'));
+    res.json({ ok: true });
+  }),
+);
+
+// ---------- Insights & goal ----------
+
+runnersRouter.get(
+  '/runners/:id/insights',
+  route((req, res) => {
+    res.json(buildInsights(runnerFor(req)));
+  }),
+);
+
+runnersRouter.put(
+  '/runners/:id/goal',
+  route((req, res) => {
+    const runner = runnerFor(req);
+    assertPlanEditor(req, runner);
+    const raceName = str(req.body?.raceName, 'Race name', { max: 100 });
+    const raceDate = String(req.body?.raceDate ?? '');
+    if (!isDate(raceDate) || raceDate <= todayLocal()) throw new HttpError(400, 'Pick a race date in the future.');
+    const distanceM = num(req.body?.distanceM, 'Distance', { min: 1000, max: 250_000 })!;
+    const targetTimeS = num(req.body?.targetTimeS, 'Target time', { min: 180, max: 86_400 })!;
+    run(
+      `INSERT INTO goals (runner_id, race_name, race_date, distance_m, target_time_s, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(runner_id) DO UPDATE SET race_name = excluded.race_name, race_date = excluded.race_date,
+         distance_m = excluded.distance_m, target_time_s = excluded.target_time_s, updated_at = excluded.updated_at`,
+      runner.id,
+      raceName,
+      raceDate,
+      distanceM,
+      targetTimeS,
+      new Date().toISOString(),
+    );
+    res.json({ goal: getGoal(runner.id) });
+  }),
+);
+
+runnersRouter.delete(
+  '/runners/:id/goal',
+  route((req, res) => {
+    const runner = runnerFor(req);
+    assertPlanEditor(req, runner);
+    run('DELETE FROM goals WHERE runner_id = ?', runner.id);
+    res.json({ ok: true });
+  }),
+);
+
+function defaultTitle(kind: WorkoutKind) {
+  return { easy: 'Easy run', long: 'Long run', tempo: 'Tempo run', intervals: 'Intervals', recovery: 'Recovery run', race: 'Race', rest: 'Rest' }[kind];
+}

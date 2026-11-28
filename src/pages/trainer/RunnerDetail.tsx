@@ -1,0 +1,124 @@
+import { useState } from 'react';
+import { api, errorText, type Insights, type RunnerOverview } from '../../lib/api';
+import { useApi } from '../../lib/useApi';
+import { href, type RunnerTab } from '../../router';
+import { ActivityList } from '../../components/runner/ActivityList';
+import { CalendarView } from '../../components/runner/CalendarView';
+import { ProgressView } from '../../components/runner/ProgressView';
+import { OutlookPill } from '../../components/runner/status';
+import { SyncButton } from '../../components/runner/SyncButton';
+import { DemoBadge, ErrorNote, Icon, Loading, Page } from '../../components/ui';
+import { btn } from '../../components/styles';
+
+const TABS: { tab: RunnerTab; label: string; icon: string }[] = [
+  { tab: 'calendar', label: 'Plan & calendar', icon: 'calendar_month' },
+  { tab: 'progress', label: 'Progress & goal', icon: 'monitoring' },
+  { tab: 'activities', label: 'Activities', icon: 'directions_run' },
+];
+
+export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
+  const overview = useApi<RunnerOverview>(`/api/runners/${id}`);
+  const insights = useApi<Insights>(`/api/runners/${id}/insights`);
+  const [key, setKey] = useState(0);
+  const [removeError, setRemoveError] = useState<string>();
+
+  if (overview.loading && !overview.data) return <Page><Loading /></Page>;
+  if (!overview.data)
+    return (
+      <Page>
+        <ErrorNote message={overview.error} onRetry={overview.reload} />
+        <a href={href.home} className={btn.ghost}>
+          <Icon name="arrow_back" className="text-base" /> Back to roster
+        </a>
+      </Page>
+    );
+
+  const { runner, canEditPlan } = overview.data;
+  const pred = insights.data?.prediction;
+  const connected = [runner.connections.garmin && 'Garmin', runner.connections.strava && 'Strava'].filter(Boolean).join(' & ');
+
+  const remove = async () => {
+    if (!window.confirm(`Remove ${runner.name} from your roster? Their data stays with them.`)) return;
+    try {
+      await api(`/api/runners/${id}/coach`, { method: 'DELETE' });
+      window.location.hash = href.home;
+    } catch (err) {
+      setRemoveError(errorText(err));
+    }
+  };
+
+  return (
+    <Page wide>
+      <div className="space-y-4">
+        <a href={href.home} className="inline-flex items-center gap-1 text-sm font-label text-on-surface-variant hover:text-primary">
+          <Icon name="arrow_back" className="text-base" /> Roster
+        </a>
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="flex items-center gap-4 min-w-0">
+            <span className="w-14 h-14 rounded-2xl bg-primary-fixed text-on-primary-fixed-variant flex items-center justify-center font-headline text-xl">
+              {runner.name
+                .split(/\s+/)
+                .map((p) => p[0])
+                .slice(0, 2)
+                .join('')}
+            </span>
+            <div className="min-w-0">
+              <h1 className="font-headline text-3xl font-light text-on-surface tracking-tight flex items-center gap-2">
+                {runner.name} {runner.isDemo && <DemoBadge />}
+              </h1>
+              <div className="flex flex-wrap items-center gap-2 mt-1 text-sm font-label text-on-surface-variant">
+                <span>{runner.isDemo ? 'Demo data' : connected ? `Data from ${connected}` : 'No data source connected'}</span>
+                {insights.data?.goal && pred && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{insights.data.goal.raceName}</span>
+                    <OutlookPill outlook={pred.outlook} probability={pred.probability} />
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-start gap-2">
+            {(runner.connections.garmin || runner.connections.strava) && (
+              <SyncButton
+                runnerId={id}
+                lastSyncAt={runner.lastSyncAt}
+                onSynced={() => {
+                  overview.reload();
+                  insights.reload();
+                  setKey((k) => k + 1);
+                }}
+              />
+            )}
+            <button type="button" className={btn.secondary} onClick={() => void remove()} aria-label="Remove runner from roster">
+              <Icon name="person_remove" className="text-base" />
+            </button>
+          </div>
+        </div>
+        <ErrorNote message={removeError} />
+      </div>
+
+      <nav aria-label="Runner sections" className="flex gap-1 border-b border-outline-variant/20 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+        {TABS.map((t) => (
+          <a
+            key={t.tab}
+            href={href.runner(id, t.tab)}
+            aria-current={tab === t.tab ? 'page' : undefined}
+            className={`flex items-center gap-2 px-4 py-3 text-sm font-label whitespace-nowrap border-b-2 -mb-px transition-colors ${
+              tab === t.tab ? 'border-primary text-primary font-semibold' : 'border-transparent text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            <Icon name={t.icon} className="text-lg" filled={tab === t.tab} />
+            {t.label}
+          </a>
+        ))}
+      </nav>
+
+      <div key={key}>
+        {tab === 'calendar' && <CalendarView runnerId={id} canEditPlan={canEditPlan} canEditAvailability={false} goal={insights.data?.goal} />}
+        {tab === 'progress' && <ProgressView runnerId={id} canEditGoal={canEditPlan} />}
+        {tab === 'activities' && <ActivityList runnerId={id} emptyHint={<p>Activities appear once {runner.name.split(' ')[0]} connects Garmin or Strava.</p>} />}
+      </div>
+    </Page>
+  );
+}

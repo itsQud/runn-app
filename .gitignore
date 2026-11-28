@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local backend data (tokens) and secrets
+server/.data
+.env.local
+.claude/launch.json

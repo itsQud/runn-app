@@ -1,0 +1,163 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+
+
+
+// Small shared building blocks so every page looks the same.
+
+export function Icon({ name, className = '', filled }: { name: string; className?: string; filled?: boolean }) {
+  return (
+    <span aria-hidden="true" className={`material-symbols-outlined ${className}`} style={filled ? { fontVariationSettings: "'FILL' 1" } : undefined}>
+      {name}
+    </span>
+  );
+}
+
+export function PageHeader({ eyebrow, title, subtitle, actions }: { eyebrow?: string; title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
+  return (
+    <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div className="min-w-0">
+        {eyebrow && <p className="text-on-surface-variant font-label text-xs uppercase tracking-[0.18em] mb-2">{eyebrow}</p>}
+        <h1 className="font-headline text-3xl md:text-4xl font-light text-on-surface tracking-tight">{title}</h1>
+        {subtitle && <div className="text-sm font-label text-on-surface-variant mt-2">{subtitle}</div>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </header>
+  );
+}
+
+export function Card({ children, className = '', as: Tag = 'section' }: { children: ReactNode; className?: string; as?: 'section' | 'div' | 'li' | 'article' }) {
+  return <Tag className={`bg-surface-container-lowest rounded-2xl border border-outline-variant/20 ${className}`}>{children}</Tag>;
+}
+
+export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 mb-4">
+      <h2 className="font-headline text-lg text-on-surface">{children}</h2>
+      {action}
+    </div>
+  );
+}
+
+export function Page({ children, wide }: { children: ReactNode; wide?: boolean }) {
+  return <div className={`flex-1 w-full mx-auto px-4 sm:px-6 md:px-10 py-6 md:py-10 space-y-8 ${wide ? 'max-w-7xl' : 'max-w-5xl'}`}>{children}</div>;
+}
+
+export function ErrorNote({ message, onRetry }: { message?: string; onRetry?: () => void }) {
+  if (!message) return null;
+  return (
+    <div role="alert" className="flex items-start gap-2 text-sm font-label text-on-error-container bg-error-container rounded-xl p-3">
+      <Icon name="error" className="text-base" />
+      <span className="flex-1">{message}</span>
+      {onRetry && (
+        <button type="button" onClick={onRetry} className="font-semibold underline">
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function Loading({ label = 'Loading…' }: { label?: string }) {
+  return (
+    <div className="flex items-center gap-3 text-sm font-label text-on-surface-variant py-8" role="status">
+      <span className="w-4 h-4 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+      {label}
+    </div>
+  );
+}
+
+export function EmptyState({ icon, title, children }: { icon: string; title: string; children?: ReactNode }) {
+  return (
+    <div className="bg-surface-container-low rounded-2xl p-8 md:p-10 text-center space-y-3">
+      <Icon name={icon} className="text-4xl text-on-surface-variant" />
+      <p className="font-headline text-lg text-on-surface">{title}</p>
+      {children && <div className="text-sm font-body text-on-surface-variant max-w-md mx-auto space-y-3">{children}</div>}
+    </div>
+  );
+}
+
+export function DemoBadge() {
+  return (
+    <span className="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant text-[10px] font-label font-semibold uppercase tracking-wide">
+      Demo
+    </span>
+  );
+}
+
+export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs font-label text-on-surface-variant">{label}</dt>
+      <dd className="font-headline text-xl text-on-surface truncate">{value}</dd>
+      {hint && <dd className="text-xs font-label text-on-surface-variant mt-0.5">{hint}</dd>}
+    </div>
+  );
+}
+
+/** Accessible modal dialog: Escape and backdrop close it, focus moves inside. */
+export function Modal({
+  title,
+  subtitle,
+  onClose,
+  children,
+  footer,
+  size = 'md',
+}: {
+  title: ReactNode;
+  subtitle?: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+  size?: 'md' | 'lg';
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    ref.current?.querySelector<HTMLElement>('[data-autofocus], input, select, textarea, button')?.focus();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-inverse-surface/40 backdrop-blur-sm" onMouseDown={onClose}>
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
+        onMouseDown={(e) => e.stopPropagation()}
+        className={`w-full ${size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-lg'} bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col`}
+      >
+        <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4">
+          <div className="min-w-0">
+            <h2 id="modal-title" className="font-headline text-xl text-on-surface">
+              {title}
+            </h2>
+            {subtitle && <p className="text-sm font-label text-on-surface-variant mt-1">{subtitle}</p>}
+          </div>
+          <button type="button" aria-label="Close" onClick={onClose} className="text-on-surface-variant hover:text-on-surface p-1 -m-1">
+            <Icon name="close" />
+          </button>
+        </div>
+        <div className="px-6 pb-6 overflow-y-auto space-y-4">{children}</div>
+        {footer && <div className="px-6 py-4 bg-surface-container-low rounded-b-2xl flex flex-wrap items-center justify-end gap-2">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="text-sm font-label font-semibold text-on-surface">
+        {label} {hint && <span className="font-normal text-on-surface-variant">{hint}</span>}
+      </span>
+      {children}
+    </label>
+  );
+}

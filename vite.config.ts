@@ -8,4 +8,11 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  server: {
+    // The backend (server/index.ts) runs on 8787; the browser only talks to Vite.
+    proxy: {
+      '/api': 'http://localhost:8787',
+      '/mcp': 'http://localhost:8787',
+    },
+  },
 })

@@ -1,0 +1,218 @@
+// Typed client for the app's backend (server/). All requests send the session cookie.
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const { json, ...rest } = init;
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      credentials: 'same-origin',
+      ...rest,
+      headers: json !== undefined ? { 'Content-Type': 'application/json', ...rest.headers } : rest.headers,
+      body: json !== undefined ? JSON.stringify(json) : rest.body,
+    });
+  } catch {
+    throw new ApiError(0, 'Cannot reach the app server. Is it running (npm run dev)?');
+  }
+  const body = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new ApiError(res.status, body.error ?? `Request failed (${res.status}).`);
+  return body;
+}
+
+export const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+// ---------- Shared types (mirror server responses) ----------
+
+export type Role = 'runner' | 'trainer';
+export type Units = 'km' | 'mi';
+
+export interface Me {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  units: Units;
+  inviteCode?: string;
+  coachId: string | null;
+  maxHr: number | null;
+  aiCoach: boolean;
+  isDemo: boolean;
+  lastSyncAt: string | null;
+}
+
+export type Source = 'garmin' | 'strava';
+export type WorkoutKind = 'easy' | 'long' | 'tempo' | 'intervals' | 'recovery' | 'race' | 'rest';
+export type DayStatus = 'completed' | 'partial' | 'missed' | 'excused' | 'unplanned' | 'rest' | 'pending' | 'upcoming';
+export type ActivityLabel = 'on_plan' | 'partial' | 'off_plan' | 'cross_training';
+export type Outlook = 'on_track' | 'within_reach' | 'at_risk' | 'unknown';
+
+export interface Activity {
+  id: string;
+  name: string;
+  type: string;
+  isRun: boolean;
+  start: string;
+  date: string;
+  sources: Source[];
+  distanceM?: number;
+  durationS?: number;
+  paceSPerKm?: number;
+  avgHr?: number;
+  maxHr?: number;
+  elevationM?: number;
+  calories?: number;
+}
+
+export interface LabeledActivity extends Activity {
+  plan: { label: ActivityLabel; detail: string; planned: string | null };
+}
+
+export interface Workout {
+  id: string;
+  date: string;
+  kind: WorkoutKind;
+  title: string;
+  distanceM?: number;
+  durationS?: number;
+  paceSPerKm?: number;
+  notes?: string;
+}
+
+export interface Availability {
+  date: string;
+  status: 'unavailable' | 'low';
+  note?: string | null;
+}
+
+export interface CalendarDay {
+  date: string;
+  workout: Workout | null;
+  availability: Availability | null;
+  activities: Activity[];
+  status: DayStatus | null;
+  detail: string | null;
+}
+
+export interface Goal {
+  raceName: string;
+  raceDate: string;
+  distanceM: number;
+  targetTimeS: number;
+}
+
+export interface Adherence {
+  rate: number | null;
+  completed: number;
+  partial: number;
+  missed: number;
+  excused: number;
+  unplanned: number;
+}
+
+export interface GoalPrediction {
+  outlook: Outlook;
+  probability: number | null;
+  predictedTimeS: number | null;
+  currentTimeS: number | null;
+  weeksToRace: number;
+  currentVdot: number | null;
+  projectedVdot: number | null;
+  requiredVdot: number;
+  factors: { impact: 'positive' | 'negative' | 'neutral'; text: string }[];
+}
+
+export interface Insights {
+  today: string;
+  maxHr: number | null;
+  fitness: { vdot: number; method: 'heart_rate' | 'pace'; basedOn: number } | null;
+  predictions: { key: string; label: string; distanceM: number; timeS: number }[] | null;
+  vdotTrend: { weekStart: string; vdot: number | null }[];
+  weeks: { weekStart: string; plannedDistanceM: number; actualDistanceM: number; adherence: Adherence }[];
+  adherence6w: Adherence;
+  avgWeeklyKm: number;
+  longestRunKm: number;
+  goal: Goal | null;
+  prediction: GoalPrediction | null;
+}
+
+export interface RunnerOverview {
+  runner: {
+    id: string;
+    name: string;
+    email: string;
+    units: Units;
+    isDemo: boolean;
+    lastSyncAt: string | null;
+    connections: Record<Source, boolean>;
+  };
+  coach: { id: string; name: string } | null;
+  canEditPlan: boolean;
+  canEditAvailability: boolean;
+}
+
+export interface RosterRunner {
+  id: string;
+  name: string;
+  email: string;
+  isDemo: boolean;
+  lastActivity: Activity | null;
+  adherence6w: number | null;
+  weekKm: number;
+  weekPlannedKm: number;
+  avgWeeklyKm: number;
+  vdot: number | null;
+  goal: Goal | null;
+  prediction: { outlook: Outlook; probability: number | null; predictedTimeS: number | null } | null;
+  alerts: { missedLastWeek: number; upcomingUnavailable: number; upcomingLow: number; planDaysAhead: number };
+}
+
+// ---------- AI coach ----------
+
+export type CoachEngine = 'simple' | 'ai';
+export type Quality = 'mixed' | 'intervals' | 'sprints' | 'hills' | 'tempo';
+
+export interface AiPlanRequest {
+  engine: CoachEngine;
+  quality: Quality;
+  weeks: number;
+  daysPerWeek: number;
+  longRunDay: number | null;
+  notes: string;
+}
+
+export interface AiPlan {
+  id: string;
+  status: 'draft' | 'applied';
+  from: string;
+  to: string;
+  request: AiPlanRequest;
+  engine: CoachEngine;
+  costUsd?: number;
+  assessment: string;
+  message: string;
+  weeks: { weekStart: string; focus: string; targetKm: number }[];
+  workouts: Omit<Workout, 'id'>[];
+  adjustments: string[];
+  model: string;
+  createdAt: string;
+  appliedAt: string | null;
+  replacesCount: number;
+}
+
+export interface AiCoachState {
+  enabled: boolean;
+  configured: boolean;
+  source: 'app' | 'env' | null;
+  aiPrice: { low: number; high: number };
+  hasGoal: boolean;
+  generating: boolean;
+  draft: AiPlan | null;
+  current: AiPlan | null;
+}

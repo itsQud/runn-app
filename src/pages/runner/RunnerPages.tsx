@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import { useAuth, useMe } from '../../auth/AuthContext';
+import type { Insights, RunnerOverview } from '../../lib/api';
+import { useApi } from '../../lib/useApi';
+import { href } from '../../router';
+import { ActivityList } from '../../components/runner/ActivityList';
+import { AiCoachCard } from '../../components/runner/AiCoach';
+import { CalendarView } from '../../components/runner/CalendarView';
+import { ProgressView } from '../../components/runner/ProgressView';
+import { SyncButton } from '../../components/runner/SyncButton';
+import { Page, PageHeader } from '../../components/ui';
+import { btn } from '../../components/styles';
+
+function useOverview() {
+  const me = useMe();
+  return useApi<RunnerOverview>(`/api/runners/${me.id}`);
+}
+
+export function RunnerCalendarPage() {
+  const me = useMe();
+  const { coach } = useAuth();
+  const overview = useOverview();
+  const insights = useApi<Insights>(`/api/runners/${me.id}/insights`);
+  const canEditPlan = overview.data?.canEditPlan ?? false;
+  const [calendarKey, setCalendarKey] = useState(0);
+  return (
+    <Page wide>
+      <PageHeader
+        eyebrow="Your training"
+        title="Calendar"
+        subtitle={
+          coach
+            ? `Plan by ${coach.name}. Mark days you can’t train or want to take easy.`
+            : me.aiCoach
+              ? 'Plan by your AI coach. Mark days you can’t train or want to take easy, then re-plan.'
+              : 'You’re self-coached: build your own plan and edit any day.'
+        }
+      />
+      <AiCoachCard compact onPlanChanged={() => setCalendarKey((k) => k + 1)} />
+      {overview.data && <CalendarView key={calendarKey} runnerId={me.id} canEditPlan={canEditPlan} canEditAvailability goal={insights.data?.goal} />}
+    </Page>
+  );
+}
+
+export function RunnerActivitiesPage() {
+  const me = useMe();
+  const overview = useOverview();
+  const [key, setKey] = useState(0);
+  const connected = overview.data?.runner.connections;
+  return (
+    <Page>
+      <PageHeader
+        eyebrow="Imported from Garmin & Strava"
+        title="Activities"
+        actions={
+          overview.data && (connected?.garmin || connected?.strava) ? (
+            <SyncButton
+              runnerId={me.id}
+              lastSyncAt={overview.data.runner.lastSyncAt}
+              onSynced={() => {
+                overview.reload();
+                setKey((k) => k + 1);
+              }}
+            />
+          ) : undefined
+        }
+      />
+      <ActivityList
+        key={key}
+        runnerId={me.id}
+        emptyHint={
+          <>
+            <p>Connect Garmin or Strava and your runs will show up here.</p>
+            <a className={btn.primary} href={href.dataSources}>
+              Connect a data source
+            </a>
+          </>
+        }
+      />
+    </Page>
+  );
+}
+
+export function RunnerProgressPage() {
+  const me = useMe();
+  const overview = useOverview();
+  return (
+    <Page wide>
+      <PageHeader eyebrow="How it’s going" title="Progress" />
+      {overview.data && <ProgressView runnerId={me.id} canEditGoal={overview.data.canEditPlan} />}
+    </Page>
+  );
+}

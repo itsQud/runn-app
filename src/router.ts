@@ -1,30 +1,53 @@
 import { useEffect, useState } from 'react';
 
-export type Route = 'dashboard' | 'data-sources';
+// Minimal hash router with path params, e.g. "#/runners/abc/calendar".
 
-const ROUTES: Record<string, Route> = {
-  '#/': 'dashboard',
-  '#/settings/data-sources': 'data-sources',
-};
+export type Route =
+  | { name: 'home' }
+  | { name: 'calendar' }
+  | { name: 'activities' }
+  | { name: 'progress' }
+  | { name: 'runner'; id: string; tab: RunnerTab }
+  | { name: 'data-sources' }
+  | { name: 'profile' }
+  | { name: 'not-found' };
 
-export const routeHref: Record<Route, string> = {
-  dashboard: '#/',
-  'data-sources': '#/settings/data-sources',
-};
+export type RunnerTab = 'calendar' | 'activities' | 'progress';
+const TABS: RunnerTab[] = ['calendar', 'activities', 'progress'];
 
-function currentRoute(): Route {
-  return ROUTES[window.location.hash] ?? 'dashboard';
+export function parseHash(hash: string): Route {
+  const path = hash.replace(/^#/, '').split('?')[0] || '/';
+  const parts = path.split('/').filter(Boolean);
+  if (parts.length === 0) return { name: 'home' };
+  const [a, b, c] = parts;
+  if (a === 'calendar' && !b) return { name: 'calendar' };
+  if (a === 'activities' && !b) return { name: 'activities' };
+  if (a === 'progress' && !b) return { name: 'progress' };
+  if (a === 'settings' && b === 'data-sources') return { name: 'data-sources' };
+  if (a === 'settings' && (b === 'profile' || !b)) return { name: 'profile' };
+  if (a === 'runners' && b) return { name: 'runner', id: decodeURIComponent(b), tab: TABS.includes(c as RunnerTab) ? (c as RunnerTab) : 'calendar' };
+  return { name: 'not-found' };
 }
 
-// Minimal hash router: enough for a couple of pages without adding a dependency.
-export function useRoute(): Route {
-  const [route, setRoute] = useState<Route>(currentRoute);
+export const href = {
+  home: '#/',
+  calendar: '#/calendar',
+  activities: '#/activities',
+  progress: '#/progress',
+  dataSources: '#/settings/data-sources',
+  profile: '#/settings/profile',
+  runner: (id: string, tab: RunnerTab = 'calendar') => `#/runners/${encodeURIComponent(id)}/${tab}`,
+};
 
+export function useRoute(): Route {
+  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
   useEffect(() => {
-    const onChange = () => setRoute(currentRoute());
+    const onChange = () => {
+      setRoute(parseHash(window.location.hash));
+      window.scrollTo({ top: 0 });
+    };
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
-
   return route;
 }

@@ -1,0 +1,230 @@
+import { all, get, getIntegration, run, tx } from './db.ts';
+import { userGarminGet } from './garmin/api.ts';
+import { stravaGet } from './strava.ts';
+
+export type Source = 'garmin' | 'strava';
+
+/** One workout as shown in the app. Metric units; the client formats km/mi. */
+export interface Activity {
+  id: string;
+  name: string;
+  type: string; // human readable, e.g. "Running"
+  isRun: boolean;
+  start: string; // runner's local time "YYYY-MM-DDTHH:mm:ss"
+  date: string; // YYYY-MM-DD (local)
+  sources: Source[];
+  distanceM?: number;
+  durationS?: number;
+  paceSPerKm?: number;
+  avgHr?: number;
+  maxHr?: number;
+  elevationM?: number;
+  calories?: number;
+}
+
+interface ActivityRow {
+  id: string;
+  source: Source;
+  name: string;
+  type: string;
+  start_local: string;
+  date: string;
+  distance_m: number | null;
+  duration_s: number | null;
+  avg_hr: number | null;
+  max_hr: number | null;
+  elevation_m: number | null;
+  calories: number | null;
+}
+
+const RUN_RE = /run|trail|treadmill|track/i;
+export const isRunType = (type: string) => RUN_RE.test(type);
+
+const prettyType = (raw: string) =>
+  raw
+    .replace(/_/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .replace(/^\w/, (c) => c.toUpperCase());
+// Both APIs give local times; normalise to "YYYY-MM-DDTHH:mm:ss".
+const localIso = (s: string) => s.replace(' ', 'T').replace(/Z$/, '').slice(0, 19);
+const pos = (n?: number | null) => (n != null && n > 0 ? n : null);
+
+// ---------- Import from providers ----------
+
+export interface GarminRaw {
+  activityId: number;
+  activityName: string;
+  activityType?: { typeKey: string };
+  startTimeLocal: string;
+  distance?: number;
+  duration?: number;
+  movingDuration?: number;
+  averageHR?: number;
+  maxHR?: number;
+  elevationGain?: number;
+  calories?: number;
+}
+
+export function fromGarmin(a: GarminRaw): ActivityRow {
+  const start = localIso(a.startTimeLocal);
+  return {
+    id: `garmin-${a.activityId}`,
+    source: 'garmin',
+    name: a.activityName || 'Activity',
+    type: prettyType(a.activityType?.typeKey ?? 'activity'),
+    start_local: start,
+    date: start.slice(0, 10),
+    distance_m: pos(a.distance),
+    duration_s: pos(a.movingDuration ?? a.duration),
+    avg_hr: pos(a.averageHR),
+    max_hr: pos(a.maxHR),
+    elevation_m: a.elevationGain ?? null,
+    calories: pos(a.calories),
+  };
+}
+
+export interface StravaRaw {
+  id: number;
+  name: string;
+  sport_type?: string;
+  type?: string;
+  start_date_local: string;
+  distance?: number;
+  moving_time?: number;
+  average_heartrate?: number;
+  max_heartrate?: number;
+  total_elevation_gain?: number;
+  calories?: number;
+}
+
+export function fromStrava(a: StravaRaw): ActivityRow {
+  const start = localIso(a.start_date_local);
+  return {
+    id: `strava-${a.id}`,
+    source: 'strava',
+    name: a.name || 'Activity',
+    type: prettyType(a.sport_type ?? a.type ?? 'activity'),
+    start_local: start,
+    date: start.slice(0, 10),
+    distance_m: pos(a.distance),
+    duration_s: pos(a.moving_time),
+    avg_hr: pos(a.average_heartrate),
+    max_hr: pos(a.max_heartrate),
+    elevation_m: a.total_elevation_gain ?? null,
+    calories: pos(a.calories),
+  };
+}
+
+export function saveActivities(userId: string, rows: ActivityRow[]) {
+  tx(() => {
+    for (const r of rows) {
+      run(
+        `INSERT INTO activities (id, user_id, source, name, type, start_local, date, distance_m, duration_s, avg_hr, max_hr, elevation_m, calories)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET name = excluded.name, type = excluded.type, distance_m = excluded.distance_m,
+           duration_s = excluded.duration_s, avg_hr = excluded.avg_hr, max_hr = excluded.max_hr,
+           elevation_m = excluded.elevation_m, calories = excluded.calories`,
+        r.id,
+        userId,
+        r.source,
+        r.name,
+        r.type,
+        r.start_local,
+        r.date,
+        r.distance_m,
+        r.duration_s,
+        r.avg_hr,
+        r.max_hr,
+        r.elevation_m,
+        r.calories,
+      );
+    }
+    run(`UPDATE users SET last_sync_at = ? WHERE id = ?`, new Date().toISOString(), userId);
+  });
+}
+
+/** Pulls recent activities from every connected service into the database. */
+export async function syncActivities(userId: string, count?: number) {
+  // First import goes further back so trends and fitness have history to work with.
+  count ??= get<{ last_sync_at: string | null }>('SELECT last_sync_at FROM users WHERE id = ?', userId)?.last_sync_at ? 40 : 100;
+  const errors: { source: Source; message: string }[] = [];
+  let imported = 0;
+  const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+  if (getIntegration(userId, 'garmin')) {
+    try {
+      const list = await userGarminGet<GarminRaw[]>(userId, `/activitylist-service/activities/search/activities?start=0&limit=${count}`);
+      saveActivities(userId, list.map(fromGarmin));
+      imported += list.length;
+    } catch (err) {
+      errors.push({ source: 'garmin', message: message(err) });
+    }
+  }
+  if (getIntegration(userId, 'strava')) {
+    try {
+      const list = await stravaGet<StravaRaw[]>(userId, `/athlete/activities?per_page=${Math.min(count, 100)}`);
+      saveActivities(userId, list.map(fromStrava));
+      imported += list.length;
+    } catch (err) {
+      errors.push({ source: 'strava', message: message(err) });
+    }
+  }
+  return { imported, errors };
+}
+
+// ---------- Read (merging the same workout recorded by both services) ----------
+
+function isSameWorkout(a: ActivityRow, b: ActivityRow): boolean {
+  const minutesApart = Math.abs(Date.parse(a.start_local) - Date.parse(b.start_local)) / 60000;
+  if (minutesApart > 3) return false;
+  if (a.distance_m && b.distance_m) return Math.abs(a.distance_m - b.distance_m) / Math.max(a.distance_m, b.distance_m) < 0.05;
+  return true;
+}
+
+export function mergeRows(rows: ActivityRow[]): Activity[] {
+  // Garmin first so the device's numbers win; gaps are filled from Strava.
+  const sorted = [...rows].sort((a, b) => (a.source === b.source ? 0 : a.source === 'garmin' ? -1 : 1));
+  const merged: { row: ActivityRow; sources: Source[] }[] = [];
+  for (const row of sorted) {
+    const twin = merged.find((m) => !m.sources.includes(row.source) && isSameWorkout(m.row, row));
+    if (twin) {
+      twin.sources.push(row.source);
+      for (const key of Object.keys(row) as (keyof ActivityRow)[]) {
+        if (twin.row[key] == null) Object.assign(twin.row, { [key]: row[key] });
+      }
+    } else {
+      merged.push({ row: { ...row }, sources: [row.source] });
+    }
+  }
+  return merged
+    .map(({ row: r, sources }) => ({
+      id: r.id,
+      name: r.name,
+      type: r.type,
+      isRun: isRunType(r.type),
+      start: r.start_local,
+      date: r.date,
+      sources,
+      distanceM: r.distance_m ?? undefined,
+      durationS: r.duration_s ?? undefined,
+      paceSPerKm: r.distance_m && r.duration_s && r.distance_m > 200 ? r.duration_s / (r.distance_m / 1000) : undefined,
+      avgHr: r.avg_hr ?? undefined,
+      maxHr: r.max_hr ?? undefined,
+      elevationM: r.elevation_m ?? undefined,
+      calories: r.calories ?? undefined,
+    }))
+    .sort((a, b) => b.start.localeCompare(a.start));
+}
+
+export function listActivities(userId: string, opts: { from?: string; to?: string; limit?: number } = {}): Activity[] {
+  const rows = all<ActivityRow>(
+    `SELECT id, source, name, type, start_local, date, distance_m, duration_s, avg_hr, max_hr, elevation_m, calories
+     FROM activities WHERE user_id = ? AND date >= ? AND date <= ? ORDER BY start_local DESC`,
+    userId,
+    opts.from ?? '0000-01-01',
+    opts.to ?? '9999-12-31',
+  );
+  const merged = mergeRows(rows);
+  return opts.limit ? merged.slice(0, opts.limit) : merged;
+}

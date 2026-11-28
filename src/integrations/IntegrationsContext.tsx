@@ -1,108 +1,166 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import type { GarminMcpConfig, GarminMcpInfo } from './garminMcp';
-import { completeStravaOAuthIfPresent, startStravaOAuth, type StravaAthlete } from './strava';
+
+// All connection state lives on the backend (server/index.ts). This context
+// mirrors it and exposes the actions the Connect wizards need.
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
 
 export interface GarminState {
-  status: ConnectionStatus;
-  serverUrl?: string;
-  info?: GarminMcpInfo;
+  connected: boolean;
+  displayName?: string;
   connectedAt?: string;
-  error?: string;
+  mcpUrl?: string;
+  mcpToken?: string;
 }
 
 export interface StravaState {
-  status: ConnectionStatus;
-  athlete?: StravaAthlete;
+  connected: boolean;
+  configured: boolean;
+  athlete?: { id: number; name: string };
   connectedAt?: string;
-  error?: string;
 }
+
+export type GarminLoginResult = { status: 'connected' } | { status: 'mfa_required'; loginId: string };
+export type StravaReturn = 'connected' | 'denied' | 'expired' | 'error';
 
 interface IntegrationsValue {
+  loading: boolean;
+  loadError?: string;
   garmin: GarminState;
   strava: StravaState;
-  connectGarmin: (config: GarminMcpConfig) => Promise<void>;
-  disconnectGarmin: () => void;
-  connectStrava: () => void;
-  disconnectStrava: () => void;
+  /** Set once when the page is opened by Strava's redirect back to the app. */
+  stravaReturn?: StravaReturn;
+  clearStravaReturn: () => void;
+  refresh: () => Promise<void>;
+  garminLogin: (email: string, password: string) => Promise<GarminLoginResult>;
+  garminMfa: (loginId: string, code: string) => Promise<void>;
+  disconnectGarmin: () => Promise<void>;
+  saveStravaApp: (clientId: string, clientSecret: string) => Promise<void>;
+  startStravaSignIn: () => Promise<void>;
+  disconnectStrava: () => Promise<void>;
 }
 
-const GARMIN_KEY = 'runn.integrations.garmin';
-const GARMIN_TOKEN_KEY = 'runn.integrations.garmin.token'; // sessionStorage only
-const STRAVA_KEY = 'runn.integrations.strava';
-
-function load<T>(key: string, fallback: T): T {
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
   try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
+    res = await fetch(path, {
+      ...init,
+      headers: init?.body ? { 'Content-Type': 'application/json', ...init.headers } : init?.headers,
+    });
   } catch {
-    return fallback;
+    throw new Error('Cannot reach the app server. Is it running (npm run dev)?');
   }
+  const body = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status}).`);
+  return body;
 }
 
-// Only settled states are persisted; an in-flight "connecting" is not.
-function persisted<T extends { status: ConnectionStatus }>(state: T): T {
-  return state.status === 'connecting' ? ({ ...state, status: 'disconnected' } as T) : state;
+function readStravaReturn(): StravaReturn | undefined {
+  const [path, query] = window.location.hash.split('?');
+  const value = new URLSearchParams(query).get('strava');
+  if (!value) return undefined;
+  window.history.replaceState(null, '', `${window.location.pathname}${path}`);
+  return (['connected', 'denied', 'expired'] as const).find((v) => v === value) ?? 'error';
 }
 
 const IntegrationsContext = createContext<IntegrationsValue | null>(null);
 
 export function IntegrationsProvider({ children }: { children: ReactNode }) {
-  const [garmin, setGarmin] = useState<GarminState>(() => persisted(load(GARMIN_KEY, { status: 'disconnected' })));
-  const [strava, setStrava] = useState<StravaState>(() => persisted(load(STRAVA_KEY, { status: 'disconnected' })));
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string>();
+  const [garmin, setGarmin] = useState<GarminState>({ connected: false });
+  const [strava, setStrava] = useState<StravaState>({ connected: false, configured: false });
+  const [stravaReturn, setStravaReturn] = useState<StravaReturn | undefined>(readStravaReturn);
 
-  useEffect(() => localStorage.setItem(GARMIN_KEY, JSON.stringify(persisted(garmin))), [garmin]);
-  useEffect(() => localStorage.setItem(STRAVA_KEY, JSON.stringify(persisted(strava))), [strava]);
+  const refresh = useCallback(async () => {
+    try {
+      const data = await api<{ garmin: GarminState; strava: StravaState }>('/api/integrations');
+      setGarmin(data.garmin);
+      setStrava(data.strava);
+      setLoadError(undefined);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  // Finish a Strava OAuth redirect if we just came back from strava.com.
+  // Initial load: state is only set in the promise callbacks, after the fetch.
   useEffect(() => {
     let cancelled = false;
-    completeStravaOAuthIfPresent()
-      .then((athlete) => {
-        if (!cancelled && athlete) setStrava({ status: 'connected', athlete, connectedAt: new Date().toISOString() });
+    api<{ garmin: GarminState; strava: StravaState }>('/api/integrations')
+      .then((data) => {
+        if (cancelled) return;
+        setGarmin(data.garmin);
+        setStrava(data.strava);
       })
-      .catch((err: unknown) => {
-        if (!cancelled) setStrava({ status: 'error', error: err instanceof Error ? err.message : String(err) });
-      });
+      .catch((err: unknown) => !cancelled && setLoadError(err instanceof Error ? err.message : String(err)))
+      .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const connectGarmin = useCallback(async (config: GarminMcpConfig) => {
-    setGarmin({ status: 'connecting', serverUrl: config.serverUrl });
-    // The MCP SDK is large, so it is only loaded when someone connects Garmin.
-    const mcp = await import('./garminMcp');
-    try {
-      const info = await mcp.probeGarminMcp(config);
-      if (config.authToken) sessionStorage.setItem(GARMIN_TOKEN_KEY, config.authToken);
-      else sessionStorage.removeItem(GARMIN_TOKEN_KEY);
-      setGarmin({ status: 'connected', serverUrl: config.serverUrl, info, connectedAt: new Date().toISOString() });
-    } catch (err) {
-      setGarmin({ status: 'error', serverUrl: config.serverUrl, error: mcp.describeMcpError(err) });
-    }
+  const garminLogin = useCallback(
+    async (email: string, password: string) => {
+      const result = await api<GarminLoginResult>('/api/garmin/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+      if (result.status === 'connected') await refresh();
+      return result;
+    },
+    [refresh],
+  );
+
+  const garminMfa = useCallback(
+    async (loginId: string, code: string) => {
+      await api('/api/garmin/mfa', { method: 'POST', body: JSON.stringify({ loginId, code }) });
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const disconnectGarmin = useCallback(async () => {
+    await api('/api/garmin', { method: 'DELETE' });
+    await refresh();
+  }, [refresh]);
+
+  const saveStravaApp = useCallback(
+    async (clientId: string, clientSecret: string) => {
+      await api('/api/strava/app', { method: 'POST', body: JSON.stringify({ clientId, clientSecret }) });
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const startStravaSignIn = useCallback(async () => {
+    const { url } = await api<{ url: string }>('/api/strava/authorize');
+    window.location.assign(url);
   }, []);
 
-  const disconnectGarmin = useCallback(() => {
-    sessionStorage.removeItem(GARMIN_TOKEN_KEY);
-    setGarmin({ status: 'disconnected' });
-  }, []);
+  const disconnectStrava = useCallback(async () => {
+    await api('/api/strava', { method: 'DELETE' });
+    await refresh();
+  }, [refresh]);
 
-  const connectStrava = useCallback(() => {
-    try {
-      setStrava({ status: 'connecting' });
-      startStravaOAuth();
-    } catch (err) {
-      setStrava({ status: 'error', error: err instanceof Error ? err.message : String(err) });
-    }
-  }, []);
-
-  // TODO: also call the backend to revoke the Strava token (POST /oauth/deauthorize).
-  const disconnectStrava = useCallback(() => setStrava({ status: 'disconnected' }), []);
+  const clearStravaReturn = useCallback(() => setStravaReturn(undefined), []);
 
   return (
-    <IntegrationsContext.Provider value={{ garmin, strava, connectGarmin, disconnectGarmin, connectStrava, disconnectStrava }}>
+    <IntegrationsContext.Provider
+      value={{
+        loading,
+        loadError,
+        garmin,
+        strava,
+        stravaReturn,
+        clearStravaReturn,
+        refresh,
+        garminLogin,
+        garminMfa,
+        disconnectGarmin,
+        saveStravaApp,
+        startStravaSignIn,
+        disconnectStrava,
+      }}
+    >
       {children}
     </IntegrationsContext.Provider>
   );

@@ -1,0 +1,23 @@
+[Unit]
+Description=Runn (web app + API)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=runn
+Group=runn
+WorkingDirectory=/opt/runn
+EnvironmentFile=/etc/runn.env
+Environment=NODE_ENV=production
+ExecStart=/opt/runn/node_modules/.bin/tsx server/index.ts
+Restart=always
+RestartSec=5
+# Hardening: the app may only write to its data folder.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/runn
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

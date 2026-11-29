@@ -13,6 +13,15 @@ DATA_DIR=/var/lib/runn
 ENV_FILE=/etc/runn.env
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
+echo "==> Swap (the free 1 GB server needs it to build the app)"
+if ! swapon --show | grep -q /swapfile; then
+  sudo fallocate -l 2G /swapfile
+  sudo chmod 600 /swapfile
+  sudo mkswap /swapfile
+  sudo swapon /swapfile
+  grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
+fi
+
 echo "==> System packages"
 sudo apt-get update -y
 sudo apt-get install -y curl git ca-certificates gnupg debian-keyring debian-archive-keyring apt-transport-https iptables-persistent sqlite3
@@ -33,9 +42,12 @@ if ! command -v caddy >/dev/null; then
 fi
 
 echo "==> Firewall: open 80 and 443 (Oracle's Ubuntu images block them by default)"
+# Insert before Oracle's catch-all REJECT rule, otherwise the ACCEPT never matches.
 for port in 80 443; do
-  sudo iptables -C INPUT -p tcp --dport "$port" -m state --state NEW -j ACCEPT 2>/dev/null ||
-    sudo iptables -I INPUT 6 -p tcp --dport "$port" -m state --state NEW -j ACCEPT
+  if ! sudo iptables -C INPUT -p tcp --dport "$port" -m state --state NEW -j ACCEPT 2>/dev/null; then
+    reject_line="$(sudo iptables -L INPUT --line-numbers -n | awk '/REJECT/ {print $1; exit}')"
+    sudo iptables -I INPUT "${reject_line:-1}" -p tcp --dport "$port" -m state --state NEW -j ACCEPT
+  fi
 done
 sudo netfilter-persistent save
 

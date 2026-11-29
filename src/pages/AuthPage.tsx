@@ -6,17 +6,42 @@ import { btn, inputClass } from '../components/styles';
 import { t } from '../i18n/i18n';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
 import { href } from '../router';
+import { FinishSocialSignup, OAuthErrorNote, OrDivider, SocialButtons } from './auth/SocialSignIn';
 
 const ROLES: { role: Role; title: () => string; text: () => string; icon: string }[] = [
   { role: 'runner', title: () => t("I'm a runner"), text: () => t('Connect Garmin or Strava, follow your plan, track your goal.'), icon: 'directions_run' },
   { role: 'trainer', title: () => t("I'm a trainer"), text: () => t('Manage runners, build plans, see who is on track.'), icon: 'sports' },
 ];
 
+function RoleCards({ role, setRole }: { role: Role; setRole: (r: Role) => void }) {
+  return (
+    <fieldset className="grid grid-cols-2 gap-3">
+      <legend className="sr-only">{t('I am a')}</legend>
+      {ROLES.map((r) => (
+        <label
+          key={r.role}
+          className={`cursor-pointer rounded-xl border p-4 transition-colors ${
+            role === r.role ? 'border-primary bg-primary-fixed/40 ring-1 ring-primary' : 'border-outline-variant/50 hover:bg-surface-container-low'
+          }`}
+        >
+          <input type="radio" name="role" value={r.role} checked={role === r.role} onChange={() => setRole(r.role)} className="sr-only" />
+          <Icon name={r.icon} className={role === r.role ? 'text-primary' : 'text-on-surface-variant'} />
+          <p className="font-label font-semibold text-sm text-on-surface mt-2">{r.title()}</p>
+          <p className="text-xs font-body text-on-surface-variant mt-1 leading-snug">{r.text()}</p>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const { login, signup } = useAuth();
   const setMode = (m: 'login' | 'signup') => (window.location.hash = m === 'login' ? href.login : href.signup);
+  const query = new URLSearchParams(window.location.hash.split('?')[1]);
+  const oauthError = query.get('oauth_error'); // Google/Apple sign-in came back with a problem
+  const pendingToken = mode === 'signup' ? query.get('oauth') : null; // new Google/Apple user: choose a role
   // Landing page links can preselect the role: #/signup?role=trainer
-  const [role, setRole] = useState<Role>(() => (new URLSearchParams(window.location.hash.split('?')[1]).get('role') === 'trainer' ? 'trainer' : 'runner'));
+  const [role, setRole] = useState<Role>(() => (query.get('role') === 'trainer' ? 'trainer' : 'runner'));
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -29,7 +54,11 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
     setError(undefined);
     try {
       if (mode === 'login') await login(email.trim(), password);
-      else await signup({ name: name.trim(), email: email.trim(), password, role });
+      else {
+        // New runners first choose how they get their training.
+        await signup({ name: name.trim(), email: email.trim(), password, role });
+        if (role === 'runner') window.location.hash = href.welcome;
+      }
     } catch (err) {
       setError(errorText(err));
       setBusy(false);
@@ -72,7 +101,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
 
       {/* Form */}
       <main className="flex items-center justify-center p-6 sm:p-12">
-        <div className="w-full max-w-md space-y-8">
+        <div className="w-full max-w-md space-y-6">
           <div className="flex items-center justify-between gap-3">
             <a href={href.home} className="lg:hidden flex items-center gap-2.5" aria-label={t('Runn home')}>
               <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary flex items-center justify-center">
@@ -82,6 +111,10 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             </a>
             <LanguageSwitch className="ml-auto" />
           </div>
+          {pendingToken ? (
+            <FinishSocialSignup token={pendingToken} roleCards={(r, set) => <RoleCards role={r} setRole={set} />} />
+          ) : (
+          <>
           <div>
             <h2 className="font-headline text-3xl text-on-surface">{mode === 'login' ? t('Welcome back') : t('Create your account')}</h2>
             <p className="text-sm font-body text-on-surface-variant mt-1">
@@ -89,25 +122,14 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             </p>
           </div>
 
+          <OAuthErrorNote code={oauthError} />
+          {mode === 'signup' && <RoleCards role={role} setRole={setRole} />}
+          <SocialButtons mode={mode} role={role} />
+          <OrDivider />
+
           <form onSubmit={submit} className="space-y-4">
             {mode === 'signup' && (
               <>
-                <fieldset className="grid grid-cols-2 gap-3">
-                  <legend className="sr-only">{t('I am a')}</legend>
-                  {ROLES.map((r) => (
-                    <label
-                      key={r.role}
-                      className={`cursor-pointer rounded-xl border p-4 transition-colors ${
-                        role === r.role ? 'border-primary bg-primary-fixed/40 ring-1 ring-primary' : 'border-outline-variant/50 hover:bg-surface-container-low'
-                      }`}
-                    >
-                      <input type="radio" name="role" value={r.role} checked={role === r.role} onChange={() => setRole(r.role)} className="sr-only" />
-                      <Icon name={r.icon} className={role === r.role ? 'text-primary' : 'text-on-surface-variant'} />
-                      <p className="font-label font-semibold text-sm text-on-surface mt-2">{r.title()}</p>
-                      <p className="text-xs font-body text-on-surface-variant mt-1 leading-snug">{r.text()}</p>
-                    </label>
-                  ))}
-                </fieldset>
                 <Field label={t('Your name')}>
                   <input className={inputClass} required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
                 </Field>
@@ -146,6 +168,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
               {mode === 'login' ? t('Create an account') : t('Sign in')}
             </button>
           </p>
+          </>
+          )}
         </div>
       </main>
     </div>

@@ -1,0 +1,333 @@
+// Side drawer (90% of the screen) with everything recorded for one activity.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMe } from '../../auth/AuthContext';
+import { ActivityInsightPanel } from './RunnTrainer';
+import type { Activity, Source } from '../../lib/api';
+import { formatDate, formatDistance, formatDuration, formatPace, metresToUnit, unitLabel } from '../../lib/format';
+import { useApi } from '../../lib/useApi';
+import { num, stored, t, tMaybe } from '../../i18n/i18n';
+import { MetricStack, RouteShape, type MetricMeta } from '../activityCharts';
+import { ErrorNote, Icon, Loading } from '../ui';
+import { btn } from '../styles';
+
+interface Lap {
+  index: number;
+  distanceM: number;
+  durationS: number;
+  avgHr?: number;
+  avgPower?: number;
+  avgCadence?: number;
+  elevationGainM?: number;
+}
+interface Details {
+  source: Source | 'demo';
+  time: number[];
+  distance: (number | null)[];
+  series: Record<string, (number | null)[]>;
+  route: [number, number][] | null;
+  splits: Lap[];
+  laps: Lap[];
+  summary: Record<string, number>;
+}
+interface Response {
+  activity: Activity;
+  details: Details | null;
+  maxHr: number | null;
+}
+
+const fixed = (d: number) => (v: number) => num(v, d);
+
+/** How each recorded metric is labelled and shown. Unknown Garmin metrics still get a chart. */
+function metricCatalog(units: 'km' | 'mi'): Record<string, Omit<MetricMeta, 'key'>> {
+  // Speed (m/s) → seconds per km; formatPace shows it per km or per mile.
+  const paceFrom = (speed: number) => (speed > 0.6 ? 1000 / speed : null);
+  const pace = (sPerKm: number) => formatPace(sPerKm, units).split(' ')[0];
+  return {
+    speed: { label: t('Pace'), unit: `/${unitLabel(units)}`, transform: paceFrom, format: pace, invert: true },
+    gradeAdjustedSpeed: { label: t('Grade adjusted pace'), unit: `/${unitLabel(units)}`, transform: paceFrom, format: pace, invert: true },
+    heartRate: { label: t('Heart rate'), unit: t('bpm'), format: fixed(0) },
+    power: { label: t('Running power'), unit: 'W', format: fixed(0) },
+    cadence: { label: t('Cadence'), unit: t('spm'), format: fixed(0) },
+    elevation: { label: t('Elevation'), unit: units === 'mi' ? 'ft' : 'm', transform: (m) => (units === 'mi' ? m * 3.28084 : m), format: fixed(0) },
+    groundContactTime: { label: t('Ground contact time'), unit: 'ms', format: fixed(0) },
+    groundContactBalance: { label: t('Ground contact balance (left)'), unit: '%', format: fixed(1) },
+    verticalOscillation: { label: t('Vertical oscillation'), unit: 'cm', format: fixed(1) },
+    verticalRatio: { label: t('Vertical ratio'), unit: '%', format: fixed(1) },
+    strideLength: { label: t('Stride length'), unit: 'm', transform: (cm) => cm / 100, format: fixed(2) },
+    respirationRate: { label: t('Respiration rate'), unit: t('brpm'), format: fixed(0) },
+    performanceCondition: { label: t('Performance condition'), unit: '', format: (v) => (v > 0 ? `+${num(v, 0)}` : num(v, 0)) },
+    temperature: { label: t('Temperature'), unit: '°C', format: fixed(1) },
+    grade: { label: t('Grade'), unit: '%', format: fixed(1) },
+    stamina: { label: t('Stamina'), unit: '%', format: fixed(0) },
+    potentialStamina: { label: t('Potential stamina'), unit: '%', format: fixed(0) },
+    bodyBattery: { label: t('Body Battery'), unit: '', format: fixed(0) },
+  };
+}
+const ORDER = ['speed', 'heartRate', 'power', 'cadence', 'elevation', 'gradeAdjustedSpeed', 'groundContactTime', 'verticalOscillation', 'verticalRatio', 'strideLength', 'groundContactBalance', 'respirationRate', 'performanceCondition', 'stamina', 'potentialStamina', 'temperature', 'grade', 'bodyBattery'];
+const prettify = (k: string) => k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
+
+function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
+  return (
+    <div className="rounded-2xl bg-surface-container-low p-4">
+      <p className="text-xs font-label text-on-surface-variant">{label}</p>
+      <p className="mt-1 font-headline text-2xl text-on-surface tabular-nums">{value}</p>
+      {sub && <p className="text-xs font-label text-on-surface-variant">{sub}</p>}
+    </div>
+  );
+}
+
+/** Time in each heart-rate zone (% of max heart rate), from every sample. */
+function HrZones({ time, hr, maxHr }: { time: number[]; hr: (number | null)[]; maxHr: number }) {
+  const zones = useMemo(() => {
+    const bounds = [0.5, 0.6, 0.7, 0.8, 0.9, 10];
+    const secs = [0, 0, 0, 0, 0];
+    for (let i = 1; i < hr.length; i++) {
+      const v = hr[i];
+      if (v == null) continue;
+      const f = v / maxHr;
+      const z = bounds.findIndex((b, j) => j < 5 && f >= b && f < bounds[j + 1]);
+      if (z >= 0) secs[z] += Math.min(30, time[i] - time[i - 1]);
+    }
+    const total = secs.reduce((s, v) => s + v, 0) || 1;
+    return secs.map((s, i) => ({ zone: i + 1, secs: s, share: s / total, from: Math.round(bounds[i] * maxHr), to: i < 4 ? Math.round(bounds[i + 1] * maxHr) - 1 : maxHr }));
+  }, [time, hr, maxHr]);
+  // Sequential single-hue ramp: light (easy) → dark (hard).
+  const shades = ['#b3c5ff', '#7d9dfa', '#4d78ee', '#0055d8', '#00379a'];
+  return (
+    <ul className="space-y-2">
+      {zones.map((z) => (
+        <li key={z.zone} className="grid grid-cols-[88px_1fr_96px] items-center gap-3 text-sm font-label">
+          <span className="text-on-surface">
+            {t('Zone {n}', { n: z.zone })} <span className="text-xs text-on-surface-variant">{z.from}–{z.to}</span>
+          </span>
+          <span className="h-3 rounded-full bg-surface-container-high overflow-hidden" role="img" aria-label={`${t('Zone {n}', { n: z.zone })}: ${Math.round(z.share * 100)}%`}>
+            <span className="block h-full rounded-full" style={{ width: `${z.share * 100}%`, background: shades[z.zone - 1] }} />
+          </span>
+          <span className="text-right tabular-nums text-on-surface">
+            {formatDuration(z.secs)} <span className="text-xs text-on-surface-variant">{Math.round(z.share * 100)}%</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function LapTable({ laps, units, title }: { laps: Lap[]; units: 'km' | 'mi'; title: string }) {
+  const paces = laps.map((l) => (l.distanceM > 50 ? l.durationS / (l.distanceM / 1000) : null));
+  const valid = paces.filter((p): p is number => p != null);
+  const fastest = Math.min(...valid);
+  const slowest = Math.max(...valid);
+  return (
+    <section className="space-y-3">
+      <h3 className="font-headline text-lg text-on-surface">{title}</h3>
+      <div className="overflow-x-auto rounded-2xl border border-outline-variant/30">
+        <table className="w-full text-sm font-label tabular-nums">
+          <thead className="bg-surface-container-low text-xs text-on-surface-variant">
+            <tr>
+              <th className="px-3 py-2 text-left font-semibold">#</th>
+              <th className="px-3 py-2 text-right font-semibold">{t('Distance')}</th>
+              <th className="px-3 py-2 text-right font-semibold">{t('Time')}</th>
+              <th className="px-3 py-2 text-left font-semibold">{t('Pace')}</th>
+              <th className="px-3 py-2 text-right font-semibold">{t('Heart rate')}</th>
+              <th className="px-3 py-2 text-right font-semibold">{t('Power')}</th>
+              <th className="px-3 py-2 text-right font-semibold">{t('Cadence')}</th>
+              <th className="px-3 py-2 text-right font-semibold">{t('Elev. gain')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {laps.map((l, i) => {
+              const p = paces[i];
+              // Bar length: faster = longer (relative to this activity's laps).
+              const share = p == null || slowest === fastest ? 1 : 0.35 + 0.65 * ((slowest - p) / (slowest - fastest));
+              return (
+                <tr key={l.index} className="border-t border-outline-variant/20">
+                  <td className="px-3 py-2 text-on-surface-variant">{l.index}</td>
+                  <td className="px-3 py-2 text-right">{formatDistance(l.distanceM, units, 2)}</td>
+                  <td className="px-3 py-2 text-right">{formatDuration(l.durationS)}</td>
+                  <td className="px-3 py-2 min-w-40">
+                    <div className="flex items-center gap-2">
+                      <span className="w-16">{p != null ? formatPace(p, units) : '–'}</span>
+                      <span className="h-2 flex-1 rounded-full bg-surface-container-high">
+                        <span className="block h-full rounded-full bg-[#0055d8]" style={{ width: `${share * 100}%` }} />
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-3 py-2 text-right">{l.avgHr != null ? num(l.avgHr, 0) : '–'}</td>
+                  <td className="px-3 py-2 text-right">{l.avgPower != null ? `${num(l.avgPower, 0)} W` : '–'}</td>
+                  <td className="px-3 py-2 text-right">{l.avgCadence != null ? num(l.avgCadence, 0) : '–'}</td>
+                  <td className="px-3 py-2 text-right">{l.elevationGainM != null ? `${num(units === 'mi' ? l.elevationGainM * 3.28084 : l.elevationGainM, 0)} ${units === 'mi' ? 'ft' : 'm'}` : '–'}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: string; activityId: string; onClose: () => void }) {
+  const me = useMe();
+  const units = me.units;
+  const { data, error, loading, reload } = useApi<Response>(`/api/runners/${runnerId}/activities/${encodeURIComponent(activityId)}`);
+  const [xMode, setXMode] = useState<'distance' | 'time'>('distance');
+  const [hover, setHover] = useState<number | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    panel.current?.focus();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [onClose]);
+
+  const d = data?.details ?? null;
+  const a = data?.activity;
+  const catalog = useMemo(() => metricCatalog(units), [units]);
+  const metrics = useMemo<MetricMeta[]>(() => {
+    if (!d) return [];
+    const keys = Object.keys(d.series).sort((x, y) => (ORDER.indexOf(x) + 1 || 99) - (ORDER.indexOf(y) + 1 || 99));
+    return keys.map((key) => ({ key, ...(catalog[key] ?? { label: prettify(key), unit: '', format: fixed(1) }) }));
+  }, [d, catalog]);
+  const hasDistance = Boolean(d?.distance.some((v) => v != null));
+  const mode = hasDistance ? xMode : 'time';
+  const toUnit = useMemo(() => (m: number) => metresToUnit(m, units), [units]);
+  const s = d?.summary ?? {};
+
+  const hoverRoutePoint = useMemo(() => {
+    if (hover == null || !d?.route || !d.time.length) return null;
+    return d.route[Math.min(d.route.length - 1, Math.round((hover / (d.time.length - 1)) * (d.route.length - 1)))];
+  }, [hover, d]);
+
+  return (
+    <div className="fixed inset-0 z-[120] flex justify-end bg-inverse-surface/40 backdrop-blur-[2px]" onMouseDown={onClose}>
+      <div
+        ref={panel}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="activity-title"
+        onMouseDown={(e) => e.stopPropagation()}
+        className="relative h-full w-full sm:w-[90vw] bg-surface shadow-2xl flex flex-col outline-none animate-[drawer-in_0.35s_cubic-bezier(0.2,0.7,0.2,1)]"
+      >
+        {/* Header */}
+        <header className="flex items-start justify-between gap-4 border-b border-outline-variant/20 bg-surface-container-lowest px-5 py-4 md:px-8">
+          <div className="min-w-0">
+            {a && (
+              <p className="text-xs font-label text-on-surface-variant">
+                {formatDate(a.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · {a.start.slice(11, 16)} · {tMaybe(a.type)} · {a.sources.map((x) => (x === 'garmin' ? 'Garmin' : 'Strava')).join(' + ')}
+              </p>
+            )}
+            <h2 id="activity-title" className="font-headline text-2xl md:text-3xl text-on-surface truncate">
+              {a ? stored(a.name) : t('Activity')}
+            </h2>
+          </div>
+          <button type="button" onClick={onClose} aria-label={t('Close')} className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface">
+            <Icon name="close" />
+          </button>
+        </header>
+
+        <div className="flex-1 overflow-y-auto px-5 py-6 md:px-8 space-y-8">
+          {loading && !data && <Loading label={t('Loading the recording…')} />}
+          <ErrorNote message={error} onRetry={reload} />
+          {a && <ActivityInsightPanel runnerId={runnerId} activityId={activityId} />}
+          {a && (
+            <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-3">
+              <Stat label={t('Distance')} value={a.distanceM != null ? formatDistance(a.distanceM, units, 2) : '–'} />
+              <Stat label={t('Time')} value={a.durationS != null ? formatDuration(a.durationS) : '–'} />
+              <Stat label={t('Avg pace')} value={a.paceSPerKm ? formatPace(a.paceSPerKm, units) : '–'} />
+              <Stat label={t('Heart rate')} value={s.avgHr ?? a.avgHr ? `${num(s.avgHr ?? a.avgHr!, 0)}` : '–'} sub={s.maxHr || a.maxHr ? t('max {n} bpm', { n: num(s.maxHr ?? a.maxHr!, 0) }) : undefined} />
+              {s.avgPower != null && <Stat label={t('Running power')} value={`${num(s.avgPower, 0)} W`} sub={s.maxPower ? t('max {n} W', { n: num(s.maxPower, 0) }) : undefined} />}
+              {s.normalizedPower != null && <Stat label={t('Normalized power')} value={`${num(s.normalizedPower, 0)} W`} />}
+              {s.avgCadence != null && <Stat label={t('Cadence')} value={num(s.avgCadence, 0)} sub={t('spm')} />}
+              {(s.elevationGain ?? a.elevationM) != null && <Stat label={t('Elevation gain')} value={`${num(units === 'mi' ? (s.elevationGain ?? a.elevationM!) * 3.28084 : (s.elevationGain ?? a.elevationM!), 0)} ${units === 'mi' ? 'ft' : 'm'}`} />}
+              {(s.calories ?? a.calories) != null && <Stat label={t('Calories')} value={num(s.calories ?? a.calories!, 0)} />}
+              {s.aerobicTrainingEffect != null && <Stat label={t('Aerobic training effect')} value={num(s.aerobicTrainingEffect, 1)} />}
+              {s.anaerobicTrainingEffect != null && <Stat label={t('Anaerobic training effect')} value={num(s.anaerobicTrainingEffect, 1)} />}
+              {s.vo2Max != null && <Stat label="VO₂ max" value={num(s.vo2Max, 0)} />}
+              {s.trainingStressScore != null && <Stat label={t('Training stress score')} value={num(s.trainingStressScore, 0)} />}
+              {s.avgGroundContactTime != null && <Stat label={t('Ground contact time')} value={`${num(s.avgGroundContactTime, 0)} ms`} />}
+              {s.avgVerticalOscillation != null && <Stat label={t('Vertical oscillation')} value={`${num(s.avgVerticalOscillation, 1)} cm`} />}
+              {s.avgStrideLength != null && <Stat label={t('Stride length')} value={`${num(s.avgStrideLength > 10 ? s.avgStrideLength / 100 : s.avgStrideLength, 2)} m`} />}
+              {s.avgVerticalRatio != null && <Stat label={t('Vertical ratio')} value={`${num(s.avgVerticalRatio, 1)} %`} />}
+              {s.relativeEffort != null && <Stat label={t('Relative effort')} value={num(s.relativeEffort, 0)} />}
+            </div>
+          )}
+
+          {data && !d && <p className="text-sm font-body text-on-surface-variant">{t('No detailed recording is available for this activity.')}</p>}
+
+          {d && (
+            <div className="grid gap-8 xl:grid-cols-[1fr_340px]">
+              <section className="space-y-4 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="font-headline text-lg text-on-surface">{t('Recording')}</h3>
+                  <div className="flex items-center gap-3">
+                    <p className="text-xs font-label text-on-surface-variant tabular-nums">
+                      {hover != null
+                        ? `${d.distance[hover] != null ? formatDistance(d.distance[hover], units, 2) : ''} · ${formatDuration(d.time[hover])}`
+                        : t('{n} data points · hover a chart to compare', { n: num(d.time.length, 0) })}
+                    </p>
+                    {hasDistance && (
+                      <div className="inline-flex rounded-full bg-surface-container p-0.5" role="group" aria-label={t('X axis')}>
+                        {(['distance', 'time'] as const).map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            aria-pressed={mode === m}
+                            onClick={() => setXMode(m)}
+                            className={`rounded-full px-3 py-1 text-xs font-label font-semibold ${mode === m ? 'bg-surface-container-lowest text-on-surface shadow-sm' : 'text-on-surface-variant'}`}
+                          >
+                            {m === 'distance' ? t('Distance') : t('Time')}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <MetricStack metrics={metrics} series={d.series} time={d.time} distance={d.distance} xMode={mode} hover={hover} onHover={setHover} unitLabel={unitLabel(units)} toUnit={toUnit} />
+              </section>
+
+              <aside className="space-y-8 min-w-0">
+                {d.route && (
+                  <section className="space-y-3">
+                    <h3 className="font-headline text-lg text-on-surface">{t('Route')}</h3>
+                    <RouteShape route={d.route} hoverPoint={hoverRoutePoint} />
+                    <p className="text-xs font-label text-on-surface-variant flex gap-4">
+                      <span className="flex items-center gap-1.5">
+                        <span className="h-2.5 w-2.5 rounded-full bg-[#1b6d24]" /> {t('Start')}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="h-3 w-3 rounded-full border-[3px] border-[#191c21] bg-white" /> {t('Finish')}
+                      </span>
+                    </p>
+                  </section>
+                )}
+                {d.series.heartRate && (data?.maxHr ?? s.maxHr) && (
+                  <section className="space-y-3">
+                    <h3 className="font-headline text-lg text-on-surface">{t('Heart rate zones')}</h3>
+                    <HrZones time={d.time} hr={d.series.heartRate} maxHr={(data?.maxHr ?? s.maxHr)!} />
+                    <p className="text-xs font-label text-on-surface-variant">{t('Zones are % of your max heart rate ({n} bpm).', { n: num((data?.maxHr ?? s.maxHr)!, 0) })}</p>
+                  </section>
+                )}
+              </aside>
+            </div>
+          )}
+
+          {d && d.splits.length > 0 && <LapTable laps={d.splits} units={units} title={units === 'mi' ? t('Splits') : t('Kilometre splits')} />}
+          {d && d.laps.length > 1 && <LapTable laps={d.laps} units={units} title={t('Laps from the device')} />}
+          {d?.source === 'demo' && <p className="text-xs font-label text-on-surface-variant">{t('Demo activity: the recording is generated for trying out this screen.')}</p>}
+          <div className="pb-4">
+            <button type="button" className={btn.secondary} onClick={onClose}>
+              {t('Close')}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

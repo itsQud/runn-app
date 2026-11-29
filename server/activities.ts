@@ -1,6 +1,7 @@
 import { all, get, getIntegration, run, tx } from './db.ts';
 import { userGarminGet } from './garmin/api.ts';
 import { stravaGet } from './strava.ts';
+import { syncWellness } from './wellness.ts';
 
 export type Source = 'garmin' | 'strava';
 
@@ -157,6 +158,12 @@ export async function syncActivities(userId: string, count?: number) {
       const list = await userGarminGet<GarminRaw[]>(userId, `/activitylist-service/activities/search/activities?start=0&limit=${count}`);
       saveActivities(userId, list.map(fromGarmin));
       imported += list.length;
+    } catch (err) {
+      errors.push({ source: 'garmin', message: message(err) });
+    }
+    // Sleep, resting heart rate, HRV and Body Battery (Garmin only).
+    try {
+      await syncWellness(userId);
     } catch (err) {
       errors.push({ source: 'garmin', message: message(err) });
     }

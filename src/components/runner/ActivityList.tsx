@@ -7,6 +7,7 @@ import { Card, EmptyState, ErrorNote, Icon, Loading } from '../ui';
 import { btn } from '../styles';
 import { ActivityLabelPill } from './status';
 import { typeIcon } from './statusMeta';
+import { ActivityDrawer } from './ActivityDrawer';
 import { stored, t, tMaybe, tn } from '../../i18n/i18n';
 
 const SOURCE_LABEL: Record<Source, string> = { garmin: 'Garmin', strava: 'Strava' };
@@ -21,11 +22,15 @@ function Metric({ label, value }: { label: string; value?: string | false }) {
   );
 }
 
-export function ActivityCard({ a }: { a: LabeledActivity }) {
+export function ActivityCard({ a, onOpen }: { a: LabeledActivity; onOpen?: () => void }) {
   const me = useMe();
   const u = me.units;
   return (
-    <Card as="li" className="p-4 md:p-5">
+    <Card as="li" className={`relative p-4 md:p-5 ${onOpen ? 'transition-colors hover:border-primary/40 hover:bg-primary-fixed/10' : ''}`}>
+      {onOpen && (
+        // Stretched button: the whole card opens the details, without nesting content inside a button.
+        <button type="button" onClick={onOpen} className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:outline-primary" aria-label={t('Open details: {name}', { name: stored(a.name) })} />
+      )}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
           <span className="w-11 h-11 flex-shrink-0 rounded-full bg-surface-container flex items-center justify-center text-primary">
@@ -61,11 +66,17 @@ export function ActivityCard({ a }: { a: LabeledActivity }) {
         <Metric label={t('Elevation')} value={a.elevationM != null && `${Math.round(u === 'mi' ? a.elevationM * 3.28084 : a.elevationM)} ${u === 'mi' ? 'ft' : 'm'}`} />
         <Metric label={t('Calories')} value={a.calories != null && String(Math.round(a.calories))} />
       </dl>
+      {onOpen && (
+        <p className="mt-3 flex items-center gap-1 text-xs font-label font-semibold text-primary">
+          {t('Details and charts')} <Icon name="chevron_right" className="text-base" />
+        </p>
+      )}
     </Card>
   );
 }
 
 export function ActivityList({ runnerId, emptyHint }: { runnerId: string; emptyHint?: ReactNode }) {
+  const [openId, setOpenId] = useState<string | null>(null);
   const [limit, setLimit] = useState(10);
   const { data, error, loading, reload } = useApi<{ activities: LabeledActivity[] }>(`/api/runners/${runnerId}/activities?limit=${limit}`);
   const activities = data?.activities ?? [];
@@ -88,7 +99,7 @@ export function ActivityList({ runnerId, emptyHint }: { runnerId: string; emptyH
           </p>
           <ul className="space-y-3">
             {activities.map((a) => (
-              <ActivityCard key={a.id} a={a} />
+              <ActivityCard key={a.id} a={a} onOpen={() => setOpenId(a.id)} />
             ))}
           </ul>
           {activities.length >= limit && (
@@ -100,6 +111,7 @@ export function ActivityList({ runnerId, emptyHint }: { runnerId: string; emptyH
           )}
         </>
       )}
+      {openId && <ActivityDrawer runnerId={runnerId} activityId={openId} onClose={() => setOpenId(null)} />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // A realistic phone frame drawn in CSS, showing real screenshots of the Runn app.
 // Screenshots live in public/landing/screens/{lt|en}-{name}.jpg (750×1624, captured from the demo account).
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { getLang } from '../../i18n/i18n';
 
 export type ScreenName = 'today' | 'activities' | 'calendar' | 'availability' | 'goal';
@@ -38,22 +38,25 @@ function StatusBar() {
  * eager: load immediately (hero); otherwise lazy.
  */
 export function Device({
-  screen,
+  screen = [],
+  children,
   active = 0,
   eager = false,
   className = '',
   style,
   alt,
 }: {
-  screen: ScreenName | ScreenName[];
+  screen?: ScreenName | ScreenName[];
+  /** Custom screen content instead of screenshots (drawn below the status bar). */
+  children?: ReactNode;
   active?: number;
   eager?: boolean;
   className?: string;
   style?: CSSProperties;
-  alt: string | string[];
+  alt?: string | string[];
 }) {
   const screens = Array.isArray(screen) ? screen : [screen];
-  const alts = Array.isArray(alt) ? alt : [alt];
+  const alts = Array.isArray(alt) ? alt : [alt ?? ''];
   return (
     <div className={`relative ${className}`} style={style}>
       {/* contact shadow */}
@@ -74,6 +77,7 @@ export function Device({
           {/* screen */}
           <div className="relative aspect-[750/1624] overflow-hidden rounded-[12.5%/5.8%] bg-[#f9f9ff] [container-type:inline-size]">
             <StatusBar />
+            {children && <div className="absolute inset-x-0 bottom-0 top-[7.5%] overflow-hidden">{children}</div>}
             {screens.map((s, i) => (
               <img
                 key={s}

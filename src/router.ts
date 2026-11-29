@@ -12,6 +12,7 @@ export type Route =
   | { name: 'profile' }
   | { name: 'login' }
   | { name: 'signup' }
+  | { name: 'welcome' }
   | { name: 'not-found' };
 
 export type RunnerTab = 'calendar' | 'activities' | 'progress';
@@ -24,6 +25,7 @@ export function parseHash(hash: string): Route {
   const [a, b, c] = parts;
   if (a === 'login' && !b) return { name: 'login' };
   if (a === 'signup' && !b) return { name: 'signup' };
+  if (a === 'welcome' && !b) return { name: 'welcome' };
   if (a === 'calendar' && !b) return { name: 'calendar' };
   if (a === 'activities' && !b) return { name: 'activities' };
   if (a === 'progress' && !b) return { name: 'progress' };
@@ -42,6 +44,7 @@ export const href = {
   profile: '#/settings/profile',
   login: '#/login',
   signup: '#/signup',
+  welcome: '#/welcome',
   runner: (id: string, tab: RunnerTab = 'calendar') => `#/runners/${encodeURIComponent(id)}/${tab}`,
 };
 

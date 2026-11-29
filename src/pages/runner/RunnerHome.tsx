@@ -14,6 +14,9 @@ import { SyncButton } from '../../components/runner/SyncButton';
 import { Card, CardTitle, ErrorNote, Icon, Loading, Page, PageHeader } from '../../components/ui';
 import { btn } from '../../components/styles';
 import { num, stored, t } from '../../i18n/i18n';
+import { ActivityDrawer } from '../../components/runner/ActivityDrawer';
+import { RecoveryCard } from '../../components/runner/RecoveryCard';
+import { DailyRecommendationCard } from '../../components/runner/RunnTrainer';
 
 function greeting() {
   const h = new Date().getHours();
@@ -31,6 +34,7 @@ export function RunnerHome() {
   const insights = useApi<Insights>(`/api/runners/${me.id}/insights`);
   const recent = useApi<{ activities: LabeledActivity[] }>(`/api/runners/${me.id}/activities?limit=3`);
   const [openDate, setOpenDate] = useState<string | null>(null);
+  const [openActivity, setOpenActivity] = useState<string | null>(null);
 
   const reloadAll = () => {
     overview.reload();
@@ -72,6 +76,18 @@ export function RunnerHome() {
       )}
 
       <AiCoachCard onPlanChanged={reloadAll} />
+
+      <DailyRecommendationCard runnerId={me.id} self onChanged={reloadAll} />
+
+      {week.data && (
+        <RecoveryCard
+          runnerId={me.id}
+          self
+          hardToday={!me.runnTrainer?.active && todayDay?.workout && ['tempo', 'intervals', 'long', 'race'].includes(todayDay.workout.kind) ? stored(todayDay.workout.title) : null}
+          todayFlagged={Boolean(todayDay?.availability)}
+          onChanged={reloadAll}
+        />
+      )}
 
       <div className="grid lg:grid-cols-[1.3fr_1fr] gap-6">
         {/* Today */}
@@ -170,13 +186,18 @@ export function RunnerHome() {
           {days.map((d) => {
             const w = d.workout;
             const isToday = d.date === today;
+            const isPast = d.date < today;
             return (
               <button
                 key={d.date}
                 type="button"
                 onClick={() => setOpenDate(d.date)}
                 className={`rounded-xl p-2 md:p-3 text-left border transition-colors min-h-24 flex flex-col ${
-                  isToday ? 'border-primary bg-surface-container-lowest ring-1 ring-primary' : 'border-outline-variant/20 bg-surface-container-low hover:bg-surface-container'
+                  isToday
+                    ? 'border-primary bg-surface-container-lowest ring-1 ring-primary'
+                    : isPast
+                      ? 'border-outline-variant/20 bg-surface-container hover:bg-surface-container-high'
+                      : 'border-outline-variant/20 bg-surface-container-lowest hover:bg-surface-container-low'
                 } ${d.availability?.status === 'unavailable' ? 'bg-error-container/50' : d.availability?.status === 'low' ? 'bg-[#fff3df]' : ''}`}
               >
                 <div className="flex items-center justify-between">
@@ -185,8 +206,8 @@ export function RunnerHome() {
                 </div>
                 {w ? (
                   <>
-                    <span className={`mt-2 w-2 h-2 rounded-full ${KIND_META[w.kind].dot}`} />
-                    <span className="mt-1 text-[11px] md:text-xs font-label font-semibold text-on-surface leading-tight line-clamp-2">{stored(w.title)}</span>
+                    <span className={`mt-2 w-2 h-2 rounded-full ${isPast ? 'bg-outline-variant' : KIND_META[w.kind].dot}`} />
+                    <span className={`mt-1 text-[11px] md:text-xs font-label font-semibold leading-tight line-clamp-2 ${isPast ? 'text-on-surface-variant' : 'text-on-surface'}`}>{stored(w.title)}</span>
                     {w.distanceM != null && <span className="text-[10px] md:text-[11px] font-label text-on-surface-variant">{formatDistance(w.distanceM, u, 0)}</span>}
                   </>
                 ) : (
@@ -209,7 +230,7 @@ export function RunnerHome() {
           {recent.data?.activities.length ? (
             <ul className="space-y-3">
               {recent.data.activities.map((a) => (
-                <ActivityCard key={a.id} a={a} />
+                <ActivityCard key={a.id} a={a} onOpen={() => setOpenActivity(a.id)} />
               ))}
             </ul>
           ) : recent.loading ? (
@@ -237,6 +258,7 @@ export function RunnerHome() {
         </div>
       </div>
 
+      {openActivity && <ActivityDrawer runnerId={me.id} activityId={openActivity} onClose={() => setOpenActivity(null)} />}
       {openDay && (
         <DayModal
           runnerId={me.id}

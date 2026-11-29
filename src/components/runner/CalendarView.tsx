@@ -10,6 +10,7 @@ import { GeneratePlanModal } from './GeneratePlanModal';
 import { StatusIcon } from './status';
 import { DAY_STATUS } from './statusMeta';
 import { num, stored, t, tMaybe, tn } from '../../i18n/i18n';
+import { CalendarInsightPanel } from './RunnTrainer';
 
 // Short weekday names in the current language, Monday first (2024-01-01 was a Monday).
 const weekdays = () => Array.from({ length: 7 }, (_, i) => formatDate(`2024-01-0${i + 1}`, { weekday: 'short' }));
@@ -28,9 +29,15 @@ interface Props {
   canEditPlan: boolean;
   canEditAvailability: boolean;
   goal?: Goal | null;
+  /** Called after the plan or availability changes (e.g. to refresh the Garmin panel). */
+  onChanged?: () => void;
 }
 
-export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal }: Props) {
+export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal, onChanged }: Props) {
+  const changed = () => {
+    reload();
+    onChanged?.();
+  };
   const me = useMe();
   const u = me.units;
   const [month, setMonth] = useState(() => monthStart(todayIso()));
@@ -66,7 +73,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal 
     try {
       const r = await api<{ deleted: number }>(`/api/runners/${runnerId}/plan`, { method: 'DELETE' });
       setToast(tn(r.deleted, 'Removed {n} planned day.', 'Removed {n} planned days.'));
-      reload();
+      changed();
     } catch (err) {
       setActionError(errorText(err));
     }
@@ -81,6 +88,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal 
 
   return (
     <div className="space-y-5">
+      <CalendarInsightPanel runnerId={runnerId} />
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -152,7 +160,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal 
               return (
                 <div key={row} className="grid grid-cols-[repeat(7,1fr)_72px] border-t border-outline-variant/15">
                   {days.slice(row * 7, row * 7 + 7).map((d) => (
-                    <DayCell key={d.date} day={d} today={today} inMonth={d.date.startsWith(monthKey)} onOpen={() => setOpenDate(d.date)} />
+                    <DayCell key={d.date} day={d} today={today} onOpen={() => setOpenDate(d.date)} />
                   ))}
                   <div className="px-2 py-2 text-right text-[11px] font-label text-on-surface-variant bg-surface-container-low/50 flex flex-col justify-center">
                     <span className="text-on-surface font-semibold">{num(metresToUnit(totals.done, u), 0)}</span>
@@ -185,7 +193,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal 
           canEditPlan={canEditPlan}
           canEditAvailability={canEditAvailability}
           onClose={() => setOpenDate(null)}
-          onChanged={reload}
+          onChanged={changed}
         />
       )}
       {generating && (
@@ -195,7 +203,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal 
           onClose={() => setGenerating(false)}
           onDone={(msg) => {
             setToast(msg);
-            reload();
+            changed();
           }}
         />
       )}
@@ -209,21 +217,22 @@ function availabilityStyle(day: CalendarDay) {
   return '';
 }
 
-function DayCell({ day, today, inMonth, onOpen }: { day: CalendarDay; today: string; inMonth: boolean; onOpen: () => void }) {
+function DayCell({ day, today, onOpen }: { day: CalendarDay; today: string; onOpen: () => void }) {
   const me = useMe();
   const w = day.workout;
   const ran = day.activities.filter((a) => a.isRun).reduce((s, a) => s + (a.distanceM ?? 0), 0);
   const other = day.activities.filter((a) => !a.isRun);
   const isToday = day.date === today;
+  const isPast = day.date < today; // past days are grey, today and the future keep their colours
   return (
     <button
       type="button"
       onClick={onOpen}
       aria-label={`${formatDate(day.date, { weekday: 'long', month: 'long', day: 'numeric' })}${w ? `, ${stored(w.title)}` : ''}${day.status ? `, ${DAY_STATUS[day.status].label}` : ''}${
-        day.availability ? `, ${day.availability.status === 'unavailable' ? 'can’t train' : 'low intensity'}` : ''
+        day.availability ? `, ${day.availability.status === 'unavailable' ? t('Can’t train') : t('Low intensity')}` : ''
       }`}
-      className={`relative text-left min-h-[112px] p-2 border-r border-outline-variant/15 hover:bg-primary-fixed/20 focus-visible:outline-2 focus-visible:outline-primary transition-colors ${availabilityStyle(day)} ${
-        inMonth ? '' : 'opacity-45'
+      className={`relative text-left min-h-[112px] p-2 border-r border-outline-variant/15 hover:bg-primary-fixed/20 focus-visible:outline-2 focus-visible:outline-primary transition-colors ${
+        availabilityStyle(day) || (isPast ? 'bg-surface-container-low' : '')
       }`}
     >
       <div className="flex items-center justify-between mb-1.5">
@@ -243,14 +252,14 @@ function DayCell({ day, today, inMonth, onOpen }: { day: CalendarDay; today: str
         </p>
       )}
       {w && (
-        <div className={`rounded-md px-1.5 py-1 text-[11px] font-label leading-tight ${KIND_META[w.kind].chip}`}>
+        <div className={`rounded-md px-1.5 py-1 text-[11px] font-label leading-tight ${isPast ? 'bg-surface-container-highest text-on-surface-variant' : KIND_META[w.kind].chip}`}>
           <p className="font-semibold truncate">{stored(w.title)}</p>
           {w.distanceM != null && <p className="opacity-85">{formatDistance(w.distanceM, me.units, w.distanceM % 1000 ? 1 : 0)}</p>}
         </div>
       )}
       {(ran > 0 || other.length > 0) && (
-        <p className="mt-1 text-[11px] font-label text-on-surface flex items-center gap-1">
-          <Icon name="directions_run" className="text-[13px] text-primary" />
+        <p className={`mt-1 text-[11px] font-label flex items-center gap-1 ${isPast ? 'text-on-surface-variant' : 'text-on-surface'}`}>
+          <Icon name="directions_run" className={`text-[13px] ${isPast ? 'text-on-surface-variant' : 'text-primary'}`} />
           {ran > 0 ? formatDistance(ran, me.units) : tMaybe(other[0].type)}
         </p>
       )}
@@ -263,12 +272,13 @@ function AgendaRow({ day, today, onOpen }: { day: CalendarDay; today: string; on
   const w = day.workout;
   const ran = day.activities.filter((a) => a.isRun).reduce((s, a) => s + (a.distanceM ?? 0), 0);
   const isToday = day.date === today;
+  const isPast = day.date < today;
   return (
     <button
       type="button"
       onClick={onOpen}
       className={`w-full flex items-center gap-3 rounded-xl border p-3 text-left ${isToday ? 'border-primary ring-1 ring-primary' : 'border-outline-variant/20'} ${
-        availabilityStyle(day) || 'bg-surface-container-lowest'
+        availabilityStyle(day) || (isPast ? 'bg-surface-container-low' : 'bg-surface-container-lowest')
       }`}
     >
       <div className="w-11 text-center">
@@ -277,8 +287,8 @@ function AgendaRow({ day, today, onOpen }: { day: CalendarDay; today: string; on
       </div>
       <div className="flex-1 min-w-0">
         {w ? (
-          <p className="text-sm font-label font-semibold text-on-surface truncate flex items-center gap-1.5">
-            <span className={`w-2 h-2 rounded-full ${KIND_META[w.kind].dot}`} />
+          <p className={`text-sm font-label font-semibold truncate flex items-center gap-1.5 ${isPast ? 'text-on-surface-variant' : 'text-on-surface'}`}>
+            <span className={`w-2 h-2 rounded-full ${isPast ? 'bg-outline-variant' : KIND_META[w.kind].dot}`} />
             {stored(w.title)}
             {w.distanceM != null && <span className="font-normal text-on-surface-variant">· {formatDistance(w.distanceM, me.units)}</span>}
           </p>

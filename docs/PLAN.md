@@ -88,6 +88,18 @@ The runner asks for a block (2–12 weeks, training days per week, long-run day,
 5. **Probability**: projected time vs target, with uncertainty that grows the further away the race is (2% + 0.25% per week). ≥ 70% **On track**, 40–70% **Within reach**, < 40% **At risk**.
 These are estimates and the app labels them that way.
 
+### Activity details
+- Clicking an activity opens a drawer (90% of the screen). The server fetches the full recording once and caches it: Garmin activity details (every metric stream), splits and summary; or Strava streams and laps. Demo activities get a generated recording.
+- One chart per metric on a shared distance/time axis with one hover cursor; every sample is drawn (no smoothing). Also km splits, device laps, heart-rate zones (% of max HR) and the route.
+
+### Google Calendar
+- A private, unguessable iCalendar link per runner (Settings → Data sources). All planned workouts from 4 weeks ago onwards as all-day events, in the runner's language. Calendar apps refresh it themselves; the link can be renewed (old one stops working) or turned off.
+
+### Send the plan to Garmin
+- Runner only, with Garmin connected. Covers today plus the next 6 weeks; rest days are not sent.
+- Each planned day becomes a Garmin workout named "Runn · <title>": one run step ending on the planned distance (or time), with a ±10 s/km pace target when a pace is planned, and the notes as description. It is scheduled on its date.
+- Every sent day is remembered with a fingerprint of the workout. The Calendar shows each day as new, changed, removed or on the watch; "Send to Garmin" creates new days, replaces changed ones (old Garmin workout deleted) and deletes removed ones. Failures are reported per day and the rest still goes through.
+
 ### Languages
 - Lithuanian is the default; English is the alternative. English text is the key; Lithuanian lives in `src/i18n/lt.ts` (screens) and `server/lt.ts` (server). Lithuanian plurals use three forms (1 / 2–9 / 0 and 10–20).
 - The web app sends `X-Runn-Lang` with every request, so server errors, predictions, generated plans and Simple program texts come back in that language; the AI coach is asked to write in it.

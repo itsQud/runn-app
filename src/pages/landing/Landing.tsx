@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { getLang, locale, t } from '../../i18n/i18n';
+import { getLang, locale, num, t } from '../../i18n/i18n';
 import { LanguageSwitch } from '../../i18n/LanguageSwitch';
 import { href } from '../../router';
 import { Icon } from '../../components/ui';
-import { Device, type ScreenName } from './Device';
+import { Device } from './Device';
+import { ConnectScene, MetricsScene, PlanScene, ProgressScene } from './Scenes';
 import { useCountUp, useInView, useScrollVar } from './motion';
 
 // ---------- small building blocks ----------
@@ -113,7 +114,7 @@ function Hero() {
         <div className="min-w-0 will-change-transform" style={{ opacity: `calc(1 - ${out} * 0.9)`, transform: `translateY(calc(${out} * -40px))` }}>
           <div className="word-in" style={{ ['--delay' as string]: '0s' }}>
             <Eyebrow dark>
-              <Icon name="auto_awesome" className="text-sm" /> {t('New: the free Simple Runn program')}
+              <Icon name="auto_awesome" className="text-sm" /> {t('New: the Runn trainer reads your sleep every morning')}
             </Eyebrow>
           </div>
           <h1 className="mt-6 font-headline text-[40px] leading-[1.04] sm:text-6xl lg:text-[60px] xl:text-[68px] font-semibold tracking-[-0.03em] text-white [overflow-wrap:anywhere]">
@@ -124,21 +125,11 @@ function Hero() {
           <p className="word-in mt-6 max-w-lg font-body text-lg md:text-xl text-white/75 leading-relaxed" style={{ ['--delay' as string]: '0.9s' }}>
             {t('Runn turns your Garmin and Strava runs into a plan that adapts to you, and tells you honestly whether you’ll hit your goal time.')}
           </p>
-          <div className="word-in mt-9 flex flex-col sm:flex-row gap-3" style={{ ['--delay' as string]: '1.05s' }}>
+          <div className="word-in mt-9" style={{ ['--delay' as string]: '1.05s' }}>
             <a href={href.signup} className={cta.primary}>
               {t('Start free')} <Icon name="arrow_forward" className="text-lg" />
             </a>
-            <button type="button" onClick={() => scrollToId('how')} className={cta.ghostDark}>
-              <Icon name="play_circle" className="text-lg" /> {t('See how it works')}
-            </button>
           </div>
-          <ul className="word-in mt-8 flex flex-wrap gap-x-6 gap-y-2 font-label text-sm text-white/70" style={{ ['--delay' as string]: '1.2s' }}>
-            {[t('Free for runners'), t('Garmin & Strava'), t('Lithuanian & English')].map((x) => (
-              <li key={x} className="flex items-center gap-1.5">
-                <Icon name="check_circle" filled className="text-base text-mint" /> {x}
-              </li>
-            ))}
-          </ul>
         </div>
 
         {/* Two real app screens in phones, with gentle parallax as the hero scrolls away */}
@@ -167,7 +158,7 @@ function Hero() {
             <div className="word-in" style={{ ['--delay' as string]: '1.1s' }}>
               <div className="float-y [animation-delay:1.5s] rounded-2xl bg-brand px-4 py-3 text-white shadow-2xl shadow-brand/40">
                 <p className="flex items-center gap-1.5 text-[11px] font-label text-white/80">
-                  <Icon name="neurology" className="text-sm" /> {t('Runn coach')}
+                  <Icon name="neurology" className="text-sm" /> {t('Runn trainer')}
                 </p>
                 <p className="font-headline text-[15px]">{t('Next 4 weeks are ready')}</p>
               </div>
@@ -226,11 +217,11 @@ function Statement() {
  * React re-renders when the active step changes (four times in total), not every frame.
  */
 function HowItWorks() {
-  const steps: { icon: string; title: string; text: string; screen: ScreenName }[] = [
-    { icon: 'sync', title: t('Connect Garmin or Strava'), text: t('Sign in once. Every run is imported automatically and matched to your plan — on plan, partly, or off plan.'), screen: 'activities' },
-    { icon: 'calendar_month', title: t('Follow your plan'), text: t('Your trainer, the free Simple Runn program or the AI coach writes the weeks ahead. See them in a calendar next to what you actually ran.'), screen: 'calendar' },
-    { icon: 'battery_3_bar', title: t('Tell it how you feel'), text: t('Mark days you can’t train or want to keep easy. The plan bends around your life instead of breaking.'), screen: 'availability' },
-    { icon: 'flag', title: t('Know if you’ll make it'), text: t('Runn predicts your race time from fitness, heart rate, volume and how well you follow the plan — and explains why.'), screen: 'goal' },
+  const steps = [
+    { icon: 'sync', title: t('Connect Garmin or Strava'), text: t('A couple of steps and you’re done. Every run is imported automatically and matched to your plan.'), Scene: ConnectScene },
+    { icon: 'calendar_month', title: t('Get a plan from Runn or your own trainer'), text: t('Runn writes the weeks ahead in seconds, anonymously. Or a personal trainer builds an individual plan just for you.'), Scene: PlanScene },
+    { icon: 'monitor_heart', title: t('Everything from your watch counts'), text: t('Heart rate, resting pulse, HRV and recovery are taken into account for your next plan. Slept badly? Runn and your trainer will see it.'), Scene: MetricsScene },
+    { icon: 'trending_up', title: t('Run more, and faster'), text: t('Within a few months the results show: longer weeks, faster times and a new personal best.'), Scene: ProgressScene },
   ];
   const n = steps.length;
   const [active, setActive] = useState(0);
@@ -271,13 +262,18 @@ function HowItWorks() {
               })}
             </ol>
           </div>
-          <div className="order-1 lg:order-2 flex justify-center">
-            <Device
-              screen={steps.map((s) => s.screen)}
-              active={active}
-              alt={steps.map((s) => s.title)}
-              className="w-[118px] sm:w-[250px] lg:w-[300px]"
-            />
+          <div className="order-1 lg:order-2 relative h-[255px] lg:h-[540px]">
+            {/* Scenes are drawn at 460×540 and scaled to fit; only the active one is visible. */}
+            {steps.map(({ Scene, title }, i) => (
+              <div
+                key={title}
+                aria-hidden={i !== active}
+                className="absolute left-1/2 top-0 origin-top -translate-x-1/2 scale-[0.47] lg:scale-100 transition-opacity duration-500"
+                style={{ opacity: i === active ? 1 : 0, pointerEvents: i === active ? 'auto' : 'none' }}
+              >
+                <Scene on={i === active} />
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -291,37 +287,48 @@ function Features() {
       <div className="mx-auto max-w-7xl px-5 md:px-8">
         <Reveal className="max-w-3xl">
           <Eyebrow>{t('Features')}</Eyebrow>
-          <h2 className="mt-4 font-headline text-4xl md:text-6xl font-semibold tracking-[-0.03em] text-ink">{t('Everything a training plan should have been.')}</h2>
+          <h2 className="mt-4 font-headline text-4xl md:text-6xl font-semibold tracking-[-0.03em] text-ink">{t('A modern training plan')}</h2>
         </Reveal>
 
         <div className="mt-14 grid gap-5 md:grid-cols-6">
           {/* Coach — big */}
           <Reveal className="md:col-span-4">
-            <div className="group relative h-full overflow-hidden rounded-[32px] bg-gradient-to-br from-brand-deep to-brand p-8 md:p-10 text-white">
-              <div aria-hidden className="absolute -right-20 -bottom-24 h-72 w-72 rounded-full bg-brand-bright/50 blur-3xl transition-transform duration-700 group-hover:scale-125" />
-              <Icon name="neurology" className="text-4xl text-brand-soft" />
-              <h3 className="mt-6 font-headline text-3xl md:text-4xl font-semibold">{t('A coach in your pocket')}</h3>
-              <p className="mt-3 max-w-lg font-body text-white/80 text-lg leading-relaxed">
-                {t('No trainer? The free Simple Runn program builds your next weeks from your recent running. Want it more personal? Switch on the optional AI coach.')}
-              </p>
-              <div className="relative mt-8 flex flex-wrap gap-3">
-                <span className="rounded-full bg-white/15 px-4 py-2 font-label text-sm">{t('Simple Runn program · free')}</span>
-                <span className="rounded-full bg-white/15 px-4 py-2 font-label text-sm">{t('AI coach · optional')}</span>
-                <span className="rounded-full bg-white/15 px-4 py-2 font-label text-sm">{t('You approve every plan')}</span>
+            <div className="group relative grid h-full gap-8 overflow-hidden rounded-[32px] bg-gradient-to-br from-brand-deep to-brand p-8 md:p-10 text-white lg:grid-cols-[1fr_auto]">
+              <div aria-hidden className="pointer-events-none absolute -right-20 -bottom-24 h-72 w-72 rounded-full bg-[radial-gradient(closest-side,rgba(140,107,255,0.6),transparent)] transition-transform duration-700 group-hover:scale-125" />
+              <div className="relative">
+                <Icon name="neurology" className="text-4xl text-brand-soft" />
+                <h3 className="mt-6 font-headline text-3xl md:text-4xl font-semibold">{t('A coach in your pocket')}</h3>
+                <p className="mt-3 max-w-lg font-body text-white/80 text-lg leading-relaxed">
+                  {t('The Runn trainer reads every run and every night of sleep, recommends your day, and writes your plan from your past performance. With a personal trainer, it works next to them as an extra.')}
+                </p>
+                <div className="mt-8 flex flex-wrap gap-3">
+                  <span className="rounded-full bg-white/15 px-4 py-2 font-label text-sm">{t('Daily recommendation · Auto mode')}</span>
+                  <span className="rounded-full bg-white/15 px-4 py-2 font-label text-sm">{t('Insights on every run')}</span>
+                  <span className="rounded-full bg-white/15 px-4 py-2 font-label text-sm">{t('You approve every plan')}</span>
+                </div>
               </div>
+              <MiniWeek />
             </div>
           </Reveal>
           <Reveal className="md:col-span-2" delay={0.1}>
-            <FeatureCard icon="flag" title={t('Goal prediction')} text={t('Predicted finish time and the chance of hitting your target, updated with every run.')} big="72%" bigLabel={t('chance of 1:45')} />
+            <FeatureCard icon="flag" title={t('Goal prediction')} text={t('Your predicted finish time next to your target, and how likely you are to make it. Updated after every run.')}>
+              <MiniGoal />
+            </FeatureCard>
           </Reveal>
           <Reveal className="md:col-span-2">
-            <FeatureCard icon="event_available" title={t('Plan adherence')} text={t('Every run is matched to the plan: completed, partly, missed or excused.')} big="86%" bigLabel={t('last 6 weeks')} />
+            <FeatureCard icon="event_available" title={t('Plan adherence')} text={t('Every run is matched to the plan: completed, partly, missed or excused.')}>
+              <MiniAdherence />
+            </FeatureCard>
           </Reveal>
           <Reveal className="md:col-span-2" delay={0.08}>
-            <FeatureCard icon="monitoring" title={t('Fitness from heart rate')} text={t('A fitness score from your heart rate and pace sets your training paces automatically.')} big="45,2" bigLabel={t('fitness score')} />
+            <FeatureCard icon="monitoring" title={t('Fitness from heart rate')} text={t('A fitness score from your heart rate and pace sets your training paces automatically.')}>
+              <MiniFitness />
+            </FeatureCard>
           </Reveal>
           <Reveal className="md:col-span-2" delay={0.16}>
-            <FeatureCard icon="battery_3_bar" title={t('Bad day? Say so')} text={t('Mark can’t-train or low-intensity days; plans move around them.')} big="2" bigLabel={t('taps')} />
+            <FeatureCard icon="battery_3_bar" title={t('Bad day? Say so')} text={t('Mark can’t-train or low-intensity days; plans move around them.')}>
+              <MiniBadDay />
+            </FeatureCard>
           </Reveal>
         </div>
       </div>
@@ -329,17 +336,150 @@ function Features() {
   );
 }
 
-function FeatureCard({ icon, title, text, big, bigLabel }: { icon: string; title: string; text: string; big: string; bigLabel: string }) {
+function FeatureCard({ icon, title, text, children }: { icon: string; title: string; text: string; children: ReactNode }) {
   return (
-    <div className="group flex h-full flex-col rounded-[32px] bg-brand-mist p-7 transition-all duration-500 hover:-translate-y-1 hover:bg-brand-soft">
+    <div className="group flex h-full flex-col rounded-[32px] bg-brand-mist p-7 transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_30px_60px_-30px_rgba(47,28,106,0.35)]">
       <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-brand shadow-sm">
         <Icon name={icon} />
       </span>
       <h3 className="mt-5 font-headline text-xl font-semibold text-ink">{title}</h3>
       <p className="mt-2 font-body text-[15px] leading-relaxed text-[#4b4760]">{text}</p>
-      <p className="mt-auto pt-6 font-headline text-4xl font-semibold text-brand">
-        {big} <span className="font-label text-sm font-medium text-[#6b6880]">{bigLabel}</span>
+      <div className="mt-auto pt-6">
+        <div className="rounded-2xl bg-white p-4 shadow-[0_12px_30px_-20px_rgba(47,28,106,0.4)]">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+const miniLabel = 'font-label text-[11px] text-[#6b6880]';
+
+/** A week of the generated plan. */
+function MiniWeek() {
+  const days = [
+    { d: t('Mon'), k: t('Easy run'), km: 8, c: 'bg-white/25' },
+    { d: t('Tue'), k: t('Rest'), km: 0, c: '' },
+    { d: t('Wed'), k: t('Tempo run'), km: 10, c: 'bg-white/45' },
+    { d: t('Thu'), k: t('Easy run'), km: 6, c: 'bg-white/25' },
+    { d: t('Sat'), k: t('Long run'), km: 18, c: 'bg-white' },
+  ];
+  return (
+    <div className="relative w-full self-end rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 lg:w-[250px]">
+      <p className="font-label text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-soft">{t('Next week')}</p>
+      <ul className="mt-3 space-y-2">
+        {days.map((x) => (
+          <li key={x.d} className="flex items-center gap-2 font-label text-xs">
+            <span className="w-7 text-white/60">{x.d}</span>
+            <span className="relative h-6 flex-1 overflow-hidden rounded-md bg-white/10">
+              {x.km > 0 && <span className={`absolute inset-y-0 left-0 rounded-md ${x.c}`} style={{ width: `${(x.km / 18) * 100}%` }} />}
+              <span className={`relative flex h-full items-center px-2 ${x.km === 18 ? 'text-brand-deep font-semibold' : 'text-white'}`}>{x.k}</span>
+            </span>
+            <span className="w-10 text-right tabular-nums text-white/80">{x.km ? `${x.km} km` : '—'}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Predicted vs target time, with the chance of making it as a ring. */
+function MiniGoal() {
+  const p = 0.72;
+  const r = 26;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="flex items-center gap-4">
+      <svg viewBox="0 0 64 64" className="h-16 w-16 flex-shrink-0 -rotate-90" role="img" aria-label={t('{p} chance of reaching the goal', { p: '72 %' })}>
+        <circle cx="32" cy="32" r={r} fill="none" stroke="#ebe4ff" strokeWidth="7" />
+        <circle cx="32" cy="32" r={r} fill="none" stroke="#673de6" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} />
+        <text x="32" y="37" textAnchor="middle" transform="rotate(90 32 32)" className="fill-ink font-headline text-[15px] font-semibold">72%</text>
+      </svg>
+      <dl className="grid flex-1 grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-label text-xs">
+        <dt className="text-[#6b6880]">{t('Predicted')}</dt>
+        <dd className="text-right font-semibold tabular-nums text-ink">1:43:20</dd>
+        <dt className="text-[#6b6880]">{t('Your goal')}</dt>
+        <dd className="text-right font-semibold tabular-nums text-ink">1:45:00</dd>
+        <dd className="col-span-2 mt-1 text-[11px] text-[#007a57]">{t('72% chance to finish under your goal')}</dd>
+      </dl>
+    </div>
+  );
+}
+
+/** Last 6 weeks: one dot per planned run. */
+function MiniAdherence() {
+  const weeks = ['ddddp', 'dddmd', 'dddd', 'ddpde', 'ddddd', 'dddd'];
+  const color: Record<string, string> = { d: 'bg-mint', p: 'bg-[#ffc24b]', m: 'bg-[#ff6b6b]', e: 'bg-[#c9c3dc]' };
+  const legend: [string, string][] = [
+    ['d', t('Completed')],
+    ['p', t('Partly')],
+    ['m', t('Missed')],
+    ['e', t('Excused')],
+  ];
+  return (
+    <div>
+      <div className="flex items-baseline justify-between">
+        <p className="font-headline text-2xl font-semibold text-ink">86%</p>
+        <p className={miniLabel}>{t('runs done as planned, 6 weeks')}</p>
+      </div>
+      <div className="mt-3 flex justify-between gap-1">
+        {weeks.map((w, i) => (
+          <div key={i} className="flex flex-col items-center gap-1">
+            {w.split('').map((s, j) => (
+              <span key={j} className={`h-2.5 w-2.5 rounded-full ${color[s]}`} />
+            ))}
+          </div>
+        ))}
+      </div>
+      <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
+        {legend.map(([k, l]) => (
+          <li key={k} className={`flex items-center gap-1 ${miniLabel}`}>
+            <span className={`h-2 w-2 rounded-full ${color[k]}`} /> {l}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Fitness score rising over 12 weeks. */
+function MiniFitness() {
+  const v = [41.2, 41.6, 41.5, 42.3, 42.8, 42.6, 43.4, 43.9, 44.1, 44.0, 44.8, 45.2];
+  const W = 200;
+  const H = 52;
+  const pts = v.map((y, i) => [(i / (v.length - 1)) * (W - 8) + 4, H - 6 - ((y - 41) / 4.5) * (H - 12)]);
+  const d = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
+  const last = pts[pts.length - 1];
+  return (
+    <div>
+      <div className="flex items-baseline justify-between">
+        <p className="font-headline text-2xl font-semibold text-ink">
+          {num(45.2, 1)} <span className="text-sm text-[#007a57]">▲ {num(4, 1)}</span>
+        </p>
+        <p className={miniLabel}>{t('fitness score, 12 weeks')}</p>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full" role="img" aria-label={t('Fitness score rose from 41.2 to 45.2 in 12 weeks')}>
+        <path d={`${d}L${last[0]},${H}L4,${H}Z`} fill="#673de6" opacity="0.08" />
+        <path d={d} fill="none" stroke="#673de6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx={last[0]} cy={last[1]} r="4" fill="#673de6" stroke="#fff" strokeWidth="2" />
+      </svg>
+      <p className={`mt-1 ${miniLabel}`}>{t('Easy pace now 5:38/km instead of 6:05/km')}</p>
+    </div>
+  );
+}
+
+/** Marking a low day and the plan adjusting. */
+function MiniBadDay() {
+  return (
+    <div>
+      <p className={miniLabel}>{t('Thursday')}</p>
+      <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-brand-mist p-1 font-label text-[11px] font-semibold">
+        <span className="rounded-lg px-1 py-1.5 text-center text-[#6b6880]">{t('Normal')}</span>
+        <span className="rounded-lg bg-white px-1 py-1.5 text-center text-brand shadow-sm">{t('Easy')}</span>
+        <span className="rounded-lg px-1 py-1.5 text-center text-[#6b6880]">{t('Can’t train')}</span>
+      </div>
+      <p className="mt-3 font-label text-[13px] font-semibold text-ink">
+        <span className="text-[#9b97ad] line-through">{t('Intervals')}</span> → {t('Easy 5 km')}
       </p>
+      <p className={`mt-1 ${miniLabel}`}>{t('Intervals moved to Saturday')}</p>
     </div>
   );
 }
@@ -426,15 +566,15 @@ function Pricing() {
       price: t('€0'),
       note: t('forever'),
       text: t('Everything you need to train with a plan.'),
-      items: [t('Garmin & Strava sync'), t('Plan calendar and availability'), t('Simple Runn program'), t('Goal prediction')],
+      items: [t('Garmin & Strava sync'), t('Plan calendar and availability'), t('Join your personal trainer'), t('Goal prediction')],
       highlight: false,
     },
     {
-      name: t('Runner + AI coach'),
-      price: t('~$0.10–0.30'),
-      note: t('per AI plan'),
-      text: t('Paid directly to Anthropic with your own key. Only when you ask for a plan.'),
-      items: [t('Everything in Runner'), t('Plans that read your notes'), t('Re-plan any time'), t('Cost shown on each plan')],
+      name: t('Runn trainer'),
+      price: '8,90 €',
+      note: t('per month · cancel any time'),
+      text: t('An AI running coach every day. On its own, or next to your personal trainer.'),
+      items: [t('Daily recommendation from your sleep'), t('Auto mode re-schedules your day'), t('Insights on every run'), t('Calendar insights'), t('Plans from your past performance')],
       highlight: true,
     },
     {
@@ -452,7 +592,7 @@ function Pricing() {
         <Reveal className="text-center">
           <Eyebrow>{t('Pricing')}</Eyebrow>
           <h2 className="mt-4 font-headline text-4xl md:text-6xl font-semibold tracking-[-0.03em] text-ink">{t('Free to start. Fair to grow.')}</h2>
-          <p className="mx-auto mt-4 max-w-xl font-body text-lg text-[#4b4760]">{t('No subscriptions, no card needed. The AI coach is the only thing that costs money, and you see the price every time.')}</p>
+          <p className="mx-auto mt-4 max-w-xl font-body text-lg text-[#4b4760]">{t('Runn is free for runners and trainers. The Runn trainer is the only paid extra: 8,90 € a month, cancel any time.')}</p>
         </Reveal>
         <div className="mt-14 grid gap-5 lg:grid-cols-3 lg:items-stretch">
           {plans.map((pl, i) => (
@@ -473,7 +613,7 @@ function Pricing() {
                   ))}
                 </ul>
                 <a href={href.signup} className={`mt-auto pt-8`}>
-                  <span className={`${pl.highlight ? cta.light : cta.primary} w-full`}>{t('Start free')}</span>
+                  <span className={`${pl.highlight ? cta.light : cta.primary} w-full`}>{pl.highlight ? t('Get the Runn trainer') : t('Start free')}</span>
                 </a>
               </div>
             </Reveal>
@@ -486,10 +626,10 @@ function Pricing() {
 
 function Faq() {
   const qs: [string, string][] = [
-    [t('Is Runn really free?'), t('Yes. Runners and trainers use Runn for free. The optional AI coach uses your own Anthropic account and costs roughly $0.10–0.30 per plan; the Simple Runn program is always free.')],
+    [t('Is Runn really free?'), t('Yes. Runners and trainers use Runn for free. The Runn trainer is an optional extra for 8,90 € a month: daily recommendations from your sleep, Auto mode, insights on every run and plans from your past performance.')],
     [t('Which watches and apps work?'), t('Anything that syncs to Garmin Connect or Strava. Connect one or both; duplicate runs are merged automatically.')],
     [t('How does the goal prediction work?'), t('It estimates your fitness (VDOT) from recent runs and heart rate, adds the expected gain until race day based on how well you follow the plan, and adjusts for weekly volume and long runs. It is an estimate, and it explains its reasons.')],
-    [t('Do I need a trainer?'), t('No. You can coach yourself, use the free Simple Runn program, or switch on the AI coach. If you have a trainer, enter their invite code and they manage your plan.')],
+    [t('Do I need a trainer?'), t('No. Choose a personal trainer (enter their invite code), the Runn trainer, or both. The Runn trainer works next to a personal trainer: your trainer writes the plan, the Runn trainer reads every run and night.')],
     [t('Is my Garmin password stored?'), t('No. It is sent to Garmin once to sign in; Runn keeps only a sign-in token, which you can remove at any time by disconnecting.')],
   ];
   return (

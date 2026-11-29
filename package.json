@@ -12,7 +12,8 @@
     "dev:api": "tsx watch server/index.ts",
     "seed": "tsx server/seed.ts",
     "i18n:check": "node scripts/i18n-check.mjs",
-    "test:server": "RUNN_DB=:memory: RUNN_DEFAULT_LANG=en tsx --test server/analytics/analytics.test.ts server/aiCoach.test.ts server/analytics/simpleCoach.test.ts server/i18n.test.ts"
+    "test:server": "RUNN_DB=:memory: RUNN_DEFAULT_LANG=en tsx --test server/analytics/analytics.test.ts server/aiCoach.test.ts server/analytics/simpleCoach.test.ts server/i18n.test.ts server/oauth.test.ts server/garmin/workouts.test.ts server/activityDetails.test.ts server/wellness.test.ts server/runnTrainer.test.ts",
+    "start": "NODE_ENV=production tsx server/index.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -21,6 +22,7 @@
     "oauth-1.0a": "^2.2.6",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
+    "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -39,9 +41,11 @@
     "globals": "^17.4.0",
     "postcss": "^8.5.10",
     "tailwindcss": "^4.2.2",
-    "tsx": "^4.23.15",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.58.0",
     "vite": "^8.0.4"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

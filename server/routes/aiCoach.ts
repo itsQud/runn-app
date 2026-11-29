@@ -1,7 +1,9 @@
 import { Router, type Request } from 'express';
 import { HttpError, randomUUID, requireRole, requireUser, type User } from '../auth.ts';
 import { all, get, run, tx } from '../db.ts';
-import { AI_PRICE, aiKeyStatus, buildSimplePlan, existingPlanCount, QUALITIES, removeAiKey, requestAiPlan, saveAiKey, SIMPLE_MODEL, type AiPlan, type AiPlanRequest } from '../aiCoach.ts';
+import { existingPlanCount, QUALITIES, requestAiPlan, SIMPLE_MODEL, type AiPlan, type AiPlanRequest } from '../aiCoach.ts';
+import { hasRunnTrainer } from '../subscription.ts';
+import { aiConfigured } from '../claude.ts';
 import { getGoal } from '../runnerData.ts';
 import { num, param, route, str } from './util.ts';
 import { t } from '../i18n.ts';
@@ -36,39 +38,16 @@ const toPlan = (r: PlanRow, runnerId: string) => ({
   replacesCount: r.status === 'draft' ? existingPlanCount(runnerId, r.from_date, r.to_date) : 0,
 });
 
-/** Only the runner themselves, with the AI coach switched on and no human trainer. */
+/** The runner themselves, with the Runn trainer subscription. A personal trainer owns the plan when there is one. */
 function aiRunner(req: Request): User {
   const u = req.user!;
-  if (param(req, 'id') !== u.id) throw new HttpError(403, t('You can only use your own AI coach.'));
-  if (u.coach_id) throw new HttpError(403, t('Your trainer manages your plan. Leave your trainer to use the AI coach.'));
-  if (!u.ai_coach) throw new HttpError(400, t('Turn on the Runn coach in Settings first.'));
+  if (param(req, 'id') !== u.id) throw new HttpError(403, t('You can only use your own Runn trainer.'));
+  if (!hasRunnTrainer(u)) throw new HttpError(402, t('Plans from the Runn trainer need the subscription ({price} € a month).', { price: '8,90' }));
+  if (u.coach_id) throw new HttpError(403, t('Your personal trainer writes your plan. The Runn trainer still gives you insights and daily advice.'));
   return u;
 }
 
 const generating = new Set<string>();
-
-aiCoachRouter.get(
-  '/ai-coach/status',
-  route((_req, res) => res.json({ ...aiKeyStatus(), aiPrice: { low: AI_PRICE.typicalLowUsd, high: AI_PRICE.typicalHighUsd } })),
-);
-
-aiCoachRouter.put(
-  '/ai-coach/key',
-  route(async (req, res) => {
-    const key = str(req.body?.apiKey, 'API key', { max: 300 });
-    if (!key.startsWith('sk-ant-')) throw new HttpError(400, t('Anthropic API keys start with “sk-ant-”.'));
-    await saveAiKey(key);
-    res.json(aiKeyStatus());
-  }),
-);
-
-aiCoachRouter.delete(
-  '/ai-coach/key',
-  route((_req, res) => {
-    removeAiKey();
-    res.json(aiKeyStatus());
-  }),
-);
 
 aiCoachRouter.get(
   '/runners/:id/ai-coach',
@@ -82,9 +61,8 @@ aiCoachRouter.get(
     const draft = rows.find((r) => r.status === 'draft');
     const current = rows.find((r) => r.status === 'applied');
     res.json({
-      enabled: Boolean(u.ai_coach) && !u.coach_id,
-      ...aiKeyStatus(),
-      aiPrice: { low: AI_PRICE.typicalLowUsd, high: AI_PRICE.typicalHighUsd },
+      enabled: hasRunnTrainer(u) && !u.coach_id,
+      configured: aiConfigured(),
       hasGoal: Boolean(getGoal(u.id)),
       generating: generating.has(u.id),
       draft: draft ? toPlan(draft, u.id) : null,
@@ -98,7 +76,7 @@ aiCoachRouter.post(
   route(async (req, res) => {
     const runner = aiRunner(req);
     const request: AiPlanRequest = {
-      engine: req.body?.engine === 'ai' ? 'ai' : 'simple',
+      engine: 'ai',
       quality: QUALITIES.includes(req.body?.quality) ? req.body.quality : 'mixed',
       weeks: num(req.body?.weeks, 'Weeks', { min: 1, max: 12 })!,
       daysPerWeek: num(req.body?.daysPerWeek, 'Training days', { min: 2, max: 7 })!,
@@ -107,10 +85,10 @@ aiCoachRouter.post(
     };
     request.weeks = Math.round(request.weeks);
     request.daysPerWeek = Math.round(request.daysPerWeek);
-    if (request.engine === 'ai' && generating.has(runner.id)) throw new HttpError(409, t('Your AI coach is already writing a plan.'));
-    if (request.engine === 'ai') generating.add(runner.id);
+    if (generating.has(runner.id)) throw new HttpError(409, t('The Runn trainer is already writing your plan.'));
+    generating.add(runner.id);
     try {
-      const { plan, from, to, model } = request.engine === 'ai' ? await requestAiPlan(runner, request) : buildSimplePlan(runner, request);
+      const { plan, from, to, model } = await requestAiPlan(runner, request);
       const id = randomUUID();
       tx(() => {
         run(`UPDATE ai_plans SET status = 'discarded' WHERE runner_id = ? AND status = 'draft'`, runner.id);

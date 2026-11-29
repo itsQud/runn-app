@@ -4,6 +4,7 @@ import { addDays, startOfWeek, todayLocal } from './analytics/dates.ts';
 import { estimateFitness, observedMaxHr, predictGoal, racePredictions, type GoalInput } from './analytics/fitness.ts';
 import { all, get } from './db.ts';
 import type { User } from './auth.ts';
+import { readiness, wellnessDays } from './wellness.ts';
 
 interface WorkoutRow {
   id: string;
@@ -132,6 +133,7 @@ export function rosterSummary(runner: User, today = todayLocal()) {
   const upcomingFlags = getAvailability(runner.id, today, addDays(today, 14));
   const thisWeek = insights.weeks[insights.weeks.length - 1];
   const nextPlanned = getWorkouts(runner.id, today, addDays(today, 30)).length;
+  const recovery = readiness(wellnessDays(runner, today), today);
   return {
     id: runner.id,
     name: runner.name,
@@ -147,6 +149,7 @@ export function rosterSummary(runner: User, today = todayLocal()) {
     prediction: insights.prediction
       ? { outlook: insights.prediction.outlook, probability: insights.prediction.probability, predictedTimeS: insights.prediction.predictedTimeS }
       : null,
+    recovery: recovery && recovery.level !== 'good' ? { level: recovery.level, reasons: recovery.reasons } : null,
     alerts: {
       missedLastWeek: lastWeek.filter((d) => d.status === 'missed').length,
       upcomingUnavailable: upcomingFlags.filter((a) => a.status === 'unavailable').length,

@@ -16,7 +16,8 @@ interface AuthValue {
   login: (email: string, password: string) => Promise<void>;
   signup: (input: { name: string; email: string; password: string; role: Role }) => Promise<void>;
   logout: () => Promise<void>;
-  updateMe: (patch: Partial<Pick<Me, 'name' | 'units' | 'maxHr' | 'aiCoach' | 'language'>>) => Promise<void>;
+  updateMe: (patch: Partial<Pick<Me, 'name' | 'units' | 'maxHr' | 'language'>> & { autoMode?: boolean }) => Promise<void>;
+  refreshMe: () => Promise<void>;
   joinCoach: (inviteCode: string) => Promise<void>;
   leaveCoach: () => Promise<void>;
   newInviteCode: () => Promise<void>;
@@ -74,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.location.hash = '#/';
     },
     updateMe: async (patch) => apply(await api<MeResponse>('/api/me', { method: 'PATCH', json: patch })),
+    refreshMe: async () => apply(await api<MeResponse>('/api/me')),
     joinCoach: async (inviteCode) => apply(await api<MeResponse>('/api/me/coach', { method: 'POST', json: { inviteCode } })),
     leaveCoach: async () => apply(await api<MeResponse>('/api/me/coach', { method: 'DELETE' })),
     newInviteCode: async () => apply(await api<MeResponse>('/api/me/invite-code', { method: 'POST' })),

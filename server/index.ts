@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { HttpError } from './auth.ts';
 import { GarminAuthError } from './garmin/auth.ts';
@@ -6,7 +9,12 @@ import { authRouter } from './routes/auth.ts';
 import { integrationsRouter, mcpRouter } from './routes/integrations.ts';
 import { runnersRouter } from './routes/runners.ts';
 import { aiCoachRouter } from './routes/aiCoach.ts';
+import { oauthRouter } from './routes/oauth.ts';
+import { calendarFeedPublicRouter, calendarFeedRouter } from './routes/calendarFeed.ts';
 import { langMiddleware, t } from './i18n.ts';
+import { runnTrainerRouter, startMorningJob, stripeWebhookRouter } from './routes/runnTrainer.ts';
+import { aiConfigured } from './claude.ts';
+import { startBackups } from './backup.ts';
 
 try {
   process.loadEnvFile('.env.local');
@@ -14,7 +22,8 @@ try {
   // optional
 }
 
-const PORT = Number(process.env.API_PORT ?? 8787);
+// Hosting platforms set PORT; locally the API runs on 8787 behind Vite.
+const PORT = Number((process.env.NODE_ENV === 'production' ? process.env.PORT : undefined) ?? process.env.API_PORT ?? 8787);
 // Public address of the web app (Vite proxies /api and /mcp here in development).
 const APP_ORIGIN = process.env.APP_ORIGIN ?? 'http://localhost:5173';
 
@@ -22,16 +31,37 @@ migrateLegacyAppSettings();
 
 const app = express();
 app.disable('x-powered-by');
+// Behind the host's HTTPS proxy: trust it so secure cookies and req.protocol work.
+app.set('trust proxy', 1);
+// Stripe needs the raw body to check its signature, so it comes before the JSON parser.
+app.use('/api', stripeWebhookRouter());
 app.use(express.json({ limit: '200kb' }));
 app.use(langMiddleware);
 
 app.use('/api', authRouter);
+app.use('/api', oauthRouter(APP_ORIGIN));
+// Public calendar feed (secret link) must come before routers that require a signed-in user.
+app.use('/api', calendarFeedPublicRouter(APP_ORIGIN));
+app.use('/api', calendarFeedRouter(APP_ORIGIN));
 app.use('/api', integrationsRouter(APP_ORIGIN));
 app.use('/api', runnersRouter);
 app.use('/api', aiCoachRouter);
+app.use('/api', runnTrainerRouter(APP_ORIGIN));
 app.use(mcpRouter);
 
 app.use('/api', (_req, res) => res.status(404).json({ error: t('Not found.') }));
+
+// Production: the built web app (npm run build → dist/). Hashed assets are cached for a year;
+// index.html never, so a new deploy shows up right away. The app uses #/ routes, so "/" is enough.
+const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+if (existsSync(join(DIST, 'index.html'))) {
+  app.use('/assets', express.static(join(DIST, 'assets'), { immutable: true, maxAge: '1y' }));
+  app.use(express.static(DIST, { index: false, maxAge: '1h' }));
+  app.get(/^\/(?!api\/|mcp).*/, (_req, res) => {
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(join(DIST, 'index.html'));
+  });
+}
 
 // Plain errors from lower layers that are meant for the user (kept in English in code, translated here).
 const USER_ERRORS = [
@@ -51,4 +81,14 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
   res.status(500).json({ error: t('Something went wrong on the server. Please try again.') });
 });
 
-app.listen(PORT, () => console.log(`API listening on http://localhost:${PORT}`));
+if (!process.env.ANTHROPIC_API_KEY) {
+  console.warn(
+    aiConfigured()
+      ? '[runn-trainer] Using the Anthropic key saved by an earlier version. Move it to ANTHROPIC_API_KEY in .env.local.'
+      : '[runn-trainer] ANTHROPIC_API_KEY is not set: Runn trainer features will answer "not available".',
+  );
+}
+startMorningJob();
+startBackups();
+
+app.listen(PORT, () => console.log(`Runn listening on port ${PORT}${process.env.NODE_ENV === 'production' ? ` (${APP_ORIGIN})` : ''}`));

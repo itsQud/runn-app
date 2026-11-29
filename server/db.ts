@@ -3,7 +3,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
-const DATA_DIR = join(dirname(fileURLToPath(import.meta.url)), '.data');
+// RUNN_DATA_DIR: keep the database outside the app folder in production, so a redeploy can't wipe it.
+export const DATA_DIR = process.env.RUNN_DATA_DIR ?? join(dirname(fileURLToPath(import.meta.url)), '.data');
 mkdirSync(DATA_DIR, { recursive: true });
 
 export const db = new DatabaseSync(process.env.RUNN_DB ?? join(DATA_DIR, 'runn.db'));
@@ -111,6 +112,124 @@ CREATE TABLE IF NOT EXISTS app_settings (
 const userCols = new Set((db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name));
 if (!userCols.has('ai_coach')) db.exec('ALTER TABLE users ADD COLUMN ai_coach INTEGER NOT NULL DEFAULT 0');
 if (!userCols.has('language')) db.exec("ALTER TABLE users ADD COLUMN language TEXT NOT NULL DEFAULT 'lt'");
+if (!userCols.has('google_sub')) db.exec('ALTER TABLE users ADD COLUMN google_sub TEXT');
+if (!userCols.has('apple_sub')) db.exec('ALTER TABLE users ADD COLUMN apple_sub TEXT');
+if (!userCols.has('calendar_token')) db.exec('ALTER TABLE users ADD COLUMN calendar_token TEXT');
+if (!userCols.has('auto_mode')) db.exec('ALTER TABLE users ADD COLUMN auto_mode INTEGER NOT NULL DEFAULT 0');
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_calendar_token ON users(calendar_token) WHERE calendar_token IS NOT NULL');
+db.exec(`
+CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS users_apple_sub ON users(apple_sub) WHERE apple_sub IS NOT NULL;
+
+-- Google/Apple sign-in in progress: state, PKCE verifier and nonce stay on the server
+-- (Apple returns by a cross-site POST that carries no cookies). Single use, 10 minutes.
+CREATE TABLE IF NOT EXISTS oauth_states (
+  state TEXT PRIMARY KEY,
+  provider TEXT NOT NULL,
+  verifier TEXT NOT NULL,
+  nonce TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  role TEXT,
+  language TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+-- Full recordings (all metric streams) of activities, fetched on demand and cached.
+CREATE TABLE IF NOT EXISTS activity_details (
+  activity_id TEXT PRIMARY KEY REFERENCES activities(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  version INTEGER NOT NULL,
+  data TEXT NOT NULL,
+  fetched_at TEXT NOT NULL
+);
+
+-- Planned workouts sent to the runner's Garmin calendar (to show what changed since the last send).
+CREATE TABLE IF NOT EXISTS garmin_workout_sync (
+  runner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  garmin_workout_id TEXT NOT NULL,
+  fingerprint TEXT NOT NULL,
+  title TEXT NOT NULL,
+  synced_at TEXT NOT NULL,
+  PRIMARY KEY (runner_id, date)
+);
+
+-- Runn trainer subscription (8.90 €/month). One row per runner.
+CREATE TABLE IF NOT EXISTS subscriptions (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL,
+  current_period_end TEXT,
+  cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+  provider TEXT NOT NULL,
+  stripe_customer_id TEXT,
+  stripe_subscription_id TEXT,
+  updated_at TEXT NOT NULL
+);
+
+-- Runn trainer outputs, cached. "basis" fingerprints the data they were written from.
+CREATE TABLE IF NOT EXISTS activity_insights (
+  activity_id TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  language TEXT NOT NULL,
+  data TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (activity_id, language)
+);
+
+CREATE TABLE IF NOT EXISTS daily_recommendations (
+  runner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  language TEXT NOT NULL,
+  data TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('suggested', 'applied', 'auto_applied', 'dismissed', 'undone')),
+  original TEXT,
+  moved_to TEXT,
+  created_at TEXT NOT NULL,
+  decided_at TEXT,
+  PRIMARY KEY (runner_id, date)
+);
+
+CREATE TABLE IF NOT EXISTS calendar_insights (
+  runner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  language TEXT NOT NULL,
+  basis TEXT NOT NULL,
+  data TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (runner_id, language)
+);
+
+-- Recovery data from the watch, one row per morning (the date the night ended on).
+CREATE TABLE IF NOT EXISTS wellness (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  sleep_s REAL,
+  deep_s REAL,
+  rem_s REAL,
+  light_s REAL,
+  awake_s REAL,
+  sleep_score REAL,
+  resting_hr REAL,
+  hrv_ms REAL,
+  hrv_status TEXT,
+  hrv_baseline_low REAL,
+  hrv_baseline_high REAL,
+  body_battery REAL,
+  stress_avg REAL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, date)
+);
+
+-- A verified Google/Apple identity with no account yet, waiting for the runner/trainer choice.
+CREATE TABLE IF NOT EXISTS oauth_pending (
+  token TEXT PRIMARY KEY,
+  provider TEXT NOT NULL,
+  sub TEXT NOT NULL,
+  email TEXT NOT NULL,
+  name TEXT NOT NULL,
+  language TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+`);
 
 export type Row = Record<string, unknown>;
 

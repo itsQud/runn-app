@@ -1,0 +1,204 @@
+// Runn trainer subscription: 8.90 € a month, on top of (or instead of) a personal trainer.
+// Payments go through Stripe Checkout when STRIPE_SECRET_KEY and STRIPE_PRICE_ID are set.
+// Without Stripe, a development server offers a test switch so the features can be tried;
+// in production it refuses until payments are configured.
+
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { HttpError, type User } from './auth.ts';
+import { get, run } from './db.ts';
+import { t } from './i18n.ts';
+
+export const RUNN_TRAINER_PRICE_EUR = 8.9;
+
+export type SubscriptionStatus = 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete';
+
+interface Row {
+  status: SubscriptionStatus;
+  current_period_end: string | null;
+  cancel_at_period_end: number;
+  provider: 'stripe' | 'test';
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+}
+
+export type BillingMode = 'stripe' | 'test' | 'off';
+
+export function billingMode(): BillingMode {
+  if (process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRICE_ID) return 'stripe';
+  return process.env.NODE_ENV === 'production' ? 'off' : 'test';
+}
+
+const subRow = (userId: string) =>
+  get<Row>('SELECT status, current_period_end, cancel_at_period_end, provider, stripe_customer_id, stripe_subscription_id FROM subscriptions WHERE user_id = ?', userId);
+
+/** Does this runner have the Runn trainer right now? Demo runners always do. */
+export function hasRunnTrainer(user: Pick<User, 'id' | 'role' | 'is_demo'>): boolean {
+  if (user.role !== 'runner') return false;
+  // Demo accounts have a public password: on a public server they'd spend our Anthropic credit,
+  // so they get the Runn trainer only in development or when RUNN_DEMO_TRAINER=1.
+  if (user.is_demo) return process.env.NODE_ENV !== 'production' || process.env.RUNN_DEMO_TRAINER === '1';
+  const s = subRow(user.id);
+  if (!s) return false;
+  if (s.status === 'active' || s.status === 'trialing') return true;
+  // Canceled or failed payment: keep access until the paid period ends.
+  return Boolean(s.current_period_end && Date.parse(s.current_period_end) > Date.now() && s.status !== 'incomplete');
+}
+
+export function subscriptionInfo(user: User) {
+  const s = subRow(user.id);
+  const auto = get<{ auto_mode: number }>('SELECT auto_mode FROM users WHERE id = ?', user.id)?.auto_mode ?? 0;
+  return {
+    active: hasRunnTrainer(user),
+    status: user.is_demo && hasRunnTrainer(user) ? ('active' as const) : (s?.status ?? null),
+    renewsOn: s && !s.cancel_at_period_end && s.status === 'active' ? s.current_period_end : null,
+    endsOn: s && (s.cancel_at_period_end || s.status === 'canceled') ? s.current_period_end : null,
+    provider: user.is_demo && hasRunnTrainer(user) ? ('demo' as const) : (s?.provider ?? null),
+    autoMode: Boolean(auto),
+    priceEur: RUNN_TRAINER_PRICE_EUR,
+    billing: billingMode(),
+  };
+}
+
+export function requireRunnTrainer(user: User) {
+  if (!hasRunnTrainer(user)) throw new HttpError(402, t('This needs the Runn trainer subscription ({price} € a month).', { price: '8,90' }));
+}
+
+function upsert(userId: string, fields: Partial<Row>) {
+  const now = new Date().toISOString();
+  const current = subRow(userId);
+  const next = { status: 'incomplete', current_period_end: null, cancel_at_period_end: 0, provider: 'stripe', stripe_customer_id: null, stripe_subscription_id: null, ...current, ...fields } as Row;
+  run(
+    `INSERT INTO subscriptions (user_id, status, current_period_end, cancel_at_period_end, provider, stripe_customer_id, stripe_subscription_id, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET status = excluded.status, current_period_end = excluded.current_period_end,
+       cancel_at_period_end = excluded.cancel_at_period_end, provider = excluded.provider, stripe_customer_id = excluded.stripe_customer_id,
+       stripe_subscription_id = excluded.stripe_subscription_id, updated_at = excluded.updated_at`,
+    userId,
+    next.status,
+    next.current_period_end,
+    next.cancel_at_period_end,
+    next.provider,
+    next.stripe_customer_id,
+    next.stripe_subscription_id,
+    now,
+  );
+}
+
+// ---------- Test mode (development only) ----------
+
+export function startTestSubscription(user: User) {
+  if (billingMode() !== 'test') throw new HttpError(400, t('Test subscriptions are only available on a development server.'));
+  const end = new Date(Date.now() + 30 * 86400_000).toISOString();
+  upsert(user.id, { status: 'active', current_period_end: end, cancel_at_period_end: 0, provider: 'test' });
+}
+
+export function cancelTestSubscription(user: User) {
+  run("UPDATE subscriptions SET status = 'canceled', current_period_end = ?, cancel_at_period_end = 1, updated_at = ? WHERE user_id = ? AND provider = 'test'", new Date().toISOString(), new Date().toISOString(), user.id);
+}
+
+// ---------- Stripe ----------
+
+async function stripe<T>(path: string, params: Record<string, string>): Promise<T> {
+  const res = await fetch(`https://api.stripe.com/v1${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(params),
+  });
+  const body = (await res.json()) as T & { error?: { message?: string } };
+  if (!res.ok) {
+    console.error('[stripe]', res.status, body.error?.message);
+    throw new HttpError(502, t('The payment service is not available right now. Try again later.'));
+  }
+  return body;
+}
+
+/** A Stripe Checkout page for the monthly subscription. Returns the URL to send the runner to. */
+export async function checkoutUrl(user: User, appOrigin: string): Promise<string> {
+  if (billingMode() !== 'stripe') throw new HttpError(503, t('Payments are not set up on this server yet.'));
+  const existing = subRow(user.id);
+  const params: Record<string, string> = {
+    mode: 'subscription',
+    'line_items[0][price]': process.env.STRIPE_PRICE_ID!,
+    'line_items[0][quantity]': '1',
+    client_reference_id: user.id,
+    'subscription_data[metadata][user_id]': user.id,
+    success_url: `${appOrigin}/#/settings/coach?subscribed=1`,
+    cancel_url: `${appOrigin}/#/settings/coach`,
+    locale: user.language === 'lt' ? 'lt' : 'en',
+  };
+  if (existing?.stripe_customer_id) params.customer = existing.stripe_customer_id;
+  else params.customer_email = user.email;
+  const session = await stripe<{ url: string }>('/checkout/sessions', params);
+  return session.url;
+}
+
+/** Stripe's own page where the runner cancels or changes the card. */
+export async function billingPortalUrl(user: User, appOrigin: string): Promise<string> {
+  const s = subRow(user.id);
+  if (billingMode() !== 'stripe' || !s?.stripe_customer_id) throw new HttpError(400, t('There is no payment account to manage.'));
+  const session = await stripe<{ url: string }>('/billing_portal/sessions', { customer: s.stripe_customer_id, return_url: `${appOrigin}/#/settings/coach` });
+  return session.url;
+}
+
+/** Verifies the Stripe-Signature header (HMAC-SHA256 over "timestamp.payload"), 5 minute tolerance. */
+export function verifyStripeSignature(payload: Buffer, header: string | undefined, secret: string, now = Date.now()): boolean {
+  if (!header) return false;
+  const parts = Object.fromEntries(header.split(',').map((p) => p.split('=') as [string, string]).filter((p) => p.length === 2 && p[0] !== 'v1'));
+  const signatures = header
+    .split(',')
+    .filter((p) => p.startsWith('v1='))
+    .map((p) => p.slice(3));
+  const ts = Number(parts.t);
+  if (!ts || !signatures.length || Math.abs(now / 1000 - ts) > 300) return false;
+  const expected = createHmac('sha256', secret).update(`${ts}.`).update(payload).digest();
+  return signatures.some((sig) => {
+    const given = Buffer.from(sig, 'hex');
+    return given.length === expected.length && timingSafeEqual(given, expected);
+  });
+}
+
+interface StripeSubscription {
+  id: string;
+  customer: string;
+  status: string;
+  cancel_at_period_end?: boolean;
+  current_period_end?: number;
+  items?: { data?: { current_period_end?: number }[] };
+  metadata?: { user_id?: string };
+}
+
+const STATUS: Record<string, SubscriptionStatus> = { active: 'active', trialing: 'trialing', past_due: 'past_due', unpaid: 'past_due', canceled: 'canceled', incomplete: 'incomplete', incomplete_expired: 'canceled' };
+
+/** Applies a Stripe webhook event. Returns true when it changed a subscription. */
+export function handleStripeEvent(event: { type: string; data: { object: Record<string, unknown> } }): boolean {
+  const obj = event.data.object;
+  if (event.type === 'checkout.session.completed') {
+    const userId = obj.client_reference_id as string | undefined;
+    if (!userId || !get('SELECT 1 FROM users WHERE id = ?', userId)) return false;
+    upsert(userId, {
+      provider: 'stripe',
+      status: 'active',
+      stripe_customer_id: (obj.customer as string) ?? null,
+      stripe_subscription_id: (obj.subscription as string) ?? null,
+      current_period_end: new Date(Date.now() + 31 * 86400_000).toISOString(),
+    });
+    return true;
+  }
+  if (event.type.startsWith('customer.subscription.')) {
+    const sub = obj as unknown as StripeSubscription;
+    const userId =
+      sub.metadata?.user_id ?? get<{ user_id: string }>('SELECT user_id FROM subscriptions WHERE stripe_subscription_id = ? OR stripe_customer_id = ?', sub.id, sub.customer)?.user_id;
+    if (!userId) return false;
+    const end = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end;
+    upsert(userId, {
+      provider: 'stripe',
+      status: event.type === 'customer.subscription.deleted' ? 'canceled' : (STATUS[sub.status] ?? 'incomplete'),
+      cancel_at_period_end: sub.cancel_at_period_end ? 1 : 0,
+      current_period_end: end ? new Date(end * 1000).toISOString() : null,
+      stripe_customer_id: sub.customer,
+      stripe_subscription_id: sub.id,
+    });
+    return true;
+  }
+  return false;
+}

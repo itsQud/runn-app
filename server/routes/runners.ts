@@ -7,7 +7,10 @@ import { addDays, daysBetween, isDate, todayLocal } from '../analytics/dates.ts'
 import { generatePlan } from '../analytics/planGenerator.ts';
 import { buildInsights, getAvailability, getGoal, getWorkouts, rosterSummary } from '../runnerData.ts';
 import { num, param, route, str } from './util.ts';
+import { pushToGarmin, syncStatus } from '../garmin/workouts.ts';
+import { getActivityDetails } from '../activityDetails.ts';
 import { t } from '../i18n.ts';
+import { wellnessOverview } from '../wellness.ts';
 
 export const runnersRouter = Router();
 runnersRouter.use(requireUser);
@@ -111,6 +114,29 @@ runnersRouter.get(
     res.json({
       activities: activities.map((a) => ({ ...a, plan: { ...labelActivity(a, days.get(a.date)), planned: workouts.get(a.date)?.title ?? null } })),
     });
+  }),
+);
+
+runnersRouter.get(
+  '/runners/:id/activities/:activityId',
+  route(async (req, res) => {
+    const runner = runnerFor(req);
+    const activityId = param(req, 'activityId');
+    const activity = listActivities(runner.id).find((a) => a.id === activityId);
+    if (!activity) throw new HttpError(404, t('Activity not found.'));
+    const details = await getActivityDetails(runner.id, activityId, Boolean(runner.is_demo));
+    const maxHr = runner.max_hr ?? buildInsights(runner).maxHr ?? null;
+    res.json({ activity, details, maxHr });
+  }),
+);
+
+// ---------- Sleep and recovery ----------
+
+runnersRouter.get(
+  '/runners/:id/wellness',
+  route((req, res) => {
+    const runner = runnerFor(req);
+    res.json({ ...wellnessOverview(runner), garminConnected: Boolean(runner.is_demo || getIntegration(runner.id, 'garmin')) });
   }),
 );
 
@@ -244,6 +270,31 @@ runnersRouter.delete(
     const from = isDate(req.query.from) ? String(req.query.from) : addDays(todayLocal(), 1);
     const result = run('DELETE FROM workouts WHERE runner_id = ? AND date >= ?', runner.id, from);
     res.json({ deleted: Number(result.changes) });
+  }),
+);
+
+// ---------- Send the plan to Garmin (the runner themselves) ----------
+
+function garminRunner(req: Request): User {
+  const runner = runnerFor(req);
+  if (req.user!.id !== runner.id) throw new HttpError(403, t('Only the runner can send their plan to Garmin.'));
+  return runner;
+}
+
+runnersRouter.get(
+  '/runners/:id/garmin/plan-sync',
+  route((req, res) => {
+    res.json(syncStatus(garminRunner(req).id));
+  }),
+);
+
+runnersRouter.post(
+  '/runners/:id/garmin/plan-sync',
+  route(async (req, res) => {
+    const runner = garminRunner(req);
+    if (!getIntegration(runner.id, 'garmin')) throw new HttpError(400, t('Connect Garmin first.'));
+    const result = await pushToGarmin(runner.id);
+    res.json({ ...result, status: syncStatus(runner.id) });
   }),
 );
 

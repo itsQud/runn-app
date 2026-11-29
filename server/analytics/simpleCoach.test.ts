@@ -84,3 +84,15 @@ test("can't-train days move the long run, low days become recovery", () => {
   assert.ok(km(tue?.distanceM) <= 5);
   assert.equal(plan.adjustments.length, 2);
 });
+
+test('water and gel advice only on long runs that take over 75 minutes', () => {
+  const short = simplePlan({ ...base, avgWeeklyKm6w: 12, last14Km: 24, longestRunKm: 4, daysPerWeek: 3 });
+  const shortLong = short.workouts.filter((w) => w.kind === 'long');
+  assert.ok(shortLong.length > 0);
+  assert.ok(shortLong.every((w) => !/gel/.test(w.notes ?? '')), 'no fuel advice on short long runs');
+
+  const long = simplePlan({ ...base, avgWeeklyKm6w: 60, last14Km: 120, longestRunKm: 24, daysPerWeek: 5 });
+  const big = long.workouts.filter((w) => w.kind === 'long' && (w.distanceM ?? 0) >= 16000);
+  assert.ok(big.length > 0);
+  assert.ok(big.every((w) => /water and a gel/.test(w.notes ?? '')), 'fuel advice on runs over 75 minutes');
+});

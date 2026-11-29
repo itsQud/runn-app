@@ -1,9 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
-import { api, errorText, type Units } from '../../lib/api';
-import { useApi } from '../../lib/useApi';
-import { AiKeyForm } from '../../components/runner/AiCoach';
-import { priceRange } from '../../components/runner/coachMeta';
+import { errorText, type Units } from '../../lib/api';
+import { RunnTrainerSettings } from '../../components/runner/RunnTrainer';
 import { Card, CardTitle, ErrorNote, Field, Icon, Page, PageHeader } from '../../components/ui';
 import { btn, inputClass } from '../../components/styles';
 import { SettingsTabs } from './SettingsTabs';
@@ -82,103 +80,11 @@ function ProfileCard() {
   );
 }
 
-function AiCoachSettings() {
-  const { updateMe } = useAuth();
-  const status = useApi<{ configured: boolean; source: 'app' | 'env' | null; aiPrice: { low: number; high: number } }>('/api/ai-coach/status');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const [replacing, setReplacing] = useState(false);
-
-  const turnOff = async () => {
-    if (!window.confirm(t('Stop using the Runn coach? Your planned workouts stay in your calendar and you can edit them yourself.'))) return;
-    setBusy(true);
-    try {
-      await updateMe({ aiCoach: false });
-    } catch (err) {
-      setError(errorText(err));
-      setBusy(false);
-    }
-  };
-  const removeKey = async () => {
-    if (!window.confirm(t('Remove the Anthropic API key from this app? The AI coach stops working until a new key is added.'))) return;
-    await api('/api/ai-coach/key', { method: 'DELETE' }).catch((err: unknown) => setError(errorText(err)));
-    status.reload();
-  };
-
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-        <span className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary to-primary-container text-on-primary flex items-center justify-center">
-          <Icon name="sprint" />
-        </span>
-        <div className="flex-1">
-          <p className="font-label font-semibold text-on-surface">{t('Runn coach is on')}</p>
-          <p className="text-sm font-body text-on-surface-variant">{t('Ask for a new plan any time on the Today or Calendar page. It is built from your recent runs.')}</p>
-        </div>
-        <button type="button" className={btn.danger} disabled={busy} onClick={() => void turnOff()}>
-          {t('Stop using Runn coach')}
-        </button>
-      </div>
-      <div className="grid md:grid-cols-2 gap-4">
-        <div className="rounded-2xl border border-outline-variant/40 p-5">
-          <div className="flex items-center gap-2 mb-2">
-            <Icon name="sprint" className="text-primary" />
-            <p className="font-label font-semibold text-on-surface">{t('Simple Runn program')}</p>
-            <span className="ml-auto whitespace-nowrap px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-label font-semibold">{t('Free · always on')}</span>
-          </div>
-          <p className="text-sm font-body text-on-surface-variant">
-            {t('Built into Runn. Uses your last six weeks of volume, long runs, plan adherence and fitness to set the next weeks, with lighter weeks, a taper before races and paces from your current fitness. No account, no key, nothing leaves the app.')}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-outline-variant/40 p-5 space-y-3">
-          <div className="flex items-center gap-2">
-            <Icon name="neurology" className="text-primary" />
-            <p className="font-label font-semibold text-on-surface">{t('AI coach')}</p>
-            <span className="ml-auto whitespace-nowrap px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-[11px] font-label font-semibold">
-              {t('Optional')}{status.data ? ` · ${t('~{price} a plan', { price: priceRange(status.data.aiPrice) })}` : ''}
-            </span>
-          </div>
-          <p className="text-sm font-body text-on-surface-variant">{t('Claude reads the same data plus your notes and writes a more personal plan. Needs your own Anthropic account with billing.')}</p>
-      {status.data && (status.data.configured && !replacing ? (
-        <div className="rounded-xl bg-surface-container-low p-4 flex flex-wrap items-center gap-3">
-          <Icon name="key" className="text-secondary" />
-          <p className="flex-1 text-sm font-body text-on-surface">
-            {status.data.source === 'env' ? t('Using the Anthropic API key from the server’s environment.') : t('Anthropic API key saved.')}
-          </p>
-          {status.data.source === 'app' && (
-            <>
-              <button type="button" className={btn.ghost} onClick={() => setReplacing(true)}>
-                {t('Replace key')}
-              </button>
-              <button type="button" className={btn.ghost} onClick={() => void removeKey()}>
-                {t('Remove')}
-              </button>
-            </>
-          )}
-        </div>
-      ) : (
-        <AiKeyForm
-          price={status.data.aiPrice}
-          onSaved={() => {
-            setReplacing(false);
-            status.reload();
-          }}
-        />
-      ))}
-        </div>
-      </div>
-      <ErrorNote message={error} />
-    </div>
-  );
-}
-
-function CoachCard() {
-  const me = useMe();
-  const { coach, joinCoach, leaveCoach, updateMe } = useAuth();
+function PersonalTrainer() {
+  const { coach, joinCoach, leaveCoach } = useAuth();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError(undefined);
@@ -191,19 +97,19 @@ function CoachCard() {
       setBusy(false);
     }
   };
-
   return (
-    <Card className="p-6">
-      <CardTitle>{t('Coach')}</CardTitle>
-      {coach ? (
-        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-          <span className="w-12 h-12 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant flex items-center justify-center">
-            <Icon name="sports" />
-          </span>
-          <div className="flex-1">
-            <p className="font-label font-semibold text-on-surface">{coach.name}</p>
-            <p className="text-sm font-body text-on-surface-variant">{t('Your trainer manages your plan and goal and can see your activities and availability.')}</p>
-          </div>
+    <div className="rounded-2xl border border-outline-variant/40 p-5 flex flex-col gap-3">
+      <div className="flex items-center gap-3">
+        <span className="w-11 h-11 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant flex items-center justify-center">
+          <Icon name="sports" />
+        </span>
+        <div className="flex-1 min-w-0">
+          <p className="font-label font-semibold text-on-surface">{coach ? coach.name : t('Personal trainer')}</p>
+          <p className="text-sm font-body text-on-surface-variant">
+            {coach ? t('Your trainer manages your plan and goal and can see your activities and availability.') : t('Got an invite code from your trainer? They’ll write your plan and see your training.')}
+          </p>
+        </div>
+        {coach && (
           <button
             type="button"
             className={btn.danger}
@@ -212,57 +118,43 @@ function CoachCard() {
           >
             {t('Leave trainer')}
           </button>
-        </div>
-      ) : me.aiCoach ? (
-        <AiCoachSettings />
-      ) : (
-        <div className="grid md:grid-cols-2 gap-4">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(() => joinCoach(code));
-            }}
-            className="rounded-2xl border border-outline-variant/40 p-5 space-y-3 flex flex-col"
-          >
-            <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant flex items-center justify-center">
-                <Icon name="sports" />
-              </span>
-              <p className="font-label font-semibold text-on-surface">{t('Human trainer')}</p>
-            </div>
-            <p className="text-sm font-body text-on-surface-variant flex-1">{t('Got an invite code from your trainer? They’ll manage your plan and see your training.')}</p>
-            <div className="flex gap-2">
-              <input
-                className={`${inputClass} uppercase tracking-[0.2em] font-headline`}
-                aria-label={t('Invite code')}
-                placeholder="ABCD-EFGH"
-                maxLength={9}
-                value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-              />
-              <button type="submit" className={btn.primary} disabled={busy || code.replace('-', '').length < 8}>
-                {busy ? t('Joining…') : t('Join')}
-              </button>
-            </div>
-          </form>
-          <div className="rounded-2xl border border-primary/30 bg-primary-fixed/20 p-5 space-y-3 flex flex-col">
-            <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary to-tertiary-container text-on-primary flex items-center justify-center">
-                <Icon name="sprint" />
-              </span>
-              <p className="font-label font-semibold text-on-surface">{t('Runn coach')}</p>
-            </div>
-            <p className="text-sm font-body text-on-surface-variant flex-1">
-              {t('No trainer? Runn writes your plan from your recent runs, fitness and goal. The Simple Runn program is free; an AI coach is optional.')}
-            </p>
-            <button type="button" className={btn.primary} disabled={busy} onClick={() => void run(() => updateMe({ aiCoach: true }))}>
-              <Icon name="auto_awesome" className="text-base" /> {t('Use Runn coach')}
-            </button>
-          </div>
-          <p className="md:col-span-2 text-xs font-body text-on-surface-variant">{t('Or skip both and build and edit your own plan in the calendar.')}</p>
-        </div>
+        )}
+      </div>
+      {!coach && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(() => joinCoach(code));
+          }}
+          className="flex gap-2"
+        >
+          <input
+            className={`${inputClass} uppercase tracking-[0.2em] font-headline`}
+            aria-label={t('Invite code')}
+            placeholder="ABCD-EFGH"
+            maxLength={9}
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+          />
+          <button type="submit" className={btn.primary} disabled={busy || code.replace('-', '').length < 8}>
+            {busy ? t('Joining…') : t('Join')}
+          </button>
+        </form>
       )}
       <ErrorNote message={error} />
+    </div>
+  );
+}
+
+function CoachCard() {
+  return (
+    <Card className="p-6">
+      <CardTitle>{t('How you get your training')}</CardTitle>
+      <p className="-mt-2 mb-4 text-sm font-body text-on-surface-variant">{t('Train with a personal trainer, with the Runn trainer, or with both: the Runn trainer works next to your trainer as an extra.')}</p>
+      <div id="runn-trainer" className="grid lg:grid-cols-2 gap-4 items-start">
+        <PersonalTrainer />
+        <RunnTrainerSettings />
+      </div>
     </Card>
   );
 }

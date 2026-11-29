@@ -16,6 +16,8 @@ interface LegacyStore {
 }
 
 function readLegacy(): LegacyStore | undefined {
+  // Tests run on an in-memory database and must never read or rename the real store file.
+  if (process.env.RUNN_DB === ':memory:') return undefined;
   if (!existsSync(FILE)) return undefined;
   try {
     return JSON.parse(readFileSync(FILE, 'utf8')) as LegacyStore;

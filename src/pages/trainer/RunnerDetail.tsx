@@ -7,6 +7,8 @@ import { CalendarView } from '../../components/runner/CalendarView';
 import { ProgressView } from '../../components/runner/ProgressView';
 import { OutlookPill } from '../../components/runner/status';
 import { SyncButton } from '../../components/runner/SyncButton';
+import { RecoveryCard } from '../../components/runner/RecoveryCard';
+import { DailyRecommendationCard } from '../../components/runner/RunnTrainer';
 import { DemoBadge, ErrorNote, Icon, Loading, Page } from '../../components/ui';
 import { btn } from '../../components/styles';
 import { t } from '../../i18n/i18n';
@@ -98,6 +100,9 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
         </div>
         <ErrorNote message={removeError} />
       </div>
+
+      <DailyRecommendationCard runnerId={id} self={false} />
+      <RecoveryCard runnerId={id} self={false} />
 
       <nav aria-label={t('Runner sections')} className="flex gap-1 border-b border-outline-variant/20 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
         {TABS.map((item) => (

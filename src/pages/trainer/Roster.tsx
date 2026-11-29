@@ -16,6 +16,7 @@ function attentionScore(r: RosterRunner) {
   s += r.alerts.missedLastWeek;
   if (r.adherence6w != null && r.adherence6w < 0.6) s += 2;
   if (r.alerts.planDaysAhead < 7) s += 2;
+  if (r.recovery) s += r.recovery.level === 'poor' ? 2 : 1;
   return s;
 }
 
@@ -55,6 +56,7 @@ function InviteCard() {
 
 function Alerts({ r }: { r: RosterRunner }) {
   const items: { icon: string; text: string; tone: string }[] = [];
+  if (r.recovery) items.push({ icon: 'bedtime', text: r.recovery.level === 'poor' ? t('Not recovered today') : t('A bit tired today'), tone: 'text-[#8a4b00]' });
   if (r.alerts.missedLastWeek) items.push({ icon: 'cancel', text: tn(r.alerts.missedLastWeek, '{n} missed in the last 7 days', '{n} missed in the last 7 days'), tone: 'text-error' });
   if (r.alerts.upcomingUnavailable) items.push({ icon: 'block', text: tn(r.alerts.upcomingUnavailable, '{n} can’t-train day ahead', '{n} can’t-train days ahead'), tone: 'text-on-error-container' });
   if (r.alerts.upcomingLow) items.push({ icon: 'battery_3_bar', text: tn(r.alerts.upcomingLow, '{n} low day ahead', '{n} low days ahead'), tone: 'text-[#5c3b00]' });

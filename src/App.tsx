@@ -14,6 +14,7 @@ import { RunnerDetail } from './pages/trainer/RunnerDetail';
 import { href, useRoute, type Route } from './router';
 import { t, useLang } from './i18n/i18n';
 import { useEffect } from 'react';
+import { Welcome } from './pages/runner/Welcome';
 
 function NotFound() {
   return (
@@ -43,6 +44,8 @@ function RunnerRoutes({ route }: { route: Route }) {
       return <DataSources />;
     case 'profile':
       return <ProfileSettings />;
+    case 'welcome':
+      return <Welcome />;
     default:
       return <NotFound />;
   }

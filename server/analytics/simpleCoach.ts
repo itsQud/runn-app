@@ -8,6 +8,8 @@
 //  - Paces come from current fitness (VDOT), never from the goal.
 //  - "Can't train" days stay free (a long run moves to a free day nearby);
 //    "low" days become short recovery runs.
+//  - Bad recovery this morning (short sleep, high resting HR, low HRV): the first
+//    day of the plan is easy instead of hard.
 
 import type { Availability, Workout } from './compliance.ts';
 import { addDays, daysBetween, startOfWeek } from './dates.ts';
@@ -38,6 +40,8 @@ export interface SimpleCoachInput {
   adherence: number | null; // 0–1 over the last 6 weeks
   goal?: { raceName: string; raceDate: string; distanceM: number; targetTimeS: number; outlook?: string };
   availability: Availability[];
+  /** This morning's recovery from the watch (sleep, resting HR, HRV, Body Battery). */
+  recovery?: { level: 'good' | 'fair' | 'poor'; reasons: string[] } | null;
 }
 
 type Role = 'long' | 'q1' | 'q2' | 'easy' | 'recovery';
@@ -214,14 +218,18 @@ export function simplePlan(input: SimpleCoachInput): CoachPlan {
         else {
           const lateBuild = wk.phase === 'build' && wk.buildIdx >= 2 && goalPace && input.goal!.distanceM >= 15000 && input.goal!.outlook !== 'at_risk';
           const gpKm = input.goal && input.goal.distanceM >= 30000 ? 5 : 3;
+          // Fuel advice only when this run will actually take more than 75 minutes
+          // (planned distance × long-run pace; about 6:30/km when there is no pace yet).
+          const minutes = (r05(longKm) * (pace?.long ?? 390)) / 60;
+          const fuel = minutes > 75 ? ` ${t('This run takes over 75 minutes: take water and a gel.')}` : '';
           session = {
             kind: 'long',
             title: lateBuild ? t('Long run with {km} km at goal pace', { km: gpKm }) : t('Long run'),
             distanceM: r05(longKm) * 1000,
             paceSPerKm: pace?.long,
             notes: lateBuild
-              ? t('Easy at {at}, then the last {km} km at goal pace {gp}/km. Take water and a gel on runs over 75 minutes.', { at: at(pace?.long, t('steady effort')), km: gpKm, gp: fmtPace(goalPace!) })
-              : t('Steady and relaxed, {at}. Take water and a gel on runs over 75 minutes.', { at: at(pace?.long, t('easy enough to talk')) }),
+              ? t('Easy at {at}, then the last {km} km at goal pace {gp}/km.', { at: at(pace?.long, t('steady effort')), km: gpKm, gp: fmtPace(goalPace!) }) + fuel
+              : t('Steady and relaxed, {at}.', { at: at(pace?.long, t('easy enough to talk')) }) + fuel,
           };
         }
       } else if (slot.role === 'q1' || slot.role === 'q2') {
@@ -261,6 +269,15 @@ export function simplePlan(input: SimpleCoachInput): CoachPlan {
       } else if (flag?.status === 'low') {
         session = { ...session, distanceM: Math.min(session.distanceM ?? 5000, 5000), title: session.kind === 'easy' ? t('Short easy run') : session.title };
       }
+      // Recovery from the watch: no hard session on the first day after a bad night.
+      const rec = input.recovery;
+      if (rec && rec.level !== 'good' && date === input.from && !flag && session.kind !== 'easy' && session.kind !== 'recovery' && session.kind !== 'race') {
+        adjustments.push(t('{day}: easy instead of “{title}”, because your watch shows you are not recovered.', { day: dayName(date), title: session.title }));
+        session =
+          rec.level === 'poor'
+            ? { kind: 'recovery', title: t('Recovery run'), distanceM: Math.min(session.distanceM ?? 5000, 5000), paceSPerKm: pace?.recovery, notes: t('Very easy and short. Sleep and recovery come first today.') }
+            : easyRun(r05(Math.min((session.distanceM ?? 8000) / 1000, fillKm('easy'))), false);
+      }
       planned.add(date);
       workouts.push({ date, ...session });
     }
@@ -285,6 +302,7 @@ export function simplePlan(input: SimpleCoachInput): CoachPlan {
         : t('You averaged {avg} km a week over the last six weeks and {recent} km a week over the last two.', { avg: num(avg6), recent: num(recent) }),
     );
   }
+  if (input.recovery && input.recovery.level !== 'good') parts.push(`${t('Your watch shows you are not fully recovered today:')} ${input.recovery.reasons.join(' ')}`);
   parts.push(input.adherence != null ? t('You completed {pct}% of your planned sessions.', { pct: Math.round(input.adherence * 100) }) : t('There was no plan to compare against yet.'));
   if (input.vdot && pace) {
     const moved = input.vdotMonthAgo != null && Math.abs(input.vdot - input.vdotMonthAgo) >= 0.5;

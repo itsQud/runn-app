@@ -1,55 +1,20 @@
-// AI coach: Claude reads a runner's recent training and writes the next weeks
+// Runn trainer: Claude reads a runner's recent training and writes the next weeks
 // of their plan. The model only proposes; normalizePlan() enforces the hard
 // rules (dates, availability, sane distances) before anything is saved.
 
-import Anthropic from '@anthropic-ai/sdk';
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import { HttpError, type User } from './auth.ts';
-import { getSetting, setSetting, run } from './db.ts';
 import { listActivities } from './activities.ts';
 import type { Availability, Workout, WorkoutKind } from './analytics/compliance.ts';
 import { addDays, eachDay, todayLocal, weekdayMon0 } from './analytics/dates.ts';
 import { paceAtFraction, timeForVdot } from './analytics/fitness.ts';
-import { simplePlan, type CoachPlan, type Quality } from './analytics/simpleCoach.ts';
+import type { CoachPlan, Quality } from './analytics/simpleCoach.ts';
 import { buildInsights, getAvailability, getWorkouts } from './runnerData.ts';
-import { currentLang, dayLabel, t } from './i18n.ts';
+import { readiness, wellnessDays, fmtSleep } from './wellness.ts';
+import { dayLabel, t } from './i18n.ts';
+import { AI_MODEL, askClaude } from './claude.ts';
 
-export const AI_MODEL = 'claude-opus-5-5';
-const KEY_SETTING = 'anthropicApiKey';
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-
-// ---------- API key ----------
-
-export function aiKeyStatus(): { configured: boolean; source: 'app' | 'env' | null } {
-  if (getSetting<string>(KEY_SETTING)) return { configured: true, source: 'app' };
-  if (process.env.ANTHROPIC_API_KEY) return { configured: true, source: 'env' };
-  return { configured: false, source: null };
-}
-
-function client(apiKey?: string) {
-  const key = apiKey ?? getSetting<string>(KEY_SETTING) ?? process.env.ANTHROPIC_API_KEY;
-  if (!key) throw new HttpError(400, t('The AI coach is not set up yet. Add an Anthropic API key first.'));
-  return new Anthropic({ apiKey: key, timeout: 5 * 60 * 1000 });
-}
-
-export async function saveAiKey(apiKey: string) {
-  try {
-    await client(apiKey).models.retrieve(AI_MODEL);
-  } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
-      throw new HttpError(400, t('Anthropic rejected that API key. Check it and try again.'));
-    }
-    if (err instanceof Anthropic.NotFoundError) throw new HttpError(400, t("That key can't use {model}.", { model: AI_MODEL }));
-    if (err instanceof Anthropic.APIConnectionError) throw new HttpError(502, t("Couldn't reach Anthropic. Check your internet connection."));
-    throw err;
-  }
-  setSetting(KEY_SETTING, apiKey);
-}
-
-export function removeAiKey() {
-  run('DELETE FROM app_settings WHERE key = ?', KEY_SETTING);
-}
 
 // ---------- What the model returns ----------
 
@@ -90,41 +55,11 @@ export interface AiPlanRequest {
   notes: string; // AI coach only
 }
 
-/** A plan from either coach. adjustments = rules the app enforced on top of the draft. */
-export interface AiPlan extends CoachPlan {
-  costUsd?: number; // AI coach only: what the request cost on the runner's Anthropic account
-}
+/** A plan from the Runn trainer. adjustments = rules the app enforced on top of the draft. */
+export type AiPlan = CoachPlan;
 
-// Rough price per plan, shown before asking (Claude Opus 5.5: $4 / $20 per million input / output tokens).
-export const AI_PRICE = { inputPerM: 4, outputPerM: 20, typicalLowUsd: 0.1, typicalHighUsd: 0.3 };
-
+/** Plans written by the old free Simple Runn program are still stored with this model name. */
 export const SIMPLE_MODEL = 'runn-simple';
-
-/** The free, built-in Simple Runn program: no network, no key. */
-export function buildSimplePlan(runner: User, req: AiPlanRequest, today = todayLocal()) {
-  const insights = buildInsights(runner, today);
-  const { from, to } = planWindow(today, req.weeks, insights.goal?.raceDate);
-  const last14Km =
-    listActivities(runner.id, { from: addDays(today, -13), to: today })
-      .filter((a) => a.isRun)
-      .reduce((s, a) => s + (a.distanceM ?? 0), 0) / 1000;
-  const plan = simplePlan({
-    from,
-    to,
-    daysPerWeek: req.daysPerWeek,
-    longRunDay: req.longRunDay,
-    quality: req.quality,
-    vdot: insights.fitness?.vdot ?? null,
-    vdotMonthAgo: insights.vdotTrend.at(-5)?.vdot ?? null,
-    avgWeeklyKm6w: insights.avgWeeklyKm,
-    last14Km,
-    longestRunKm: insights.longestRunKm,
-    adherence: insights.adherence6w.rate,
-    goal: insights.goal ? { ...insights.goal, outlook: insights.prediction?.outlook } : undefined,
-    availability: getAvailability(runner.id, from, to),
-  });
-  return { plan: plan as AiPlan, from, to, model: SIMPLE_MODEL };
-}
 
 // ---------- Context sent to the model ----------
 
@@ -150,6 +85,8 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
   const availability = getAvailability(runner.id, from, to);
   const av = new Map(availability.map((a) => [a.date, a]));
   const vdot = insights.fitness?.vdot;
+  const wellness = wellnessDays(runner, today);
+  const ready = readiness(wellness, today);
 
   const recentRuns = listActivities(runner.id, { from: addDays(today, -42), to: today })
     .filter((a) => a.isRun)
@@ -216,6 +153,23 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
         missed: w.adherence.missed,
       })),
       recentRuns,
+      recoveryFromWatch: ready
+        ? {
+            thisMorning: {
+              level: ready.level,
+              whatIsOff: ready.reasons,
+              sleep: ready.sleepS ? fmtSleep(ready.sleepS) : null,
+              sleepScore: ready.sleepScore,
+              restingHr: ready.restingHr,
+              usualRestingHr: ready.restingHrNormal,
+              hrvMs: ready.hrvMs,
+              usualHrvRangeMs: ready.hrvNormal,
+              bodyBattery: ready.bodyBattery,
+            },
+            lastTwoWeeks: wellness.slice(-14).map((d) => ({ date: d.date, sleepH: d.sleepS ? round1(d.sleepS / 3600) : null, restingHr: d.restingHr, hrvMs: d.hrvMs, bodyBattery: d.bodyBattery })),
+            guidance: 'If thisMorning.level is poor or fair, make the first plan day easy or rest. A run of short nights or rising resting heart rate means hold volume steady.',
+          }
+        : null,
       planDates: eachDay(from, to).map((d) => {
         const a = av.get(d);
         return {
@@ -259,65 +213,19 @@ Output rules:
 - Only list training days in "workouts". Days you leave out are rest days. Use only dates from planDates.
 - One entry in "weeks" per Monday-to-Sunday week that the plan touches.
 - distanceKm is the whole session including warm-up and cool-down.
-- Write titles, notes, the assessment and the message in plain, friendly English. Speak to the runner as "you". No hype.`;
+- Plain, friendly words. No hype.`;
 
 export async function requestAiPlan(runner: User, req: AiPlanRequest): Promise<{ plan: AiPlan; from: string; to: string; model: string }> {
   const { context, window, availability, raceDate } = buildCoachContext(runner, req);
-
-  let response;
-  try {
-    response = await client().beta.messages.parse({
-      model: AI_MODEL,
-      max_tokens: 20000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort: 'medium', format: betaZodOutputFormat(AiPlanSchema) },
-      system: SYSTEM,
-      messages: [
-        {
-          role: 'user',
-          content: `Write my plan for ${window.from} to ${window.to}. Here is my training data:\n\n${JSON.stringify(context, null, 1)}${
-            currentLang() === 'lt'
-              ? '\n\nWrite every text field (assessment, message, week focus, workout titles and notes) in Lithuanian, using natural Lithuanian running terms.'
-              : ''
-          }`,
-        },
-      ],
-    });
-  } catch (err) {
-    if (err instanceof HttpError) throw err;
-    if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
-      throw new HttpError(400, t('Anthropic rejected the API key. Update it in Settings → Coach.'));
-    }
-    if (err instanceof Anthropic.RateLimitError) throw new HttpError(429, t('The AI coach is busy right now. Try again in a minute.'));
-    if (err instanceof Anthropic.APIConnectionError) throw new HttpError(502, t("Couldn't reach the AI coach. Check your internet connection."));
-    if (err instanceof Anthropic.APIError) {
-      const detail = (err.error as { error?: { message?: string } } | undefined)?.error?.message ?? err.message;
-      console.error('[ai-coach]', err.status, detail);
-      if (/credit balance/i.test(detail)) {
-        throw new HttpError(
-          402,
-          t(
-            "The AI coach can't run yet: the Anthropic account behind your API key has no credit. Go to console.anthropic.com → Plans & Billing, add a payment method and buy some credit ($5 is plenty: one plan costs about {low}–{high}). Then try again, or use the free Simple Runn program meanwhile.",
-            { low: `$${AI_PRICE.typicalLowUsd.toFixed(2)}`, high: `$${AI_PRICE.typicalHighUsd.toFixed(2)}` },
-          ),
-        );
-      }
-      if (err instanceof Anthropic.BadRequestError) throw new HttpError(400, t('Anthropic couldn’t take the request: {detail}', { detail }));
-      throw new HttpError(502, t('The AI coach failed ({status}). Try again in a moment.', { status: err.status ?? t('network') }));
-    }
-    throw err;
-  }
-
-  if (response.stop_reason === 'refusal') throw new HttpError(502, t('The AI coach declined to write this plan. Try rewording your note.'));
-  if (response.stop_reason === 'max_tokens') throw new HttpError(502, t('The plan came out too long. Try fewer weeks.'));
-  if (!response.parsed_output) throw new HttpError(502, t('The AI coach sent back a plan the app could not read. Try again.'));
-
-  const plan = normalizePlan(response.parsed_output, { from: window.from, to: window.to, availability, raceDate });
-  const u = response.usage;
-  const inputTokens = u.input_tokens + (u.cache_creation_input_tokens ?? 0) * 1.25 + (u.cache_read_input_tokens ?? 0) * 0.1;
-  const costUsd = (inputTokens * AI_PRICE.inputPerM + u.output_tokens * AI_PRICE.outputPerM) / 1e6;
-  return { plan: { ...plan, costUsd: Math.round(costUsd * 1000) / 1000 }, from: window.from, to: window.to, model: response.model };
+  const raw = await askClaude({
+    schema: AiPlanSchema,
+    system: SYSTEM,
+    prompt: `Write my plan for ${window.from} to ${window.to}. Here is my training data:\n\n${JSON.stringify(context, null, 1)}`,
+    maxTokens: 20000,
+    tag: 'plan',
+  });
+  const plan = normalizePlan(raw, { from: window.from, to: window.to, availability, raceDate });
+  return { plan, from: window.from, to: window.to, model: AI_MODEL };
 }
 
 // ---------- Hard rules on top of the model's draft ----------
@@ -364,7 +272,7 @@ export function normalizePlan(
       notes: notes || undefined,
     });
   }
-  if (!workouts.length) throw new HttpError(502, t('The AI coach returned an empty plan. Try again.'));
+  if (!workouts.length) throw new HttpError(502, t('The Runn trainer returned an empty plan. Try again.'));
 
   return {
     assessment: clean(raw.assessment, 800),

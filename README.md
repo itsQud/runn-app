@@ -3,8 +3,17 @@
 Training plans for runners and their trainers, with Garmin + Strava sync and goal-race predictions.
 The product plan behind it is in [docs/PLAN.md](docs/PLAN.md).
 
-- **Runners** connect Garmin and/or Strava, see their plan in a calendar next to what they actually ran, and mark days they can't train or want to keep easy.
-- **No trainer?** Runners can switch on the **Runn coach**. The free, built-in **Simple Runn program** turns their last six weeks into the next block; an optional **AI coach** (Claude, about $0.10–0.30 a plan on your Anthropic account) can write it instead. Either way the runner reviews the plan before it goes into the calendar.
+- **Runners** connect Garmin and/or Strava, see their plan in a calendar next to what they actually ran, and mark days they can't train or want to keep easy. With Garmin connected they can **send the next 6 weeks of planned workouts to Garmin Connect and their watch**; the Calendar shows what changed since the last send (new, changed, removed) and re-sends only those days.
+- **Activity details:** click any activity for a side drawer with every recorded data point charted — heart rate, running power, pace, cadence, elevation, ground contact time, vertical oscillation, stride length, respiration and any other metric Garmin or Strava provides — on a shared cursor, plus km splits, device laps, heart-rate zones and the route.
+- **Sleep and recovery:** with Garmin connected, each sync also imports sleep (time, stages, score), resting heart rate, HRV and Body Battery (first sync: 4 weeks, then the last 3 days). Runn compares this morning with the runner's own last four weeks; when they're not recovered, the runner and trainer both see why, the runner can make today easy in one tap, and the next Runn trainer plan starts easier. Demo runners get generated data (Jamie had a bad night). These Garmin endpoints are unofficial, so they can change.
+- **Google Calendar:** Settings → Data sources creates a private calendar link (iCalendar) that Google Calendar, Apple Calendar or Outlook subscribe to; plan changes appear there by themselves. Google fetches the link from its servers, so it works once the app is online.
+- **Sign in** with email and password, or **Continue with Google / Apple** (once their keys are configured, see below).
+- **Two ways to get training** (chosen right after a runner signs up, changeable in Settings → Profile & coach): a **personal trainer** (invite code), and/or the **Runn trainer**, a subscription for **8.90 € a month** that works on its own or next to a personal trainer. The Runn trainer runs on one Anthropic account for the whole app (`ANTHROPIC_API_KEY` on the server); runners never add keys. It:
+  - reads last night's sleep and recovery every morning and **recommends the day** (keep, easier, shorter, rest, or move the session). In **Auto mode** it changes today's session by itself, without approval; the runner and their trainer see the change and can undo it. A morning job (6:00–12:00) syncs Garmin and runs this for Auto mode runners.
+  - **analyses every activity** from every recorded data point (pace, heart-rate drift and decoupling, zones, power, cadence, running dynamics, splits, laps) and shows insights and recommendations at the top of the activity drawer.
+  - shows **calendar insights** for any runner, whoever writes the plan: the last three months, last week, recent days with sleep, and the next two weeks.
+  - **writes the training plan** from past performance for runners without a personal trainer (the runner approves it first).
+- **Payments:** Stripe Checkout when `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID` and `STRIPE_WEBHOOK_SECRET` are set (webhook: `POST /api/stripe/webhook`, events `checkout.session.completed` and `customer.subscription.*`; cancelling goes through Stripe's billing portal). Without Stripe, a development server activates the subscription with a test switch; production refuses. Demo runners always have the Runn trainer.
 - **Trainers** manage a roster: they build and edit each runner's plan, see plan adherence and fitness, and set a goal race. The app predicts the finish time and how likely the goal is.
 
 - **Languages:** Lithuanian (default) and English. Switch with LT | EN in the top bar (on phones: in the account menu); the choice is saved to the account, and the server answers in it too (errors, predictions, generated plans, coach texts).
@@ -25,6 +34,10 @@ npm run seed
 ```
 
 Demo sign-ins: `demo@demo.com` (trainer) and `demo-alex@example.com`, `demo-jamie@example.com`, `demo-sam@example.com` (runners). The password for all of them is in `server/seed.ts`. Re-running the seed only replaces demo accounts.
+
+## Going public
+
+`npm run build` then `npm start` runs everything from one Node process (site + API) on `PORT`. Step-by-step for Hostinger Node.js web apps: [docs/DEPLOY-hostinger.md](docs/DEPLOY-hostinger.md). Set `RUNN_DATA_DIR` outside the app folder; the server writes a daily backup to `RUNN_DATA_DIR/backups` (14 kept).
 
 ## Scripts
 
@@ -53,7 +66,10 @@ server/                  Express API
   auth.ts                scrypt passwords, cookie sessions, access rules
   routes/                auth, integrations (Garmin, Strava, MCP), runners (plan, availability, goal, insights)
   activities.ts          import from Garmin/Strava, merge duplicates across services
-  aiCoach.ts             Runn coach: AI coach (Claude) + Simple program entry, safety rules
+  aiCoach.ts             Runn trainer plans (Claude) + safety rules
+  runnTrainer.ts         Runn trainer: activity insights, daily recommendation + Auto mode, calendar insights
+  subscription.ts        8.90 €/month subscription (Stripe Checkout + webhook, test mode)
+  claude.ts              the one server-side Claude client
   analytics/             plan matching, VDOT fitness, race + goal prediction, plan generators (incl. simpleCoach.ts)
   garmin/                Garmin sign-in, API client, per-runner MCP server
 ```
@@ -63,7 +79,10 @@ server/                  Express API
 Everything works without configuration. Optional `.env.local` (see `.env.example`):
 
 - `STRAVA_CLIENT_ID` / `STRAVA_CLIENT_SECRET`: Strava app keys (they can also be entered once in the Strava connect window).
-- `ANTHROPIC_API_KEY`: optional, for the AI coach (it can also be entered once in Settings → Coach). The Simple Runn program needs nothing.
+- `ANTHROPIC_API_KEY`: the app's own Anthropic key for every Runn trainer feature (put it in `.env.local`). Without it those features answer "not available".
+- `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_WEBHOOK_SECRET`: the subscription payments (see above).
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: turns on “Continue with Google”. Create an OAuth client of type *Web application* in Google Cloud Console and add the redirect URI `{APP_ORIGIN}/api/auth/oauth/google/callback` (for local use: `http://localhost:5173/api/auth/oauth/google/callback`).
+- `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY_FILE` (or `APPLE_PRIVATE_KEY`): turns on “Continue with Apple”. Needs an Apple Developer account: a Services ID with Sign in with Apple, a key (.p8) for it, and the return URL `{APP_ORIGIN}/api/auth/oauth/apple/callback`. Apple only accepts https domains, so it works once the app is online (or through an https tunnel), not on plain localhost.
 - `APP_ORIGIN`: public URL of the web app (OAuth redirect + MCP URL), default `http://localhost:5173`.
 
 ## Notes

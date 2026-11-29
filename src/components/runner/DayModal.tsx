@@ -7,6 +7,7 @@ import { btn, inputClass } from '../styles';
 import { StatusIcon } from './status';
 import { DAY_STATUS, typeIcon } from './statusMeta';
 import { stored, t, tMaybe } from '../../i18n/i18n';
+import { ActivityDrawer } from './ActivityDrawer';
 
 const KINDS: WorkoutKind[] = ['easy', 'recovery', 'long', 'tempo', 'intervals', 'race', 'rest'];
 const DEFAULT_TITLE: Record<WorkoutKind, string> = { easy: 'Easy run', recovery: 'Recovery run', long: 'Long run', tempo: 'Tempo run', intervals: 'Intervals', race: 'Race', rest: 'Rest' };
@@ -41,6 +42,7 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
   const [avStatus, setAvStatus] = useState<'normal' | 'low' | 'unavailable'>(day.availability?.status ?? 'normal');
   const [avNote, setAvNote] = useState(day.availability?.note ?? '');
   const [busy, setBusy] = useState(false);
+  const [openActivity, setOpenActivity] = useState<string | null>(null);
   const [error, setError] = useState<string>();
   const isPast = day.date < today;
 
@@ -198,7 +200,12 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
           {day.activities.length ? (
             <ul className="space-y-2">
               {day.activities.map((a) => (
-                <li key={a.id} className="flex items-center gap-3 rounded-xl border border-outline-variant/30 p-3">
+                <li key={a.id}>
+                  <button
+                    type="button"
+                    onClick={() => setOpenActivity(a.id)}
+                    className="w-full flex items-center gap-3 rounded-xl border border-outline-variant/30 p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary-fixed/10"
+                  >
                   <Icon name={typeIcon(a.type)} className="text-primary" />
                   <div className="min-w-0 flex-1">
                     <p className="font-label font-semibold text-sm text-on-surface truncate">{stored(a.name)}</p>
@@ -208,6 +215,8 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
                         .join(' · ')}
                     </p>
                   </div>
+                  <Icon name="chevron_right" className="text-on-surface-variant" />
+                  </button>
                 </li>
               ))}
             </ul>
@@ -282,6 +291,7 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
       </section>
 
       <ErrorNote message={error} />
+      {openActivity && <ActivityDrawer runnerId={runnerId} activityId={openActivity} onClose={() => setOpenActivity(null)} />}
     </Modal>
   );
 }

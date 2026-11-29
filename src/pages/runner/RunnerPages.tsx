@@ -11,6 +11,7 @@ import { SyncButton } from '../../components/runner/SyncButton';
 import { Page, PageHeader } from '../../components/ui';
 import { btn } from '../../components/styles';
 import { t } from '../../i18n/i18n';
+import { GarminSyncCard } from '../../components/runner/GarminSync';
 
 function useOverview() {
   const me = useMe();
@@ -24,6 +25,7 @@ export function RunnerCalendarPage() {
   const insights = useApi<Insights>(`/api/runners/${me.id}/insights`);
   const canEditPlan = overview.data?.canEditPlan ?? false;
   const [calendarKey, setCalendarKey] = useState(0);
+  const [planEdits, setPlanEdits] = useState(0);
   return (
     <Page wide>
       <PageHeader
@@ -33,12 +35,15 @@ export function RunnerCalendarPage() {
           coach
             ? t('Plan by {name}. Mark days you can’t train or want to take easy.', { name: coach.name })
             : me.aiCoach
-              ? t('Plan by your Runn coach. Mark days you can’t train or want to take easy, then re-plan.')
+              ? t('Plan by your Runn trainer. Mark days you can’t train or want to take easy, then re-plan.')
               : t('You’re self-coached: build your own plan and edit any day.')
         }
       />
       <AiCoachCard compact onPlanChanged={() => setCalendarKey((k) => k + 1)} />
-      {overview.data && <CalendarView key={calendarKey} runnerId={me.id} canEditPlan={canEditPlan} canEditAvailability goal={insights.data?.goal} />}
+      {overview.data && !overview.data.runner.isDemo && <GarminSyncCard planVersion={calendarKey + planEdits} />}
+      {overview.data && (
+        <CalendarView key={calendarKey} runnerId={me.id} canEditPlan={canEditPlan} canEditAvailability goal={insights.data?.goal} onChanged={() => setPlanEdits((n) => n + 1)} />
+      )}
     </Page>
   );
 }

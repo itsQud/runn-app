@@ -6,6 +6,7 @@ import { primaryButton, secondaryButton } from '../../components/wizard/Wizard';
 import { Page, PageHeader } from '../../components/ui';
 import { SettingsTabs } from './SettingsTabs';
 import { t, tn } from '../../i18n/i18n';
+import { CalendarFeedCard } from '../../components/runner/CalendarFeedCard';
 
 function StatusPill({ connected }: { connected: boolean }) {
   return connected ? (
@@ -172,6 +173,8 @@ export const DataSources = () => {
             )}
             {stravaAction.error && <p className="text-sm font-label text-error">{stravaAction.error}</p>}
           </SourceCard>
+
+          <CalendarFeedCard />
         </div>
       )}
 

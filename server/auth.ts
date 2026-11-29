@@ -64,7 +64,7 @@ export function createSession(res: Response, userId: string) {
   const token = randomBytes(32).toString('base64url');
   const expires = Date.now() + SESSION_DAYS * 86400_000;
   run('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)', token, userId, expires);
-  res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', maxAge: SESSION_DAYS * 86400_000, path: '/' });
+  res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: SESSION_DAYS * 86400_000, path: '/' });
 }
 
 export function destroySession(req: Request, res: Response) {

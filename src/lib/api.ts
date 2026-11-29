@@ -45,7 +45,9 @@ export interface Me {
   inviteCode?: string;
   coachId: string | null;
   maxHr: number | null;
+  /** The Runn trainer writes this runner's plan (subscribed, no personal trainer). */
   aiCoach: boolean;
+  runnTrainer: RunnTrainerInfo | null;
   language: 'lt' | 'en';
   isDemo: boolean;
   lastSyncAt: string | null;
@@ -174,7 +176,96 @@ export interface RosterRunner {
   vdot: number | null;
   goal: Goal | null;
   prediction: { outlook: Outlook; probability: number | null; predictedTimeS: number | null } | null;
+  recovery: { level: 'fair' | 'poor'; reasons: string[] } | null;
   alerts: { missedLastWeek: number; upcomingUnavailable: number; upcomingLow: number; planDaysAhead: number };
+}
+
+// ---------- Sleep and recovery (from Garmin) ----------
+
+export interface WellnessDay {
+  date: string;
+  sleepS: number | null;
+  deepS: number | null;
+  remS: number | null;
+  lightS: number | null;
+  awakeS: number | null;
+  sleepScore: number | null;
+  restingHr: number | null;
+  hrvMs: number | null;
+  hrvStatus: string | null;
+  bodyBattery: number | null;
+}
+
+export type ReadinessLevel = 'good' | 'fair' | 'poor';
+
+export interface Readiness {
+  date: string;
+  level: ReadinessLevel;
+  reasons: string[];
+  sleepS: number | null;
+  sleepScore: number | null;
+  restingHr: number | null;
+  restingHrNormal: number | null;
+  hrvMs: number | null;
+  hrvNormal: [number, number] | null;
+  bodyBattery: number | null;
+}
+
+export interface WellnessOverview {
+  readiness: Readiness | null;
+  days: WellnessDay[];
+  garminConnected: boolean;
+}
+
+// ---------- Runn trainer (subscription) ----------
+
+export interface RunnTrainerInfo {
+  active: boolean;
+  status: 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete' | null;
+  renewsOn: string | null;
+  endsOn: string | null;
+  provider: 'stripe' | 'test' | 'demo' | null;
+  autoMode: boolean;
+  priceEur: number;
+  billing: 'stripe' | 'test' | 'off';
+}
+
+export interface ActivityInsight {
+  activityId: string;
+  headline: string;
+  verdict: 'great' | 'good' | 'ok' | 'tough' | 'concern';
+  summary: string;
+  insights: { title: string; detail: string; metric: string | null; tone: 'positive' | 'neutral' | 'watch' }[];
+  recommendations: string[];
+  effort: 'easy' | 'moderate' | 'hard' | 'very_hard';
+  recovery: string;
+  createdAt: string;
+}
+
+export interface DailyRecommendation {
+  date: string;
+  decision: 'keep' | 'easier' | 'shorter' | 'rest' | 'move';
+  headline: string;
+  reason: string;
+  todayWorkout: { kind: WorkoutKind; title: string; distanceKm: number | null; paceSPerKm: number | null; notes: string } | null;
+  moveTo: string | null;
+  planned: { kind: WorkoutKind; title: string; distanceM?: number } | null;
+  status: 'suggested' | 'applied' | 'auto_applied' | 'dismissed' | 'undone';
+  movedTo: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+export interface CalendarInsight {
+  headline: string;
+  months: string;
+  lastWeek: string;
+  recentDays: string;
+  ahead: string;
+  focus: string[];
+  watch: { date: string; note: string }[];
+  createdAt: string;
+  stale: boolean;
 }
 
 // ---------- AI coach ----------
@@ -213,8 +304,6 @@ export interface AiPlan {
 export interface AiCoachState {
   enabled: boolean;
   configured: boolean;
-  source: 'app' | 'env' | null;
-  aiPrice: { low: number; high: number };
   hasGoal: boolean;
   generating: boolean;
   draft: AiPlan | null;

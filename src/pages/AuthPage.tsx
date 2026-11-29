@@ -6,7 +6,7 @@ import { btn, inputClass } from '../components/styles';
 import { t } from '../i18n/i18n';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
 import { href } from '../router';
-import { FinishSocialSignup, OAuthErrorNote, OrDivider, SocialButtons } from './auth/SocialSignIn';
+import { FinishSocialSignup, OAuthErrorNote, SocialButtons } from './auth/SocialSignIn';
 
 const ROLES: { role: Role; title: () => string; text: () => string; icon: string }[] = [
   { role: 'runner', title: () => t("I'm a runner"), text: () => t('Connect Garmin or Strava, follow your plan, track your goal.'), icon: 'directions_run' },
@@ -125,7 +125,6 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
           <OAuthErrorNote code={oauthError} />
           {mode === 'signup' && <RoleCards role={role} setRole={setRole} />}
           <SocialButtons mode={mode} role={role} />
-          <OrDivider />
 
           <form onSubmit={submit} className="space-y-4">
             {mode === 'signup' && (

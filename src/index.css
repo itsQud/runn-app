@@ -72,8 +72,23 @@
 }
 
 @layer base {
+  /* Never scroll sideways: decorative glows and wide elements are clipped at the screen edge.
+     "clip" (unlike "hidden") keeps position: sticky working. */
+  html,
+  body {
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+  }
   body {
     @apply bg-surface text-on-surface font-body antialiased;
+  }
+  /* iPhone zooms in on fields with text under 16px, after which the page can pan sideways. */
+  @media (max-width: 639px) {
+    input:not([type='checkbox']):not([type='radio']),
+    select,
+    textarea {
+      font-size: 16px;
+    }
   }
 }
 

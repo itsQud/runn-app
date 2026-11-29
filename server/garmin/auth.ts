@@ -139,7 +139,12 @@ export async function submitMfa(loginId: string, code: string): Promise<GarminTo
 
 async function finish(html: string, title: string): Promise<GarminTokens> {
   if (title !== 'Success') {
+    console.warn('[garmin] sign-in page title:', title.slice(0, 80));
     if (/locked/i.test(html)) throw new GarminAuthError(t('Your Garmin account is locked. Unlock it at connect.garmin.com, then try again.'));
+    // Garmin (Cloudflare) sometimes blocks or rate-limits sign-ins, especially from cloud servers.
+    if (/too many|rate limit|just a moment|cloudflare|access denied/i.test(`${title} ${html.slice(0, 4000)}`)) {
+      throw new GarminAuthError(t('Garmin is temporarily refusing sign-ins from this server. Wait a few minutes and try again.'));
+    }
     throw new GarminAuthError(t('Garmin did not accept that email and password.'));
   }
   const ticket = ticketOf(html);

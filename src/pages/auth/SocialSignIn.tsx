@@ -63,9 +63,14 @@ export function SocialButtons({ mode, role }: { mode: 'login' | 'signup'; role: 
     { id: 'apple' as const, label: t('Continue with Apple'), logo: <AppleLogo />, cls: 'bg-black text-white hover:bg-[#222]' },
   ];
 
+  // In production, options without keys are hidden instead of shown greyed out; in development
+  // they stay visible (greyed) as a reminder that they still need keys.
+  const shown = import.meta.env.DEV ? items : items.filter((it) => providers?.[it.id]);
+  if (!shown.length) return null;
+
   return (
     <div className="space-y-3">
-      {items.map((it) => {
+      {shown.map((it) => {
         const ready = providers?.[it.id];
         return ready ? (
           <a key={it.id} href={startUrl(it.id)} className={`${base} ${it.cls}`}>
@@ -78,11 +83,12 @@ export function SocialButtons({ mode, role }: { mode: 'login' | 'signup'; role: 
           </button>
         );
       })}
+      <OrDivider />
     </div>
   );
 }
 
-export function OrDivider() {
+function OrDivider() {
   return (
     <div className="flex items-center gap-3 text-xs font-label text-on-surface-variant" role="separator">
       <span className="h-px flex-1 bg-outline-variant/50" />

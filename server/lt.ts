@@ -292,4 +292,5 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "The payment service is not available right now. Try again later.": "Mokėjimų paslauga šiuo metu nepasiekiama. Bandykite vėliau.",
   "Payments are not set up on this server yet.": "Šiame serveryje mokėjimai dar nenustatyti.",
   "There is no payment account to manage.": "Nėra mokėjimo paskyros, kurią būtų galima tvarkyti.",
+  "Garmin is temporarily refusing sign-ins from this server. Wait a few minutes and try again.": "Garmin laikinai neleidžia prisijungti iš šio serverio. Palaukite kelias minutes ir bandykite dar kartą.",
 };

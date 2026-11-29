@@ -75,7 +75,10 @@ const USER_ERRORS = [
 app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
   void next;
   if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
-  if (err instanceof GarminAuthError) return res.status(400).json({ error: err.message });
+  if (err instanceof GarminAuthError) {
+    console.warn('[garmin]', err.message);
+    return res.status(400).json({ error: err.message });
+  }
   if (err instanceof Error && USER_ERRORS.includes(err.message)) return res.status(400).json({ error: t(err.message) });
   console.error(err);
   res.status(500).json({ error: t('Something went wrong on the server. Please try again.') });

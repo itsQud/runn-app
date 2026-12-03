@@ -76,6 +76,16 @@ Pakeiskite `jūsų-domenas.lt` savo domenu:
 Serveris kasdien įrašo duomenų bazės kopiją į `runn-data/backups/` ir laiko paskutines 14.
 Kartą per savaitę parsisiųskite naujausią kopiją į savo kompiuterį per File Manager. Jei sugestų Hostinger diskas, kopijos serveryje irgi dingtų.
 
+## 6a. Ištrinti visas paskyras ir palikti tik dvi demo
+
+Jei viešame serveryje yra senų ar bandomųjų paskyrų, o reikia palikti tik `demo-coach@demo.com` ir `demo-user@demo.com`:
+
+1. hPanel → Node.js programa → **Environment variables** → pridėkite `RUNN_RESET_ACCOUNTS` su šiandienos data, pavyzdžiui `2026-12-03`.
+2. **Save** ir **Redeploy**.
+3. Paleisdamas serveris vieną kartą ištrins **visas** paskyras su visais jų duomenimis ir sukurs dvi demo paskyras.
+   Prieš tai jis padaro kopiją `runn-data/backups/runn-before-reset-….db`. Žurnale (**Logs**) bus eilutė `RUNN_RESET_ACCOUNTS: … accounts deleted`.
+4. Kintamąjį galite palikti: su ta pačia reikšme serveris paskyrų antrą kartą netrins. Kad vėl ištrintų, reikia įrašyti naują reikšmę.
+
 ## 7. Ko nedaryti
 
 - Demo paskyras `demo-coach@demo.com` ir `demo-user@demo.com` (slaptažodis `demo`) serveris sukuria pats pirmo paleidimo metu. `npm run seed` paleisti nereikia.

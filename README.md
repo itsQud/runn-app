@@ -33,7 +33,7 @@ Optional demo data (a trainer with three runners and ten weeks of history):
 npm run seed
 ```
 
-Demo sign-ins: `demo-coach@demo.com` (trainer) and `demo-user@demo.com` (their runner), password `demo`. The server creates them on start when they are missing. `npm run seed` recreates them; `npm run seed -- --reset` deletes every account first and leaves only these two.
+Demo sign-ins: `demo-coach@demo.com` (trainer) and `demo-user@demo.com` (their runner), password `demo`. The server creates them on start when they are missing. `npm run seed` recreates them; `npm run seed -- --reset` deletes every account first and leaves only these two. On a server without a shell, set `RUNN_RESET_ACCOUNTS` to a new value (e.g. today's date) and restart: it does the same once per value, after copying the database to `backups/`.
 
 ## Going public
 

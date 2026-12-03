@@ -4,7 +4,9 @@
 //      npm run seed -- --reset   (deletes EVERY account first, then creates the two demo ones)
 
 import { hashPassword, newInviteCode, randomUUID } from './auth.ts';
-import { get, run, tx } from './db.ts';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { DATA_DIR, get, getSetting, run, setSetting, tx } from './db.ts';
 import type { Activity } from './activities.ts';
 import { addDays, todayLocal } from './analytics/dates.ts';
 import { paceAtFraction } from './analytics/fitness.ts';
@@ -168,10 +170,31 @@ export function seed(opts: { reset?: boolean } = {}) {
   return { trainerEmail: TRAINER_EMAIL, runnerEmails: RUNNERS.map((r) => r.email), password: DEMO_PASSWORD };
 }
 
-/** Creates the demo accounts on server start when they are missing (a fresh database, e.g. a new deployment). */
+/**
+ * On server start: makes sure the two demo accounts exist (a fresh database, e.g. a new deployment).
+ *
+ * RUNN_RESET_ACCOUNTS: set it to any new value (e.g. a date) to delete EVERY account once and keep only
+ * the two demo ones. Runs once per value, so the variable can stay set; a copy of the database is saved
+ * to backups/ first.
+ */
 export function ensureDemoAccounts() {
+  const resetToken = process.env.RUNN_RESET_ACCOUNTS?.trim();
+  if (resetToken && getSetting<string>('accountsResetToken') !== resetToken) {
+    if (process.env.RUNN_DB !== ':memory:') {
+      const dir = join(DATA_DIR, 'backups');
+      mkdirSync(dir, { recursive: true });
+      const file = join(dir, `runn-before-reset-${new Date().toISOString().replace(/[:.]/g, '-')}.db`);
+      run('VACUUM INTO ?', file);
+      console.log(`[runn] Database copied to ${file}`);
+    }
+    const before = get<{ n: number }>('SELECT COUNT(*) AS n FROM users')?.n ?? 0;
+    seed({ reset: true });
+    setSetting('accountsResetToken', resetToken);
+    console.log(`[runn] RUNN_RESET_ACCOUNTS: ${before} accounts deleted, demo accounts created: ${TRAINER_EMAIL}, ${RUNNER_EMAIL}`);
+    return;
+  }
   if (get('SELECT 1 FROM users WHERE email = ?', TRAINER_EMAIL) && get('SELECT 1 FROM users WHERE email = ?', RUNNER_EMAIL)) return;
-  seed();
+  seed(); // also removes the old demo accounts (demo@demo.com, demo-alex/jamie/sam@example.com)
   console.log(`[runn] Demo accounts created: ${TRAINER_EMAIL}, ${RUNNER_EMAIL}`);
 }
 

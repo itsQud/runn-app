@@ -2,6 +2,10 @@
 @import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap');
 @import "tailwindcss";
 
+/* Short windows (laptops, browser with toolbars): pinned landing sections must still fit. */
+@custom-variant short (@media (max-height: 860px));
+@custom-variant tiny (@media (max-height: 660px));
+
 @theme {
   --color-surface-variant: #e1e2ea;
   --color-on-secondary: #ffffff;

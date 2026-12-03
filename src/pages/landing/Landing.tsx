@@ -237,16 +237,16 @@ function HowItWorks() {
       className="relative bg-brand-mist bg-[radial-gradient(45%_40%_at_85%_35%,rgba(103,61,230,0.14),transparent)]"
       style={{ height: `${n * 85 + 40}vh` }}
     >
-      <div className="sticky top-0 flex h-screen items-center overflow-hidden pt-16 md:pt-20">
-        <div className="relative mx-auto grid w-full max-w-7xl items-center gap-4 lg:gap-16 px-5 md:px-8 lg:grid-cols-2">
+      <div className="sticky top-0 flex h-screen items-center overflow-hidden pt-16 md:pt-20 short:md:pt-16">
+        <div className="relative mx-auto grid w-full max-w-7xl items-center gap-2 sm:gap-4 lg:gap-16 px-5 md:px-8 lg:grid-cols-2">
           <div className="order-2 lg:order-1">
-            <Eyebrow>{t('How it works')}</Eyebrow>
-            <h2 className="mt-4 hidden sm:block font-headline text-4xl md:text-5xl font-semibold tracking-[-0.02em] text-ink">{t('From first run to race day')}</h2>
-            <ol className="mt-4 md:mt-10 space-y-1 md:space-y-2">
+            <div className="hidden sm:block tiny:hidden"><Eyebrow>{t('How it works')}</Eyebrow></div>
+            <h2 className="mt-4 hidden sm:block short:hidden font-headline text-4xl md:text-5xl font-semibold tracking-[-0.02em] text-ink">{t('From first run to race day')}</h2>
+            <ol className="mt-0 sm:mt-4 md:mt-10 short:md:mt-5 tiny:mt-0 space-y-1 md:space-y-2 short:md:space-y-1">
               {steps.map((s, i) => {
                 const on = i === active;
                 return (
-                  <li key={s.title} className={`rounded-2xl p-3 md:p-5 transition-[background-color,box-shadow,opacity] duration-500 ${on ? 'bg-white shadow-[0_20px_40px_-24px_rgba(47,28,106,0.45)]' : 'opacity-45'}`}>
+                  <li key={s.title} className={`rounded-2xl px-3 py-2 md:p-5 short:md:px-5 short:md:py-3 transition-[background-color,box-shadow,opacity] duration-500 ${on ? 'bg-white shadow-[0_20px_40px_-24px_rgba(47,28,106,0.45)]' : 'opacity-45'}`}>
                     <div className="flex items-center gap-3">
                       <span className={`flex h-9 w-9 md:h-10 md:w-10 flex-shrink-0 items-center justify-center rounded-xl transition-colors duration-500 ${on ? 'bg-brand text-white' : 'bg-white text-brand'}`}>
                         <Icon name={s.icon} />
@@ -254,7 +254,7 @@ function HowItWorks() {
                       <p className="font-headline text-base md:text-xl text-ink">{s.title}</p>
                     </div>
                     <p className={`pl-12 md:pl-[52px] mt-1.5 font-body text-sm md:text-[15px] leading-relaxed text-[#4b4760] ${on ? '' : 'hidden'}`}>{s.text}</p>
-                    <div className="ml-12 md:ml-[52px] mt-3 h-1 rounded-full bg-brand-soft/70 overflow-hidden">
+                    <div className="ml-12 md:ml-[52px] mt-2 md:mt-3 h-1 rounded-full bg-brand-soft/70 overflow-hidden">
                       <div className="h-full rounded-full bg-brand" style={{ width: `clamp(0%, calc((var(--p, 0) * ${n} - ${i}) * 100%), 100%)` }} />
                     </div>
                   </li>
@@ -262,13 +262,13 @@ function HowItWorks() {
               })}
             </ol>
           </div>
-          <div className="order-1 lg:order-2 relative h-[255px] lg:h-[540px]">
+          <div className="order-1 lg:order-2 relative h-[230px] max-lg:short:h-[200px] max-lg:tiny:h-[175px] lg:h-[540px] short:lg:h-[432px] tiny:lg:h-[350px]">
             {/* Scenes are drawn at 460×540 and scaled to fit; only the active one is visible. */}
             {steps.map(({ Scene, title }, i) => (
               <div
                 key={title}
                 aria-hidden={i !== active}
-                className="absolute left-1/2 top-0 origin-top -translate-x-1/2 scale-[0.47] lg:scale-100 transition-opacity duration-500"
+                className="absolute left-1/2 top-0 origin-top -translate-x-1/2 scale-[0.42] max-lg:short:scale-[0.37] max-lg:tiny:scale-[0.32] lg:scale-100 short:lg:scale-[0.8] tiny:lg:scale-[0.65] transition-opacity duration-500"
                 style={{ opacity: i === active ? 1 : 0, pointerEvents: i === active ? 'auto' : 'none' }}
               >
                 <Scene on={i === active} />

@@ -5,9 +5,9 @@ The product plan behind it is in [docs/PLAN.md](docs/PLAN.md).
 
 - **Runners** connect Garmin and/or Strava, see their plan in a calendar next to what they actually ran, and mark days they can't train or want to keep easy. With Garmin connected they can **send the next 6 weeks of planned workouts to Garmin Connect and their watch**; the Calendar shows what changed since the last send (new, changed, removed) and re-sends only those days.
 - **Activity details:** click any activity for a side drawer with every recorded data point charted — heart rate, running power, pace, cadence, elevation, ground contact time, vertical oscillation, stride length, respiration and any other metric Garmin or Strava provides — on a shared cursor, plus km splits, device laps, heart-rate zones and the route.
-- **Sleep and recovery:** with Garmin connected, each sync also imports sleep (time, stages, score), resting heart rate, HRV and Body Battery (first sync: 4 weeks, then the last 3 days). Runn compares this morning with the runner's own last four weeks; when they're not recovered, the runner and trainer both see why, the runner can make today easy in one tap, and the next Runn trainer plan starts easier. Demo runners get generated data (Jamie had a bad night). These Garmin endpoints are unofficial, so they can change.
+- **Sleep and recovery:** with Garmin connected, each sync also imports sleep (time, stages, score), resting heart rate, HRV and Body Battery (first sync: 4 weeks, then the last 3 days). Runn compares this morning with the runner's own last four weeks; when they're not recovered, the runner and trainer both see why, the runner can make today easy in one tap, and the next Runn trainer plan starts easier. The demo runner gets generated data. These Garmin endpoints are unofficial, so they can change.
 - **Google Calendar:** Settings → Data sources creates a private calendar link (iCalendar) that Google Calendar, Apple Calendar or Outlook subscribe to; plan changes appear there by themselves. Google fetches the link from its servers, so it works once the app is online.
-- **Sign in** with email and password, or **Continue with Google / Apple** (once their keys are configured, see below).
+- **Sign in** with email and password, or **Continue with Google / Apple** (once their keys are configured: step by step in `docs/SOCIAL-SIGNIN.md`).
 - **Two ways to get training** (chosen right after a runner signs up, changeable in Settings → Profile & coach): a **personal trainer** (invite code), and/or the **Runn trainer**, a subscription for **8.90 € a month** that works on its own or next to a personal trainer. The Runn trainer runs on one Anthropic account for the whole app (`ANTHROPIC_API_KEY` on the server); runners never add keys. It:
   - reads last night's sleep and recovery every morning and **recommends the day** (keep, easier, shorter, rest, or move the session). In **Auto mode** it changes today's session by itself, without approval; the runner and their trainer see the change and can undo it. A morning job (6:00–12:00) syncs Garmin and runs this for Auto mode runners.
   - **analyses every activity** from every recorded data point (pace, heart-rate drift and decoupling, zones, power, cadence, running dynamics, splits, laps) and shows insights and recommendations at the top of the activity drawer.
@@ -33,7 +33,7 @@ Optional demo data (a trainer with three runners and ten weeks of history):
 npm run seed
 ```
 
-Demo sign-ins: `demo@demo.com` (trainer) and `demo-alex@example.com`, `demo-jamie@example.com`, `demo-sam@example.com` (runners). The password for all of them is in `server/seed.ts`. Re-running the seed only replaces demo accounts.
+Demo sign-ins: `demo-coach@demo.com` (trainer) and `demo-user@demo.com` (their runner), password `demo`. The server creates them on start when they are missing. `npm run seed` recreates them; `npm run seed -- --reset` deletes every account first and leaves only these two.
 
 ## Going public
 

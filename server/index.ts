@@ -15,6 +15,7 @@ import { langMiddleware, t } from './i18n.ts';
 import { runnTrainerRouter, startMorningJob, stripeWebhookRouter } from './routes/runnTrainer.ts';
 import { aiConfigured } from './claude.ts';
 import { startBackups } from './backup.ts';
+import { ensureDemoAccounts } from './seed.ts';
 
 try {
   process.loadEnvFile('.env.local');
@@ -91,6 +92,7 @@ if (!process.env.ANTHROPIC_API_KEY) {
       : '[runn-trainer] ANTHROPIC_API_KEY is not set: Runn trainer features will answer "not available".',
   );
 }
+ensureDemoAccounts();
 startMorningJob();
 startBackups();
 

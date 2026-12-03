@@ -299,7 +299,7 @@ export function readiness(days: WellnessDay[], today = todayLocal()): Readiness 
 export function wellnessDays(runner: Pick<User, 'id' | 'email' | 'is_demo'>, today = todayLocal()): WellnessDay[] {
   if (runner.is_demo) {
     const seed = [...runner.email].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 100000, 7);
-    return demoWellness(today, seed, runner.email.startsWith('demo-jamie'));
+    return demoWellness(today, seed, false);
   }
   return getWellness(runner.id, addDays(today, -35), today);
 }

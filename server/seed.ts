@@ -1,9 +1,10 @@
-// Creates a demo trainer with three demo runners and ten weeks of synthetic
-// training, so trainer views can be tried without real accounts.
+// Creates the two demo accounts — a trainer (demo-coach@demo.com) and their runner
+// (demo-user@demo.com) — with ten weeks of synthetic training.
 // Run: npm run seed   (safe to re-run: replaces only demo accounts)
+//      npm run seed -- --reset   (deletes EVERY account first, then creates the two demo ones)
 
 import { hashPassword, newInviteCode, randomUUID } from './auth.ts';
-import { run, tx } from './db.ts';
+import { get, run, tx } from './db.ts';
 import type { Activity } from './activities.ts';
 import { addDays, todayLocal } from './analytics/dates.ts';
 import { paceAtFraction } from './analytics/fitness.ts';
@@ -11,7 +12,8 @@ import { generatePlan } from './analytics/planGenerator.ts';
 import { t } from './i18n.ts';
 
 export const DEMO_PASSWORD = 'demo';
-const TRAINER_EMAIL = 'demo@demo.com';
+export const TRAINER_EMAIL = 'demo-coach@demo.com';
+export const RUNNER_EMAIL = 'demo-user@demo.com';
 
 // Small deterministic random generator so the demo looks the same every time.
 function rng(seed: number) {
@@ -34,39 +36,21 @@ interface DemoRunner {
 const RUNNERS: DemoRunner[] = [
   {
     name: 'Alex Rivera',
-    email: 'demo-alex@example.com',
+    email: RUNNER_EMAIL,
     vdot: 48,
-    reliability: 0.92,
+    reliability: 0.85,
     maxHr: 188,
     goal: { raceName: 'Vilnius Marathon', weeksOut: 14, distanceM: 42195, targetTimeS: 3 * 3600 + 25 * 60 },
-    extraRunChance: 0.05,
-  },
-  {
-    name: 'Jamie Chen',
-    email: 'demo-jamie@example.com',
-    vdot: 42,
-    reliability: 0.7,
-    maxHr: 192,
-    goal: { raceName: 'Riga Half Marathon', weeksOut: 9, distanceM: 21097.5, targetTimeS: 1 * 3600 + 42 * 60 },
-    extraRunChance: 0.1,
-  },
-  {
-    name: 'Sam Okafor',
-    email: 'demo-sam@example.com',
-    vdot: 39,
-    reliability: 0.45,
-    maxHr: 185,
-    goal: { raceName: 'Berlin Marathon', weeksOut: 18, distanceM: 42195, targetTimeS: 3 * 3600 + 30 * 60 },
-    extraRunChance: 0.15,
+    extraRunChance: 0.08,
   },
 ];
 
 const KIND_EFFORT: Record<string, number> = { recovery: 0.62, easy: 0.67, long: 0.71, tempo: 0.87, intervals: 0.9, race: 0.84 };
 
-export function seed() {
+export function seed(opts: { reset?: boolean } = {}) {
   const today = todayLocal();
   tx(() => {
-    run('DELETE FROM users WHERE is_demo = 1');
+    run(opts.reset ? 'DELETE FROM users' : 'DELETE FROM users WHERE is_demo = 1');
     const trainerId = randomUUID();
     const now = new Date().toISOString();
     run(
@@ -184,9 +168,17 @@ export function seed() {
   return { trainerEmail: TRAINER_EMAIL, runnerEmails: RUNNERS.map((r) => r.email), password: DEMO_PASSWORD };
 }
 
+/** Creates the demo accounts on server start when they are missing (a fresh database, e.g. a new deployment). */
+export function ensureDemoAccounts() {
+  if (get('SELECT 1 FROM users WHERE email = ?', TRAINER_EMAIL) && get('SELECT 1 FROM users WHERE email = ?', RUNNER_EMAIL)) return;
+  seed();
+  console.log(`[runn] Demo accounts created: ${TRAINER_EMAIL}, ${RUNNER_EMAIL}`);
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const result = seed();
-  console.log('Demo data created.');
+  const reset = process.argv.includes('--reset');
+  const result = seed({ reset });
+  console.log(reset ? 'All accounts deleted. Demo data created.' : 'Demo data created.');
   console.log(`  Trainer: ${result.trainerEmail}`);
   console.log(`  Runners: ${result.runnerEmails.join(', ')}`);
   console.log(`  Password for all demo accounts: ${result.password}`);

@@ -48,7 +48,7 @@ Pagal poreikį:
 |---|---|
 | `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` | Runn trenerio prenumerata (8,90 €/mėn.). **Be jų viešame serveryje prenumeratos įjungti negalima.** |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Strava prijungimas |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | „Tęsti su Google“ |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | „Tęsti su Google“ (kaip gauti: `docs/SOCIAL-SIGNIN.md`) |
 | `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | „Tęsti su Apple“ |
 
 `NODE_ENV=production` nustatyti nereikia, nes jį nustato `npm start`. `PORT` nustato Hostinger.
@@ -78,8 +78,8 @@ Kartą per savaitę parsisiųskite naujausią kopiją į savo kompiuterį per Fi
 
 ## 7. Ko nedaryti
 
-- **Nepaleiskite `npm run seed` viešame serveryje.** Demonstracinių paskyrų slaptažodis viešas (`demo`).
-  Jos veikia ir be to, bet Runn treneris joms viešame serveryje išjungtas, kad niekas nenaudotų jūsų Anthropic kreditų.
+- Demo paskyras `demo-coach@demo.com` ir `demo-user@demo.com` (slaptažodis `demo`) serveris sukuria pats pirmo paleidimo metu. `npm run seed` paleisti nereikia.
+  Slaptažodis viešas, todėl Runn treneris šioms paskyroms viešame serveryje išjungtas, kad niekas nenaudotų jūsų Anthropic kreditų.
   Jei vis tiek norite rodyti demonstraciją su Runn treneriu, nustatykite `RUNN_DEMO_TRAINER=1` ir sekite išlaidas Anthropic konsolėje.
 - Nekelkite `.env.local` į GitHub. Raktai laikomi tik Hostinger aplinkos kintamuosiuose.
 

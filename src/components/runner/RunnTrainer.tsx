@@ -146,6 +146,8 @@ export function RunnTrainerSettings() {
           <p className="text-sm font-body text-on-surface-variant">
             {info.provider === 'demo'
               ? t('Included in the demo account.')
+              : info.provider === 'beta'
+                ? t('Free while Runn is being tested.')
               : info.endsOn
                 ? t('Ends on {date}.', { date: formatDate(info.endsOn.slice(0, 10), { month: 'long', day: 'numeric' }) })
                 : info.renewsOn
@@ -153,7 +155,7 @@ export function RunnTrainerSettings() {
                   : t('{price} a month', { price: price() })}
           </p>
         </div>
-        {info.provider !== 'demo' && !info.endsOn && (
+        {info.provider !== 'demo' && info.provider !== 'beta' && !info.endsOn && (
           <button type="button" className={btn.ghost} disabled={working} onClick={() => void cancel()}>
             {info.provider === 'stripe' ? t('Manage or cancel') : t('Cancel')}
           </button>

@@ -973,4 +973,5 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Got an invite code from your trainer? They’ll write your plan and see your training.": "Gavote trenerio pakvietimo kodą? Treneris sudarys planą ir matys jūsų treniruotes.",
   "How you get your training": "Kaip gaunate treniruotes",
   "Train with a personal trainer, with the Runn trainer, or with both: the Runn trainer works next to your trainer as an extra.": "Treniruokitės su asmeniniu treneriu, su Runn treneriu arba su abiem: Runn treneris dirba kartu su jūsų treneriu kaip priedas.",
+  "Free while Runn is being tested.": "Nemokamai, kol Runn testuojamas.",
 };

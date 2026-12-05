@@ -224,7 +224,7 @@ export interface RunnTrainerInfo {
   status: 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete' | null;
   renewsOn: string | null;
   endsOn: string | null;
-  provider: 'stripe' | 'test' | 'demo' | null;
+  provider: 'stripe' | 'test' | 'demo' | 'beta' | null;
   autoMode: boolean;
   priceEur: number;
   billing: 'stripe' | 'test' | 'off';

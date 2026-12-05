@@ -5,7 +5,7 @@ import { createAccount } from './accounts.ts';
 import { demoRecording, kmSplits } from './activityDetails.ts';
 import { get, run } from './db.ts';
 import { applyRecommendation, sanitizeRecommendation, summarizeRecording, undoRecommendation } from './runnTrainer.ts';
-import { cancelTestSubscription, handleStripeEvent, hasRunnTrainer, startTestSubscription, verifyStripeSignature } from './subscription.ts';
+import { cancelTestSubscription, handleStripeEvent, hasRunnTrainer, startTestSubscription, subscriptionInfo, verifyStripeSignature } from './subscription.ts';
 import type { Workout } from './analytics/compliance.ts';
 
 test('recording digest is computed from every sample', () => {
@@ -79,4 +79,21 @@ test('subscription: test mode, Stripe events and signature check', () => {
   assert.equal(verifyStripeSignature(payload, `t=${ts},v1=${sig}`, 'whsec_test'), true);
   assert.equal(verifyStripeSignature(payload, `t=${ts},v1=${sig}`, 'whsec_other'), false);
   assert.equal(verifyStripeSignature(payload, `t=${ts - 3600},v1=${sig}`, 'whsec_test'), false, 'old signatures are rejected');
+});
+
+test('RUNN_TRAINER_FREE gives every runner the Runn trainer, not trainers', () => {
+  const runner = createAccount({ name: 'Beta Runner', email: `beta-${Date.now()}@example.com`, role: 'runner', password: 'password1' });
+  const trainer = createAccount({ name: 'Beta Trainer', email: `beta-t-${Date.now()}@example.com`, role: 'trainer', password: 'password1' });
+  assert.equal(hasRunnTrainer(runner), false);
+  process.env.RUNN_TRAINER_FREE = '1';
+  try {
+    assert.equal(hasRunnTrainer(runner), true);
+    assert.equal(hasRunnTrainer(trainer), false);
+    const info = subscriptionInfo(runner);
+    assert.equal(info.provider, 'beta');
+    assert.equal(info.active, true);
+  } finally {
+    delete process.env.RUNN_TRAINER_FREE;
+  }
+  assert.equal(hasRunnTrainer(runner), false);
 });

@@ -197,23 +197,26 @@ const sleepLine = (d?: WellnessDay) =>
 
 // ---------- 1. Activity insights ----------
 
+// Short on purpose: shown at the top of the activity drawer, often on a phone. The version in the cache
+// key makes older, longer analyses regenerate.
+const ACT_KEY = () => `${currentLang()}:v2`;
 const ActivityInsightSchema = z.object({
-  headline: z.string().describe('One short sentence: what this run was, in coach words.'),
+  headline: z.string().describe('What this run was and how it went, at most 12 words.'),
   verdict: z.enum(['great', 'good', 'ok', 'tough', 'concern']),
-  summary: z.string().describe('2-3 sentences on how the run went compared with the plan and the runner’s recent running.'),
+  summary: z.string().describe('One short sentence (max 20 words): the run against the plan and recent running.'),
   insights: z
     .array(
       z.object({
-        title: z.string().describe('2-5 words'),
-        detail: z.string().describe('1-2 sentences with the actual numbers that support it'),
+        title: z.string().describe('2-4 words'),
+        detail: z.string().describe('One short sentence (max 15 words) with the key number'),
         metric: z.string().nullable().describe('Which data it is about, e.g. "heart rate", "cadence", "pace", "power", or null'),
         tone: z.enum(['positive', 'neutral', 'watch']),
       }),
     )
-    .describe('3 to 6 observations from the data, most important first'),
-  recommendations: z.array(z.string()).describe('1 to 4 concrete things to do next (next runs, recovery, technique)'),
+    .describe('2 to 4 observations from the data, most important first'),
+  recommendations: z.array(z.string()).describe('1 or 2 concrete next steps, each at most 12 words'),
   effort: z.enum(['easy', 'moderate', 'hard', 'very_hard']),
-  recovery: z.string().describe('One sentence: how much recovery this needs before the next hard session.'),
+  recovery: z.string().describe('Recovery needed before the next hard session, at most 12 words.'),
 });
 export type ActivityInsight = z.infer<typeof ActivityInsightSchema> & { createdAt: string; activityId: string };
 
@@ -224,10 +227,11 @@ Explain what the data says, like a good coach after a session:
 - Use the numbers: pacing (even, positive or negative split), heart-rate drift and decoupling (under ~5% on steady runs is good aerobic fitness), time in zones vs the purpose of the session, cadence and running dynamics if present, power if present, effect of hills.
 - If sleep or recovery was poor that morning, connect it to how the run felt (higher heart rate for the pace, etc.).
 - Be honest and specific, never generic. Don't invent data that isn't there; skip metrics that are missing.
-- Recommendations must be practical for the next days.`;
+- Recommendations must be practical for the next days.
+- Be brief: short, plain sentences with the key numbers, readable on a phone in seconds. No filler, no repeating the same point.`;
 
 export function cachedActivityInsight(activityId: string): ActivityInsight | null {
-  const row = get<{ data: string; created_at: string }>('SELECT data, created_at FROM activity_insights WHERE activity_id = ? AND language = ?', activityId, currentLang());
+  const row = get<{ data: string; created_at: string }>('SELECT data, created_at FROM activity_insights WHERE activity_id = ? AND language = ?', activityId, ACT_KEY());
   return row ? { ...(JSON.parse(row.data) as z.infer<typeof ActivityInsightSchema>), createdAt: row.created_at, activityId } : null;
 }
 
@@ -263,13 +267,15 @@ export async function activityInsight(runner: User, activityId: string, force = 
       runner: { fitness: ctx.fitness, maxHr: ctx.maxHr, goal: ctx.goal },
     };
     const out = await askClaude({ schema: ActivityInsightSchema, system: ACTIVITY_SYSTEM, prompt: `Analyse this run:\n\n${JSON.stringify(data, null, 1)}`, tag: 'activity' });
+    out.insights = out.insights.slice(0, 4);
+    out.recommendations = out.recommendations.slice(0, 2);
     const now = new Date().toISOString();
     run(
       `INSERT INTO activity_insights (activity_id, user_id, language, data, created_at) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT(activity_id, language) DO UPDATE SET data = excluded.data, created_at = excluded.created_at`,
       activityId,
       runner.id,
-      currentLang(),
+      ACT_KEY(),
       JSON.stringify(out),
       now,
     );

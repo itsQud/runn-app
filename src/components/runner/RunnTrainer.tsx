@@ -314,6 +314,7 @@ export function ActivityInsightPanel({ runnerId, activityId }: { runnerId: strin
   const [insight, setInsight] = useState<ActivityInsight | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [open, setOpen] = useState(false);
   const started = useRef(false);
 
   const generate = async (refresh = false) => {
@@ -342,7 +343,7 @@ export function ActivityInsightPanel({ runnerId, activityId }: { runnerId: strin
   const ins = insight ?? data.insight;
 
   return (
-    <section aria-label={t('Runn trainer insights')} className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary-fixed/30 to-surface-container-lowest p-5 md:p-6">
+    <section aria-label={t('Runn trainer insights')} className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary-fixed/30 to-surface-container-lowest p-4 md:p-5">
       <div className="flex items-center gap-3">
         <TrainerMark size="sm" />
         <Eyebrow>{t('Runn trainer insights')}</Eyebrow>
@@ -355,42 +356,46 @@ export function ActivityInsightPanel({ runnerId, activityId }: { runnerId: strin
       {!ins && busy && <Working text={t('Reading every data point of this run…')} />}
       {!ins && error && <ErrorNote message={error} onRetry={() => void generate()} />}
       {ins && (
-        <div className="mt-3 space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-label font-semibold ${VERDICT[ins.verdict].tone}`}>
-              <Icon name={VERDICT[ins.verdict].icon} className="text-sm" /> {VERDICT[ins.verdict].label()}
+        <div className="mt-3">
+          {/* Collapsed: verdict, effort and one line. The rest opens on tap. */}
+          <button type="button" className="w-full text-left" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+            <span className="flex flex-wrap items-center gap-2">
+              <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-label font-semibold ${VERDICT[ins.verdict].tone}`}>
+                <Icon name={VERDICT[ins.verdict].icon} className="text-sm" /> {VERDICT[ins.verdict].label()}
+              </span>
+              <span className="rounded-full bg-surface-container-high px-2.5 py-0.5 text-xs font-label text-on-surface">{effortLabel(ins.effort)}</span>
+              <span className="ml-auto inline-flex items-center gap-0.5 text-xs font-label font-semibold text-primary">
+                {open ? t('Less') : t('More')} <Icon name={open ? 'expand_less' : 'expand_more'} className="text-base" />
+              </span>
             </span>
-            <span className="rounded-full bg-surface-container-high px-2.5 py-0.5 text-xs font-label text-on-surface">{effortLabel(ins.effort)}</span>
-          </div>
-          <p className="font-headline text-xl md:text-2xl text-on-surface">{ins.headline}</p>
-          <p className="font-body text-on-surface-variant leading-relaxed">{ins.summary}</p>
-          <ul className="grid md:grid-cols-2 gap-3">
-            {ins.insights.map((i) => (
-              <li key={i.title} className="rounded-xl bg-surface-container-lowest p-4 border border-outline-variant/20">
-                <p className="flex items-center gap-1.5 font-label font-semibold text-on-surface">
-                  <Icon name={TONE[i.tone].icon} className={`text-base ${TONE[i.tone].color}`} /> {i.title}
-                  {i.metric && <span className="ml-auto text-[11px] font-normal text-on-surface-variant">{i.metric}</span>}
-                </p>
-                <p className="mt-1 text-sm font-body text-on-surface-variant">{i.detail}</p>
-              </li>
-            ))}
-          </ul>
-          <div className="rounded-xl bg-surface-container-lowest p-4 border border-outline-variant/20">
-            <p className="font-label font-semibold text-on-surface flex items-center gap-1.5">
-              <Icon name="tips_and_updates" className="text-base text-primary" /> {t('What to do next')}
-            </p>
-            <ul className="mt-2 space-y-1.5">
-              {ins.recommendations.map((r) => (
-                <li key={r} className="flex gap-2 text-sm font-body text-on-surface">
-                  <Icon name="arrow_right" className="text-base text-primary" /> {r}
+            <span className="mt-2 block font-headline text-lg text-on-surface">{ins.headline}</span>
+          </button>
+          {open && (
+            <div className="mt-3 space-y-3">
+              <p className="text-sm font-body text-on-surface-variant">{ins.summary}</p>
+              <ul className="divide-y divide-outline-variant/30 rounded-xl bg-surface-container-lowest border border-outline-variant/20">
+                {ins.insights.map((i) => (
+                  <li key={i.title} className="flex items-start gap-2 px-3 py-2.5 text-sm">
+                    <Icon name={TONE[i.tone].icon} className={`mt-0.5 text-base ${TONE[i.tone].color}`} />
+                    <span className="min-w-0">
+                      <span className="font-label font-semibold text-on-surface">{i.title}.</span> <span className="font-body text-on-surface-variant">{i.detail}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <ul className="space-y-1">
+                {ins.recommendations.map((r) => (
+                  <li key={r} className="flex gap-2 text-sm font-body text-on-surface">
+                    <Icon name="arrow_right" className="text-base text-primary" /> {r}
+                  </li>
+                ))}
+                <li className="flex gap-2 text-sm font-body text-on-surface-variant">
+                  <Icon name="battery_charging_full" className="text-base" /> {ins.recovery}
                 </li>
-              ))}
-            </ul>
-            <p className="mt-3 text-sm font-body text-on-surface-variant flex gap-2">
-              <Icon name="battery_charging_full" className="text-base" /> {ins.recovery}
-            </p>
-          </div>
-          <p className="text-[11px] font-label text-on-surface-variant">{t('Analysed {ago}', { ago: timeAgo(ins.createdAt) })}</p>
+              </ul>
+              <p className="text-[11px] font-label text-on-surface-variant">{t('Analysed {ago}', { ago: timeAgo(ins.createdAt) })}</p>
+            </div>
+          )}
           <ErrorNote message={error} />
         </div>
       )}

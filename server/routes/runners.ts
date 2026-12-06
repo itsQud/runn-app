@@ -12,6 +12,7 @@ import { getActivityDetails } from '../activityDetails.ts';
 import { t } from '../i18n.ts';
 import { wellnessOverview } from '../wellness.ts';
 import { clearAvailability, setAvailability } from '../availabilityPlan.ts';
+import { lastSync, syncEverything } from '../syncAll.ts';
 
 export const runnersRouter = Router();
 runnersRouter.use(requireUser);
@@ -90,8 +91,15 @@ runnersRouter.post(
   '/runners/:id/sync',
   route(async (req, res) => {
     const runner = runnerFor(req);
-    if (runner.is_demo) return res.json({ imported: 0, errors: [] });
-    res.json(await syncActivities(runner.id));
+    res.json(await syncEverything(runner));
+  }),
+);
+
+runnersRouter.get(
+  '/runners/:id/sync',
+  route((req, res) => {
+    const runner = runnerFor(req);
+    res.json({ last: lastSync(runner.id), lastSyncAt: runner.last_sync_at });
   }),
 );
 

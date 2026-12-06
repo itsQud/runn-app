@@ -136,7 +136,7 @@ runnersRouter.get(
   '/runners/:id/wellness',
   route((req, res) => {
     const runner = runnerFor(req);
-    res.json({ ...wellnessOverview(runner), garminConnected: Boolean(runner.is_demo || getIntegration(runner.id, 'garmin')) });
+    res.json({ ...wellnessOverview(runner), garminConnected: Boolean(getIntegration(runner.id, 'garmin')) });
   }),
 );
 

@@ -295,12 +295,12 @@ export function readiness(days: WellnessDay[], today = todayLocal()): Readiness 
   };
 }
 
-/** The last five weeks of mornings. Demo runners get generated data that always ends today. */
+/**
+ * The last five weeks of mornings. Only runners with Garmin connected have any: without it (demo
+ * accounts included) nothing is shown or used, and data from an earlier Garmin connection is ignored.
+ */
 export function wellnessDays(runner: Pick<User, 'id' | 'email' | 'is_demo'>, today = todayLocal()): WellnessDay[] {
-  if (runner.is_demo) {
-    const seed = [...runner.email].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 100000, 7);
-    return demoWellness(today, seed, false);
-  }
+  if (!getIntegration(runner.id, 'garmin')) return [];
   return getWellness(runner.id, addDays(today, -35), today);
 }
 

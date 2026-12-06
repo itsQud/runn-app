@@ -6,6 +6,7 @@ import { btn, inputClass } from '../components/styles';
 import { t } from '../i18n/i18n';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
 import { href } from '../router';
+import { useBrandTheme } from '../theme';
 import { FinishSocialSignup, OAuthErrorNote, SocialButtons } from './auth/SocialSignIn';
 
 const ROLES: { role: Role; title: () => string; text: () => string; icon: string }[] = [
@@ -35,6 +36,7 @@ function RoleCards({ role, setRole }: { role: Role; setRole: (r: Role) => void }
 }
 
 export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
+  useBrandTheme();
   const { login, signup } = useAuth();
   const setMode = (m: 'login' | 'signup') => (window.location.hash = m === 'login' ? href.login : href.signup);
   const query = new URLSearchParams(window.location.hash.split('?')[1]);

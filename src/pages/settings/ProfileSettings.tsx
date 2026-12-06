@@ -3,6 +3,7 @@ import { useAuth, useMe } from '../../auth/AuthContext';
 import { errorText, type Units } from '../../lib/api';
 import { RunnTrainerSettings } from '../../components/runner/RunnTrainer';
 import { Card, CardTitle, ErrorNote, Field, Icon, Page, PageHeader } from '../../components/ui';
+import { ThemeCard } from '../../components/ThemeCard';
 import { btn, inputClass } from '../../components/styles';
 import { SettingsTabs } from './SettingsTabs';
 import { t } from '../../i18n/i18n';
@@ -196,6 +197,7 @@ export function ProfileSettings() {
       <PageHeader eyebrow={t('Settings')} title={me.role === 'runner' ? t('Profile & coach') : t('Profile')} />
       <SettingsTabs active="profile" />
       <ProfileCard />
+      <ThemeCard />
       {me.role === 'runner' ? <CoachCard /> : <InviteCodeCard />}
     </Page>
   );

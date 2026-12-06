@@ -108,7 +108,7 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
               <li key={w.weekStart} className="grid grid-cols-[72px_1fr_48px] items-center gap-3 text-xs font-label">
                 <span className="text-on-surface-variant">{weekLabel(w.weekStart)}</span>
                 <span className="h-2.5 rounded-full bg-surface-container-high overflow-hidden" role="img" aria-label={t('Adherence {pct}', { pct: percent(w.adherence.rate) })}>
-                  <span className="block h-full rounded-full bg-[#0055d8]" style={{ width: `${(w.adherence.rate ?? 0) * 100}%` }} />
+                  <span className="block h-full rounded-full bg-[var(--color-chart)]" style={{ width: `${(w.adherence.rate ?? 0) * 100}%` }} />
                 </span>
                 <span className="text-right text-on-surface font-semibold">{w.adherence.rate == null ? t('no plan') : percent(w.adherence.rate)}</span>
               </li>

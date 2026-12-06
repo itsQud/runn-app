@@ -98,7 +98,7 @@ export function GroupedBarChart({ data, unit, height = 200, ariaLabel }: { data:
           const y = pad.top + innerH - (t / max) * innerH;
           return (
             <g key={t}>
-              <line x1={pad.left} x2={width - pad.right} y1={y} y2={y} stroke="#e1e2ea" strokeWidth={1} />
+              <line x1={pad.left} x2={width - pad.right} y1={y} y2={y} stroke="var(--color-surface-variant)" strokeWidth={1} />
               <text x={pad.left - 6} y={y + 4} textAnchor="end" className="fill-on-surface-variant" fontSize={11}>
                 {Math.round(t)}
               </text>
@@ -188,7 +188,7 @@ export function LineChart({
       {width > 0 && <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block" role="img" aria-label={ariaLabel}>
         {[lo, (lo + hi) / 2, hi].map((t) => (
           <g key={t}>
-            <line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke="#e1e2ea" />
+            <line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke="var(--color-surface-variant)" />
             <text x={pad.left - 6} y={y(t) + 4} textAnchor="end" className="fill-on-surface-variant" fontSize={11}>
               {format(t)}
             </text>
@@ -196,7 +196,7 @@ export function LineChart({
         ))}
         {reference && (
           <g>
-            <line x1={pad.left} x2={width - pad.right} y1={y(reference.value)} y2={y(reference.value)} stroke="#727783" strokeDasharray="4 4" />
+            <line x1={pad.left} x2={width - pad.right} y1={y(reference.value)} y2={y(reference.value)} stroke="var(--color-outline)" strokeDasharray="4 4" />
             <text x={width - pad.right} y={y(reference.value) - 5} textAnchor="end" className="fill-on-surface-variant" fontSize={11}>
               {reference.label}
             </text>
@@ -206,7 +206,7 @@ export function LineChart({
           <path key={d} d={d} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         ))}
         {points.map((p, i) =>
-          p.value == null ? null : <circle key={p.label} cx={x(i)} cy={y(p.value)} r={4} fill={color} stroke="#ffffff" strokeWidth={2} />,
+          p.value == null ? null : <circle key={p.label} cx={x(i)} cy={y(p.value)} r={4} fill={color} stroke="var(--color-surface-container-lowest)" strokeWidth={2} />,
         )}
         {points.map((p, i) => (
           <text
@@ -247,11 +247,11 @@ export function Ring({ value, size = 88, label }: { value: number | null; size?:
   const r = (size - 10) / 2;
   const c = 2 * Math.PI * r;
   const v = value ?? 0;
-  const color = value == null ? '#c2c6d4' : v >= 0.8 ? '#1b6d24' : v >= 0.6 ? '#0055d8' : '#ba1a1a';
+  const color = value == null ? 'var(--color-outline-variant)' : v >= 0.8 ? '#1b6d24' : v >= 0.6 ? 'var(--color-chart)' : '#ba1a1a';
   return (
     <div className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} role="img" aria-label={label}>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#e7e8f0" strokeWidth={8} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-surface-container-high)" strokeWidth={8} />
         <circle
           cx={size / 2}
           cy={size / 2}

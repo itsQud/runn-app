@@ -207,7 +207,7 @@ function MetricChart({ m, r, points }: { m: Metric; r: Readiness; points: { date
       </figcaption>
       <svg viewBox={`0 0 ${W} ${H + 12}`} className="mt-3 w-full" role="img" aria-label={t('{metric}, last 14 days', { metric: m.label() })} onPointerLeave={() => setHover(null)}>
         {ref?.band && <rect x={0} width={W} y={y(ref.band[1])} height={Math.max(1, y(ref.band[0]) - y(ref.band[1]))} fill={SERIES.actual} opacity={0.08} />}
-        {ref?.value != null && <line x1={0} x2={W} y1={y(ref.value)} y2={y(ref.value)} stroke="#c3c6d6" strokeDasharray="3 3" strokeWidth={1} />}
+        {ref?.value != null && <line x1={0} x2={W} y1={y(ref.value)} y2={y(ref.value)} stroke="var(--color-outline-variant)" strokeDasharray="3 3" strokeWidth={1} />}
         {!m.bars && segments.map((pts) => <polyline key={pts} points={pts} fill="none" stroke={SERIES.actual} strokeWidth={1.5} strokeLinejoin="round" />)}
         {points.map((p, i) => {
           const active = hover === i || (hover == null && i === n - 1);
@@ -216,14 +216,14 @@ function MetricChart({ m, r, points }: { m: Metric; r: Readiness; points: { date
               <rect x={i * bw} y={0} width={bw} height={H + 12} fill="transparent" />
               {p.value == null ? (
                 // No data: an empty dashed slot on the baseline.
-                <rect x={i * bw + 3} y={H - 10} width={Math.max(2, bw - 6)} height={10} rx={2} fill="none" stroke="#a8abb8" strokeDasharray="2 2" strokeWidth={0.8} opacity={active ? 1 : 0.7} />
+                <rect x={i * bw + 3} y={H - 10} width={Math.max(2, bw - 6)} height={10} rx={2} fill="none" stroke="var(--color-outline)" strokeDasharray="2 2" strokeWidth={0.8} opacity={active ? 1 : 0.7} />
               ) : m.bars ? (
                 <rect x={i * bw + 2} y={y(p.value)} width={Math.max(2, bw - 4)} height={H - y(p.value)} rx={3} fill={SERIES.actual} opacity={active ? 1 : 0.45} />
               ) : (
-                <circle cx={cx(i)} cy={y(p.value)} r={active ? 3.2 : 2.4} fill={active ? SERIES.actual : '#fff'} stroke={SERIES.actual} strokeWidth={1.4} />
+                <circle cx={cx(i)} cy={y(p.value)} r={active ? 3.2 : 2.4} fill={active ? SERIES.actual : 'var(--color-surface-container-lowest)'} stroke={SERIES.actual} strokeWidth={1.4} />
               )}
               {(i === 0 || i === n - 1 || i === 6 || i === 7) && (
-                <text x={cx(i)} y={H + 10} textAnchor="middle" fontSize={6} fill="#6b6f80">
+                <text x={cx(i)} y={H + 10} textAnchor="middle" fontSize={6} fill="var(--color-outline)">
                   {formatDate(p.date, { month: 'numeric', day: 'numeric' })}
                 </text>
               )}
@@ -236,7 +236,7 @@ function MetricChart({ m, r, points }: { m: Metric; r: Readiness; points: { date
         {missing > 0 && (
           <span className="inline-flex items-center gap-1">
             <svg width="12" height="8" aria-hidden>
-              <rect x="1" y="1" width="10" height="6" rx="1.5" fill="none" stroke="#a8abb8" strokeDasharray="2 2" />
+              <rect x="1" y="1" width="10" height="6" rx="1.5" fill="none" stroke="var(--color-outline)" strokeDasharray="2 2" />
             </svg>
             {t('no data from Garmin that day')}
           </span>

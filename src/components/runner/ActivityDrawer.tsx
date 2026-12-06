@@ -92,7 +92,7 @@ function HrZones({ time, hr, maxHr }: { time: number[]; hr: (number | null)[]; m
     return secs.map((s, i) => ({ zone: i + 1, secs: s, share: s / total, from: Math.round(bounds[i] * maxHr), to: i < 4 ? Math.round(bounds[i + 1] * maxHr) - 1 : maxHr }));
   }, [time, hr, maxHr]);
   // Sequential single-hue ramp: light (easy) → dark (hard).
-  const shades = ['#b3c5ff', '#7d9dfa', '#4d78ee', '#0055d8', '#00379a'];
+  const shades = [20, 40, 60, 80, 100].map((p) => `color-mix(in srgb, var(--color-chart) ${p}%, var(--color-surface-container-lowest))`);
   return (
     <ul className="space-y-2">
       {zones.map((z) => (
@@ -148,7 +148,7 @@ function LapTable({ laps, units, title }: { laps: Lap[]; units: 'km' | 'mi'; tit
                     <div className="flex items-center gap-2">
                       <span className="w-16">{p != null ? formatPace(p, units) : '–'}</span>
                       <span className="h-2 flex-1 rounded-full bg-surface-container-high">
-                        <span className="block h-full rounded-full bg-[#0055d8]" style={{ width: `${share * 100}%` }} />
+                        <span className="block h-full rounded-full bg-[var(--color-chart)]" style={{ width: `${share * 100}%` }} />
                       </span>
                     </div>
                   </td>
@@ -302,7 +302,7 @@ export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: st
                         <span className="h-2.5 w-2.5 rounded-full bg-[#1b6d24]" /> {t('Start')}
                       </span>
                       <span className="flex items-center gap-1.5">
-                        <span className="h-3 w-3 rounded-full border-[3px] border-[#191c21] bg-white" /> {t('Finish')}
+                        <span className="h-3 w-3 rounded-full border-[3px] border-on-surface bg-surface-container-lowest" /> {t('Finish')}
                       </span>
                     </p>
                   </section>

@@ -138,22 +138,22 @@ const MetricChart = memo(function MetricChart({ meta, xs, values, xMax, width, h
       <svg width={width} height={H} className="block touch-none" onPointerMove={move} onPointerDown={move} onPointerLeave={() => onHover(null)} role="img" aria-label={`${meta.label}, ${t('avg')} ${meta.format(geo.avg)} ${meta.unit}`}>
         {geo.ticks.map((v) => (
           <g key={v}>
-            <line x1={PAD.left} x2={width - PAD.right} y1={geo.sy(v)} y2={geo.sy(v)} stroke="#e1e2ea" strokeWidth={1} />
-            <text x={PAD.left - 8} y={geo.sy(v) + 4} textAnchor="end" className="fill-[#6b6f7b] text-[11px] font-label tabular-nums">
+            <line x1={PAD.left} x2={width - PAD.right} y1={geo.sy(v)} y2={geo.sy(v)} stroke="var(--color-surface-variant)" strokeWidth={1} />
+            <text x={PAD.left - 8} y={geo.sy(v) + 4} textAnchor="end" className="fill-on-surface-variant text-[11px] font-label tabular-nums">
               {meta.format(v)}
             </text>
           </g>
         ))}
         <path d={geo.d} fill="none" stroke={SERIES.actual} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
         {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-          <text key={f} x={PAD.left + f * geo.innerW} y={H - 6} textAnchor={f === 0 ? 'start' : f === 1 ? 'end' : 'middle'} className="fill-[#6b6f7b] text-[11px] font-label tabular-nums">
+          <text key={f} x={PAD.left + f * geo.innerW} y={H - 6} textAnchor={f === 0 ? 'start' : f === 1 ? 'end' : 'middle'} className="fill-on-surface-variant text-[11px] font-label tabular-nums">
             {xLabel(f * xMax)}
           </text>
         ))}
         {hx != null && (
           <g pointerEvents="none">
-            <line x1={geo.sx(hx)} x2={geo.sx(hx)} y1={PAD.top} y2={PAD.top + geo.innerH} stroke="#191c21" strokeOpacity={0.35} strokeWidth={1} />
-            {hv != null && Number.isFinite(hv) && <circle cx={geo.sx(hx)} cy={geo.sy(hv)} r={4.5} fill={SERIES.actual} stroke="#fff" strokeWidth={2} />}
+            <line x1={geo.sx(hx)} x2={geo.sx(hx)} y1={PAD.top} y2={PAD.top + geo.innerH} stroke="var(--color-on-surface)" strokeOpacity={0.35} strokeWidth={1} />
+            {hv != null && Number.isFinite(hv) && <circle cx={geo.sx(hx)} cy={geo.sy(hv)} r={4.5} fill={SERIES.actual} stroke="var(--color-surface-container-lowest)" strokeWidth={2} />}
           </g>
         )}
       </svg>
@@ -217,9 +217,9 @@ export function RouteShape({ route, hoverPoint }: { route: [number, number][]; h
       <rect width={geo.size} height={geo.size} rx={20} className="fill-surface-container-low" />
       <path d={geo.d} fill="none" stroke={SERIES.actual} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
       {/* Finish as a ring, start as a dot on top: both stay visible on loop routes. */}
-      <circle cx={geo.end[0]} cy={geo.end[1]} r={9} fill="#fff" stroke="#191c21" strokeWidth={3} />
+      <circle cx={geo.end[0]} cy={geo.end[1]} r={9} fill="var(--color-surface-container-lowest)" stroke="var(--color-on-surface)" strokeWidth={3} />
       <circle cx={geo.start[0]} cy={geo.start[1]} r={5} fill="#1b6d24" />
-      {hp && <circle cx={hp[0]} cy={hp[1]} r={7} fill="#fff" stroke={SERIES.actual} strokeWidth={3} />}
+      {hp && <circle cx={hp[0]} cy={hp[1]} r={7} fill="var(--color-surface-container-lowest)" stroke={SERIES.actual} strokeWidth={3} />}
     </svg>
   );
 }

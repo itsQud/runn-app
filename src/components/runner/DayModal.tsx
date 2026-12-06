@@ -263,6 +263,13 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
               ))}
             </div>
             {avStatus !== 'normal' && (
+              <p className="text-xs font-body text-on-surface-variant">
+                {avStatus === 'unavailable'
+                  ? t('This day’s session moves to the nearest free day. Clear the flag and the plan goes back.')
+                  : t('A long run, tempo or intervals becomes a shorter easy run. Clear the flag and the plan goes back.')}
+              </p>
+            )}
+            {avStatus !== 'normal' && (
               <Field label={me.aiCoach ? t('Note (optional)') : t('Note for your trainer')} hint={me.aiCoach ? undefined : t('(optional)')}>
                 <input className={inputClass} value={avNote} maxLength={300} onChange={(e) => setAvNote(e.target.value)} placeholder={t('e.g. Work trip, sore calf')} />
               </Field>

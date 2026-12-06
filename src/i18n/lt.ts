@@ -983,4 +983,6 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "data from Garmin for {have} of {n} days": "Garmin duomenys {have} iš {n} d.",
   "no data from Garmin": "Garmin duomenų nėra",
   "no data from Garmin that day": "tą dieną Garmin duomenų nėra",
+  "This day’s session moves to the nearest free day. Clear the flag and the plan goes back.": "Šios dienos treniruotė bus perkelta į artimiausią laisvą dieną. Nuėmus žymą, planas grįš atgal.",
+  "A long run, tempo or intervals becomes a shorter easy run. Clear the flag and the plan goes back.": "Ilgas bėgimas, tempo ar intervalai bus pakeisti trumpesniu lengvu bėgimu. Nuėmus žymą, planas grįš atgal.",
 };

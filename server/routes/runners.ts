@@ -11,6 +11,7 @@ import { pushToGarmin, syncStatus } from '../garmin/workouts.ts';
 import { getActivityDetails } from '../activityDetails.ts';
 import { t } from '../i18n.ts';
 import { wellnessOverview } from '../wellness.ts';
+import { clearAvailability, setAvailability } from '../availabilityPlan.ts';
 
 export const runnersRouter = Router();
 runnersRouter.use(requireUser);
@@ -311,15 +312,8 @@ runnersRouter.put(
     const status = req.body?.status;
     if (status !== 'unavailable' && status !== 'low') throw new HttpError(400, t('Pick “Can’t train” or “Low intensity”.'));
     const note = str(req.body?.note, 'Note', { max: 300, optional: true }) || null;
-    run(
-      `INSERT INTO availability (runner_id, date, status, note) VALUES (?, ?, ?, ?)
-       ON CONFLICT(runner_id, date) DO UPDATE SET status = excluded.status, note = excluded.note`,
-      runner.id,
-      date,
-      status,
-      note,
-    );
-    res.json({ availability: { date, status, note } });
+    const change = setAvailability(runner.id, date, status, note);
+    res.json({ availability: { date, status, note }, change });
   }),
 );
 
@@ -328,7 +322,7 @@ runnersRouter.delete(
   route((req, res) => {
     const runner = runnerFor(req);
     if (req.user!.id !== runner.id) throw new HttpError(403, t('Only the runner can set their availability.'));
-    run('DELETE FROM availability WHERE runner_id = ? AND date = ?', runner.id, param(req, 'date'));
+    clearAvailability(runner.id, param(req, 'date'));
     res.json({ ok: true });
   }),
 );

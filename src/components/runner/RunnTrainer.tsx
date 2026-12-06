@@ -67,7 +67,7 @@ export function RunnTrainerTeaser({ text }: { text: string }) {
         <p className="font-label font-semibold text-on-surface">{t('Runn trainer')}</p>
         <p className="text-sm font-body text-on-surface-variant">{text}</p>
       </div>
-      <a href={href.profile} className={`${btn.ghost} whitespace-nowrap`}>
+      <a href={href.coach} className={`${btn.ghost} whitespace-nowrap`}>
         {t('{price} / month', { price: price() })}
       </a>
     </div>
@@ -278,7 +278,7 @@ export function DailyRecommendationCard({ runnerId, self, onChanged }: { runnerI
             {rec.status === 'dismissed' && <span className="text-xs font-label text-on-surface-variant">{self ? t('You kept your plan.') : t('The runner kept the plan.')}</span>}
             {rec.status === 'undone' && <span className="text-xs font-label text-on-surface-variant">{t('The original session is back.')}</span>}
             {self && rec.status === 'suggested' && !data.autoMode && rec.decision !== 'keep' && (
-              <a href={href.profile} className="text-xs font-label text-primary font-semibold">
+              <a href={href.coach} className="text-xs font-label text-primary font-semibold">
                 {t('Let it do this automatically (Auto mode)')}
               </a>
             )}
@@ -406,7 +406,7 @@ export function CalendarInsightPanel({ runnerId }: { runnerId: string }) {
   const { data, reload } = useApi<{ active: boolean; insight: CalendarInsight | null; error?: string | null }>(`/api/runners/${runnerId}/calendar-insight`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [open, setOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+  const [open, setOpen] = useState(false); // collapsed: only the headline until the runner opens it
 
   if (!data) return <Card className="p-5"><Working text={t('The Runn trainer is reading your calendar…')} /></Card>;
   if (!data.active) return self ? <RunnTrainerTeaser text={t('A coach’s read of your calendar: past months, last week, recent days, sleep and what’s coming up.')} /> : null;
@@ -450,7 +450,7 @@ export function CalendarInsightPanel({ runnerId }: { runnerId: string }) {
                 <p className="flex items-center gap-1.5 text-xs font-label font-semibold uppercase tracking-wide text-on-surface-variant">
                   <Icon name={icon} className="text-sm text-primary" /> {title}
                 </p>
-                <p className="mt-1.5 text-sm font-body text-on-surface leading-relaxed">{text}</p>
+                <p className="mt-1.5 text-sm font-body text-on-surface leading-snug">{text}</p>
               </div>
             ))}
           </div>

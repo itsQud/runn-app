@@ -295,4 +295,8 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Garmin is temporarily refusing sign-ins from this server. Wait a few minutes and try again.": "Garmin laikinai neleidžia prisijungti iš šio serverio. Palaukite kelias minutes ir bandykite dar kartą.",
   "Garmin sign-in failed at the last step ({status}). Try again.": "Garmin prisijungimas nepavyko paskutiniame žingsnyje ({status}). Bandykite dar kartą.",
   "Garmin sign-in has expired. Connect Garmin again.": "Garmin prisijungimas nebegalioja. Prijunkite Garmin iš naujo.",
+  "Moved from {date}: you can’t train that day.": "Perkelta iš {date}: tą dieną negalite treniruotis.",
+  "Session moved to {date}.": "Treniruotė perkelta į {date}.",
+  "Session dropped: no free day nearby.": "Treniruotė praleista: artimiausiomis dienomis nėra laisvos dienos.",
+  "Made easier: you marked this day as low intensity (was “{title}”).": "Palengvinta, nes šią dieną pažymėjote „Lengvai“ (buvo „{title}“).",
 };

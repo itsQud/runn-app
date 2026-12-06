@@ -31,13 +31,13 @@ export function billingMode(): BillingMode {
 const subRow = (userId: string) =>
   get<Row>('SELECT status, current_period_end, cancel_at_period_end, provider, stripe_customer_id, stripe_subscription_id FROM subscriptions WHERE user_id = ?', userId);
 
-/** While Runn is being tested, every (non-demo) runner gets the Runn trainer free: RUNN_TRAINER_FREE=1. */
+/** While Runn is being tested, every runner (demo accounts too) gets the Runn trainer free: RUNN_TRAINER_FREE=1. */
 export const trainerFreeForAll = () => process.env.RUNN_TRAINER_FREE === '1';
 
 /** Does this runner have the Runn trainer right now? Demo runners always do. */
 export function hasRunnTrainer(user: Pick<User, 'id' | 'role' | 'is_demo'>): boolean {
   if (user.role !== 'runner') return false;
-  if (!user.is_demo && trainerFreeForAll()) return true;
+  if (trainerFreeForAll()) return true;
   // Demo accounts have a public password: on a public server they'd spend our Anthropic credit,
   // so they get the Runn trainer only in development or when RUNN_DEMO_TRAINER=1.
   if (user.is_demo) return process.env.NODE_ENV !== 'production' || process.env.RUNN_DEMO_TRAINER === '1';
@@ -52,7 +52,7 @@ export function subscriptionInfo(user: User) {
   const s = subRow(user.id);
   const auto = get<{ auto_mode: number }>('SELECT auto_mode FROM users WHERE id = ?', user.id)?.auto_mode ?? 0;
   const paid = s && (s.status === 'active' || s.status === 'trialing');
-  if (user.role === 'runner' && !user.is_demo && trainerFreeForAll() && !paid) {
+  if (user.role === 'runner' && trainerFreeForAll() && !paid) {
     return { active: true, status: 'active' as const, renewsOn: null, endsOn: null, provider: 'beta' as const, autoMode: Boolean(auto), priceEur: RUNN_TRAINER_PRICE_EUR, billing: billingMode() };
   }
   return {

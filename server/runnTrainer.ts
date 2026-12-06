@@ -499,18 +499,21 @@ export async function dailyRecommendation(runner: User, opts: { force?: boolean;
 
 // ---------- 3. Calendar insights ----------
 
+// Kept short on purpose: it is read on a phone, above the calendar. The version in the cache key makes
+// older, longer insights regenerate.
+const CAL_KEY = () => `${currentLang()}:v2`;
 const CalendarInsightSchema = z.object({
-  headline: z.string().describe('One sentence: where the runner stands right now.'),
-  months: z.string().describe('2-3 sentences on the last three months: volume trend, consistency, fitness.'),
-  lastWeek: z.string().describe('2-3 sentences on last week: planned vs done, quality of key sessions.'),
-  recentDays: z.string().describe('1-2 sentences on the last few days incl. sleep and recovery.'),
-  ahead: z.string().describe('2-3 sentences on the next two weeks of the calendar: what matters, anything that looks too much or too little.'),
-  focus: z.array(z.string()).describe('1 to 3 short, concrete focus points for the coming days'),
-  watch: z.array(z.object({ date: z.string(), note: z.string() })).describe('0 to 4 specific upcoming calendar days worth attention (YYYY-MM-DD from the next 14 days) with a short note'),
+  headline: z.string().describe('Where the runner stands right now, at most 12 words.'),
+  months: z.string().describe('The last three months in one short sentence (max 20 words): volume trend, consistency, fitness.'),
+  lastWeek: z.string().describe('Last week in one short sentence (max 20 words): planned vs done, key sessions.'),
+  recentDays: z.string().describe('The last few days in one short sentence (max 20 words), incl. sleep and recovery.'),
+  ahead: z.string().describe('The next two weeks in one short sentence (max 20 words): what matters, anything too much or too little.'),
+  focus: z.array(z.string()).describe('1 to 3 focus points for the coming days, each at most 6 words'),
+  watch: z.array(z.object({ date: z.string(), note: z.string() })).describe('0 to 3 upcoming calendar days worth attention (YYYY-MM-DD from the next 14 days), each note at most 10 words'),
 });
 export type CalendarInsight = z.infer<typeof CalendarInsightSchema> & { createdAt: string; stale: boolean };
 
-const CALENDAR_SYSTEM = `You are the Runn trainer, a running coach inside a training app. You look at a runner's calendar as a whole: the last three months, last week, the last few days (with sleep and recovery), and the next two weeks of planned sessions, plus fitness and the goal race. Whoever wrote the plan (the runner, a personal trainer or you), give an honest, specific read of how training is going and what to pay attention to next. Use real numbers from the data. Don't repeat the same point in several sections. If a personal trainer writes the plan, frame suggestions as things to discuss with them.`;
+const CALENDAR_SYSTEM = `You are the Runn trainer, a running coach inside a training app. You look at a runner's calendar as a whole: the last three months, last week, the last few days (with sleep and recovery), and the next two weeks of planned sessions, plus fitness and the goal race. Whoever wrote the plan (the runner, a personal trainer or you), give an honest, specific read of how training is going and what to pay attention to next. Use real numbers from the data. Be brief: short, plain sentences a runner can read on a phone in a few seconds; no filler. Don't repeat the same point in several sections. If a personal trainer writes the plan, frame suggestions as things to discuss with them.`;
 
 function calendarBasis(runnerId: string, today: string) {
   const w = get<{ m: string | null; c: number }>('SELECT MAX(updated_at) AS m, COUNT(*) AS c FROM workouts WHERE runner_id = ? AND date >= ?', runnerId, addDays(today, -90));
@@ -520,7 +523,7 @@ function calendarBasis(runnerId: string, today: string) {
 }
 
 export function cachedCalendarInsight(runner: User, today = todayLocal()): CalendarInsight | null {
-  const row = get<{ data: string; basis: string; created_at: string }>('SELECT data, basis, created_at FROM calendar_insights WHERE runner_id = ? AND language = ?', runner.id, currentLang());
+  const row = get<{ data: string; basis: string; created_at: string }>('SELECT data, basis, created_at FROM calendar_insights WHERE runner_id = ? AND language = ?', runner.id, CAL_KEY());
   if (!row) return null;
   return { ...(JSON.parse(row.data) as z.infer<typeof CalendarInsightSchema>), createdAt: row.created_at, stale: row.basis !== calendarBasis(runner.id, today) };
 }
@@ -575,13 +578,13 @@ export async function calendarInsight(runner: User, force = false): Promise<Cale
     };
     const out = await askClaude({ schema: CalendarInsightSchema, system: CALENDAR_SYSTEM, prompt: `Give me your read of my training calendar:\n\n${JSON.stringify(data, null, 1)}`, tag: 'calendar' });
     const horizon = addDays(today, 14);
-    out.watch = out.watch.filter((w) => /^\d{4}-\d{2}-\d{2}$/.test(w.date) && w.date > today && w.date <= horizon).slice(0, 4);
+    out.watch = out.watch.filter((w) => /^\d{4}-\d{2}-\d{2}$/.test(w.date) && w.date > today && w.date <= horizon).slice(0, 3);
     const now = new Date().toISOString();
     run(
       `INSERT INTO calendar_insights (runner_id, language, basis, data, created_at) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT(runner_id, language) DO UPDATE SET basis = excluded.basis, data = excluded.data, created_at = excluded.created_at`,
       runner.id,
-      currentLang(),
+      CAL_KEY(),
       calendarBasis(runner.id, today),
       JSON.stringify(out),
       now,

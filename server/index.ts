@@ -16,6 +16,7 @@ import { runnTrainerRouter, startMorningJob, stripeWebhookRouter } from './route
 import { aiConfigured } from './claude.ts';
 import { startBackups } from './backup.ts';
 import { ensureDemoAccounts } from './seed.ts';
+import { adjustPendingFlags } from './availabilityPlan.ts';
 
 try {
   process.loadEnvFile('.env.local');
@@ -93,6 +94,7 @@ if (!process.env.ANTHROPIC_API_KEY) {
   );
 }
 ensureDemoAccounts();
+adjustPendingFlags();
 startMorningJob();
 startBackups();
 

@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import OAuth from 'oauth-1.0a';
-import { CookieSession, MOBILE_USER_AGENT } from './http.ts';
+import { CookieSession, MOBILE_USER_AGENT, nativeHeaders } from './http.ts';
 import { t } from '../i18n.ts';
 
 // Garmin Connect sign-in, following the flow used by the open-source `garth`
@@ -37,9 +37,19 @@ export interface OAuth2Token {
   expires_at: number; // unix seconds
 }
 
+/** 2026 sign-in: a DI OAuth2 token from diauth.garmin.com (about a day) plus a rotating refresh token. */
+export interface DiToken {
+  access_token: string;
+  refresh_token: string;
+  client_id: string;
+  expires_at: number; // unix seconds
+}
+
+/** Either the current DI token, or (connections made before December 2026) the older OAuth1 + OAuth2 pair. */
 export interface GarminTokens {
-  oauth1: OAuth1Token;
-  oauth2: OAuth2Token;
+  di?: DiToken;
+  oauth1?: OAuth1Token;
+  oauth2?: OAuth2Token;
 }
 
 export type LoginResult = { kind: 'done'; tokens: GarminTokens } | { kind: 'mfa'; loginId: string };
@@ -149,9 +159,70 @@ async function finish(html: string, title: string): Promise<GarminTokens> {
   }
   const ticket = ticketOf(html);
   if (!ticket) throw new GarminAuthError(t('Garmin sign-in did not return a ticket. Try again.'));
+  // Since 2026 Garmin refuses the older OAuth1 "preauthorized" step from many servers (429), so the
+  // ticket goes to the DI token service first, as the current Garmin Connect app does. The ticket can
+  // be used only once: if DI accepted it but failed later, there is no point trying the old way.
+  try {
+    return { di: await exchangeServiceTicket(ticket) };
+  } catch (err) {
+    console.warn('[garmin] DI token exchange failed, trying the older sign-in:', err instanceof Error ? err.message : err);
+  }
   const oauth1 = await getOAuth1(ticket);
   const oauth2 = await exchangeOAuth2(oauth1);
   return { oauth1, oauth2 };
+}
+
+// ---- DI OAuth2 (current Garmin Connect app) ----
+
+const DI_TOKEN_URL = 'https://diauth.garmin.com/di-oauth2-service/oauth/token';
+const DI_GRANT_TYPE = 'https://connectapi.garmin.com/di-oauth2-service/oauth/grant/service_ticket';
+const DI_CLIENT_IDS = ['GARMIN_CONNECT_MOBILE_ANDROID_DI_2025Q2', 'GARMIN_CONNECT_MOBILE_ANDROID_DI_2024Q4', 'GARMIN_CONNECT_MOBILE_ANDROID_DI', 'GARMIN_CONNECT_MOBILE_IOS_DI'];
+
+function diPost(clientId: string, data: Record<string, string>) {
+  return fetch(DI_TOKEN_URL, {
+    method: 'POST',
+    headers: nativeHeaders({
+      Authorization: `Basic ${Buffer.from(`${clientId}:`).toString('base64')}`,
+      Accept: 'application/json',
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'Cache-Control': 'no-cache',
+    }),
+    body: new URLSearchParams(data),
+  });
+}
+
+/** The client id Garmin wrote into the token (it can differ from the one we asked with). */
+function jwtClaims(token: string): { client_id?: string; exp?: number } {
+  try {
+    return JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8'));
+  } catch {
+    return {};
+  }
+}
+
+function toDiToken(body: { access_token: string; refresh_token?: string; expires_in?: number }, clientId: string, previousRefresh?: string): DiToken {
+  const claims = jwtClaims(body.access_token);
+  const expiresAt = Number(claims.exp) || Math.floor(Date.now() / 1000) + (body.expires_in ?? 3600);
+  return { access_token: body.access_token, refresh_token: body.refresh_token ?? previousRefresh ?? '', client_id: claims.client_id ?? clientId, expires_at: expiresAt };
+}
+
+/** Swaps the sign-in ticket for a DI OAuth2 token. The service URL must match the one the ticket was issued for. */
+async function exchangeServiceTicket(ticket: string): Promise<DiToken> {
+  for (const clientId of DI_CLIENT_IDS) {
+    const res = await diPost(clientId, { client_id: clientId, service_ticket: ticket, grant_type: DI_GRANT_TYPE, service_url: SSO_EMBED });
+    if (res.status === 429) throw new GarminAuthError(t('Garmin is temporarily refusing sign-ins from this server. Wait a few minutes and try again.'));
+    if (!res.ok) continue;
+    const body = (await res.json()) as { access_token?: string; refresh_token?: string; expires_in?: number };
+    if (body.access_token) return toDiToken(body as { access_token: string }, clientId);
+  }
+  throw new GarminAuthError('Garmin DI token exchange failed for every client id.');
+}
+
+/** Gets a new DI access token with the refresh token (Garmin rotates the refresh token too). */
+export async function refreshDiToken(di: DiToken): Promise<DiToken> {
+  const res = await diPost(di.client_id, { grant_type: 'refresh_token', client_id: di.client_id, refresh_token: di.refresh_token });
+  if (!res.ok) throw new GarminAuthError(t('Garmin sign-in has expired. Connect Garmin again.'));
+  return toDiToken((await res.json()) as { access_token: string; refresh_token?: string; expires_in?: number }, di.client_id, di.refresh_token);
 }
 
 async function getOAuth1(ticket: string): Promise<OAuth1Token> {

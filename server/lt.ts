@@ -294,4 +294,5 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "There is no payment account to manage.": "Nėra mokėjimo paskyros, kurią būtų galima tvarkyti.",
   "Garmin is temporarily refusing sign-ins from this server. Wait a few minutes and try again.": "Garmin laikinai neleidžia prisijungti iš šio serverio. Palaukite kelias minutes ir bandykite dar kartą.",
   "Garmin sign-in failed at the last step ({status}). Try again.": "Garmin prisijungimas nepavyko paskutiniame žingsnyje ({status}). Bandykite dar kartą.",
+  "Garmin sign-in has expired. Connect Garmin again.": "Garmin prisijungimas nebegalioja. Prijunkite Garmin iš naujo.",
 };

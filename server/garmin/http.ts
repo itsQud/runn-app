@@ -44,3 +44,18 @@ export class CookieSession {
 
 export const USER_AGENT = 'GCM-iOS-5.7.2.1';
 export const MOBILE_USER_AGENT = 'com.garmin.android.apps.connectmobile';
+
+// Identity of the current Garmin Connect Android app, used with DI OAuth2 tokens (2026 sign-in).
+export function nativeHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return {
+    'User-Agent': 'GCM-Android-5.23',
+    'X-Garmin-User-Agent': 'com.garmin.android.apps.connectmobile/5.23; ; Google/sdk_gphone64_arm64/google; Android/33; Dalvik/2.1.0',
+    'X-Garmin-Paired-App-Version': '10861',
+    'X-Garmin-Client-Platform': 'Android',
+    'X-App-Ver': '10861',
+    'X-Lang': 'en',
+    'X-GCExperience': 'GC5',
+    'Accept-Language': 'en-US,en;q=0.9',
+    ...extra,
+  };
+}

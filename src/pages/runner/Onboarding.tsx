@@ -13,8 +13,7 @@ import { inputClass as baseInput } from '../../components/styles';
 
 // Fields use the wizard's one text size too.
 const inputClass = `${baseInput} !text-base md:!text-lg`;
-import { AiPlanPreviewModal } from '../../components/runner/AiCoach';
-import { GarminWizard } from '../../components/wizard/GarminWizard';
+import { PlanWeeks } from './PlanWeeks';
 import { IntegrationsProvider, useIntegrations } from '../../integrations/IntegrationsContext';
 
 interface Race {
@@ -100,6 +99,33 @@ const BigIcon = ({ name, size, className = '' }: { name: string; size: string; c
   </span>
 );
 
+/** While the plan is written: a new line every few seconds, so it's clear the trainer is at work. */
+function WorkingPhrases({ garminOn }: { garminOn: boolean }) {
+  const phrases = [
+    t('The Runn trainer is writing your plan…'),
+    garminOn ? t('Reading your Garmin runs…') : t('Reading your answers…'),
+    garminOn ? t('Checking your sleep and recovery…') : t('Working out your level…'),
+    t('Choosing your running days…'),
+    t('Setting the length of each run…'),
+    t('Planning the long runs…'),
+    t('Adding easy weeks to recover…'),
+    t('Checking the plan once more…'),
+  ];
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setI((n) => (n + 1) % phrases.length), 3500);
+    return () => window.clearInterval(timer);
+  }, [phrases.length]);
+  return (
+    <div className="min-h-16 space-y-1">
+      <p key={i} className="font-semibold wizard-rise">
+        {phrases[i]}
+      </p>
+      <p className="text-on-surface-variant">{t('It takes about a minute.')}</p>
+    </div>
+  );
+}
+
 const parseTime = (s: string): number | null => {
   const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(s.trim());
   if (!m) return null;
@@ -117,7 +143,11 @@ export function Onboarding() {
 function Wizard() {
   const me = useMe();
   const { coach, joinCoach, refreshMe } = useAuth();
-  const { garmin } = useIntegrations();
+  const { garmin, garminLogin, garminMfa } = useIntegrations();
+  const [gEmail, setGEmail] = useState('');
+  const [gPassword, setGPassword] = useState('');
+  const [gCode, setGCode] = useState('');
+  const [gLoginId, setGLoginId] = useState<string | null>(null);
   const [state, setState] = useState<OnboardingState | null>(null);
   const [a, setA] = useState<Answers>({});
   const [step, setStep] = useState(0);
@@ -125,10 +155,11 @@ function Wizard() {
   const [code, setCode] = useState('');
   const [timeText, setTimeText] = useState('');
   const [otherKm, setOtherKm] = useState('');
-  const [garminOpen, setGarminOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [draft, setDraft] = useState<AiPlan | null>(null);
+  // questions → working (writing the plan) → done (success page)
+  const [phase, setPhase] = useState<'questions' | 'working' | 'done'>('questions');
 
   useEffect(() => {
     void api<OnboardingState>('/api/me/onboarding').then((s) => {
@@ -146,11 +177,14 @@ function Wizard() {
   const screens = useMemo(() => {
     const s: string[] = ['race'];
     if (a.hasRace) s.push('raceForm');
-    s.push('aim', 'load', 'schedule', 'injury');
+    if (!a.hasRace) s.push('aim'); // a clear race goal says what they want
+    s.push('load', 'schedule', 'injury');
     if (watchAsked) s.push('watch');
+    // Chose Garmin: sign in right here (or skip it for later).
+    if (watchAsked && a.watch === 'garmin') s.push('garmin');
     s.push('coaching');
     return s;
-  }, [a.hasRace, watchAsked]);
+  }, [a.hasRace, a.watch, watchAsked]);
   const screen = screens[Math.min(step, screens.length - 1)];
   const isLast = screen === 'coaching';
 
@@ -163,6 +197,7 @@ function Wizard() {
     schedule: Boolean(a.days && a.longRunDay && a.weekdayTime),
     injury: Boolean(a.injury),
     watch: Boolean(a.watch),
+    garmin: garmin.connected,
     coaching: a.coaching === 'runn' || a.coaching === 'later' || (a.coaching === 'trainer' && Boolean(coach)),
   };
 
@@ -196,6 +231,28 @@ function Wizard() {
     }
   };
 
+  const connectGarmin = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      if (gLoginId) {
+        await garminMfa(gLoginId, gCode);
+      } else {
+        const r = await garminLogin(gEmail.trim(), gPassword);
+        setGPassword('');
+        if (r.status === 'mfa_required') {
+          setGLoginId(r.loginId);
+          return;
+        }
+      }
+      setTimeout(() => go(step + 1), 900); // show "connected" for a moment, then move on
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const finish = async () => {
     setBusy(true);
     setError(undefined);
@@ -206,15 +263,33 @@ function Wizard() {
       }
       const out = await api<{ request: Record<string, unknown> | null }>('/api/me/onboarding/finish', { method: 'POST', json: { answers: a } });
       await refreshMe();
-      if (!out.request) {
-        window.location.hash = href.home;
-        return;
+      if (out.request) {
+        setPhase('working');
+        const r = await api<{ draft: AiPlan }>(`/api/runners/${me.id}/ai-coach/plans`, { method: 'POST', json: out.request });
+        setDraft(r.draft);
       }
-      const r = await api<{ draft: AiPlan }>(`/api/runners/${me.id}/ai-coach/plans`, { method: 'POST', json: out.request });
-      setDraft(r.draft);
+      setPhase('done');
     } catch (err) {
+      setPhase('questions');
       setError(errorText(err));
     } finally {
+      setBusy(false);
+    }
+  };
+
+  /** "Start": the plan goes into the calendar and, with Garmin connected, onto the watch. */
+  const start = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      if (draft) {
+        await api(`/api/runners/${me.id}/ai-coach/plans/${draft.id}/apply`, { method: 'POST' });
+        if (garmin.connected) await api(`/api/runners/${me.id}/garmin/plan-sync`, { method: 'POST' }).catch(() => undefined);
+      }
+      await refreshMe();
+      window.location.hash = draft ? href.calendar : href.home;
+    } catch (err) {
+      setError(errorText(err));
       setBusy(false);
     }
   };
@@ -431,28 +506,49 @@ function Wizard() {
             label={t('Do you run with a watch?')}
             value={a.watch}
             cols={1}
-            onChange={(v) => {
-              set({ watch: v });
-              if (v === 'garmin' && !garmin.connected) setGarminOpen(true);
-            }}
+            onChange={(v) => set({ watch: v })}
             options={[
               { value: 'garmin', label: 'Garmin', icon: 'watch' },
               { value: 'strava', label: t('Other, with Strava'), icon: 'sync_alt' },
               { value: 'none', label: t('No watch'), icon: 'block' },
             ]}
           />
-          {a.watch === 'garmin' && garmin.connected && (
-            <p className="wizard-rise flex items-center gap-2 text-secondary">
-              <Icon name="check_circle" className="text-xl" filled /> {t('Garmin is connected.')}
-            </p>
-          )}
-          {a.watch === 'garmin' && !garmin.connected && (
-            <button type="button" className="wizard-rise flex items-center gap-2 font-semibold text-primary" onClick={() => setGarminOpen(true)}>
-              <Icon name="link" className="text-xl" /> {t('Connect Garmin')}
-            </button>
-          )}
           {a.watch === 'strava' && <p className="wizard-rise text-on-surface-variant">{t('You can connect Strava in Settings → Data sources.')}</p>}
         </>
+      );
+      break;
+    case 'garmin':
+      body = garmin.connected ? (
+        <p className="wizard-rise flex items-center gap-2 font-semibold text-secondary">
+          <Icon name="check_circle" className="text-xl" filled /> {t('Garmin is connected.')}
+        </p>
+      ) : (
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void connectGarmin();
+          }}
+        >
+          <div className="wizard-rise space-y-1">
+            <p className="font-semibold text-on-surface">{t('Sign in to Garmin Connect')}</p>
+            <p className="text-on-surface-variant">{t('Use the email and password of your Garmin Connect app. The password goes to Garmin once and is never saved.')}</p>
+          </div>
+          {!gLoginId ? (
+            <>
+              <input className={`${inputClass} wizard-rise`} style={{ ['--d' as string]: '0.05s' }} type="email" required autoComplete="username" placeholder={t('Garmin email')} value={gEmail} onChange={(e) => setGEmail(e.target.value)} />
+              <input className={`${inputClass} wizard-rise`} style={{ ['--d' as string]: '0.1s' }} type="password" required autoComplete="current-password" placeholder={t('Garmin password')} value={gPassword} onChange={(e) => setGPassword(e.target.value)} />
+            </>
+          ) : (
+            <input className={`${inputClass} wizard-rise tracking-[0.4em]`} inputMode="numeric" autoComplete="one-time-code" required placeholder={t('Verification code')} value={gCode} onChange={(e) => setGCode(e.target.value)} />
+          )}
+          <button type="submit" className="wizard-rise h-12 w-full rounded-2xl bg-primary font-semibold text-on-primary disabled:opacity-50" style={{ ['--d' as string]: '0.15s' }} disabled={busy}>
+            {busy ? t('Connecting…') : gLoginId ? t('Verify') : t('Connect')}
+          </button>
+          <button type="button" className="wizard-rise h-12 w-full rounded-2xl border border-outline-variant/70 text-on-surface" style={{ ['--d' as string]: '0.2s' }} onClick={() => go(step + 1)}>
+            {t('I’ll add my watch later')}
+          </button>
+        </form>
       );
       break;
     case 'coaching':
@@ -468,7 +564,7 @@ function Wizard() {
                 value: 'runn',
                 label: t('Runn trainer'),
                 icon: 'neurology',
-                text: t('Reads your sleep and every run, and writes your plan from them. First 30 days free, then {price} a month.', { price: '8,90 €' }),
+                text: t('Reads your sleep and every run, and writes your plan from them. First 30 days free.'),
               },
               { value: 'trainer', label: t('Enter a trainer’s code'), icon: 'sports', text: t('Your personal trainer writes the plan.') },
               { value: 'later', label: t('I’ll decide later'), icon: 'schedule' },
@@ -498,6 +594,49 @@ function Wizard() {
   }
 
   const canGo = ready[screen] && !busy;
+
+  if (phase !== 'questions')
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col bg-white font-body text-base md:text-lg text-on-surface">
+        <main className="flex flex-1 overflow-y-auto px-5">
+          {phase === 'working' ? (
+            <div className="m-auto flex flex-col items-center gap-6 text-center wizard-step-next">
+              <span className="relative flex h-28 w-28 items-center justify-center">
+                <span className="absolute inset-0 animate-ping rounded-[9999px] bg-primary/20" />
+                <span className="relative flex h-24 w-24 items-center justify-center rounded-[9999px] bg-primary text-on-primary shadow-xl">
+                  <BigIcon name="sprint" size="48px" />
+                </span>
+              </span>
+              <WorkingPhrases garminOn={garmin.connected} />
+            </div>
+          ) : (
+            <div className="m-auto w-full max-w-md md:max-w-xl space-y-4 md:space-y-6 py-4 md:py-8 text-center wizard-step-next">
+              <div className="wizard-success mx-auto flex h-24 w-24 md:h-40 md:w-40 items-center justify-center">
+                <span aria-hidden className="select-none drop-shadow-[0_18px_24px_rgba(91,52,214,0.35)]" style={{ fontSize: 'clamp(72px, 12vw, 120px)', lineHeight: 1 }}>
+                  🎉
+                </span>
+              </div>
+              <div className="space-y-1 wizard-rise" style={{ ['--d' as string]: '0.15s' }}>
+                <p className="font-semibold">{draft ? t('Your plan is ready!') : t('All set!')}</p>
+                {draft && <p className="text-on-surface-variant">{t('{n} weeks, made from your answers.', { n: draft.weeks.length })}</p>}
+              </div>
+              {draft && <PlanWeeks plan={draft} />}
+              {error && <p className="text-error">{error}</p>}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void start()}
+                className="wizard-rise h-14 w-full rounded-2xl bg-primary font-semibold text-on-primary shadow-lg transition-transform hover:scale-[1.02] disabled:opacity-60"
+                style={{ ['--d' as string]: '0.35s' }}
+              >
+                {busy ? t('Saving…') : t('Start')}
+              </button>
+              {draft && garmin.connected && <p className="text-on-surface-variant wizard-rise" style={{ ['--d' as string]: '0.4s' }}>{t('The plan also goes to your Garmin watch.')}</p>}
+            </div>
+          )}
+        </main>
+      </div>
+    );
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-white font-body text-base md:text-lg text-on-surface">
@@ -548,21 +687,6 @@ function Wizard() {
           </button>
         </div>
       </footer>
-      {garminOpen && <GarminWizard onClose={() => setGarminOpen(false)} />}
-      {draft && (
-        <AiPlanPreviewModal
-          plan={draft}
-          onClose={() => {
-            setDraft(null);
-            window.location.hash = href.home;
-          }}
-          onRetry={() => setDraft(null)}
-          onChanged={() => {
-            setDraft(null);
-            window.location.hash = href.home;
-          }}
-        />
-      )}
     </div>
   );
 }

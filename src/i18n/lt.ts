@@ -1108,4 +1108,12 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Extra instruction for the Runn trainer (optional)": "Papildomas nurodymas Runn treneriui (neprivaloma)",
   "e.g. Prefer run-walk for the first month": "pvz. Pirmą mėnesį rinktis bėgimą su ėjimu",
   "Back to defaults": "Grąžinti numatytuosius",
+  "Admin (menu)": "Admin",
+  "A new plan is ready.": "Naujas planas paruoštas.",
+  "Review": "Peržiūrėti",
+  "A plan built from your recent runs.": "Planas pagal jūsų pastaruosius bėgimus.",
+  "Get a plan": "Gauti planą",
+  "New plan": "Naujas planas",
+  "Get the plan on your Garmin watch.": "Planas jūsų Garmin laikrodyje.",
+  "Why?": "Kodėl?",
 };

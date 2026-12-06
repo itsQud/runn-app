@@ -196,6 +196,7 @@ const decisionLabel = (d: DailyRecommendation['decision']) =>
 export function DailyRecommendationCard({ runnerId, self, onChanged }: { runnerId: string; self: boolean; onChanged?: () => void }) {
   const me = useMe();
   const { data, reload } = useApi<{ active: boolean; autoMode: boolean; recommendation: DailyRecommendation | null; error?: string | null }>(`/api/runners/${runnerId}/daily`);
+  const [why, setWhy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   if (!data) return self ? <Card className="p-5"><Working text={t('The Runn trainer is reading last night’s sleep and recovery…')} /></Card> : null;
@@ -239,7 +240,11 @@ export function DailyRecommendationCard({ runnerId, self, onChanged }: { runnerI
             )}
           </div>
           <p className="mt-2 font-headline text-xl text-on-surface">{rec.headline}</p>
-          <p className="mt-1 text-sm font-body text-on-surface-variant leading-relaxed">{rec.reason}</p>
+          {/* The reasoning is long: one tap away. */}
+          <button type="button" className="mt-1 inline-flex items-center gap-0.5 text-xs font-label font-semibold text-primary" onClick={() => setWhy((w) => !w)} aria-expanded={why}>
+            {why ? t('Less') : t('Why?')} <Icon name={why ? 'expand_less' : 'expand_more'} className="text-base" />
+          </button>
+          {why && <p className="mt-1 text-sm font-body text-on-surface-variant leading-relaxed">{rec.reason}</p>}
 
           {rec.decision !== 'keep' && rec.planned && (
             <div className="mt-4 flex flex-wrap items-center gap-2 text-sm font-label">

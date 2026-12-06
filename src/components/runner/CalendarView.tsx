@@ -89,15 +89,14 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
 
   const showInsights = useSection('calendar.insights');
   return (
-    <div className="space-y-5">
-      {showInsights && <CalendarInsightPanel runnerId={runnerId} />}
+    <div className="space-y-4 md:space-y-5">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <button type="button" aria-label={t('Previous month')} className="p-2 rounded-full hover:bg-surface-container-low" onClick={() => setMonth(shiftMonth(month, -1))}>
             <Icon name="chevron_left" />
           </button>
-          <h2 className="font-headline text-xl text-on-surface min-w-44 text-center">{formatMonth(month)}</h2>
+          <h2 className="font-headline text-lg md:text-xl text-on-surface min-w-36 md:min-w-44 text-center">{formatMonth(month)}</h2>
           <button type="button" aria-label={t('Next month')} className="p-2 rounded-full hover:bg-surface-container-low" onClick={() => setMonth(shiftMonth(month, 1))}>
             <Icon name="chevron_right" />
           </button>
@@ -121,20 +120,20 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs font-label text-on-surface-variant">
-        <span>
-          {t('Planned')} <strong className="text-on-surface">{formatDistance(monthStats.planned, u, 0)}</strong>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-label text-on-surface-variant tabular-nums">
+        <span className="inline-flex items-center gap-1" title={t('Planned')}>
+          <Icon name="event_note" className="text-sm" /> <span className="hidden sm:inline">{t('Planned')}</span> <strong className="text-on-surface">{formatDistance(monthStats.planned, u, 0)}</strong>
         </span>
-        <span>
-          {t('Ran')} <strong className="text-on-surface">{formatDistance(monthStats.done, u, 0)}</strong>
+        <span className="inline-flex items-center gap-1" title={t('Ran')}>
+          <Icon name="directions_run" className="text-sm" /> <span className="hidden sm:inline">{t('Ran')}</span> <strong className="text-on-surface">{formatDistance(monthStats.done, u, 0)}</strong>
         </span>
         {monthStats.flags > 0 && (
-          <span>
-            {t('Availability notes')} <strong className="text-on-surface">{monthStats.flags}</strong>
+          <span className="inline-flex items-center gap-1" title={t('Availability notes')}>
+            <Icon name="battery_3_bar" className="text-sm" /> <span className="hidden sm:inline">{t('Availability notes')}</span> <strong className="text-on-surface">{monthStats.flags}</strong>
           </span>
         )}
-        {canEditAvailability && <span className="text-primary">{t('Tap a day to mark it as low intensity or can’t train.')}</span>}
-        {canEditPlan && !canEditAvailability && <span className="text-primary">{t('Click a day to plan or edit a workout.')}</span>}
+        {canEditAvailability && <span className="hidden md:inline text-primary">{t('Tap a day to mark it as low intensity or can’t train.')}</span>}
+        {canEditPlan && !canEditAvailability && <span className="hidden md:inline text-primary">{t('Click a day to plan or edit a workout.')}</span>}
       </div>
 
       {toast && (
@@ -198,6 +197,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
           onChanged={changed}
         />
       )}
+      {showInsights && <CalendarInsightPanel runnerId={runnerId} />}
       {generating && (
         <GeneratePlanModal
           runnerId={runnerId}

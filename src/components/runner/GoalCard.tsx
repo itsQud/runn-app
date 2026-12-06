@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useMe } from '../../auth/AuthContext';
 import type { Insights } from '../../lib/api';
 import { daysBetween, formatDate, formatRaceTime, raceDistanceLabel } from '../../lib/format';
@@ -9,6 +10,7 @@ import { t, tn } from '../../i18n/i18n';
 /** The headline goal card: target vs predicted, probability, and why. */
 export function GoalCard({ insights, canEdit, onEdit, compact }: { insights: Insights; canEdit: boolean; onEdit?: () => void; compact?: boolean }) {
   const me = useMe();
+  const [why, setWhy] = useState(false);
   const { goal, prediction } = insights;
 
   if (!goal) {
@@ -83,9 +85,13 @@ export function GoalCard({ insights, canEdit, onEdit, compact }: { insights: Ins
       </div>
 
       {prediction && !compact && (
-        <div className="px-6 md:px-7 py-5 border-t border-outline-variant/15">
-          <p className="text-xs font-label font-semibold uppercase tracking-wider text-on-surface-variant mb-3">{t('Why')}</p>
-          <ul className="space-y-2">
+        <div className="px-6 md:px-7 py-4 md:py-5 border-t border-outline-variant/15">
+          <button type="button" className="flex w-full items-center gap-1 text-xs font-label font-semibold uppercase tracking-wider text-on-surface-variant" onClick={() => setWhy((w) => !w)} aria-expanded={why}>
+            {t('Why')} ({prediction.factors.length}) <Icon name={why ? 'expand_less' : 'expand_more'} className="ml-auto text-base" />
+          </button>
+          {why && (
+          <>
+          <ul className="space-y-2 mt-3">
             {prediction.factors.map((f) => (
               <li key={f.text} className="flex items-start gap-2.5 text-sm font-body text-on-surface">
                 <Icon
@@ -102,6 +108,8 @@ export function GoalCard({ insights, canEdit, onEdit, compact }: { insights: Ins
           <p className="text-xs font-label text-on-surface-variant mt-4">
             {t('Estimate based on recent training (Daniels VDOT model with heart rate, volume and plan adherence). It updates as new runs come in.')}
           </p>
+          </>
+          )}
         </div>
       )}
     </Card>

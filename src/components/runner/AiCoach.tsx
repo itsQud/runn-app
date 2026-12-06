@@ -381,8 +381,32 @@ export function AiCoachCard({ onPlanChanged, compact }: { onPlanChanged?: () => 
     );
   }
 
+  // Calendar (compact): a short prompt only when there's no plan, a new one to review, or it ends soon.
+  const compactLine: { text: string; button: string; onClick: () => void } | null = s.draft
+    ? { text: t('A new plan is ready.'), button: t('Review'), onClick: () => setOpen({ kind: 'preview', plan: s.draft! }) }
+    : !s.current
+      ? { text: t('A plan built from your recent runs.'), button: t('Get a plan'), onClick: () => setOpen({ kind: 'request' }) }
+      : daysLeft != null && daysLeft <= 7
+        ? { text: daysLeft <= 0 ? t('Your plan has ended.') : tn(daysLeft, 'Your plan ends in {n} day.', 'Your plan ends in {n} days.'), button: t('New plan'), onClick: () => setOpen({ kind: 'request', initial: lastRequest }) }
+        : null;
+
   return (
-    <Card className="p-6 bg-gradient-to-br from-primary-fixed/40 to-surface-container-lowest border-primary/15">
+    <>
+      {compact ? (
+        // Calendar: one short line, only when there is something to do.
+        compactLine && (
+          <Card className="p-3 pl-4 flex items-center gap-3 bg-primary-fixed/30 border-primary/15">
+            <TrainerMark size="sm" />
+            <p className="flex-1 min-w-0 text-sm font-label text-on-surface">
+              <span className="font-semibold">{t('Runn trainer')}.</span> {compactLine.text}
+            </p>
+            <button type="button" className={`${btn.primary} shrink-0`} onClick={compactLine.onClick}>
+              {compactLine.button}
+            </button>
+          </Card>
+        )
+      ) : (
+        <Card className="p-6 bg-gradient-to-br from-primary-fixed/40 to-surface-container-lowest border-primary/15">
       <div className="flex gap-4 items-start">
         <span className="hidden sm:block">
           <TrainerMark />
@@ -397,7 +421,8 @@ export function AiCoachCard({ onPlanChanged, compact }: { onPlanChanged?: () => 
           )}
         </div>
       </div>
-
+        </Card>
+      )}
       {open?.kind === 'request' && (
         <AiPlanRequestModal
           initial={open.initial}
@@ -423,6 +448,6 @@ export function AiCoachCard({ onPlanChanged, compact }: { onPlanChanged?: () => 
           }}
         />
       )}
-    </Card>
+    </>
   );
 }

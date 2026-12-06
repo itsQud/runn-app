@@ -15,8 +15,9 @@ export function Icon({ name, className = '', filled }: { name: string; className
 
 export function PageHeader({ eyebrow, title, subtitle, actions }: { eyebrow?: string; title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-      <div className="min-w-0">
+    // On phones the bottom menu already says where you are: only the actions show.
+    <header className={`flex-col md:flex-row md:items-end justify-between gap-4 ${actions ? 'flex' : 'hidden md:flex'}`}>
+      <div className="min-w-0 hidden md:block">
         {eyebrow && <p className="text-on-surface-variant font-label text-xs uppercase tracking-[0.18em] mb-2">{eyebrow}</p>}
         <h1 className="font-headline text-3xl md:text-4xl font-light text-on-surface tracking-tight">{title}</h1>
         {subtitle && <div className="text-sm font-label text-on-surface-variant mt-2">{subtitle}</div>}
@@ -40,7 +41,7 @@ export function CardTitle({ children, action }: { children: ReactNode; action?: 
 }
 
 export function Page({ children, wide }: { children: ReactNode; wide?: boolean }) {
-  return <div className={`flex-1 w-full mx-auto px-4 sm:px-6 md:px-10 py-6 md:py-10 space-y-8 ${wide ? 'max-w-7xl' : 'max-w-5xl'}`}>{children}</div>;
+  return <div className={`flex-1 w-full mx-auto px-3 sm:px-6 md:px-10 py-4 md:py-10 space-y-4 md:space-y-8 ${wide ? 'max-w-7xl' : 'max-w-5xl'}`}>{children}</div>;
 }
 
 export function ErrorNote({ message, onRetry }: { message?: string; onRetry?: () => void }) {

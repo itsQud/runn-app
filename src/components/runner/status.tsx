@@ -19,7 +19,7 @@ export function StatusIcon({ status, className = '' }: { status: DayStatus; clas
 export function ActivityLabelPill({ label }: { label: ActivityLabel }) {
   const meta = ACTIVITY_LABEL[label];
   return (
-    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-label font-semibold whitespace-nowrap ${meta.className}`}>
+    <span className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-label font-semibold whitespace-nowrap ${meta.className}`}>
       <Icon name={meta.icon} className="text-sm" />
       {meta.label}
     </span>

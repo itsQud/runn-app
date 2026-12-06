@@ -307,7 +307,7 @@ export function wellnessDays(runner: Pick<User, 'id' | 'email' | 'is_demo'>, tod
 /** Readiness plus the last two weeks, for the runner's and trainer's screens. */
 export function wellnessOverview(runner: Pick<User, 'id' | 'email' | 'is_demo'>, today = todayLocal()) {
   const days = wellnessDays(runner, today);
-  return { readiness: readiness(days, today), days: days.filter((d) => d.date > addDays(today, -14)) };
+  return { readiness: readiness(days, today), days: days.filter((d) => d.date > addDays(today, -15)) };
 }
 
 // ---------- Demo data ----------

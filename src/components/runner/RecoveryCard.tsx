@@ -1,8 +1,9 @@
-// Sleep and recovery from the watch: this morning compared with the runner's own normal, the last
-// two weeks of sleep, and (for the runner) a one-tap way to make a hard day easy.
+// Sleep and recovery from the watch: this morning compared with the runner's own normal and with the
+// day and week before; tap a figure for its last two weeks (days without Garmin data are marked).
+// For the runner, a one-tap way to make a hard day easy.
 import { useState } from 'react';
 import { api, errorText, type Readiness, type ReadinessLevel, type WellnessDay, type WellnessOverview } from '../../lib/api';
-import { formatDate, todayIso } from '../../lib/format';
+import { addDays, formatDate, todayIso } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { href } from '../../router';
 import { num, t } from '../../i18n/i18n';
@@ -21,84 +22,255 @@ const fmtSleep = (s: number) => {
   return m === 60 ? t('{h} h', { h: h + 1 }) : m ? t('{h} h {m} min', { h, m }) : t('{h} h', { h });
 };
 
-function Stat({ icon, label, value, note, off }: { icon: string; label: string; value: string; note?: string; off?: boolean }) {
+type MetricKey = 'sleep' | 'restingHr' | 'hrv' | 'bodyBattery';
+
+interface Metric {
+  key: MetricKey;
+  icon: string;
+  label: () => string;
+  value: (d: WellnessDay) => number | null;
+  fmt: (v: number) => string;
+  /** Formats a difference ("+25 min", "−3"). */
+  delta: (v: number) => string;
+  unit?: () => string;
+  /** Bars from zero (sleep, Body Battery) or a line in a padded range (heart rate, HRV). */
+  bars: boolean;
+  max?: number;
+  ref?: (r: Readiness) => { value?: number; band?: [number, number]; label: string } | null;
+}
+
+const sign = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±');
+
+const METRICS: Metric[] = [
+  {
+    key: 'sleep',
+    icon: 'bedtime',
+    label: () => t('Sleep'),
+    value: (d) => d.sleepS,
+    fmt: fmtSleep,
+    delta: (v) => `${sign(v)}${Math.abs(v) >= 3600 ? fmtSleep(Math.abs(v)) : t('{m} min', { m: Math.round(Math.abs(v) / 60) })}`,
+    bars: true,
+    max: 10 * 3600,
+    ref: () => ({ value: 7 * 3600, label: t('Dashed line: 7 hours') }),
+  },
+  {
+    key: 'restingHr',
+    icon: 'favorite',
+    label: () => t('Resting heart rate'),
+    value: (d) => d.restingHr,
+    fmt: (v) => `${Math.round(v)}`,
+    delta: (v) => `${sign(Math.round(v))}${Math.abs(Math.round(v))}`,
+    unit: () => t('bpm'),
+    bars: false,
+    ref: (r) => (r.restingHrNormal != null ? { value: r.restingHrNormal, label: t('Dashed line: your normal ({v})', { v: Math.round(r.restingHrNormal) }) } : null),
+  },
+  {
+    key: 'hrv',
+    icon: 'monitor_heart',
+    label: () => 'HRV',
+    value: (d) => d.hrvMs,
+    fmt: (v) => `${Math.round(v)} ms`,
+    delta: (v) => `${sign(Math.round(v))}${Math.abs(Math.round(v))} ms`,
+    bars: false,
+    ref: (r) => (r.hrvNormal ? { band: r.hrvNormal, label: t('Shaded band: your normal range ({low}–{high} ms)', { low: Math.round(r.hrvNormal[0]), high: Math.round(r.hrvNormal[1]) }) } : null),
+  },
+  {
+    key: 'bodyBattery',
+    icon: 'battery_3_bar',
+    label: () => 'Body Battery',
+    value: (d) => d.bodyBattery,
+    fmt: (v) => num(Math.round(v)),
+    delta: (v) => `${sign(Math.round(v))}${Math.abs(Math.round(v))}`,
+    bars: true,
+    max: 100,
+  },
+];
+
+const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+/** Value per date for the 14 days ending on `end` (null when Garmin sent nothing for that day). */
+function series(days: WellnessDay[], m: Metric, end: string) {
+  const byDate = new Map(days.map((d) => [d.date, d]));
+  return Array.from({ length: 14 }, (_, i) => {
+    const date = addDays(end, i - 13);
+    const d = byDate.get(date);
+    return { date, value: d ? m.value(d) : null };
+  });
+}
+
+/** Change against the day before and against the previous week (7-day averages, at least 3 days each). */
+function compare(points: { date: string; value: number | null }[]) {
+  const vals = points.map((p) => p.value);
+  const today = vals[13];
+  const yesterday = vals[12];
+  const thisWeek = vals.slice(7).filter((v): v is number => v != null);
+  const lastWeek = vals.slice(0, 7).filter((v): v is number => v != null);
+  return {
+    day: today != null && yesterday != null ? today - yesterday : null,
+    week: thisWeek.length >= 3 && lastWeek.length >= 3 ? avg(thisWeek) - avg(lastWeek) : null,
+  };
+}
+
+function Stat({
+  m,
+  points,
+  note,
+  off,
+  open,
+  onToggle,
+}: {
+  m: Metric;
+  points: { date: string; value: number | null }[];
+  note?: string;
+  off?: boolean;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const value = points[13].value;
+  const c = compare(points);
   return (
-    <div className="rounded-xl bg-surface-container-low p-3 min-w-0">
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onToggle}
+      className={`rounded-xl p-3 min-w-0 text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary ${open ? 'bg-primary-fixed/40 ring-1 ring-primary/40' : 'bg-surface-container-low hover:bg-surface-container'}`}
+    >
       <p className="flex items-center gap-1 text-xs font-label text-on-surface-variant">
-        <Icon name={icon} className="text-sm" /> {label}
+        <Icon name={m.icon} className="text-sm" /> {m.label()}
+        <Icon name={open ? 'expand_less' : 'expand_more'} className="ml-auto text-base" />
       </p>
       <p className="mt-1 font-headline text-xl text-on-surface tabular-nums">
-        {value}
+        {value != null ? m.fmt(value) : '–'}
         {off && <Icon name="error" filled className="ml-1 text-base text-[#8a4b00] align-middle" />}
       </p>
       {note && <p className="text-[11px] font-label text-on-surface-variant">{note}</p>}
-    </div>
+      {(c.day != null || c.week != null) && (
+        <p className="mt-1.5 border-t border-outline-variant/40 pt-1.5 text-[11px] leading-snug font-label text-on-surface-variant tabular-nums">
+          {c.day != null && <span className="block">{t('{d} vs the day before', { d: m.delta(c.day) })}</span>}
+          {c.week != null && <span className="block">{t('{d} vs last week', { d: m.delta(c.week) })}</span>}
+        </p>
+      )}
+    </button>
   );
 }
 
-/** Hours slept, one bar per night, with a hover readout. */
-function SleepBars({ days }: { days: WellnessDay[] }) {
+/** One metric over the last 14 days. Days Garmin sent nothing for are marked, so gaps are visible. */
+function MetricChart({ m, r, points }: { m: Metric; r: Readiness; points: { date: string; value: number | null }[] }) {
   const [hover, setHover] = useState<number | null>(null);
-  const nights = days.filter((d) => d.sleepS != null);
-  if (nights.length < 3) return null;
   const W = 280;
   const H = 64;
-  const max = 10 * 3600;
-  const bw = W / nights.length;
-  const shown = hover != null ? nights[hover] : nights[nights.length - 1];
+  const n = points.length;
+  const bw = W / n;
+  const have = points.filter((p) => p.value != null).map((p) => p.value!);
+  const ref = m.ref?.(r) ?? null;
+  // Scale: bars start at zero; lines get a padded range that also fits the normal value/band.
+  let lo = 0;
+  let hi = m.max ?? Math.max(1, ...have);
+  if (!m.bars) {
+    const all = [...have, ...(ref?.value != null ? [ref.value] : []), ...(ref?.band ?? [])];
+    const min = Math.min(...all);
+    const max = Math.max(...all);
+    const pad = Math.max(2, (max - min) * 0.2);
+    lo = min - pad;
+    hi = max + pad;
+  }
+  const y = (v: number) => H - ((Math.min(Math.max(v, lo), hi) - lo) / (hi - lo)) * H;
+  const cx = (i: number) => i * bw + bw / 2;
+  const shownIdx = hover ?? n - 1;
+  const shown = points[shownIdx];
+  const missing = n - have.length;
+
+  // Line segments only join neighbouring days that both have data.
+  const segments: string[] = [];
+  if (!m.bars) {
+    let cur: string[] = [];
+    points.forEach((p, i) => {
+      if (p.value == null) {
+        if (cur.length > 1) segments.push(cur.join(' '));
+        cur = [];
+      } else cur.push(`${cx(i)},${y(p.value)}`);
+    });
+    if (cur.length > 1) segments.push(cur.join(' '));
+  }
+
   return (
-    <figure className="mt-4">
-      <figcaption className="flex items-baseline justify-between text-xs font-label text-on-surface-variant">
-        <span>{t('Sleep, last {n} nights', { n: nights.length })}</span>
+    <figure className="mt-4 rounded-xl border border-outline-variant/40 p-4">
+      <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs font-label text-on-surface-variant">
+        <span>
+          {t('{metric}, last 14 days', { metric: m.label() })} ·{' '}
+          <span className={missing ? 'text-[#8a4b00]' : ''}>{t('data from Garmin for {have} of {n} days', { have: have.length, n })}</span>
+        </span>
         <span className="tabular-nums">
-          {formatDate(shown.date, { month: 'long', day: 'numeric' })}: <span className="font-semibold text-on-surface">{fmtSleep(shown.sleepS!)}</span>
+          {formatDate(shown.date, { month: 'long', day: 'numeric' })}:{' '}
+          <span className="font-semibold text-on-surface">{shown.value != null ? `${m.fmt(shown.value)}${m.unit ? ` ${m.unit()}` : ''}` : t('no data from Garmin')}</span>
         </span>
       </figcaption>
-      <svg viewBox={`0 0 ${W} ${H + 2}`} className="mt-2 w-full" role="img" aria-label={t('Sleep, last {n} nights', { n: nights.length })} onPointerLeave={() => setHover(null)}>
-        {/* 7 h reference */}
-        <line x1={0} x2={W} y1={H - (7 * 3600 * H) / max} y2={H - (7 * 3600 * H) / max} stroke="#c3c6d6" strokeDasharray="3 3" strokeWidth={1} />
-        {nights.map((d, i) => {
-          const h = (Math.min(d.sleepS!, max) / max) * H;
-          const last = i === nights.length - 1;
+      <svg viewBox={`0 0 ${W} ${H + 12}`} className="mt-3 w-full" role="img" aria-label={t('{metric}, last 14 days', { metric: m.label() })} onPointerLeave={() => setHover(null)}>
+        {ref?.band && <rect x={0} width={W} y={y(ref.band[1])} height={Math.max(1, y(ref.band[0]) - y(ref.band[1]))} fill={SERIES.actual} opacity={0.08} />}
+        {ref?.value != null && <line x1={0} x2={W} y1={y(ref.value)} y2={y(ref.value)} stroke="#c3c6d6" strokeDasharray="3 3" strokeWidth={1} />}
+        {!m.bars && segments.map((pts) => <polyline key={pts} points={pts} fill="none" stroke={SERIES.actual} strokeWidth={1.5} strokeLinejoin="round" />)}
+        {points.map((p, i) => {
+          const active = hover === i || (hover == null && i === n - 1);
           return (
-            <g key={d.date} onPointerEnter={() => setHover(i)}>
-              <rect x={i * bw} y={0} width={bw} height={H} fill="transparent" />
-              <rect x={i * bw + 2} y={H - h} width={Math.max(2, bw - 4)} height={h} rx={3} fill={SERIES.actual} opacity={hover === i || (hover == null && last) ? 1 : 0.45} />
+            <g key={p.date} onPointerEnter={() => setHover(i)}>
+              <rect x={i * bw} y={0} width={bw} height={H + 12} fill="transparent" />
+              {p.value == null ? (
+                // No data: an empty dashed slot on the baseline.
+                <rect x={i * bw + 3} y={H - 10} width={Math.max(2, bw - 6)} height={10} rx={2} fill="none" stroke="#a8abb8" strokeDasharray="2 2" strokeWidth={0.8} opacity={active ? 1 : 0.7} />
+              ) : m.bars ? (
+                <rect x={i * bw + 2} y={y(p.value)} width={Math.max(2, bw - 4)} height={H - y(p.value)} rx={3} fill={SERIES.actual} opacity={active ? 1 : 0.45} />
+              ) : (
+                <circle cx={cx(i)} cy={y(p.value)} r={active ? 3.2 : 2.4} fill={active ? SERIES.actual : '#fff'} stroke={SERIES.actual} strokeWidth={1.4} />
+              )}
+              {(i === 0 || i === n - 1 || i === 6 || i === 7) && (
+                <text x={cx(i)} y={H + 10} textAnchor="middle" fontSize={6} fill="#6b6f80">
+                  {formatDate(p.date, { month: 'numeric', day: 'numeric' })}
+                </text>
+              )}
             </g>
           );
         })}
       </svg>
-      <p className="mt-1 text-[11px] font-label text-on-surface-variant">{t('Dashed line: 7 hours')}</p>
+      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-label text-on-surface-variant">
+        {ref && <span>{ref.label}</span>}
+        {missing > 0 && (
+          <span className="inline-flex items-center gap-1">
+            <svg width="12" height="8" aria-hidden>
+              <rect x="1" y="1" width="10" height="6" rx="1.5" fill="none" stroke="#a8abb8" strokeDasharray="2 2" />
+            </svg>
+            {t('no data from Garmin that day')}
+          </span>
+        )}
+      </p>
     </figure>
   );
 }
 
-function Stats({ r }: { r: Readiness }) {
+function Stats({ r, days }: { r: Readiness; days: WellnessDay[] }) {
+  const [open, setOpen] = useState<MetricKey | null>(null);
+  const pts = Object.fromEntries(METRICS.map((m) => [m.key, series(days, m, r.date)])) as Record<MetricKey, { date: string; value: number | null }[]>;
+  const notes: Record<MetricKey, { note?: string; off?: boolean }> = {
+    sleep: { note: r.sleepScore != null ? t('score {v}', { v: Math.round(r.sleepScore) }) : undefined, off: r.sleepS != null && r.sleepS < 6 * 3600 },
+    restingHr: {
+      note: r.restingHrNormal != null ? t('normally {v}', { v: Math.round(r.restingHrNormal) }) : t('bpm'),
+      off: r.restingHr != null && r.restingHrNormal != null && r.restingHr >= r.restingHrNormal + 5,
+    },
+    hrv: {
+      note: r.hrvNormal ? t('normally {low}–{high}', { low: Math.round(r.hrvNormal[0]), high: Math.round(r.hrvNormal[1]) }) : undefined,
+      off: r.hrvMs != null && r.hrvNormal != null && r.hrvMs < r.hrvNormal[0],
+    },
+    bodyBattery: { note: t('of 100'), off: r.bodyBattery != null && r.bodyBattery < 35 },
+  };
+  const openMetric = METRICS.find((m) => m.key === open);
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-      <Stat
-        icon="bedtime"
-        label={t('Sleep')}
-        value={r.sleepS != null ? fmtSleep(r.sleepS) : '–'}
-        note={r.sleepScore != null ? t('score {v}', { v: Math.round(r.sleepScore) }) : undefined}
-        off={r.sleepS != null && r.sleepS < 6 * 3600}
-      />
-      <Stat
-        icon="favorite"
-        label={t('Resting heart rate')}
-        value={r.restingHr != null ? `${Math.round(r.restingHr)}` : '–'}
-        note={r.restingHrNormal != null ? t('normally {v}', { v: Math.round(r.restingHrNormal) }) : t('bpm')}
-        off={r.restingHr != null && r.restingHrNormal != null && r.restingHr >= r.restingHrNormal + 5}
-      />
-      <Stat
-        icon="monitor_heart"
-        label="HRV"
-        value={r.hrvMs != null ? `${Math.round(r.hrvMs)} ms` : '–'}
-        note={r.hrvNormal ? t('normally {low}–{high}', { low: Math.round(r.hrvNormal[0]), high: Math.round(r.hrvNormal[1]) }) : undefined}
-        off={r.hrvMs != null && r.hrvNormal != null && r.hrvMs < r.hrvNormal[0]}
-      />
-      <Stat icon="battery_3_bar" label="Body Battery" value={r.bodyBattery != null ? num(r.bodyBattery) : '–'} note={t('of 100')} off={r.bodyBattery != null && r.bodyBattery < 35} />
-    </div>
+    <>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {METRICS.map((m) => (
+          <Stat key={m.key} m={m} points={pts[m.key]} {...notes[m.key]} open={open === m.key} onToggle={() => setOpen(open === m.key ? null : m.key)} />
+        ))}
+      </div>
+      {openMetric && <MetricChart m={openMetric} r={r} points={pts[openMetric.key]} />}
+    </>
   );
 }
 
@@ -169,7 +341,7 @@ export function RecoveryCard({
       >
         {t('Sleep and recovery')}
       </CardTitle>
-      <Stats r={r} />
+      <Stats r={r} days={data.days} />
       {r.reasons.length > 0 && (
         <div className="mt-4 rounded-xl bg-[#fff6e5] p-4">
           <ul className="space-y-1 text-sm font-body text-[#5c3b00]">
@@ -190,7 +362,6 @@ export function RecoveryCard({
           <ErrorNote message={error ?? undefined} />
         </div>
       )}
-      <SleepBars days={data.days} />
       <p className="mt-2 text-[11px] font-label text-on-surface-variant">
         {t('From Garmin, morning of {date}. Compared with the last four weeks.', { date: formatDate(r.date, { month: 'long', day: 'numeric' }) })}
       </p>

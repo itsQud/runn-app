@@ -974,4 +974,13 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "How you get your training": "Kaip gaunate treniruotes",
   "Train with a personal trainer, with the Runn trainer, or with both: the Runn trainer works next to your trainer as an extra.": "Treniruokitės su asmeniniu treneriu, su Runn treneriu arba su abiem: Runn treneris dirba kartu su jūsų treneriu kaip priedas.",
   "Free while Runn is being tested.": "Nemokamai, kol Runn testuojamas.",
+  "{m} min": "{m} min.",
+  "Dashed line: your normal ({v})": "Brūkšninė linija: jūsų įprastas ({v})",
+  "Shaded band: your normal range ({low}–{high} ms)": "Juosta: jūsų įprastos ribos ({low}–{high} ms)",
+  "{d} vs the day before": "{d} nuo vakar",
+  "{d} vs last week": "{d} nuo praėjusios sav.",
+  "{metric}, last 14 days": "{metric}, paskutinės 14 d.",
+  "data from Garmin for {have} of {n} days": "Garmin duomenys {have} iš {n} d.",
+  "no data from Garmin": "Garmin duomenų nėra",
+  "no data from Garmin that day": "tą dieną Garmin duomenų nėra",
 };

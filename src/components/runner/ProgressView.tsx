@@ -34,7 +34,7 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
   return (
     <div className="space-y-6">
       <ErrorNote message={error} onRetry={reload} />
-      {show.goal && <GoalCard insights={data} canEdit={canEditGoal} onEdit={() => setEditingGoal(true)} />}
+      {show.goal && <GoalCard insights={data} canEdit={canEditGoal} onEdit={() => setEditingGoal(true)} isHero />}
 
       {/* Headline numbers */}
       {show.adherence && (

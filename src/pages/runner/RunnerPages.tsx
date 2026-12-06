@@ -13,6 +13,7 @@ import { btn } from '../../components/styles';
 import { t } from '../../i18n/i18n';
 
 import { useSection } from '../../lib/sections';
+import { SevenDays } from '../../components/runner/SevenDays';
 
 /** One line asking to connect Garmin (sync then sends the plan to the watch by itself). */
 function GarminConnectLine() {
@@ -39,9 +40,10 @@ export function RunnerCalendarPage() {
   const insights = useApi<Insights>(`/api/runners/${me.id}/insights`);
   const canEditPlan = overview.data?.canEditPlan ?? false;
   const [calendarKey, setCalendarKey] = useState(0);
-  const [, setPlanEdits] = useState(0);
+  const [planEdits, setPlanEdits] = useState(0);
   return (
     <Page wide>
+      {overview.data && <SevenDays runnerId={me.id} canEditPlan={canEditPlan} version={calendarKey + planEdits} onChanged={() => setCalendarKey((k) => k + 1)} />}
       <AiCoachCard compact onPlanChanged={() => setCalendarKey((k) => k + 1)} />
       {showGarmin && overview.data && !overview.data.runner.connections.garmin && <GarminConnectLine />}
       {overview.data && (

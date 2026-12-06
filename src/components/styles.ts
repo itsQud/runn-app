@@ -17,3 +17,10 @@ export const inputClass =
 // Validated two-series pair on the light surface (dataviz checks): actual vs planned.
 // CSS variables, so charts follow the colour theme.
 export const SERIES = { actual: 'var(--color-chart)', planned: 'var(--color-chart-planned)' };
+
+/**
+ * The main card at the top of each section (Today, Calendar, Activities, Goal): stands out with a
+ * violet top bar, a soft violet wash and a deeper shadow. Add to a <Card>'s className.
+ */
+export const hero =
+  'relative overflow-hidden !rounded-3xl !border-primary/25 bg-gradient-to-br from-primary-fixed/70 via-surface-container-lowest to-surface-container-lowest shadow-[0_22px_44px_-28px_rgba(91,52,214,0.75)] before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-1.5 before:bg-gradient-to-r before:from-primary before:to-primary-container';

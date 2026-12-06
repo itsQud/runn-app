@@ -3,19 +3,19 @@ import { useMe } from '../../auth/AuthContext';
 import type { Insights } from '../../lib/api';
 import { daysBetween, formatDate, formatRaceTime, raceDistanceLabel } from '../../lib/format';
 import { Card, Icon } from '../ui';
-import { btn } from '../styles';
+import { btn, hero } from '../styles';
 import { OutlookPill } from './status';
 import { t, tn } from '../../i18n/i18n';
 
 /** The headline goal card: target vs predicted, probability, and why. */
-export function GoalCard({ insights, canEdit, onEdit, compact }: { insights: Insights; canEdit: boolean; onEdit?: () => void; compact?: boolean }) {
+export function GoalCard({ insights, canEdit, onEdit, compact, isHero }: { insights: Insights; canEdit: boolean; onEdit?: () => void; compact?: boolean; isHero?: boolean }) {
   const me = useMe();
   const [why, setWhy] = useState(false);
   const { goal, prediction } = insights;
 
   if (!goal) {
     return (
-      <Card className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className={`p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${isHero ? hero : ''}`}>
         <div className="flex items-center gap-4">
           <span className="w-12 h-12 rounded-2xl bg-surface-container flex items-center justify-center text-primary">
             <Icon name="flag" />
@@ -40,7 +40,7 @@ export function GoalCard({ insights, canEdit, onEdit, compact }: { insights: Ins
   const diff = prediction?.predictedTimeS != null ? prediction.predictedTimeS - goal.targetTimeS : null;
 
   return (
-    <Card className="overflow-hidden">
+    <Card className={isHero ? hero : 'overflow-hidden'}>
       <div className="p-6 md:p-7 bg-gradient-to-br from-primary-fixed/50 to-transparent">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">

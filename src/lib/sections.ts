@@ -34,8 +34,8 @@ export const SECTION_PAGES = (): { page: string; icon: string; sections: { key: 
     sections: [{ key: 'activity.insights', label: t('Runn trainer insights') }],
   },
   {
-    page: t('Progress'),
-    icon: 'monitoring',
+    page: t('Goal'),
+    icon: 'flag',
     sections: [
       { key: 'progress.goal', label: t('Goal') },
       { key: 'progress.adherence', label: t('Plan adherence') },

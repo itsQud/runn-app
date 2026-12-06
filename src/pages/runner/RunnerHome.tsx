@@ -46,6 +46,9 @@ export function RunnerHome() {
     goal: useSection('today.goal'),
     coach: useSection('today.coach'),
   };
+  // The main card on top: the Runn trainer's advice for today, or (without it) sleep and recovery.
+  const daily = useApi<{ active: boolean; recommendation: unknown }>(me.runnTrainer?.active ? `/api/runners/${me.id}/daily` : null);
+  const heroIsDaily = Boolean(me.runnTrainer?.active && show.daily && (daily.loading || !daily.data || (daily.data.active && daily.data.recommendation)));
   const [openDate, setOpenDate] = useState<string | null>(null);
   const [openActivity, setOpenActivity] = useState<string | null>(null);
 
@@ -75,6 +78,18 @@ export function RunnerHome() {
         actions={overview.data && !noConnections ? <SyncButton runnerId={me.id} lastSyncAt={overview.data.runner.lastSyncAt} onSynced={reloadAll} /> : undefined}
       />
 
+      {heroIsDaily ? <DailyRecommendationCard runnerId={me.id} self isHero onChanged={reloadAll} /> : null}
+      {!heroIsDaily && show.recovery && week.data && (
+        <RecoveryCard
+          isHero
+          runnerId={me.id}
+          self
+          hardToday={!me.runnTrainer?.active && todayDay?.workout && ['tempo', 'intervals', 'long', 'race'].includes(todayDay.workout.kind) ? stored(todayDay.workout.title) : null}
+          todayFlagged={Boolean(todayDay?.availability)}
+          onChanged={reloadAll}
+        />
+      )}
+
       {show.connect && noConnections && (
         <Card className="p-5 flex flex-col sm:flex-row sm:items-center gap-4 bg-primary-fixed/30 border-primary/20">
           <Icon name="link" className="text-primary text-3xl" />
@@ -90,9 +105,7 @@ export function RunnerHome() {
 
       {show.aiPlan && <AiCoachCard onPlanChanged={reloadAll} />}
 
-      {show.daily && <DailyRecommendationCard runnerId={me.id} self onChanged={reloadAll} />}
-
-      {show.recovery && week.data && (
+      {heroIsDaily && show.recovery && week.data && (
         <RecoveryCard
           runnerId={me.id}
           self
@@ -101,6 +114,8 @@ export function RunnerHome() {
           onChanged={reloadAll}
         />
       )}
+
+
 
       <div className="grid lg:grid-cols-[1.3fr_1fr] gap-6">
         {/* Today */}

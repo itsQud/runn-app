@@ -1116,4 +1116,10 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "New plan": "Naujas planas",
   "Get the plan on your Garmin watch.": "Planas jūsų Garmin laikrodyje.",
   "Why?": "Kodėl?",
+  "Latest activity": "Naujausia veikla",
+  "faster": "greičiau",
+  "slower": "lėčiau",
+  "same pace": "toks pat tempas",
+  "Compared with {name}, {date}": "Lyginama su „{name}“, {date}",
+  "Next days": "Artimiausios dienos",
 };

@@ -8,7 +8,7 @@ import { useApi } from '../../lib/useApi';
 import { href } from '../../router';
 import { num, t } from '../../i18n/i18n';
 import { Card, CardTitle, ErrorNote, Icon } from '../ui';
-import { btn, SERIES } from '../styles';
+import { btn, hero, SERIES } from '../styles';
 
 const LEVEL: Record<ReadinessLevel, { label: () => string; icon: string; chip: string }> = {
   good: { label: () => t('Recovered'), icon: 'check_circle', chip: 'bg-secondary-container text-on-secondary-container' },
@@ -280,7 +280,9 @@ export function RecoveryCard({
   hardToday,
   todayFlagged,
   onChanged,
+  isHero,
 }: {
+  isHero?: boolean;
   runnerId: string;
   /** The runner looking at their own data (can make today easier). */
   self: boolean;
@@ -331,7 +333,7 @@ export function RecoveryCard({
   };
 
   return (
-    <Card className="p-6">
+    <Card className={isHero ? `p-5 md:p-7 ${hero}` : 'p-6'}>
       <CardTitle
         action={
           <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-label font-semibold ${lvl.chip}`}>

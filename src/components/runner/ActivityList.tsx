@@ -4,7 +4,7 @@ import type { LabeledActivity, Source } from '../../lib/api';
 import { formatDate, formatDistance, formatDuration, formatPace } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { Card, EmptyState, ErrorNote, Icon, Loading } from '../ui';
-import { btn } from '../styles';
+import { btn, hero } from '../styles';
 import { ActivityLabelPill } from './status';
 import { typeIcon } from './statusMeta';
 import { ActivityDrawer } from './ActivityDrawer';
@@ -63,6 +63,64 @@ export function ActivityCard({ a, onOpen }: { a: LabeledActivity; onOpen?: () =>
   );
 }
 
+
+const mmss = (s: number) => `${Math.floor(Math.abs(s) / 60)}:${String(Math.round(Math.abs(s) % 60)).padStart(2, '0')}`;
+
+/** Activities' main card: the latest activity, bigger, with each number compared with the previous one of the same kind. */
+function LatestActivity({ a, prev, onOpen }: { a: LabeledActivity; prev?: LabeledActivity; onOpen: () => void }) {
+  const me = useMe();
+  const u = me.units;
+  const metric = (label: string, value: string | null, delta: { text: string; better?: boolean } | null) =>
+    value && (
+      <div>
+        <dt className="text-[10px] md:text-[11px] font-label uppercase tracking-wide text-on-surface-variant">{label}</dt>
+        <dd className="font-headline text-2xl md:text-3xl text-on-surface tabular-nums leading-tight">{value}</dd>
+        {delta && (
+          <dd className={`text-[11px] font-label tabular-nums ${delta.better == null ? 'text-on-surface-variant' : delta.better ? 'text-secondary' : 'text-[#8a4b00]'}`}>{delta.text}</dd>
+        )}
+      </div>
+    );
+  const sign = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±');
+  const dDist = prev?.distanceM != null && a.distanceM != null ? a.distanceM - prev.distanceM : null;
+  const dTime = prev?.durationS != null && a.durationS != null ? a.durationS - prev.durationS : null;
+  const dPace = prev?.paceSPerKm != null && a.paceSPerKm != null ? a.paceSPerKm - prev.paceSPerKm : null;
+  const dHr = prev?.avgHr != null && a.avgHr != null ? Math.round(a.avgHr - prev.avgHr) : null;
+  return (
+    <Card className={`relative p-4 md:p-6 ${hero}`}>
+      <button type="button" onClick={onOpen} className="absolute inset-0 z-10 rounded-3xl focus-visible:outline-2 focus-visible:outline-primary" aria-label={t('Open details: {name}', { name: stored(a.name) })} />
+      <div className="flex items-center gap-3">
+        <span className="w-12 h-12 flex-shrink-0 rounded-2xl bg-primary text-on-primary flex items-center justify-center" title={tMaybe(a.type)}>
+          <Icon name={typeIcon(a.type)} className="text-2xl" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-label font-bold uppercase tracking-widest text-primary">{t('Latest activity')}</p>
+          <h2 className="font-headline text-xl md:text-2xl text-on-surface leading-tight truncate">{stored(a.name)}</h2>
+          <p className="text-[11px] font-label text-on-surface-variant tabular-nums">
+            {formatDate(a.date, { weekday: 'short', month: 'numeric', day: 'numeric' })} {a.start.slice(11, 16)}
+          </p>
+        </div>
+        <ActivityLabelPill label={a.plan.label} />
+      </div>
+      <dl className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-3">
+        {metric(t('Distance'), a.distanceM != null ? formatDistance(a.distanceM, u, 2) : null, dDist != null ? { text: `${sign(dDist)}${formatDistance(Math.abs(dDist), u, 1)}` } : null)}
+        {metric(t('Time'), a.durationS != null ? formatDuration(a.durationS) : null, dTime != null ? { text: `${sign(dTime)}${mmss(dTime)}` } : null)}
+        {metric(
+          t('Pace'),
+          a.paceSPerKm != null ? formatPace(a.paceSPerKm, u) : null,
+          dPace != null && Math.abs(dPace) >= 1 ? { text: `${sign(dPace)}${mmss(dPace)} · ${dPace < 0 ? t('faster') : t('slower')}`, better: dPace < 0 } : dPace != null ? { text: t('same pace') } : null,
+        )}
+        {metric(t('Avg HR'), a.avgHr != null ? String(Math.round(a.avgHr)) : null, dHr != null ? { text: `${sign(dHr)}${Math.abs(dHr)} ${t('bpm')}` } : null)}
+      </dl>
+      {prev && (
+        <p className="mt-3 flex items-center gap-1 text-[11px] font-label text-on-surface-variant">
+          <Icon name="compare_arrows" className="text-sm" />
+          {t('Compared with {name}, {date}', { name: stored(prev.name), date: formatDate(prev.date, { month: 'numeric', day: 'numeric' }) })}
+        </p>
+      )}
+    </Card>
+  );
+}
+
 export function ActivityList({ runnerId, emptyHint }: { runnerId: string; emptyHint?: ReactNode }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [limit, setLimit] = useState(10);
@@ -82,11 +140,12 @@ export function ActivityList({ runnerId, emptyHint }: { runnerId: string; emptyH
       )}
       {activities.length > 0 && (
         <>
+          <LatestActivity a={activities[0]} prev={activities.slice(1).find((x) => x.type === activities[0].type) ?? (activities[0].isRun ? activities.slice(1).find((x) => x.isRun) : undefined)} onOpen={() => setOpenId(activities[0].id)} />
           <p className="hidden sm:block text-sm font-label text-on-surface-variant">
             {tn(activities.length, 'Last {n} activity', 'Last {n} activities')} · {tn(runs, '{matched} of {n} run matched the plan', '{matched} of {n} runs matched the plan', { matched: onPlan })}
           </p>
           <ul className="space-y-2 sm:space-y-3">
-            {activities.map((a) => (
+            {activities.slice(1).map((a) => (
               <ActivityCard key={a.id} a={a} onOpen={() => setOpenId(a.id)} />
             ))}
           </ul>

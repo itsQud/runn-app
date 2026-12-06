@@ -23,7 +23,7 @@ function navItems(role: 'runner' | 'trainer', route: Route): NavItem[] {
     { label: t('Today'), icon: 'today', href: href.home, active: route.name === 'home' },
     { label: t('Calendar'), icon: 'calendar_month', href: href.calendar, active: route.name === 'calendar' },
     { label: t('Activities'), icon: 'directions_run', href: href.activities, active: route.name === 'activities' },
-    { label: t('Progress'), icon: 'monitoring', href: href.progress, active: route.name === 'progress' },
+    { label: t('Goal'), icon: 'flag', href: href.progress, active: route.name === 'progress' },
     { label: t('Settings'), icon: 'settings', href: href.profile, active: route.name === 'profile' || route.name === 'coach' || route.name === 'data-sources' },
   ];
 }

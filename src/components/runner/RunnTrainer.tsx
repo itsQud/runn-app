@@ -7,7 +7,7 @@ import { useApi } from '../../lib/useApi';
 import { href } from '../../router';
 import { num, stored, t } from '../../i18n/i18n';
 import { Card, ErrorNote, Icon } from '../ui';
-import { btn } from '../styles';
+import { btn, hero } from '../styles';
 import { RUNN_TRAINER_FEATURES } from './coachMeta';
 
 const price = () => `${num(8.9, 2)} €`;
@@ -193,7 +193,7 @@ const DECISION: Record<DailyRecommendation['decision'], { icon: string; tone: st
 const decisionLabel = (d: DailyRecommendation['decision']) =>
   ({ keep: t('Go as planned'), easier: t('Make it easier'), shorter: t('Make it shorter'), rest: t('Rest today'), move: t('Move the session') })[d];
 
-export function DailyRecommendationCard({ runnerId, self, onChanged }: { runnerId: string; self: boolean; onChanged?: () => void }) {
+export function DailyRecommendationCard({ runnerId, self, onChanged, isHero }: { runnerId: string; self: boolean; onChanged?: () => void; isHero?: boolean }) {
   const me = useMe();
   const { data, reload } = useApi<{ active: boolean; autoMode: boolean; recommendation: DailyRecommendation | null; error?: string | null }>(`/api/runners/${runnerId}/daily`);
   const [why, setWhy] = useState(false);
@@ -222,7 +222,7 @@ export function DailyRecommendationCard({ runnerId, self, onChanged }: { runnerI
   const w = rec.todayWorkout;
 
   return (
-    <Card className="p-6 bg-gradient-to-br from-primary-fixed/30 to-surface-container-lowest border-primary/15">
+    <Card className={isHero ? `p-5 md:p-7 ${hero}` : 'p-6 bg-gradient-to-br from-primary-fixed/30 to-surface-container-lowest border-primary/15'}>
       <div className="flex gap-4 items-start">
         <span className="hidden sm:block">
           <TrainerMark />

@@ -161,11 +161,20 @@ async function getOAuth1(ticket: string): Promise<OAuth1Token> {
     'login-url': SSO_EMBED,
     'accepts-mfa-tokens': 'true',
   })}`;
-  const res = await fetch(url, {
-    headers: { ...oauth.toHeader(oauth.authorize({ url, method: 'GET' })), 'User-Agent': MOBILE_USER_AGENT },
-  });
-  if (!res.ok) throw new GarminAuthError(`Garmin token step failed (${res.status}).`);
-  const parsed = Object.fromEntries(new URLSearchParams(await res.text()));
+  // Garmin rate-limits this step (429), especially from cloud servers. Wait and try again a couple of
+  // times before giving up; each attempt needs a freshly signed request.
+  let res: Response | undefined;
+  for (const wait of [0, 4000, 10000]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    res = await fetch(url, {
+      headers: { ...oauth.toHeader(oauth.authorize({ url, method: 'GET' })), 'User-Agent': MOBILE_USER_AGENT },
+    });
+    if (res.status !== 429) break;
+    console.warn(`[garmin] token step rate-limited (429), ${wait ? 'retried' : 'will retry'}`);
+  }
+  if (res!.status === 429) throw new GarminAuthError(t('Garmin is temporarily refusing sign-ins from this server. Wait a few minutes and try again.'));
+  if (!res!.ok) throw new GarminAuthError(t('Garmin sign-in failed at the last step ({status}). Try again.', { status: String(res!.status) }));
+  const parsed = Object.fromEntries(new URLSearchParams(await res!.text()));
   return {
     oauth_token: parsed.oauth_token,
     oauth_token_secret: parsed.oauth_token_secret,
@@ -184,7 +193,8 @@ export async function exchangeOAuth2(oauth1: OAuth1Token): Promise<OAuth2Token> 
     headers: { ...oauth.toHeader(auth), 'User-Agent': MOBILE_USER_AGENT, 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(data),
   });
+  if (res.status === 429) throw new GarminAuthError(t('Garmin is temporarily refusing sign-ins from this server. Wait a few minutes and try again.'));
   if (!res.ok) throw new GarminAuthError(`Garmin token exchange failed (${res.status}).`);
-  const t = (await res.json()) as { access_token: string; refresh_token: string; expires_in: number };
-  return { access_token: t.access_token, refresh_token: t.refresh_token, expires_at: Math.floor(Date.now() / 1000) + t.expires_in };
+  const tok = (await res.json()) as { access_token: string; refresh_token: string; expires_in: number };
+  return { access_token: tok.access_token, refresh_token: tok.refresh_token, expires_at: Math.floor(Date.now() / 1000) + tok.expires_in };
 }

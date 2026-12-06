@@ -1099,4 +1099,13 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Last sync {ago}": "Paskutinį kartą {ago}",
   "Sync again": "Sinchronizuoti dar kartą",
   "Imports new data, updates the plan and sends it to the watch.": "Importuoja naujus duomenis, atnaujina planą ir nusiunčia jį į laikrodį.",
+  "Training intensity": "Treniruočių intensyvumas",
+  "Training days per week (max)": "Treniruočių dienų per savaitę (daugiausia)",
+  "Hard sessions per week (tempo, intervals)": "Sunkių treniruočių per savaitę (tempo, intervalai)",
+  "Weekly volume increase (max)": "Savaitės krūvio didėjimas (daugiausia)",
+  "Share of easy running": "Lengvo bėgimo dalis",
+  "How hard the Runn trainer plans for each runner level. These limits are used for every new plan; plans already written stay as they are.": "Kiek intensyviai Runn treneris planuoja kiekvienam bėgiko lygiui. Šios ribos taikomos kiekvienam naujam planui; jau sudaryti planai nesikeičia.",
+  "Extra instruction for the Runn trainer (optional)": "Papildomas nurodymas Runn treneriui (neprivaloma)",
+  "e.g. Prefer run-walk for the first month": "pvz. Pirmą mėnesį rinktis bėgimą su ėjimu",
+  "Back to defaults": "Grąžinti numatytuosius",
 };

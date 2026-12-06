@@ -9,9 +9,10 @@ import { num, t } from '../../i18n/i18n';
 import { Card, CardTitle, ErrorNote, Icon, Loading, Page, PageHeader } from '../../components/ui';
 import { btn, inputClass } from '../../components/styles';
 import { TranslationsAdmin } from './TranslationsAdmin';
+import { TrainerSettings } from './TrainerSettings';
 
 import type { AdminTab } from '../../router';
-const ADMIN_TABS: AdminTab[] = ['overview', 'users', 'groups', 'runn-trainer', 'translations'];
+const ADMIN_TABS: AdminTab[] = ['overview', 'users', 'groups', 'runn-trainer', 'trainer-settings', 'translations'];
 
 interface Stats {
   visitors: { today: number; last7: number; last30: number };
@@ -48,6 +49,7 @@ const TAB_META: Record<AdminTab, { label: () => string; icon: string }> = {
   users: { label: () => t('Users'), icon: 'group' },
   groups: { label: () => t('Groups & cards'), icon: 'dashboard_customize' },
   'runn-trainer': { label: () => t('Runn trainer'), icon: 'neurology' },
+  'trainer-settings': { label: () => t('Training intensity'), icon: 'tune' },
   translations: { label: () => t('Translations'), icon: 'translate' },
 };
 
@@ -73,6 +75,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
       {tab === 'users' && <Users />}
       {tab === 'groups' && <Groups />}
       {tab === 'runn-trainer' && <RunnTrainerAdmin />}
+      {tab === 'trainer-settings' && <TrainerSettings />}
       {tab === 'translations' && <TranslationsAdmin />}
     </Page>
   );

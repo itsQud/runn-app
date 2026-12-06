@@ -3,6 +3,7 @@ import { HttpError, requireAdmin, requireUser, userFromRequest, type User, USER_
 import { get, run } from '../db.ts';
 import { adminStats, createGroup, deleteGroup, listGroups, listUsers, recordVisit, setGroupSections, setUserGroups } from '../admin.ts';
 import { adminSetRunnTrainer } from '../subscription.ts';
+import { getIntensity, resetIntensity, saveIntensity } from '../trainerSettings.ts';
 import { t } from '../i18n.ts';
 import { param, route, str } from './util.ts';
 
@@ -85,3 +86,7 @@ adminRouter.put(
     res.json({ users: listUsers(), groups: listGroups() });
   }),
 );
+
+adminRouter.get('/admin/trainer-settings', route((_req, res) => res.json({ levels: getIntensity() })));
+adminRouter.put('/admin/trainer-settings', route((req, res) => res.json({ levels: saveIntensity(req.body?.levels) })));
+adminRouter.delete('/admin/trainer-settings', route((_req, res) => res.json({ levels: resetIntensity() })));

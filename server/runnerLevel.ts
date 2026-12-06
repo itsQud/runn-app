@@ -7,6 +7,7 @@ import { listActivities } from './activities.ts';
 import { estimateFitness } from './analytics/fitness.ts';
 import { addDays, todayLocal } from './analytics/dates.ts';
 import { t } from './i18n.ts';
+import { intensityForPrompt } from './trainerSettings.ts';
 
 export const LEVELS = ['beginner', 'recreational', 'intermediate', 'advanced'] as const;
 export type RunnerLevel = (typeof LEVELS)[number];
@@ -92,6 +93,7 @@ export function levelForPlan(userId: string) {
     level: info.level,
     setBy: info.source === 'manual' ? 'runner' : 'estimated from recent runs',
     evidence: info.assessment?.reasons ?? [],
+    limits: intensityForPrompt(info.level),
     guidance:
       'Fit volume, long-run length and intensity to this level. beginner: run-walk allowed, 3 days, no intervals at first; recreational: mostly easy with one quality session; intermediate: two quality sessions; advanced: higher volume and structured workouts. The estimate is deliberately optimistic, so build up from what the recent runs show rather than jumping straight to the top of the level.',
   };

@@ -18,8 +18,8 @@ export type Route =
   | { name: 'not-found' };
 
 export type RunnerTab = 'calendar' | 'activities' | 'progress';
-export type AdminTab = 'overview' | 'users' | 'groups' | 'runn-trainer' | 'translations';
-const ADMIN_TABS: AdminTab[] = ['overview', 'users', 'groups', 'runn-trainer', 'translations'];
+export type AdminTab = 'overview' | 'users' | 'groups' | 'runn-trainer' | 'trainer-settings' | 'translations';
+const ADMIN_TABS: AdminTab[] = ['overview', 'users', 'groups', 'runn-trainer', 'trainer-settings', 'translations'];
 const TABS: RunnerTab[] = ['calendar', 'activities', 'progress'];
 
 export function parseHash(hash: string): Route {

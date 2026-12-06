@@ -10,6 +10,7 @@ import type { Workout } from '../analytics/compliance.ts';
 import { addDays, todayLocal } from '../analytics/dates.ts';
 import { getWorkouts } from '../runnerData.ts';
 import { userGarminRequest } from './api.ts';
+import { garminSteps, paceTarget, parseStructure } from './intervals.ts';
 
 export const SYNC_DAYS = 42; // how far ahead the plan is sent
 
@@ -37,7 +38,9 @@ interface SyncRow {
 const PLANNED = (w: Workout) => w.kind !== 'rest';
 
 export function fingerprint(w: Omit<Workout, 'id'>): string {
-  const key = JSON.stringify([w.kind, w.title, w.distanceM ?? null, w.durationS ?? null, w.paceSPerKm ?? null, w.notes ?? null]);
+  // "steps-v1": quality sessions sent before they were split into interval steps get re-sent once.
+  const version = parseStructure(w) ? ['steps-v1'] : [];
+  const key = JSON.stringify([w.kind, w.title, w.distanceM ?? null, w.durationS ?? null, w.paceSPerKm ?? null, w.notes ?? null, ...version]);
   return createHash('sha1').update(key).digest('hex');
 }
 
@@ -45,41 +48,35 @@ export function fingerprint(w: Omit<Workout, 'id'>): string {
 
 const RUNNING = { sportTypeId: 1, sportTypeKey: 'running' };
 
-/** One Garmin workout for a planned day: a single run step ending on distance (or time), with a pace target when known. */
+/**
+ * One Garmin workout for a planned day. Intervals and tempo runs whose notes describe the set become
+ * warm-up, repeats of interval + recovery, and cool-down (each a lap on the watch); anything else is a
+ * single run step ending on distance (or time), with a pace target when known.
+ */
 export function toGarminWorkout(w: Omit<Workout, 'id'>) {
+  const blocks = parseStructure(w);
   const end = w.distanceM
     ? { endCondition: { conditionTypeId: 3, conditionTypeKey: 'distance' }, endConditionValue: Math.round(w.distanceM) }
     : w.durationS
       ? { endCondition: { conditionTypeId: 2, conditionTypeKey: 'time' }, endConditionValue: Math.round(w.durationS) }
       : { endCondition: { conditionTypeId: 1, conditionTypeKey: 'lap.button' } };
-  // Pace target ±10 s/km around the planned pace, in metres per second (slower value first).
-  const target = w.paceSPerKm
-    ? {
-        targetType: { workoutTargetTypeId: 6, workoutTargetTypeKey: 'pace.zone' },
-        targetValueOne: +(1000 / (w.paceSPerKm + 10)).toFixed(3),
-        targetValueTwo: +(1000 / Math.max(120, w.paceSPerKm - 10)).toFixed(3),
-      }
-    : { targetType: { workoutTargetTypeId: 1, workoutTargetTypeKey: 'no.target' } };
+  const steps = blocks
+    ? garminSteps(blocks)
+    : [
+        {
+          type: 'ExecutableStepDTO',
+          stepOrder: 1,
+          stepType: { stepTypeId: 3, stepTypeKey: 'interval' },
+          description: w.title.slice(0, 100),
+          ...end,
+          ...paceTarget(w.paceSPerKm),
+        },
+      ];
   return {
     workoutName: `Runn · ${w.title}`.slice(0, 80),
     description: (w.notes ?? '').slice(0, 500) || undefined,
     sportType: RUNNING,
-    workoutSegments: [
-      {
-        segmentOrder: 1,
-        sportType: RUNNING,
-        workoutSteps: [
-          {
-            type: 'ExecutableStepDTO',
-            stepOrder: 1,
-            stepType: { stepTypeId: 3, stepTypeKey: 'interval' },
-            description: w.title.slice(0, 100),
-            ...end,
-            ...target,
-          },
-        ],
-      },
-    ],
+    workoutSegments: [{ segmentOrder: 1, sportType: RUNNING, workoutSteps: steps }],
   };
 }
 

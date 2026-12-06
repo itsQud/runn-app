@@ -8,7 +8,7 @@ test('Lithuanian interval notes become warm-up, 4 × (1 km + 2 min), cool-down',
   assert.deepEqual(blocks[0], { type: 'warmup', distanceM: 2000 });
   assert.deepEqual(blocks[1], { repeat: 4, steps: [{ type: 'interval', distanceM: 1000, paceSPerKm: 252 }, { type: 'recovery', durationS: 120 }] });
   // 9 km − 2 km − 4 km − 4 × 2 min (~1.2 km at a jog) ≈ 1.8 km left for the cool-down
-  assert.equal(blocks[2].type === 'cooldown' && 'distanceM' in blocks[2] ? blocks[2].distanceM : null, 1800);
+  assert.deepEqual(blocks[2], { type: 'cooldown', distanceM: 1800 });
 });
 
 test('English notes, tempo block and a trainer’s own wording', () => {

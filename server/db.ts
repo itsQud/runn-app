@@ -153,6 +153,11 @@ if (!userCols.has('level')) db.exec('ALTER TABLE users ADD COLUMN level TEXT');
 if (!userCols.has('level_source')) db.exec('ALTER TABLE users ADD COLUMN level_source TEXT');
 if (!userCols.has('level_assessment')) db.exec('ALTER TABLE users ADD COLUMN level_assessment TEXT');
 if (!userCols.has('is_admin')) db.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0');
+// Answers from the new-runner wizard (JSON): see server/onboarding.ts.
+if (!userCols.has('profile')) db.exec('ALTER TABLE users ADD COLUMN profile TEXT');
+const goalCols = new Set((db.prepare('PRAGMA table_info(goals)').all() as { name: string }[]).map((c) => c.name));
+if (!goalCols.has('surface')) db.exec("ALTER TABLE goals ADD COLUMN surface TEXT NOT NULL DEFAULT 'road'");
+if (!goalCols.has('finish_only')) db.exec('ALTER TABLE goals ADD COLUMN finish_only INTEGER NOT NULL DEFAULT 0');
 const availCols = new Set((db.prepare('PRAGMA table_info(availability)').all() as { name: string }[]).map((c) => c.name));
 // What the plan looked like before an availability flag changed it, so clearing the flag restores it.
 if (!availCols.has('adjusted')) db.exec('ALTER TABLE availability ADD COLUMN adjusted INTEGER NOT NULL DEFAULT 0');

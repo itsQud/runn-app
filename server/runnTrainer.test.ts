@@ -97,3 +97,14 @@ test('RUNN_TRAINER_FREE gives every runner the Runn trainer, not trainers', () =
   }
   assert.equal(hasRunnTrainer(runner), false);
 });
+
+test('new runners get one free month of the Runn trainer', async () => {
+  const { startTrial, trialAvailable, hasRunnTrainer: has } = await import('./subscription.ts');
+  const r = createAccount({ name: 'Trial Runner', email: `trial-${Date.now()}@example.com`, role: 'runner', password: 'password1' });
+  assert.equal(trialAvailable(r), true);
+  startTrial(r);
+  assert.equal(has(r), true);
+  assert.equal(trialAvailable(r), false, 'only once');
+  run("UPDATE subscriptions SET current_period_end = ? WHERE user_id = ?", new Date(Date.now() - 1000).toISOString(), r.id);
+  assert.equal(has(r), false, 'ends after 30 days');
+});

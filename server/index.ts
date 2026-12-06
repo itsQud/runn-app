@@ -7,6 +7,7 @@ import { GarminAuthError } from './garmin/auth.ts';
 import { migrateLegacyAppSettings } from './legacy.ts';
 import { authRouter } from './routes/auth.ts';
 import { adminRouter } from './routes/admin.ts';
+import { onboardingRouter } from './routes/onboarding.ts';
 import { translationsRouter } from './routes/translations.ts';
 import { applyServerOverrides } from './translations.ts';
 import { integrationsRouter, mcpRouter } from './routes/integrations.ts';
@@ -45,6 +46,7 @@ app.use(langMiddleware);
 
 app.use('/api', authRouter);
 app.use('/api', adminRouter);
+app.use('/api', onboardingRouter);
 app.use('/api', translationsRouter);
 app.use('/api', oauthRouter(APP_ORIGIN));
 // Public calendar feed (secret link) must come before routers that require a signed-in user.

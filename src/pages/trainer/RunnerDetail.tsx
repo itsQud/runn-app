@@ -71,6 +71,21 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
               </h1>
               <div className="flex flex-wrap items-center gap-2 mt-1 text-sm font-label text-on-surface-variant">
                 <span>{runner.isDemo ? t('Demo data') : connected ? t('Data from {sources}', { sources: connected }) : t('No data source connected')}</span>
+                {runner.profile && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      {runner.profile.days && <span className="rounded-md bg-surface-container px-1.5 py-0.5 text-xs">{t('{n} days a week', { n: runner.profile.days === 5 ? '5+' : runner.profile.days })}</span>}
+                      {runner.profile.weekdayTime && <span className="rounded-md bg-surface-container px-1.5 py-0.5 text-xs">{t('weekdays up to {n} min', { n: runner.profile.weekdayTime })}</span>}
+                      {runner.profile.race?.surface === 'trail' && <span className="rounded-md bg-surface-container px-1.5 py-0.5 text-xs">{t('Trail')}</span>}
+                      {runner.profile.injury && runner.profile.injury !== 'no' && (
+                        <span className="inline-flex items-center gap-0.5 rounded-md bg-[#ffefd1] px-1.5 py-0.5 text-xs text-[#6b3d00]">
+                          <Icon name="healing" className="text-sm" /> {runner.profile.injury === 'now' ? t('Hurts now') : t('Recent injury')}
+                        </span>
+                      )}
+                    </span>
+                  </>
+                )}
                 {insights.data?.goal && pred && (
                   <>
                     <span aria-hidden="true">·</span>

@@ -46,14 +46,20 @@ export function getAvailability(runnerId: string, from = '0000-01-01', to = '999
 
 export interface Goal extends GoalInput {
   raceName: string;
+  /** Road or trail race (from the new-runner wizard). */
+  surface?: 'road' | 'trail';
+  /** The runner just wants to finish; the target time is an estimate. */
+  finishOnly?: boolean;
 }
 
 export function getGoal(runnerId: string): Goal | undefined {
-  const r = get<{ race_name: string; race_date: string; distance_m: number; target_time_s: number }>(
-    'SELECT race_name, race_date, distance_m, target_time_s FROM goals WHERE runner_id = ?',
+  const r = get<{ race_name: string; race_date: string; distance_m: number; target_time_s: number; surface: 'road' | 'trail'; finish_only: number }>(
+    'SELECT race_name, race_date, distance_m, target_time_s, surface, finish_only FROM goals WHERE runner_id = ?',
     runnerId,
   );
-  return r ? { raceName: r.race_name, raceDate: r.race_date, distanceM: r.distance_m, targetTimeS: r.target_time_s } : undefined;
+  return r
+    ? { raceName: r.race_name, raceDate: r.race_date, distanceM: r.distance_m, targetTimeS: r.target_time_s, surface: r.surface, finishOnly: Boolean(r.finish_only) }
+    : undefined;
 }
 
 const km = (m: number) => m / 1000;

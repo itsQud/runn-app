@@ -327,4 +327,5 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Connect Garmin to get the plan on your watch.": "Prijunkite Garmin, kad planas atsirastų laikrodyje.",
   "Sent to the watch: {n} new, {u} changed, {r} removed.": "Nusiųsta į laikrodį: naujų {n}, pakeistų {u}, pašalintų {r}.",
   "The watch already has the latest plan.": "Laikrodyje jau yra naujausias planas.",
+  "The free month has already been used.": "Nemokamas mėnuo jau panaudotas.",
 };

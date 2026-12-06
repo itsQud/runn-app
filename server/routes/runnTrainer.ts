@@ -21,6 +21,8 @@ import {
   billingPortalUrl,
   cancelTestSubscription,
   checkoutUrl,
+  startTrial,
+  trialAvailable,
   handleStripeEvent,
   hasRunnTrainer,
   requireRunnTrainer,
@@ -66,6 +68,11 @@ export function runnTrainerRouter(appOrigin: string) {
     requireRole('runner'),
     route(async (req, res) => {
       if (hasRunnTrainer(req.user!)) throw new HttpError(409, t('You already have the Runn trainer.'));
+      // New runners start with the free month; paying comes after it.
+      if (trialAvailable(req.user!)) {
+        startTrial(req.user!);
+        return res.json({ activated: true, trial: true });
+      }
       if (billingMode() === 'test') {
         startTestSubscription(req.user!);
         return res.json({ activated: true, test: true });

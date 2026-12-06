@@ -342,3 +342,35 @@ html[data-theme='forest'] {
   --color-chart: #3d8550;
   --color-chart-planned: #b07d00;
 }
+
+/* ---------- New-runner wizard motion ---------- */
+@keyframes wizard-in-next {
+  from { opacity: 0; transform: translateX(36px) scale(0.98); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes wizard-in-back {
+  from { opacity: 0; transform: translateX(-36px) scale(0.98); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes wizard-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes wizard-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.06); }
+  70% { transform: scale(0.98); }
+  100% { transform: scale(1); }
+}
+@keyframes wizard-ready {
+  0% { box-shadow: 0 0 0 0 rgba(91, 52, 214, 0.45); }
+  100% { box-shadow: 0 0 0 16px rgba(91, 52, 214, 0); }
+}
+.wizard-step-next { animation: wizard-in-next 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.wizard-step-back { animation: wizard-in-back 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.wizard-rise { animation: wizard-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: var(--d, 0s); }
+.wizard-pop { animation: wizard-pop 0.35s ease-out; }
+.wizard-ready { animation: wizard-ready 0.9s ease-out 1; }
+@media (prefers-reduced-motion: reduce) {
+  .wizard-step-next, .wizard-step-back, .wizard-rise, .wizard-pop, .wizard-ready { animation: none; }
+}

@@ -12,6 +12,7 @@ import { paceAtFraction, timeForVdot } from './analytics/fitness.ts';
 import type { CoachPlan, Quality } from './analytics/simpleCoach.ts';
 import { buildInsights, getAvailability, getWorkouts } from './runnerData.ts';
 import { readiness, wellnessDays, fmtSleep } from './wellness.ts';
+import { profileForPlan } from './onboarding.ts';
 import { dayLabel, t } from './i18n.ts';
 import { AI_MODEL, askClaude } from './claude.ts';
 
@@ -155,6 +156,7 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
       })),
       recentRuns,
       runnerLevel: levelForPlan(runner.id),
+      runnerProfile: profileForPlan(runner.id),
       recoveryFromWatch: ready
         ? {
             thisMorning: {

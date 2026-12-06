@@ -1,5 +1,11 @@
 import { levelInfo, LEVELS, setLevel } from '../runnerLevel.ts';
 import { hiddenSections } from '../admin.ts';
+import { getProfile } from '../onboarding.ts';
+
+const profileState = (id: string) => {
+  const p = getProfile(id);
+  return { completed: Boolean(p?.completedAt), dismissed: Boolean(p?.dismissedAt), started: Boolean(p) };
+};
 import { Router } from 'express';
 import {
   createSession,
@@ -28,7 +34,7 @@ function meResponse(user: User) {
   const runnTrainer = user.role === 'runner' ? subscriptionInfo(user) : null;
   // aiCoach: the Runn trainer writes this runner's plan (subscribed, and no personal trainer owns it).
   const level = user.role === 'runner' ? levelInfo(user.id) : null;
-  return { user: { ...publicUser(user), aiCoach: Boolean(runnTrainer?.active && !user.coach_id), runnTrainer, level, hiddenSections: hiddenSections(user) }, coach: coach ?? null };
+  return { user: { ...publicUser(user), aiCoach: Boolean(runnTrainer?.active && !user.coach_id), runnTrainer, level, hiddenSections: hiddenSections(user), profile: user.role === 'runner' ? profileState(user.id) : null }, coach: coach ?? null };
 }
 
 authRouter.post(

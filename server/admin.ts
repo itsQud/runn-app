@@ -158,7 +158,7 @@ export function adminStats(today = todayLocal()) {
     signups: { last7: sum(signupsByDay, addDays(today, -6)), last30: sum(signupsByDay, from) },
     purchases: { total: paid.n, revenueEur: Math.round(paid.eur * 100) / 100, last30: sum(purchasesByDay, from) },
     users: { total: users.length, runners: runners.length, trainers: users.length - runners.length, demo: users.filter((u) => u.is_demo).length },
-    runnTrainer: { total: withTrainer.length, paid: byProvider('stripe'), admin: byProvider('admin'), free: byProvider('beta') + byProvider('demo') + byProvider('test'), freeForAll: trainerFreeForAll() },
+    runnTrainer: { total: withTrainer.length, paid: byProvider('stripe'), admin: byProvider('admin'), free: byProvider('beta') + byProvider('demo') + byProvider('test') + byProvider('trial'), freeForAll: trainerFreeForAll() },
     daily: days.map((d) => ({ date: d, visitors: visitsByDay.get(d) ?? 0, signups: signupsByDay.get(d) ?? 0, purchases: purchasesByDay.get(d) ?? 0 })),
   };
 }

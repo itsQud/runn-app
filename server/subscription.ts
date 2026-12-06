@@ -9,6 +9,8 @@ import { get, run } from './db.ts';
 import { t } from './i18n.ts';
 
 export const RUNN_TRAINER_PRICE_EUR = 8.9;
+/** Every new runner gets the Runn trainer free for this many days, once. */
+export const TRIAL_DAYS = 30;
 
 export type SubscriptionStatus = 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete';
 
@@ -16,7 +18,7 @@ interface Row {
   status: SubscriptionStatus;
   current_period_end: string | null;
   cancel_at_period_end: number;
-  provider: 'stripe' | 'test' | 'admin';
+  provider: 'stripe' | 'test' | 'admin' | 'trial';
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
 }
@@ -43,6 +45,8 @@ export function hasRunnTrainer(user: Pick<User, 'id' | 'role' | 'is_demo'>): boo
   if (user.is_demo) return process.env.NODE_ENV !== 'production' || process.env.RUNN_DEMO_TRAINER === '1';
   const s = subRow(user.id);
   if (!s) return false;
+  // Free first month: active until it runs out.
+  if (s.provider === 'trial') return s.status === 'trialing' && Boolean(s.current_period_end && Date.parse(s.current_period_end) > Date.now());
   // Given by an admin: active until the date the admin set (or open-ended).
   if (s.provider === 'admin') return s.status === 'active' && (!s.current_period_end || Date.parse(s.current_period_end) > Date.now());
   if (s.status === 'active' || s.status === 'trialing') return true;
@@ -55,13 +59,14 @@ export function subscriptionInfo(user: User) {
   const auto = get<{ auto_mode: number }>('SELECT auto_mode FROM users WHERE id = ?', user.id)?.auto_mode ?? 0;
   const paid = s && (s.status === 'active' || s.status === 'trialing');
   if (user.role === 'runner' && trainerFreeForAll() && !paid) {
-    return { active: true, status: 'active' as const, renewsOn: null, endsOn: null, provider: 'beta' as const, autoMode: Boolean(auto), priceEur: RUNN_TRAINER_PRICE_EUR, billing: billingMode() };
+    return { active: true, status: 'active' as const, renewsOn: null, endsOn: null, trialAvailable: false, provider: 'beta' as const, autoMode: Boolean(auto), priceEur: RUNN_TRAINER_PRICE_EUR, billing: billingMode() };
   }
   return {
     active: hasRunnTrainer(user),
     status: user.is_demo && hasRunnTrainer(user) ? ('active' as const) : (s?.status ?? null),
     renewsOn: s && s.provider !== 'admin' && !s.cancel_at_period_end && s.status === 'active' ? s.current_period_end : null,
-    endsOn: s && (s.provider === 'admin' || s.cancel_at_period_end || s.status === 'canceled') ? s.current_period_end : null,
+    trialAvailable: trialAvailable(user),
+    endsOn: s && (s.provider === 'admin' || s.provider === 'trial' || s.cancel_at_period_end || s.status === 'canceled') ? s.current_period_end : null,
     provider: user.is_demo && hasRunnTrainer(user) ? ('demo' as const) : (s?.provider ?? null),
     autoMode: Boolean(auto),
     priceEur: RUNN_TRAINER_PRICE_EUR,
@@ -228,4 +233,16 @@ export function adminSetRunnTrainer(userId: string, active: boolean, until: stri
 /** A paid checkout, for the admin's purchase statistics. */
 export function recordPurchase(userId: string | null, amountEur: number, provider: string) {
   run('INSERT INTO purchases (id, user_id, amount_eur, provider, created_at) VALUES (?, ?, ?, ?, ?)', randomUUID(), userId, amountEur, provider, new Date().toISOString());
+}
+
+// ---------- Free first month ----------
+
+/** A runner who never had the Runn trainer in any form can start the free month. */
+export function trialAvailable(user: Pick<User, 'id' | 'role' | 'is_demo'>): boolean {
+  return user.role === 'runner' && !user.is_demo && !subRow(user.id);
+}
+
+export function startTrial(user: User) {
+  if (!trialAvailable(user)) throw new HttpError(409, t('The free month has already been used.'));
+  upsert(user.id, { status: 'trialing', provider: 'trial', cancel_at_period_end: 0, current_period_end: new Date(Date.now() + TRIAL_DAYS * 86400_000).toISOString() });
 }

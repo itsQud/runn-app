@@ -1,4 +1,4 @@
-// Runn trainer (8.90 € a month): subscription settings, daily recommendation, activity and calendar insights.
+// Runn trainer (first 30 days free, then 8.90 € a month): subscription settings, daily recommendation, activity and calendar insights.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { api, errorText, type ActivityInsight, type CalendarInsight, type DailyRecommendation } from '../../lib/api';
@@ -60,6 +60,7 @@ function useSubscribe() {
 
 /** Small "get the Runn trainer" card shown where a feature would be. */
 export function RunnTrainerTeaser({ text }: { text: string }) {
+  const me = useMe();
   return (
     <div className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary-fixed/40 to-surface-container-lowest p-4 flex items-start gap-3">
       <TrainerMark size="sm" />
@@ -68,7 +69,7 @@ export function RunnTrainerTeaser({ text }: { text: string }) {
         <p className="text-sm font-body text-on-surface-variant">{text}</p>
       </div>
       <a href={href.coach} className={`${btn.ghost} whitespace-nowrap`}>
-        {t('{price} / month', { price: price() })}
+        {me.runnTrainer?.trialAvailable ? t('30 days free') : t('{price} / month', { price: price() })}
       </a>
     </div>
   );
@@ -110,8 +111,17 @@ export function RunnTrainerSettings() {
             <p className="text-sm font-body text-on-surface-variant">{coach ? t('Works next to your personal trainer: an extra pair of eyes on every run and every morning.') : t('Your AI running coach, every day.')}</p>
           </div>
           <p className="text-right">
-            <span className="font-headline text-2xl text-on-surface">{price()}</span>
-            <span className="block text-xs font-label text-on-surface-variant">{t('per month')}</span>
+            {info.trialAvailable ? (
+              <>
+                <span className="font-headline text-2xl text-on-surface">{t('30 days free')}</span>
+                <span className="block text-xs font-label text-on-surface-variant">{t('then {price} a month', { price: price() })}</span>
+              </>
+            ) : (
+              <>
+                <span className="font-headline text-2xl text-on-surface">{price()}</span>
+                <span className="block text-xs font-label text-on-surface-variant">{t('per month')}</span>
+              </>
+            )}
           </p>
         </div>
         <ul className="space-y-2">
@@ -123,10 +133,10 @@ export function RunnTrainerSettings() {
         </ul>
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" className={btn.primary} disabled={busy || info.billing === 'off'} onClick={() => void subscribe()}>
-            <Icon name="auto_awesome" className="text-base" /> {busy ? t('Opening…') : t('Get the Runn trainer')}
+            <Icon name="auto_awesome" className="text-base" /> {busy ? t('Opening…') : info.trialAvailable ? t('Try 30 days free') : t('Get the Runn trainer')}
           </button>
           <span className="text-xs font-label text-on-surface-variant">
-            {info.billing === 'test' ? t('Test mode: no payment is taken on this development server.') : info.billing === 'off' ? t('Payments are not set up on this server yet.') : t('Cancel any time. Secure payment by Stripe.')}
+            {info.trialAvailable ? t('No card needed. After 30 days you decide whether to continue.') : info.billing === 'test' ? t('Test mode: no payment is taken on this development server.') : info.billing === 'off' ? t('Payments are not set up on this server yet.') : t('Cancel any time. Secure payment by Stripe.')}
           </span>
         </div>
         <ErrorNote message={error} />
@@ -148,6 +158,8 @@ export function RunnTrainerSettings() {
               ? t('Included in the demo account.')
               : info.provider === 'beta'
                 ? t('Free while Runn is being tested.')
+                : info.provider === 'trial' && info.endsOn
+                  ? t('Free until {date}, then {price} a month.', { date: formatDate(info.endsOn.slice(0, 10), { month: 'long', day: 'numeric' }), price: price() })
               : info.endsOn
                 ? t('Ends on {date}.', { date: formatDate(info.endsOn.slice(0, 10), { month: 'long', day: 'numeric' }) })
                 : info.renewsOn
@@ -155,7 +167,7 @@ export function RunnTrainerSettings() {
                   : t('{price} a month', { price: price() })}
           </p>
         </div>
-        {info.provider !== 'demo' && info.provider !== 'beta' && !info.endsOn && (
+        {info.provider !== 'demo' && info.provider !== 'beta' && info.provider !== 'trial' && !info.endsOn && (
           <button type="button" className={btn.ghost} disabled={working} onClick={() => void cancel()}>
             {info.provider === 'stripe' ? t('Manage or cancel') : t('Cancel')}
           </button>

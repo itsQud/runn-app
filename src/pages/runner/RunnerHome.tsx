@@ -13,6 +13,7 @@ import { StatusIcon } from '../../components/runner/status';
 import { SyncButton } from '../../components/runner/SyncButton';
 import { Card, CardTitle, ErrorNote, Icon, Loading, Page, PageHeader } from '../../components/ui';
 import { useSection } from '../../lib/sections';
+import { PromoBanner } from '../../components/PromoBanner';
 import { btn } from '../../components/styles';
 import { num, stored, t } from '../../i18n/i18n';
 import { ActivityDrawer } from '../../components/runner/ActivityDrawer';
@@ -91,6 +92,18 @@ export function RunnerHome() {
           onChanged={reloadAll}
         />
       )}
+
+      {me.profile && !me.profile.completed && (
+        <Card className="p-3 pl-4 flex items-center gap-3">
+          <Icon name="person_check" className="text-xl text-primary" />
+          <p className="flex-1 min-w-0 text-sm font-label text-on-surface">{t('Finish your profile to get a plan made for you.')}</p>
+          <a href={href.welcome} className={`${btn.primary} shrink-0`}>
+            {t('Continue')}
+          </a>
+        </Card>
+      )}
+
+      {me.runnTrainer?.trialAvailable && !coach && <PromoBanner compact cta={{ href: href.coach, label: t('Try 30 days free') }} />}
 
       {show.connect && noConnections && (
         <Card className="p-5 flex flex-col sm:flex-row sm:items-center gap-4 bg-primary-fixed/30 border-primary/20">

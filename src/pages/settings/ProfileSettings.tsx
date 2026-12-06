@@ -5,6 +5,7 @@ import { RunnTrainerSettings } from '../../components/runner/RunnTrainer';
 import { RunnerLevelCard } from '../../components/runner/RunnerLevelCard';
 import { Card, CardTitle, ErrorNote, Field, Icon, Page, PageHeader } from '../../components/ui';
 import { ThemeCard } from '../../components/ThemeCard';
+import { href } from '../../router';
 import { useSection } from '../../lib/sections';
 import { btn, inputClass } from '../../components/styles';
 import { SettingsTabs } from './SettingsTabs';
@@ -201,6 +202,13 @@ export function ProfileSettings() {
       <SettingsTabs active="profile" />
       <ProfileCard />
       {showAppearance && <ThemeCard />}
+      {me.role === 'runner' && (
+        <a href={href.welcome} className="flex items-center gap-3 rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4 text-sm font-label text-on-surface hover:bg-surface-container-low">
+          <Icon name="quiz" className="text-xl text-primary" />
+          <span className="flex-1">{t('Update my answers (level, goal, days)')}</span>
+          <Icon name="chevron_right" className="text-lg text-on-surface-variant" />
+        </a>
+      )}
       {showLevel && me.role === 'runner' && <RunnerLevelCard />}
       {me.role !== 'runner' && <InviteCodeCard />}
     </Page>

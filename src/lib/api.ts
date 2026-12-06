@@ -54,6 +54,8 @@ export interface Me {
   isAdmin?: boolean;
   /** Cards the admin hid for all of this user's groups. */
   hiddenSections?: string[];
+  /** New-runner wizard: done, closed with X, or started. */
+  profile?: { completed: boolean; dismissed: boolean; started: boolean } | null;
   lastSyncAt: string | null;
 }
 
@@ -115,6 +117,8 @@ export interface Goal {
   raceDate: string;
   distanceM: number;
   targetTimeS: number;
+  surface?: 'road' | 'trail';
+  finishOnly?: boolean;
 }
 
 export interface Adherence {
@@ -161,6 +165,7 @@ export interface RunnerOverview {
     isDemo: boolean;
     lastSyncAt: string | null;
     connections: Record<Source, boolean>;
+    profile?: { days?: number; longRunDay?: 'sat' | 'sun' | 'weekday'; weekdayTime?: string; injury?: 'no' | 'past' | 'now'; aim?: string; race?: { surface: 'road' | 'trail' } } | null;
   };
   coach: { id: string; name: string } | null;
   canEditPlan: boolean;
@@ -228,7 +233,9 @@ export interface RunnTrainerInfo {
   status: 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete' | null;
   renewsOn: string | null;
   endsOn: string | null;
-  provider: 'stripe' | 'test' | 'demo' | 'beta' | 'admin' | null;
+  provider: 'stripe' | 'test' | 'demo' | 'beta' | 'admin' | 'trial' | null;
+  /** Never had the Runn trainer: the first 30 days are free. */
+  trialAvailable?: boolean;
   autoMode: boolean;
   priceEur: number;
   billing: 'stripe' | 'test' | 'off';

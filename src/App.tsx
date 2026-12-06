@@ -14,7 +14,7 @@ import { RunnerDetail } from './pages/trainer/RunnerDetail';
 import { href, useRoute, type Route } from './router';
 import { t, useLang } from './i18n/i18n';
 import { useEffect } from 'react';
-import { Welcome } from './pages/runner/Welcome';
+import { Onboarding } from './pages/runner/Onboarding';
 import { AdminPage } from './pages/admin/AdminPage';
 import { api } from './lib/api';
 
@@ -48,8 +48,6 @@ function RunnerRoutes({ route }: { route: Route }) {
       return <CoachPage />;
     case 'profile':
       return <ProfileSettings />;
-    case 'welcome':
-      return <Welcome />;
     default:
       return <NotFound />;
   }
@@ -73,6 +71,8 @@ function TrainerRoutes({ route }: { route: Route }) {
 function SignedIn() {
   const me = useMe();
   const route = useRoute();
+  // The new-runner wizard is a full white screen of its own, without the app's menus.
+  if (route.name === 'welcome' && me.role === 'runner') return <Onboarding />;
   return (
     <AppShell route={route}>
       {route.name === 'admin' && me.isAdmin ? (

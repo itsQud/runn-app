@@ -13,6 +13,7 @@ import { t } from '../i18n.ts';
 import { wellnessOverview } from '../wellness.ts';
 import { clearAvailability, setAvailability } from '../availabilityPlan.ts';
 import { lastSync, syncEverything } from '../syncAll.ts';
+import { getProfile } from '../onboarding.ts';
 
 export const runnersRouter = Router();
 runnersRouter.use(requireUser);
@@ -79,6 +80,8 @@ runnersRouter.get(
         isDemo: Boolean(runner.is_demo),
         lastSyncAt: runner.last_sync_at,
         connections: { garmin: Boolean(getIntegration(runner.id, 'garmin')), strava: Boolean(getIntegration(runner.id, 'strava')) },
+        // Answers from the new-runner wizard, for the trainer's summary.
+        profile: getProfile(runner.id)?.completedAt ? getProfile(runner.id)!.answers : null,
       },
       coach,
       canEditPlan: (req.user!.role === 'trainer' && runner.coach_id === req.user!.id) || (req.user!.id === runner.id && !runner.coach_id),

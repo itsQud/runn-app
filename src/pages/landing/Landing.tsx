@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useBrandTheme } from '../../theme';
+import { PromoBanner } from '../../components/PromoBanner';
 import { getLang, locale, num, t } from '../../i18n/i18n';
 import { LanguageSwitch } from '../../i18n/LanguageSwitch';
 import { href } from '../../router';
@@ -572,8 +573,8 @@ function Pricing() {
     },
     {
       name: t('Runn trainer'),
-      price: '8,90 €',
-      note: t('per month · cancel any time'),
+      price: t('30 days free'),
+      note: t('then 8,90 € a month · cancel any time'),
       text: t('An AI running coach every day. On its own, or next to your personal trainer.'),
       items: [t('Daily recommendation from your sleep'), t('Auto mode re-schedules your day'), t('Insights on every run'), t('Calendar insights'), t('Plans from your past performance')],
       highlight: true,
@@ -593,7 +594,7 @@ function Pricing() {
         <Reveal className="text-center">
           <Eyebrow>{t('Pricing')}</Eyebrow>
           <h2 className="mt-4 font-headline text-4xl md:text-6xl font-semibold tracking-[-0.03em] text-ink">{t('Free to start. Fair to grow.')}</h2>
-          <p className="mx-auto mt-4 max-w-xl font-body text-lg text-[#4b4760]">{t('Runn is free for runners and trainers. The Runn trainer is the only paid extra: 8,90 € a month, cancel any time.')}</p>
+          <p className="mx-auto mt-4 max-w-xl font-body text-lg text-[#4b4760]">{t('Runn is free for runners and trainers. The Runn trainer is the only paid extra: the first 30 days are free, then 8,90 € a month, cancel any time.')}</p>
         </Reveal>
         <div className="mt-14 grid gap-5 lg:grid-cols-3 lg:items-stretch">
           {plans.map((pl, i) => (
@@ -614,7 +615,7 @@ function Pricing() {
                   ))}
                 </ul>
                 <a href={href.signup} className={`mt-auto pt-8`}>
-                  <span className={`${pl.highlight ? cta.light : cta.primary} w-full`}>{pl.highlight ? t('Get the Runn trainer') : t('Start free')}</span>
+                  <span className={`${pl.highlight ? cta.light : cta.primary} w-full`}>{pl.highlight ? t('Try 30 days free') : t('Start free')}</span>
                 </a>
               </div>
             </Reveal>
@@ -627,7 +628,7 @@ function Pricing() {
 
 function Faq() {
   const qs: [string, string][] = [
-    [t('Is Runn really free?'), t('Yes. Runners and trainers use Runn for free. The Runn trainer is an optional extra for 8,90 € a month: daily recommendations from your sleep, Auto mode, insights on every run and plans from your past performance.')],
+    [t('Is Runn really free?'), t('Yes. Runners and trainers use Runn for free. The Runn trainer is an optional extra: the first 30 days are free for every new runner, then 8,90 € a month. It gives daily recommendations from your sleep, Auto mode, insights on every run and plans from your past performance.')],
     [t('Which watches and apps work?'), t('Anything that syncs to Garmin Connect or Strava. Connect one or both; duplicate runs are merged automatically.')],
     [t('How does the goal prediction work?'), t('It estimates your fitness (VDOT) from recent runs and heart rate, adds the expected gain until race day based on how well you follow the plan, and adjusts for weekly volume and long runs. It is an estimate, and it explains its reasons.')],
     [t('Do I need a trainer?'), t('No. Choose a personal trainer (enter their invite code), the Runn trainer, or both. The Runn trainer works next to a personal trainer: your trainer writes the plan, the Runn trainer reads every run and night.')],
@@ -712,6 +713,11 @@ export function Landing() {
         <Features />
         <ForWho />
         <Numbers />
+        <section className="bg-white px-5 pb-6 pt-2 md:px-8 md:pb-10">
+          <div className="mx-auto max-w-7xl">
+            <PromoBanner cta={{ href: href.signup, label: t('Start free') }} />
+          </div>
+        </section>
         <Pricing />
         <Faq />
         <FinalCta />

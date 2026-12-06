@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createAccount } from './accounts.ts';
+import { addDays, todayLocal } from './analytics/dates.ts';
+import { getGoal } from './runnerData.ts';
+import { levelInfo } from './runnerLevel.ts';
+import { cleanAnswers, finishOnboarding, finishTimeEstimate, getProfile, levelFromAnswers, planRequestFromAnswers, profileForPlan, saveAnswers } from './onboarding.ts';
+
+test('level table: weekly km × longest run; starting from zero is always beginner', () => {
+  assert.equal(levelFromAnswers({ weeklyKm: 'none', longest: '18p' }), 'beginner', 'not running now');
+  assert.equal(levelFromAnswers({ weeklyKm: '0_25', longest: 'lt5' }), 'beginner');
+  assert.equal(levelFromAnswers({ weeklyKm: '0_25', longest: '10_18' }), 'recreational');
+  assert.equal(levelFromAnswers({ weeklyKm: '25_45', longest: '18p' }), 'intermediate');
+  assert.equal(levelFromAnswers({ weeklyKm: '45p', longest: '18p' }), 'advanced');
+  assert.equal(levelFromAnswers({ aim: 'start', weeklyKm: '45p', longest: '18p' }), 'beginner');
+});
+
+test('first plan: weeks, days within the level limit, careful after injury', () => {
+  const today = '2026-12-07';
+  const race = { name: 'Vilnius', date: addDays(today, 70), distanceM: 21097, surface: 'road' as const, targetTimeS: null };
+  const r = planRequestFromAnswers({ race, days: 5, longRunDay: 'sun', speedWork: 'intervals', injury: 'no' }, 'recreational', today);
+  assert.equal(r.weeks, 10);
+  assert.equal(r.daysPerWeek, 4, 'recreational allows at most 4 days');
+  assert.equal(r.longRunDay, 6);
+  assert.equal(r.quality, 'intervals');
+  assert.equal(planRequestFromAnswers({ race: { ...race, date: addDays(today, 200) } }, 'advanced', today).weeks, 12, 'first block at most 12 weeks');
+  assert.equal(planRequestFromAnswers({ aim: 'faster', speedWork: 'tempo', injury: 'past' }, 'intermediate', today).quality, 'mixed', 'no chosen speed work right after an injury');
+  assert.equal(planRequestFromAnswers({ aim: 'start', days: 5 }, 'beginner', today).daysPerWeek, 3);
+  assert.equal(planRequestFromAnswers({ aim: 'regular' }, 'recreational', today).weeks, 4);
+});
+
+test('finishing saves level, race goal ("just finish" gets an estimated time) and the profile', () => {
+  const u = createAccount({ name: 'Wizard Runner', email: `wiz-${Date.now()}@example.com`, role: 'runner', password: 'password1' });
+  saveAnswers(u.id, { coaching: 'runn' });
+  const answers = cleanAnswers({
+    coaching: 'runn',
+    hasRace: true,
+    race: { name: 'Trail 25', date: addDays(todayLocal(), 60), distanceM: 25000, surface: 'trail', targetTimeS: null },
+    weeklyKm: '25_45',
+    longest: '10_18',
+    days: 4,
+    longRunDay: 'sat',
+    weekdayTime: '45',
+    injury: 'now',
+    bogus: 'x',
+  });
+  const out = finishOnboarding(u, answers);
+  assert.equal(out.level, 'intermediate');
+  assert.equal(levelInfo(u.id).level, 'intermediate');
+  assert.ok(out.request);
+  const goal = getGoal(u.id)!;
+  assert.equal(goal.surface, 'trail');
+  assert.equal(goal.finishOnly, true);
+  assert.ok(goal.targetTimeS > 7200, 'an estimated finish time for 25 km trail');
+  assert.ok(getProfile(u.id)!.completedAt);
+  const words = profileForPlan(u.id)!;
+  assert.equal(words.weekdaySessionMaxMinutes, 45);
+  assert.match(words.injury, /doctor/);
+  assert.match(words.trailRace ?? '', /Trail/);
+});
+
+test('trainer path: no Runn trainer plan request; bad answers are dropped', () => {
+  const u = createAccount({ name: 'Coached', email: `coached-${Date.now()}@example.com`, role: 'runner', password: 'password1' });
+  assert.equal(finishOnboarding(u, cleanAnswers({ coaching: 'later', weeklyKm: 'none' })).request, null, 'decide later: no plan yet');
+  assert.equal(finishOnboarding(u, cleanAnswers({ coaching: 'trainer', weeklyKm: '0_25', longest: 'lt5' })).request, null);
+  assert.deepEqual(cleanAnswers({ days: 9, race: { name: 'x', date: '2000-01-01', distanceM: 5000 } }), {});
+  assert.ok(finishTimeEstimate(5000, 'road', null, 25 * 60) > 25 * 60);
+});

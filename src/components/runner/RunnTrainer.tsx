@@ -67,7 +67,7 @@ export function RunnTrainerTeaser({ text }: { text: string }) {
         <p className="font-label font-semibold text-on-surface">{t('Runn trainer')}</p>
         <p className="text-sm font-body text-on-surface-variant">{text}</p>
       </div>
-      <a href={href.coach} className={`${btn.ghost} whitespace-nowrap`}>
+      <a href={href.profile} className={`${btn.ghost} whitespace-nowrap`}>
         {t('{price} / month', { price: price() })}
       </a>
     </div>
@@ -278,7 +278,7 @@ export function DailyRecommendationCard({ runnerId, self, onChanged }: { runnerI
             {rec.status === 'dismissed' && <span className="text-xs font-label text-on-surface-variant">{self ? t('You kept your plan.') : t('The runner kept the plan.')}</span>}
             {rec.status === 'undone' && <span className="text-xs font-label text-on-surface-variant">{t('The original session is back.')}</span>}
             {self && rec.status === 'suggested' && !data.autoMode && rec.decision !== 'keep' && (
-              <a href={href.coach} className="text-xs font-label text-primary font-semibold">
+              <a href={href.profile} className="text-xs font-label text-primary font-semibold">
                 {t('Let it do this automatically (Auto mode)')}
               </a>
             )}

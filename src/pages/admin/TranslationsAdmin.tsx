@@ -6,6 +6,7 @@ import { applyOverrides, DEFAULTS, loadOverrides, type Scope, type Value } from 
 import { t } from '../../i18n/i18n';
 import { Card, ErrorNote, Icon } from '../../components/ui';
 import { btn, inputClass } from '../../components/styles';
+import { loadTextPages, TEXT_PAGES, type TextPage } from './textPages';
 
 type Overrides = Partial<Record<Scope, Record<string, Value>>>;
 const PAGE = 60;
@@ -72,10 +73,15 @@ export function TranslationsAdmin() {
   const [onlyChanged, setOnlyChanged] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const [overrides, setOverrides] = useState<Overrides | null>(null);
+  const [page, setPage] = useState<TextPage | 'all'>('all');
+  const [pages, setPages] = useState<Map<string, Set<TextPage>> | null>(null);
 
   useEffect(() => {
     void loadOverrides().then(setOverrides);
+    void loadTextPages(Object.keys(DEFAULTS.app)).then(setPages);
   }, []);
+  // A text not found in any screen's code (built from parts, or only on the server) counts as shared.
+  const pagesOf = (k: string) => pages?.get(k) ?? new Set<TextPage>(['shared']);
   const saved = (o: Overrides) => {
     applyOverrides(o); // the change shows in this browser right away
     setOverrides(o);
@@ -86,8 +92,12 @@ export function TranslationsAdmin() {
     const mine = overrides?.[scope] ?? {};
     return Object.entries(DEFAULTS[scope])
       .map(([k, def]) => ({ k, current: mine[k] ?? def, changed: k in mine }))
-      .filter((r) => (!onlyChanged || r.changed) && (!q || r.k.toLowerCase().includes(q) || asArray(r.current).some((v) => v.toLowerCase().includes(q))));
-  }, [overrides, scope, query, onlyChanged]);
+      .filter((r) => scope !== 'app' || page === 'all' || pagesOf(r.k).has(page))
+      .filter((r) => (!onlyChanged || r.changed) && (!q || r.k.toLowerCase().includes(q) || asArray(r.current).some((v) => v.toLowerCase().includes(q))))
+      // With a page chosen, texts used only on that page come first, shared words after.
+      .sort((a, b) => (scope === 'app' && page !== 'all' ? Number(pagesOf(a.k).size > 1) - Number(pagesOf(b.k).size > 1) : 0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overrides, scope, query, onlyChanged, page, pages]);
 
   const changedCount = Object.keys(overrides?.[scope] ?? {}).length;
 
@@ -127,6 +137,25 @@ export function TranslationsAdmin() {
             setShown(PAGE);
           }}
         />
+        {scope === 'app' && (
+          <select
+            className={`${inputClass} max-w-xs`}
+            aria-label={t('Page')}
+            value={page}
+            onChange={(e) => {
+              setPage(e.target.value as TextPage | 'all');
+              setShown(PAGE);
+            }}
+          >
+            <option value="all">{t('All pages')}</option>
+            {TEXT_PAGES.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label()}
+                {pages ? ` (${Object.keys(DEFAULTS.app).filter((k) => pagesOf(k).has(p.id)).length})` : ''}
+              </option>
+            ))}
+          </select>
+        )}
         <label className="inline-flex items-center gap-2 text-sm font-label text-on-surface">
           <input type="checkbox" checked={onlyChanged} onChange={(e) => setOnlyChanged(e.target.checked)} /> {t('Only changed ({n})', { n: changedCount })}
         </label>

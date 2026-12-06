@@ -1083,4 +1083,10 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "No end date": "Be pabaigos datos",
   "Nobody here yet.": "Kol kas nieko nėra.",
   "Turning it on here gives the Runn trainer without payment until the chosen day. Paid subscriptions are changed by the runner in Stripe.": "Įjungus čia, Runn treneris suteikiamas be mokėjimo iki pasirinktos dienos. Mokamas prenumeratas bėgikas keičia per Stripe.",
+  "Page": "Puslapis",
+  "All pages": "Visi puslapiai",
+  "Landing page": "Titulinis puslapis",
+  "Sign in and sign up": "Prisijungimas ir registracija",
+  "Trainer screens": "Trenerio ekranai",
+  "Shared (menus, buttons, labels)": "Bendri (meniu, mygtukai, etiketės)",
 };

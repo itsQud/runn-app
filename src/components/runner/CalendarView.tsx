@@ -12,6 +12,9 @@ import { DAY_STATUS } from './statusMeta';
 import { num, stored, t, tMaybe, tn } from '../../i18n/i18n';
 import { CalendarInsightPanel } from './RunnTrainer';
 import { useSection } from '../../lib/sections';
+import { PlanBuildScreen } from '../../pages/runner/PlanBuild';
+import { href } from '../../router';
+import { useIntegrationsOptional } from '../../integrations/IntegrationsContext';
 
 // Short weekday names in the current language, Monday first (2024-01-01 was a Monday).
 const weekdays = () => Array.from({ length: 7 }, (_, i) => formatDate(`2024-01-0${i + 1}`, { weekday: 'short' }));
@@ -47,6 +50,9 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
   const { data, error, loading, reload } = useApi<{ today: string; days: CalendarDay[] }>(`/api/runners/${runnerId}/calendar?from=${gridStart}&to=${gridEnd}`);
   const [openDate, setOpenDate] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [building, setBuilding] = useState(false);
+  const { garmin } = useIntegrationsOptional();
+  const ownRunnPlan = me.id === runnerId && me.role === 'runner' && Boolean(me.runnTrainer?.active) && !me.coachId;
   const [toast, setToast] = useState<string>();
   const [actionError, setActionError] = useState<string>();
 
@@ -112,7 +118,17 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
               <button type="button" className={btn.secondary} onClick={() => void clearFuture()}>
                 <Icon name="delete_sweep" className="text-base" /> {t('Clear upcoming')}
               </button>
-              <button type="button" className={btn.primary} onClick={() => setGenerating(true)}>
+              <button
+                type="button"
+                className={btn.primary}
+                onClick={() => {
+                  // The runner's own Runn trainer plan uses the wizard answers; trainers keep the plan builder.
+                  if (ownRunnPlan) {
+                    if (me.profile?.completed) setBuilding(true);
+                    else window.location.hash = href.welcome;
+                  } else setGenerating(true);
+                }}
+              >
                 <Icon name="auto_awesome" className="text-base" /> {t('Build plan')}
               </button>
             </>
@@ -198,6 +214,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
         />
       )}
       {showInsights && <CalendarInsightPanel runnerId={runnerId} />}
+      {building && <PlanBuildScreen garminOn={Boolean(garmin?.connected)} onClose={() => { setBuilding(false); changed(); }} />}
       {generating && (
         <GeneratePlanModal
           runnerId={runnerId}

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { PlanBuildScreen } from '../../pages/runner/PlanBuild';
+import { useIntegrationsOptional } from '../../integrations/IntegrationsContext';
 import { useMe } from '../../auth/AuthContext';
 import { api, errorText, type AiCoachState, type AiPlan, type AiPlanRequest, type Quality } from '../../lib/api';
 import { daysBetween, formatDate, formatDistance, formatPace, KIND_META, startOfWeek, timeAgo, todayIso } from '../../lib/format';
@@ -313,6 +315,8 @@ export function AiCoachCard({ onPlanChanged, compact }: { onPlanChanged?: () => 
   const state = useApi<AiCoachState>(me.aiCoach ? `/api/runners/${me.id}/ai-coach` : null);
   const [open, setOpen] = useState<Open>(null);
   const [notice, setNotice] = useState<string>();
+  const [building, setBuilding] = useState(false);
+  const { garmin } = useIntegrationsOptional();
 
   if (!me.aiCoach) return null;
   const s = state.data;
@@ -381,13 +385,19 @@ export function AiCoachCard({ onPlanChanged, compact }: { onPlanChanged?: () => 
     );
   }
 
+  // A new plan from the wizard answers (as at the end of the wizard); no answers yet → the wizard.
+  const buildFromAnswers = () => {
+    if (me.profile?.completed) setBuilding(true);
+    else window.location.hash = href.welcome;
+  };
+
   // Calendar (compact): a short prompt only when there's no plan, a new one to review, or it ends soon.
   const compactLine: { text: string; button: string; onClick: () => void } | null = s.draft
     ? { text: t('A new plan is ready.'), button: t('Review'), onClick: () => setOpen({ kind: 'preview', plan: s.draft! }) }
     : !s.current
-      ? { text: t('A plan built from your recent runs.'), button: t('Get a plan'), onClick: () => setOpen({ kind: 'request' }) }
+      ? { text: t('A plan built from your recent runs.'), button: t('Get a plan'), onClick: buildFromAnswers }
       : daysLeft != null && daysLeft <= 7
-        ? { text: daysLeft <= 0 ? t('Your plan has ended.') : tn(daysLeft, 'Your plan ends in {n} day.', 'Your plan ends in {n} days.'), button: t('New plan'), onClick: () => setOpen({ kind: 'request', initial: lastRequest }) }
+        ? { text: daysLeft <= 0 ? t('Your plan has ended.') : tn(daysLeft, 'Your plan ends in {n} day.', 'Your plan ends in {n} days.'), button: t('New plan'), onClick: buildFromAnswers }
         : null;
 
   return (
@@ -422,6 +432,16 @@ export function AiCoachCard({ onPlanChanged, compact }: { onPlanChanged?: () => 
         </div>
       </div>
         </Card>
+      )}
+      {building && (
+        <PlanBuildScreen
+          garminOn={Boolean(garmin?.connected)}
+          onClose={() => {
+            setBuilding(false);
+            state.reload();
+            onPlanChanged?.();
+          }}
+        />
       )}
       {open?.kind === 'request' && (
         <AiPlanRequestModal

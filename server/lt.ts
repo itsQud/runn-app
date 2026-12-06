@@ -328,4 +328,5 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Sent to the watch: {n} new, {u} changed, {r} removed.": "Nusiųsta į laikrodį: naujų {n}, pakeistų {u}, pašalintų {r}.",
   "The watch already has the latest plan.": "Laikrodyje jau yra naujausias planas.",
   "The free month has already been used.": "Nemokamas mėnuo jau panaudotas.",
+  "Answer a few questions first, then the Runn trainer can write your plan.": "Pirmiausia atsakykite į kelis klausimus, tada Runn treneris sudarys planą.",
 };

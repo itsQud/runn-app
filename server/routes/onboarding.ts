@@ -1,7 +1,9 @@
 import { Router } from 'express';
-import { requireRole, requireUser } from '../auth.ts';
+import { HttpError, requireRole, requireUser } from '../auth.ts';
 import { getIntegration } from '../db.ts';
-import { cleanAnswers, finishOnboarding, getProfile, saveAnswers, suggestions } from '../onboarding.ts';
+import { cleanAnswers, finishOnboarding, getProfile, planRequestFromAnswers, saveAnswers, suggestions } from '../onboarding.ts';
+import { levelInfo } from '../runnerLevel.ts';
+import { t } from '../i18n.ts';
 import { route } from './util.ts';
 
 // The new-runner wizard (#/welcome): read and save answers, and finish into the first plan.
@@ -31,5 +33,17 @@ onboardingRouter.post(
   '/me/onboarding/finish',
   route((req, res) => {
     res.json(finishOnboarding(req.user!, cleanAnswers(req.body?.answers)));
+  }),
+);
+
+// "Build plan" in the calendar: the same first-plan settings as at the end of the wizard, from the
+// saved answers and the runner's current level.
+onboardingRouter.get(
+  '/me/onboarding/plan-request',
+  route((req, res) => {
+    const u = req.user!;
+    const p = getProfile(u.id);
+    if (!p?.completedAt) throw new HttpError(409, t('Answer a few questions first, then the Runn trainer can write your plan.'));
+    res.json({ request: planRequestFromAnswers(p.answers, levelInfo(u.id).level) });
   }),
 );

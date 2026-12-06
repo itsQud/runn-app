@@ -169,6 +169,12 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
+/** Same, but usable outside the provider (trainer screens): then there is nothing connected to report. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useIntegrationsOptional(): Partial<IntegrationsValue> {
+  return useContext(IntegrationsContext) ?? {};
+}
+
 export function useIntegrations(): IntegrationsValue {
   const value = useContext(IntegrationsContext);
   if (!value) throw new Error('useIntegrations must be used inside <IntegrationsProvider>');

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { api, errorText, type ActivityInsight, type CalendarInsight, type DailyRecommendation } from '../../lib/api';
-import { formatDate, formatDistance, formatPace, KIND_META, timeAgo } from '../../lib/format';
+import { formatDate, formatDistance, formatPace, timeAgo } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { href } from '../../router';
 import { num, stored, t } from '../../i18n/i18n';
@@ -183,16 +183,6 @@ export function RunnTrainerSettings() {
 
 // ---------- Daily recommendation ----------
 
-const DECISION: Record<DailyRecommendation['decision'], { icon: string; tone: string }> = {
-  keep: { icon: 'check_circle', tone: 'bg-secondary-container text-on-secondary-container' },
-  easier: { icon: 'battery_3_bar', tone: 'bg-[#ffefd1] text-[#6b3d00]' },
-  shorter: { icon: 'compress', tone: 'bg-[#ffefd1] text-[#6b3d00]' },
-  rest: { icon: 'bedtime', tone: 'bg-error-container text-on-error-container' },
-  move: { icon: 'event_repeat', tone: 'bg-tertiary-fixed text-on-tertiary-fixed-variant' },
-};
-const decisionLabel = (d: DailyRecommendation['decision']) =>
-  ({ keep: t('Go as planned'), easier: t('Make it easier'), shorter: t('Make it shorter'), rest: t('Rest today'), move: t('Move the session') })[d];
-
 export function DailyRecommendationCard({ runnerId, self, onChanged, isHero }: { runnerId: string; self: boolean; onChanged?: () => void; isHero?: boolean }) {
   const me = useMe();
   const { data, reload } = useApi<{ active: boolean; autoMode: boolean; recommendation: DailyRecommendation | null; error?: string | null }>(`/api/runners/${runnerId}/daily`);
@@ -217,7 +207,6 @@ export function DailyRecommendationCard({ runnerId, self, onChanged, isHero }: {
       setBusy(false);
     }
   };
-  const d = DECISION[rec.decision];
   const changed = rec.status === 'applied' || rec.status === 'auto_applied';
   const w = rec.todayWorkout;
 
@@ -229,10 +218,7 @@ export function DailyRecommendationCard({ runnerId, self, onChanged, isHero }: {
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <Eyebrow>{t('Runn trainer · today')}</Eyebrow>
-            <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-label font-semibold ${d.tone}`}>
-              <Icon name={d.icon} className="text-sm" filled /> {decisionLabel(rec.decision)}
-            </span>
+            <Eyebrow>{t('Runn trainer')}</Eyebrow>
             {rec.status === 'auto_applied' && (
               <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-0.5 text-xs font-label font-semibold text-on-primary">
                 <Icon name="bolt" className="text-sm" filled /> {t('Auto mode changed it')}
@@ -240,31 +226,22 @@ export function DailyRecommendationCard({ runnerId, self, onChanged, isHero }: {
             )}
           </div>
           <p className="mt-2 font-headline text-xl text-on-surface">{rec.headline}</p>
-          {/* The reasoning is long: one tap away. */}
-          <button type="button" className="mt-1 inline-flex items-center gap-0.5 text-xs font-label font-semibold text-primary" onClick={() => setWhy((w) => !w)} aria-expanded={why}>
-            {why ? t('Less') : t('Why?')} <Icon name={why ? 'expand_less' : 'expand_more'} className="text-base" />
-          </button>
-          {why && <p className="mt-1 text-sm font-body text-on-surface-variant leading-relaxed">{rec.reason}</p>}
 
           {rec.decision !== 'keep' && rec.planned && (
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-sm font-label">
-              <span className={`rounded-lg px-3 py-1.5 ${changed ? 'bg-surface-container-high text-on-surface-variant line-through' : 'bg-surface-container-high text-on-surface'}`}>
+            <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-label text-on-surface-variant">
+              <span className={changed ? 'line-through' : ''}>
                 {stored(rec.planned.title)}
-                {rec.planned.distanceM ? ` · ${formatDistance(rec.planned.distanceM, me.units)}` : ''}
+                {rec.planned.distanceM ? ` ${formatDistance(rec.planned.distanceM, me.units)}` : ''}
               </span>
-              <Icon name="arrow_forward" className="text-on-surface-variant" />
-              <span className={`rounded-lg px-3 py-1.5 font-semibold ${w ? KIND_META[w.kind].chip : 'bg-surface-container-high text-on-surface'}`}>
-                {w ? `${w.title}${w.distanceKm ? ` · ${formatDistance(w.distanceKm * 1000, me.units)}` : ''}${w.paceSPerKm ? ` · ${formatPace(w.paceSPerKm, me.units)}` : ''}` : t('Rest')}
+              <Icon name="arrow_forward" className="text-sm" />
+              <span className="font-semibold text-on-surface">
+                {w ? `${w.title}${w.distanceKm ? ` · ${formatDistance(w.distanceKm * 1000, me.units)}` : ''}${w.paceSPerKm ? ` ${formatPace(w.paceSPerKm, me.units)}` : ''}` : t('Rest')}
               </span>
-              {rec.moveTo && (
-                <span className="text-on-surface-variant">
-                  {t('{title} moves to {date}', { title: stored(rec.planned.title), date: formatDate(rec.moveTo, { weekday: 'long', month: 'short', day: 'numeric' }) })}
-                </span>
-              )}
-            </div>
+              {rec.moveTo && <span>· {t('{title} moves to {date}', { title: stored(rec.planned.title), date: formatDate(rec.moveTo, { weekday: 'short', month: 'numeric', day: 'numeric' }) })}</span>}
+            </p>
           )}
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+          <div className="mt-4 flex flex-wrap items-center gap-2 empty:hidden">
             {rec.status === 'suggested' && rec.decision !== 'keep' && self && (
               <>
                 <button type="button" className={btn.primary} disabled={busy} onClick={() => void act('apply')}>
@@ -280,7 +257,6 @@ export function DailyRecommendationCard({ runnerId, self, onChanged, isHero }: {
                 <Icon name="undo" className="text-base" /> {t('Undo, keep the original')}
               </button>
             )}
-            {rec.status === 'dismissed' && <span className="text-xs font-label text-on-surface-variant">{self ? t('You kept your plan.') : t('The runner kept the plan.')}</span>}
             {rec.status === 'undone' && <span className="text-xs font-label text-on-surface-variant">{t('The original session is back.')}</span>}
             {self && rec.status === 'suggested' && !data.autoMode && rec.decision !== 'keep' && (
               <a href={href.coach} className="text-xs font-label text-primary font-semibold">
@@ -288,6 +264,12 @@ export function DailyRecommendationCard({ runnerId, self, onChanged, isHero }: {
               </a>
             )}
           </div>
+
+          {/* The reasoning is long: one tap away, at the bottom. */}
+          <button type="button" className="mt-3 inline-flex items-center gap-0.5 text-xs font-label font-semibold text-primary" onClick={() => setWhy((x) => !x)} aria-expanded={why}>
+            {why ? t('Less') : t('Why?')} <Icon name={why ? 'expand_less' : 'expand_more'} className="text-base" />
+          </button>
+          {why && <p className="mt-1 text-sm font-body text-on-surface-variant leading-relaxed">{rec.reason}</p>}
           <ErrorNote message={error} />
         </div>
       </div>

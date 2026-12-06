@@ -14,10 +14,9 @@ export const SECTION_PAGES = (): { page: string; icon: string; sections: { key: 
       { key: 'today.recovery', label: t('Sleep and recovery') },
       { key: 'today.today', label: t('Today') },
       { key: 'today.week', label: t('This week') },
-      { key: 'today.weekStrip', label: t('Week at a glance') },
-      { key: 'today.recent', label: t('Recent activities') },
+      { key: 'today.weekStrip', label: t('Coming up') },
+      { key: 'today.recent', label: t('Latest activity') },
       { key: 'today.goal', label: t('Goal') },
-      { key: 'today.coach', label: t('Coach') },
     ],
   },
   {

@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { useMe } from '../../auth/AuthContext';
 import type { Insights } from '../../lib/api';
-import { daysBetween, formatDate, formatRaceTime, raceDistanceLabel } from '../../lib/format';
+import { daysBetween, formatRaceTime } from '../../lib/format';
 import { Card, Icon } from '../ui';
 import { btn, hero } from '../styles';
 import { OutlookPill } from './status';
@@ -9,7 +8,6 @@ import { t, tn } from '../../i18n/i18n';
 
 /** The headline goal card: target vs predicted, probability, and why. */
 export function GoalCard({ insights, canEdit, onEdit, compact, isHero }: { insights: Insights; canEdit: boolean; onEdit?: () => void; compact?: boolean; isHero?: boolean }) {
-  const me = useMe();
   const [why, setWhy] = useState(false);
   const { goal, prediction } = insights;
 
@@ -44,10 +42,9 @@ export function GoalCard({ insights, canEdit, onEdit, compact, isHero }: { insig
       <div className="p-6 md:p-7 bg-gradient-to-br from-primary-fixed/50 to-transparent">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-label uppercase tracking-[0.16em] text-on-surface-variant">{t('Goal race')}</p>
+            <p className="text-xs font-label uppercase tracking-[0.16em] text-on-surface-variant">{t('Goal')}</p>
             <h2 className="font-headline text-2xl text-on-surface mt-1 truncate">{goal.raceName}</h2>
-            <p className="text-sm font-label text-on-surface-variant mt-1">
-              {raceDistanceLabel(goal.distanceM, me.units)} · {formatDate(goal.raceDate, { day: 'numeric', month: 'long', year: 'numeric' })} ·{' '}
+            <p className="text-sm font-label text-on-surface-variant mt-1 first-letter:uppercase">
               {daysLeft > 0 ? tn(daysLeft, '{n} day to go', '{n} days to go') : daysLeft === 0 ? t('Race day!') : t('Race has passed')}
             </p>
           </div>
@@ -87,7 +84,7 @@ export function GoalCard({ insights, canEdit, onEdit, compact, isHero }: { insig
       {prediction && !compact && (
         <div className="px-6 md:px-7 py-4 md:py-5 border-t border-outline-variant/15">
           <button type="button" className="flex w-full items-center gap-1 text-xs font-label font-semibold uppercase tracking-wider text-on-surface-variant" onClick={() => setWhy((w) => !w)} aria-expanded={why}>
-            {t('Why')} ({prediction.factors.length}) <Icon name={why ? 'expand_less' : 'expand_more'} className="ml-auto text-base" />
+            {t('Trainer insights')} <Icon name={why ? 'expand_less' : 'expand_more'} className="ml-auto text-base" />
           </button>
           {why && (
           <>

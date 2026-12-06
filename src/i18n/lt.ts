@@ -1122,4 +1122,8 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "same pace": "toks pat tempas",
   "Compared with {name}, {date}": "Lyginama su „{name}“, {date}",
   "Next days": "Artimiausios dienos",
+  "Trainer insights": "Trenerio įžvalgos",
+  "Coming up": "Artimiausi įvykiai",
+  "Yesterday": "Vakar",
+  "Tomorrow": "Rytoj",
 };

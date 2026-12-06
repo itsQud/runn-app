@@ -31,9 +31,12 @@ export function RunnerHome() {
   const today = todayIso();
   const weekStart = startOfWeek(today);
   const overview = useApi<RunnerOverview>(`/api/runners/${me.id}`);
-  const week = useApi<{ today: string; days: CalendarDay[] }>(`/api/runners/${me.id}/calendar?from=${weekStart}&to=${addDays(weekStart, 6)}`);
+  // This week, stretched to cover yesterday and tomorrow for "Coming up".
+  const from = addDays(today, -1) < weekStart ? addDays(today, -1) : weekStart;
+  const to = addDays(today, 1) > addDays(weekStart, 6) ? addDays(today, 1) : addDays(weekStart, 6);
+  const week = useApi<{ today: string; days: CalendarDay[] }>(`/api/runners/${me.id}/calendar?from=${from}&to=${to}`);
   const insights = useApi<Insights>(`/api/runners/${me.id}/insights`);
-  const recent = useApi<{ activities: LabeledActivity[] }>(`/api/runners/${me.id}/activities?limit=3`);
+  const recent = useApi<{ activities: LabeledActivity[] }>(`/api/runners/${me.id}/activities?limit=1`);
   const show = {
     connect: useSection('today.connect'),
     aiPlan: useSection('today.aiPlan'),
@@ -44,7 +47,6 @@ export function RunnerHome() {
     weekStrip: useSection('today.weekStrip'),
     recent: useSection('today.recent'),
     goal: useSection('today.goal'),
-    coach: useSection('today.coach'),
   };
   // The main card on top: the Runn trainer's advice for today, or (without it) sleep and recovery.
   const daily = useApi<{ active: boolean; recommendation: unknown }>(me.runnTrainer?.active ? `/api/runners/${me.id}/daily` : null);
@@ -205,46 +207,43 @@ export function RunnerHome() {
         )}
       </div>
 
-      {/* Week strip */}
+      {/* Coming up: yesterday, today, tomorrow */}
       {show.weekStrip && (
-      <section aria-label={t('This week')} className="space-y-3">
+      <section aria-label={t('Coming up')} className="space-y-2">
         <div className="flex items-center justify-between">
-          <h2 className="font-headline text-lg text-on-surface">{t('Week at a glance')}</h2>
-          <a href={href.calendar} className={btn.ghost}>
-            {t('Full calendar')} <Icon name="arrow_forward" className="text-base" />
+          <h2 className="font-headline text-lg text-on-surface">{t('Coming up')}</h2>
+          <a href={href.calendar} className={btn.ghost} aria-label={t('Full calendar')}>
+            <Icon name="calendar_month" className="text-base" /> <Icon name="arrow_forward" className="text-base" />
           </a>
         </div>
         <ErrorNote message={week.error} onRetry={week.reload} />
-        <div className="grid grid-cols-7 gap-2">
-          {days.map((d) => {
-            const w = d.workout;
-            const isToday = d.date === today;
-            const isPast = d.date < today;
+        <div className="grid grid-cols-3 gap-2 md:gap-3">
+          {[addDays(today, -1), today, addDays(today, 1)].map((date, i) => {
+            const d = days.find((x) => x.date === date);
+            const w = d?.workout;
+            const session = w && w.kind !== 'rest';
+            const isToday = date === today;
             return (
               <button
-                key={d.date}
+                key={date}
                 type="button"
-                onClick={() => setOpenDate(d.date)}
-                className={`rounded-xl p-2 md:p-3 text-left border transition-colors min-h-24 flex flex-col ${
-                  isToday
-                    ? 'border-primary bg-surface-container-lowest ring-1 ring-primary'
-                    : isPast
-                      ? 'border-outline-variant/20 bg-surface-container hover:bg-surface-container-high'
-                      : 'border-outline-variant/20 bg-surface-container-lowest hover:bg-surface-container-low'
-                } ${d.availability?.status === 'unavailable' ? 'bg-error-container/50' : d.availability?.status === 'low' ? 'bg-[#fff3df]' : ''}`}
+                onClick={() => d && setOpenDate(date)}
+                className={`relative rounded-2xl p-3 text-left border transition-colors flex flex-col gap-1 min-h-28 ${
+                  isToday ? 'border-primary bg-surface-container-lowest ring-1 ring-primary' : i === 0 ? 'border-outline-variant/20 bg-surface-container' : 'border-outline-variant/20 bg-surface-container-lowest hover:bg-surface-container-low'
+                } ${d?.availability?.status === 'unavailable' ? 'bg-error-container/50' : d?.availability?.status === 'low' ? 'bg-[#fff3df]' : ''}`}
               >
-                <div className="flex items-center justify-between">
-                  <span className={`text-[11px] font-label ${isToday ? 'text-primary font-bold' : 'text-on-surface-variant'}`}>{formatDate(d.date, { weekday: 'short' })}</span>
-                  {d.status && d.status !== 'upcoming' && d.status !== 'rest' && <StatusIcon status={d.status} className="scale-90" />}
-                </div>
-                {w ? (
-                  <>
-                    <span className={`mt-2 w-2 h-2 rounded-full ${isPast ? 'bg-outline-variant' : KIND_META[w.kind].dot}`} />
-                    <span className={`mt-1 text-[11px] md:text-xs font-label font-semibold leading-tight line-clamp-2 ${isPast ? 'text-on-surface-variant' : 'text-on-surface'}`}>{stored(w.title)}</span>
-                    {w.distanceM != null && <span className="text-[10px] md:text-[11px] font-label text-on-surface-variant">{formatDistance(w.distanceM, u, 0)}</span>}
-                  </>
-                ) : (
-                  <span className="mt-2 text-[11px] font-label text-on-surface-variant">–</span>
+                <span className={`text-[11px] font-label uppercase ${isToday ? 'text-primary font-bold' : 'text-on-surface-variant'}`}>
+                  {[t('Yesterday'), t('Today'), t('Tomorrow')][i]}
+                </span>
+                <span className={`flex h-9 w-9 items-center justify-center rounded-full ${session ? KIND_META[w.kind].chip : 'bg-surface-container-high text-on-surface-variant'}`}>
+                  <Icon name={session ? KIND_META[w.kind].icon : 'bedtime'} className="text-lg" />
+                </span>
+                <span className="text-xs font-label font-semibold text-on-surface leading-tight line-clamp-2">{w ? stored(w.title) : t('Nothing planned')}</span>
+                {session && w.distanceM != null && <span className="text-[11px] font-label text-on-surface-variant tabular-nums">{formatDistance(w.distanceM, u, 0)}</span>}
+                {d?.status && ['completed', 'partial', 'missed'].includes(d.status) && (
+                  <span className="absolute right-2 top-2">
+                    <StatusIcon status={d.status} className="scale-90" />
+                  </span>
                 )}
               </button>
             );
@@ -257,7 +256,7 @@ export function RunnerHome() {
         {show.recent ? (
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="font-headline text-lg text-on-surface">{t('Recent activities')}</h2>
+            <h2 className="font-headline text-lg text-on-surface">{t('Latest activity')}</h2>
             <a href={href.activities} className={btn.ghost}>
               {t('All activities')} <Icon name="arrow_forward" className="text-base" />
             </a>
@@ -279,20 +278,6 @@ export function RunnerHome() {
         )}
         <div className="space-y-6">
           {show.goal && insights.data && <GoalCard insights={insights.data} canEdit={false} compact />}
-          {show.coach && !me.aiCoach && (
-            <Card className="p-5 flex items-center gap-4">
-              <span className="w-11 h-11 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant flex items-center justify-center">
-                <Icon name="sports" />
-              </span>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-label text-on-surface-variant">{coach ? t('Your trainer') : t('Coach')}</p>
-                <p className="font-label font-semibold text-on-surface truncate">{coach ? coach.name : t('You’re coaching yourself')}</p>
-              </div>
-              <a href={href.coach} className={btn.ghost}>
-                {coach ? t('Manage') : t('Get a coach')}
-              </a>
-            </Card>
-          )}
         </div>
       </div>
 

@@ -148,15 +148,6 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
               <div className="md:hidden">
                 <Logo />
               </div>
-              <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-label text-xs font-semibold whitespace-nowrap ${
-                  me.role === 'runner' ? 'bg-primary-fixed text-on-primary-fixed-variant' : 'bg-tertiary-fixed text-on-tertiary-fixed-variant'
-                }`}
-              >
-                <Icon name={me.role === 'runner' ? 'directions_run' : 'sports'} className="text-sm" />
-                <span className="sm:hidden">{me.role === 'runner' ? t('Runner') : t('Trainer')}</span>
-                <span className="hidden sm:inline">{me.role === 'runner' ? t('Runner session') : t('Trainer session')}</span>
-              </span>
               {me.isDemo && <DemoBadge />}
             </div>
             <div className="flex items-center gap-2">

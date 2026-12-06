@@ -250,7 +250,7 @@ export function RunnerHome() {
                 <p className="text-xs font-label text-on-surface-variant">{coach ? t('Your trainer') : t('Coach')}</p>
                 <p className="font-label font-semibold text-on-surface truncate">{coach ? coach.name : t('You’re coaching yourself')}</p>
               </div>
-              <a href={href.profile} className={btn.ghost}>
+              <a href={href.coach} className={btn.ghost}>
                 {coach ? t('Manage') : t('Get a coach')}
               </a>
             </Card>

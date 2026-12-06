@@ -1,3 +1,4 @@
+import { refreshLevel } from './runnerLevel.ts';
 import { all, get, getIntegration, run, tx } from './db.ts';
 import { userGarminGet } from './garmin/api.ts';
 import { stravaGet } from './strava.ts';
@@ -177,6 +178,7 @@ export async function syncActivities(userId: string, count?: number) {
       errors.push({ source: 'strava', message: message(err) });
     }
   }
+  if (imported > 0 || !get<{ l: string | null }>('SELECT level_assessment AS l FROM users WHERE id = ?', userId)?.l) refreshLevel(userId);
   return { imported, errors };
 }
 

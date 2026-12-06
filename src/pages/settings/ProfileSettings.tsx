@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { errorText, type Units } from '../../lib/api';
 import { RunnTrainerSettings } from '../../components/runner/RunnTrainer';
+import { RunnerLevelCard } from '../../components/runner/RunnerLevelCard';
 import { Card, CardTitle, ErrorNote, Field, Icon, Page, PageHeader } from '../../components/ui';
 import { ThemeCard } from '../../components/ThemeCard';
 import { btn, inputClass } from '../../components/styles';
@@ -147,14 +148,13 @@ function PersonalTrainer() {
   );
 }
 
-function CoachCard() {
+export function CoachCard() {
   return (
     <Card className="p-6">
-      <CardTitle>{t('How you get your training')}</CardTitle>
-      <p className="-mt-2 mb-4 text-sm font-body text-on-surface-variant">{t('Train with a personal trainer, with the Runn trainer, or with both: the Runn trainer works next to your trainer as an extra.')}</p>
-      <div id="runn-trainer" className="grid lg:grid-cols-2 gap-4 items-start">
-        <PersonalTrainer />
+      <p className="mb-4 text-sm font-body text-on-surface-variant">{t('Train with a personal trainer, with the Runn trainer, or with both: the Runn trainer works next to your trainer as an extra.')}</p>
+      <div id="runn-trainer" className="space-y-4">
         <RunnTrainerSettings />
+        <PersonalTrainer />
       </div>
     </Card>
   );
@@ -194,11 +194,23 @@ export function ProfileSettings() {
   const me = useMe();
   return (
     <Page>
-      <PageHeader eyebrow={t('Settings')} title={me.role === 'runner' ? t('Profile & coach') : t('Profile')} />
+      <PageHeader eyebrow={t('Settings')} title={t('Profile')} />
       <SettingsTabs active="profile" />
       <ProfileCard />
       <ThemeCard />
-      {me.role === 'runner' ? <CoachCard /> : <InviteCodeCard />}
+      {me.role === 'runner' && <RunnerLevelCard />}
+      {me.role !== 'runner' && <InviteCodeCard />}
+    </Page>
+  );
+}
+
+/** Settings → Trainer: personal trainer and the Runn trainer. */
+export function CoachPage() {
+  return (
+    <Page>
+      <PageHeader eyebrow={t('Settings')} title={t('How you get your training')} />
+      <SettingsTabs active="coach" />
+      <CoachCard />
     </Page>
   );
 }

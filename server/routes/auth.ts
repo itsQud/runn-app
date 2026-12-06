@@ -1,3 +1,4 @@
+import { levelInfo, LEVELS, setLevel } from '../runnerLevel.ts';
 import { Router } from 'express';
 import {
   createSession,
@@ -25,7 +26,8 @@ function meResponse(user: User) {
   const coach = user.coach_id ? get<{ id: string; name: string; email: string }>('SELECT id, name, email FROM users WHERE id = ?', user.coach_id) : undefined;
   const runnTrainer = user.role === 'runner' ? subscriptionInfo(user) : null;
   // aiCoach: the Runn trainer writes this runner's plan (subscribed, and no personal trainer owns it).
-  return { user: { ...publicUser(user), aiCoach: Boolean(runnTrainer?.active && !user.coach_id), runnTrainer }, coach: coach ?? null };
+  const level = user.role === 'runner' ? levelInfo(user.id) : null;
+  return { user: { ...publicUser(user), aiCoach: Boolean(runnTrainer?.active && !user.coach_id), runnTrainer, level }, coach: coach ?? null };
 }
 
 authRouter.post(
@@ -82,6 +84,12 @@ authRouter.patch(
     if (req.body?.autoMode !== undefined) {
       if (u.role !== 'runner') throw new HttpError(400, t('Auto mode is for runners.'));
       run('UPDATE users SET auto_mode = ? WHERE id = ?', req.body.autoMode ? 1 : 0, u.id);
+    }
+    if (req.body?.level !== undefined) {
+      if (u.role !== 'runner') throw new HttpError(400, t('Only runners have a running level.'));
+      const lv = req.body.level;
+      if (lv !== 'auto' && !(LEVELS as readonly string[]).includes(lv)) throw new HttpError(400, t('Pick a running level.'));
+      setLevel(u.id, lv);
     }
     const language = asLang(req.body?.language) ?? u.language;
     run('UPDATE users SET name = ?, units = ?, max_hr = ?, language = ? WHERE id = ?', name, units, maxHr, language, u.id);

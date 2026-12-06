@@ -3,11 +3,12 @@ import { href } from '../../router';
 import { Icon } from '../../components/ui';
 import { t } from '../../i18n/i18n';
 
-export function SettingsTabs({ active }: { active: 'profile' | 'data-sources' }) {
+export function SettingsTabs({ active }: { active: 'profile' | 'coach' | 'data-sources' }) {
   const me = useMe();
   if (me.role !== 'runner') return null;
   const tabs = [
-    { key: 'profile', label: t('Profile & coach'), icon: 'person', href: href.profile },
+    { key: 'profile', label: t('Profile'), icon: 'person', href: href.profile },
+    { key: 'coach', label: t('Trainer'), icon: 'sports', href: href.coach },
     { key: 'data-sources', label: t('Data sources'), icon: 'hub', href: href.dataSources },
   ] as const;
   return (

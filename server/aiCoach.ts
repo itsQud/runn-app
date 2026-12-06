@@ -1,3 +1,4 @@
+import { levelForPlan } from './runnerLevel.ts';
 // Runn trainer: Claude reads a runner's recent training and writes the next weeks
 // of their plan. The model only proposes; normalizePlan() enforces the hard
 // rules (dates, availability, sane distances) before anything is saved.
@@ -153,6 +154,7 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
         missed: w.adherence.missed,
       })),
       recentRuns,
+      runnerLevel: levelForPlan(runner.id),
       recoveryFromWatch: ready
         ? {
             thisMorning: {

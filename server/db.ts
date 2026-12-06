@@ -116,6 +116,9 @@ if (!userCols.has('google_sub')) db.exec('ALTER TABLE users ADD COLUMN google_su
 if (!userCols.has('apple_sub')) db.exec('ALTER TABLE users ADD COLUMN apple_sub TEXT');
 if (!userCols.has('calendar_token')) db.exec('ALTER TABLE users ADD COLUMN calendar_token TEXT');
 if (!userCols.has('auto_mode')) db.exec('ALTER TABLE users ADD COLUMN auto_mode INTEGER NOT NULL DEFAULT 0');
+if (!userCols.has('level')) db.exec('ALTER TABLE users ADD COLUMN level TEXT');
+if (!userCols.has('level_source')) db.exec('ALTER TABLE users ADD COLUMN level_source TEXT');
+if (!userCols.has('level_assessment')) db.exec('ALTER TABLE users ADD COLUMN level_assessment TEXT');
 const availCols = new Set((db.prepare('PRAGMA table_info(availability)').all() as { name: string }[]).map((c) => c.name));
 // What the plan looked like before an availability flag changed it, so clearing the flag restores it.
 if (!availCols.has('adjusted')) db.exec('ALTER TABLE availability ADD COLUMN adjusted INTEGER NOT NULL DEFAULT 0');

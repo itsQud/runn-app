@@ -299,4 +299,10 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Session moved to {date}.": "Treniruotė perkelta į {date}.",
   "Session dropped: no free day nearby.": "Treniruotė praleista: artimiausiomis dienomis nėra laisvos dienos.",
   "Made easier: you marked this day as low intensity (was “{title}”).": "Palengvinta, nes šią dieną pažymėjote „Lengvai“ (buvo „{title}“).",
+  "Only runners have a running level.": "Bėgimo lygis yra tik bėgikams.",
+  "Pick a running level.": "Pasirinkite bėgimo lygį.",
+  "No runs in the last 12 weeks yet: the plan starts gently and grows with you.": "Per paskutines 12 savaičių bėgimų dar nėra: planas prasidės švelniai ir augs kartu su jumis.",
+  "{km} km a week on average, {n} runs a week": "Vidutiniškai {km} km per savaitę, {n} bėgimai per savaitę",
+  "Longest run: {km} km": "Ilgiausias bėgimas: {km} km",
+  "Fitness (VDOT) about {v}": "Forma (VDOT) apie {v}",
 };

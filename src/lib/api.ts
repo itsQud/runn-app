@@ -48,6 +48,7 @@ export interface Me {
   /** The Runn trainer writes this runner's plan (subscribed, no personal trainer). */
   aiCoach: boolean;
   runnTrainer: RunnTrainerInfo | null;
+  level?: RunnerLevelInfo | null;
   language: 'lt' | 'en';
   isDemo: boolean;
   lastSyncAt: string | null;
@@ -308,4 +309,13 @@ export interface AiCoachState {
   generating: boolean;
   draft: AiPlan | null;
   current: AiPlan | null;
+}
+
+// ---------- Running level ----------
+
+export type RunnerLevel = 'beginner' | 'recreational' | 'intermediate' | 'advanced';
+export interface RunnerLevelInfo {
+  level: RunnerLevel;
+  source: 'auto' | 'manual';
+  assessment: { level: RunnerLevel; reasons: string[]; runs: number; fromGarmin: number; assessedAt: string } | null;
 }

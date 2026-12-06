@@ -7,6 +7,7 @@ export type Route =
   | { name: 'calendar' }
   | { name: 'activities' }
   | { name: 'progress' }
+  | { name: 'coach' }
   | { name: 'runner'; id: string; tab: RunnerTab }
   | { name: 'data-sources' }
   | { name: 'profile' }
@@ -29,6 +30,8 @@ export function parseHash(hash: string): Route {
   if (a === 'calendar' && !b) return { name: 'calendar' };
   if (a === 'activities' && !b) return { name: 'activities' };
   if (a === 'progress' && !b) return { name: 'progress' };
+  // Settings → Trainer: personal trainer and the Runn trainer (Stripe returns here too).
+  if (a === 'settings' && b === 'coach') return { name: 'coach' };
   if (a === 'settings' && b === 'data-sources') return { name: 'data-sources' };
   if (a === 'settings' && (b === 'profile' || !b)) return { name: 'profile' };
   if (a === 'runners' && b) return { name: 'runner', id: decodeURIComponent(b), tab: TABS.includes(c as RunnerTab) ? (c as RunnerTab) : 'calendar' };
@@ -40,6 +43,7 @@ export const href = {
   calendar: '#/calendar',
   activities: '#/activities',
   progress: '#/progress',
+  coach: '#/settings/coach',
   dataSources: '#/settings/data-sources',
   profile: '#/settings/profile',
   login: '#/login',

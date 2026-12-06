@@ -8,7 +8,7 @@ import { Landing } from './pages/landing/Landing';
 import { RunnerHome } from './pages/runner/RunnerHome';
 import { RunnerActivitiesPage, RunnerCalendarPage, RunnerProgressPage } from './pages/runner/RunnerPages';
 import { DataSources } from './pages/settings/DataSources';
-import { ProfileSettings } from './pages/settings/ProfileSettings';
+import { CoachPage, ProfileSettings } from './pages/settings/ProfileSettings';
 import { Roster } from './pages/trainer/Roster';
 import { RunnerDetail } from './pages/trainer/RunnerDetail';
 import { href, useRoute, type Route } from './router';
@@ -42,6 +42,8 @@ function RunnerRoutes({ route }: { route: Route }) {
       return <RunnerProgressPage />;
     case 'data-sources':
       return <DataSources />;
+    case 'coach':
+      return <CoachPage />;
     case 'profile':
       return <ProfileSettings />;
     case 'welcome':

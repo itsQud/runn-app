@@ -14,6 +14,7 @@ import { SyncButton } from '../../components/runner/SyncButton';
 import { Card, CardTitle, ErrorNote, Icon, Loading, Page, PageHeader } from '../../components/ui';
 import { useSection } from '../../lib/sections';
 import { PromoBanner } from '../../components/PromoBanner';
+import { NoticeCard } from '../../components/NoticeCard';
 import { btn } from '../../components/styles';
 import { num, stored, t } from '../../i18n/i18n';
 import { ActivityDrawer } from '../../components/runner/ActivityDrawer';
@@ -94,28 +95,13 @@ export function RunnerHome() {
       )}
 
       {me.profile && !me.profile.completed && (
-        <Card className="p-3 pl-4 flex items-center gap-3">
-          <Icon name="person_check" className="text-xl text-primary" />
-          <p className="flex-1 min-w-0 text-sm font-label text-on-surface">{t('Finish your profile to get a plan made for you.')}</p>
-          <a href={href.welcome} className={`${btn.primary} shrink-0`}>
-            {t('Continue')}
-          </a>
-        </Card>
+        <NoticeCard icon="person_check" title={t('Finish your profile')} text={t('Answer a few questions and get a plan made for you.')} action={{ href: href.welcome, label: t('Continue') }} />
       )}
 
       {me.runnTrainer?.trialAvailable && !coach && <PromoBanner compact cta={{ href: href.coach, label: t('Try 30 days free') }} />}
 
       {show.connect && noConnections && (
-        <Card className="p-5 flex flex-col sm:flex-row sm:items-center gap-4 bg-primary-fixed/30 border-primary/20">
-          <Icon name="link" className="text-primary text-3xl" />
-          <div className="flex-1">
-            <p className="font-headline text-on-surface">{t('Connect Garmin or Strava')}</p>
-            <p className="text-sm font-body text-on-surface-variant">{t('Your runs will appear here automatically and be matched to your plan.')}</p>
-          </div>
-          <a href={href.dataSources} className={btn.primary}>
-            {t('Connect')}
-          </a>
-        </Card>
+        <NoticeCard icon="link" title={t('Connect Garmin or Strava')} text={t('Your runs will appear here automatically and be matched to your plan.')} action={{ href: href.dataSources, label: t('Connect') }} />
       )}
 
       {show.aiPlan && <AiCoachCard onPlanChanged={reloadAll} />}

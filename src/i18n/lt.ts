@@ -1191,6 +1191,8 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Writing your plan…": "Sudaromas planas…",
   "Make my plan": "Sudaryti mano planą",
   "Finish your profile to get a plan made for you.": "Užbaikite profilį ir gaukite planą sau.",
+  "Finish your profile": "Užbaikite profilį",
+  "Answer a few questions and get a plan made for you.": "Atsakykite į kelis klausimus ir gaukite planą sau.",
   "Continue": "Tęsti",
   "Update my answers (level, goal, days)": "Atnaujinti atsakymus (lygis, tikslas, dienos)",
   "{n} days a week": "{n} d./sav.",

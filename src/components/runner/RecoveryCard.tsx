@@ -9,6 +9,7 @@ import { href } from '../../router';
 import { num, t } from '../../i18n/i18n';
 import { Card, CardTitle, ErrorNote, Icon } from '../ui';
 import { btn, hero, SERIES } from '../styles';
+import { NoticeCard } from '../NoticeCard';
 
 const LEVEL: Record<ReadinessLevel, { label: () => string; icon: string; chip: string }> = {
   good: { label: () => t('Recovered'), icon: 'check_circle', chip: 'bg-secondary-container text-on-secondary-container' },
@@ -301,20 +302,12 @@ export function RecoveryCard({
     // Nothing from this morning: say why, briefly (runner only; trainers don't need the nudge).
     if (!self) return null;
     return (
-      <Card className="p-5 flex items-center gap-4">
-        <Icon name="bedtime" className="text-3xl text-on-surface-variant" />
-        <div className="flex-1">
-          <p className="font-headline text-on-surface">{t('Sleep and recovery')}</p>
-          <p className="text-sm font-body text-on-surface-variant">
-            {data.garminConnected ? t('No sleep data from last night yet. Wear your watch to bed and sync in the morning.') : t('Connect Garmin and Runn will take your sleep, resting heart rate and HRV into account.')}
-          </p>
-        </div>
-        {!data.garminConnected && (
-          <a href={href.dataSources} className={btn.secondary}>
-            {t('Connect')}
-          </a>
-        )}
-      </Card>
+      <NoticeCard
+        icon="bedtime"
+        title={t('Sleep and recovery')}
+        text={data.garminConnected ? t('No sleep data from last night yet. Wear your watch to bed and sync in the morning.') : t('Connect Garmin and Runn will take your sleep, resting heart rate and HRV into account.')}
+        action={data.garminConnected ? undefined : { href: href.dataSources, label: t('Connect') }}
+      />
     );
   }
 

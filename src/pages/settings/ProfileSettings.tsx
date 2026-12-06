@@ -5,6 +5,7 @@ import { RunnTrainerSettings } from '../../components/runner/RunnTrainer';
 import { RunnerLevelCard } from '../../components/runner/RunnerLevelCard';
 import { Card, CardTitle, ErrorNote, Field, Icon, Page, PageHeader } from '../../components/ui';
 import { ThemeCard } from '../../components/ThemeCard';
+import { useSection } from '../../lib/sections';
 import { btn, inputClass } from '../../components/styles';
 import { SettingsTabs } from './SettingsTabs';
 import { t } from '../../i18n/i18n';
@@ -192,13 +193,15 @@ function InviteCodeCard() {
 
 export function ProfileSettings() {
   const me = useMe();
+  const showAppearance = useSection('settings.appearance');
+  const showLevel = useSection('settings.level');
   return (
     <Page>
       <PageHeader eyebrow={t('Settings')} title={t('Profile')} />
       <SettingsTabs active="profile" />
       <ProfileCard />
-      <ThemeCard />
-      {me.role === 'runner' && <RunnerLevelCard />}
+      {showAppearance && <ThemeCard />}
+      {showLevel && me.role === 'runner' && <RunnerLevelCard />}
       {me.role !== 'runner' && <InviteCodeCard />}
     </Page>
   );

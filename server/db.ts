@@ -109,6 +109,39 @@ CREATE TABLE IF NOT EXISTS app_settings (
 `);
 
 // Columns added after the first release.
+// ---- Admin: custom user groups, which cards each group sees, visits, purchases ----
+db.exec(`
+CREATE TABLE IF NOT EXISTS user_groups (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS user_group_members (
+  group_id TEXT NOT NULL REFERENCES user_groups(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (group_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS group_sections (
+  group_id TEXT NOT NULL,
+  section TEXT NOT NULL,
+  visible INTEGER NOT NULL,
+  PRIMARY KEY (group_id, section)
+);
+CREATE TABLE IF NOT EXISTS visits (
+  day TEXT NOT NULL,
+  visitor TEXT NOT NULL,
+  signed_in INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, visitor)
+);
+CREATE TABLE IF NOT EXISTS purchases (
+  id TEXT PRIMARY KEY,
+  user_id TEXT,
+  amount_eur REAL NOT NULL,
+  provider TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+`);
+
 const userCols = new Set((db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name));
 if (!userCols.has('ai_coach')) db.exec('ALTER TABLE users ADD COLUMN ai_coach INTEGER NOT NULL DEFAULT 0');
 if (!userCols.has('language')) db.exec("ALTER TABLE users ADD COLUMN language TEXT NOT NULL DEFAULT 'lt'");
@@ -119,6 +152,7 @@ if (!userCols.has('auto_mode')) db.exec('ALTER TABLE users ADD COLUMN auto_mode 
 if (!userCols.has('level')) db.exec('ALTER TABLE users ADD COLUMN level TEXT');
 if (!userCols.has('level_source')) db.exec('ALTER TABLE users ADD COLUMN level_source TEXT');
 if (!userCols.has('level_assessment')) db.exec('ALTER TABLE users ADD COLUMN level_assessment TEXT');
+if (!userCols.has('is_admin')) db.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0');
 const availCols = new Set((db.prepare('PRAGMA table_info(availability)').all() as { name: string }[]).map((c) => c.name));
 // What the plan looked like before an availability flag changed it, so clearing the flag restores it.
 if (!availCols.has('adjusted')) db.exec('ALTER TABLE availability ADD COLUMN adjusted INTEGER NOT NULL DEFAULT 0');

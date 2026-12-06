@@ -11,6 +11,7 @@ import { StatusIcon } from './status';
 import { DAY_STATUS } from './statusMeta';
 import { num, stored, t, tMaybe, tn } from '../../i18n/i18n';
 import { CalendarInsightPanel } from './RunnTrainer';
+import { useSection } from '../../lib/sections';
 
 // Short weekday names in the current language, Monday first (2024-01-01 was a Monday).
 const weekdays = () => Array.from({ length: 7 }, (_, i) => formatDate(`2024-01-0${i + 1}`, { weekday: 'short' }));
@@ -86,9 +87,10 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
     return { planned, done };
   };
 
+  const showInsights = useSection('calendar.insights');
   return (
     <div className="space-y-5">
-      <CalendarInsightPanel runnerId={runnerId} />
+      {showInsights && <CalendarInsightPanel runnerId={runnerId} />}
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">

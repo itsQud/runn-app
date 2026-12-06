@@ -15,6 +15,8 @@ import { href, useRoute, type Route } from './router';
 import { t, useLang } from './i18n/i18n';
 import { useEffect } from 'react';
 import { Welcome } from './pages/runner/Welcome';
+import { AdminPage } from './pages/admin/AdminPage';
+import { api } from './lib/api';
 
 function NotFound() {
   return (
@@ -73,7 +75,9 @@ function SignedIn() {
   const route = useRoute();
   return (
     <AppShell route={route}>
-      {me.role === 'runner' ? (
+      {route.name === 'admin' && me.isAdmin ? (
+        <AdminPage tab={route.tab} />
+      ) : me.role === 'runner' ? (
         <IntegrationsProvider>
           <RunnerRoutes route={route} />
         </IntegrationsProvider>
@@ -84,9 +88,21 @@ function SignedIn() {
   );
 }
 
+/** Counts this browser as a visitor once per day (the server stores no personal data). */
+function useVisit(ready: boolean) {
+  useEffect(() => {
+    if (!ready) return;
+    const day = new Date().toISOString().slice(0, 10);
+    if (localStorage.getItem('runn-visit') === day) return;
+    localStorage.setItem('runn-visit', day);
+    void api('/api/visit', { method: 'POST' }).catch(() => undefined);
+  }, [ready]);
+}
+
 function Gate() {
   const { status, error, retry } = useAuth();
   const route = useRoute();
+  useVisit(status !== 'loading' && status !== 'offline');
   if (status === 'loading')
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface">

@@ -12,6 +12,7 @@ import { Page, PageHeader } from '../../components/ui';
 import { btn } from '../../components/styles';
 import { t } from '../../i18n/i18n';
 import { GarminSyncCard } from '../../components/runner/GarminSync';
+import { useSection } from '../../lib/sections';
 
 function useOverview() {
   const me = useMe();
@@ -22,6 +23,7 @@ export function RunnerCalendarPage() {
   const me = useMe();
   const { coach } = useAuth();
   const overview = useOverview();
+  const showGarmin = useSection('calendar.garmin');
   const insights = useApi<Insights>(`/api/runners/${me.id}/insights`);
   const canEditPlan = overview.data?.canEditPlan ?? false;
   const [calendarKey, setCalendarKey] = useState(0);
@@ -40,7 +42,7 @@ export function RunnerCalendarPage() {
         }
       />
       <AiCoachCard compact onPlanChanged={() => setCalendarKey((k) => k + 1)} />
-      {overview.data && !overview.data.runner.isDemo && <GarminSyncCard planVersion={calendarKey + planEdits} />}
+      {showGarmin && overview.data && !overview.data.runner.isDemo && <GarminSyncCard planVersion={calendarKey + planEdits} />}
       {overview.data && (
         <CalendarView key={calendarKey} runnerId={me.id} canEditPlan={canEditPlan} canEditAvailability goal={insights.data?.goal} onChanged={() => setPlanEdits((n) => n + 1)} />
       )}

@@ -15,11 +15,12 @@ export interface User {
   ai_coach: number;
   language: 'lt' | 'en';
   is_demo: number;
+  is_admin?: number;
   last_sync_at: string | null;
   created_at: string;
 }
 
-export const USER_COLUMNS = 'id, email, name, role, units, invite_code, coach_id, max_hr, ai_coach, language, is_demo, last_sync_at, created_at';
+export const USER_COLUMNS = 'id, email, name, role, units, invite_code, coach_id, max_hr, ai_coach, language, is_demo, is_admin, last_sync_at, created_at';
 
 const COOKIE = 'runn_session';
 const SESSION_DAYS = 30;
@@ -108,6 +109,18 @@ export function requireUser(req: Request, _res: Response, next: NextFunction) {
   next();
 }
 
+/** Admins: marked in the database, or listed in RUNN_ADMIN_EMAILS (comma-separated). */
+export function isAdmin(u: Pick<User, 'email' | 'is_admin'>): boolean {
+  if (u.is_admin) return true;
+  const list = (process.env.RUNN_ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+  return list.includes(u.email.toLowerCase());
+}
+
+export function requireAdmin(req: Request, _res: Response, next: NextFunction) {
+  if (!req.user || !isAdmin(req.user)) return next(new HttpError(403, t('Only admins can do this.')));
+  next();
+}
+
 export function requireRole(role: User['role']) {
   return (req: Request, _res: Response, next: NextFunction) => {
     if (req.user?.role !== role) return next(new HttpError(403, role === 'trainer' ? t('Only trainers can do this.') : t('Only runners can do this.')));
@@ -137,6 +150,7 @@ export function publicUser(u: User) {
     aiCoach: u.role === 'runner' && !u.coach_id && Boolean(u.ai_coach),
     language: u.language,
     isDemo: Boolean(u.is_demo),
+    isAdmin: isAdmin(u),
     lastSyncAt: u.last_sync_at,
   };
 }

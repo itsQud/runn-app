@@ -1,5 +1,6 @@
 // Side drawer (90% of the screen) with everything recorded for one activity.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useSection } from '../../lib/sections';
 import { useMe } from '../../auth/AuthContext';
 import { ActivityInsightPanel } from './RunnTrainer';
 import type { Activity, Source } from '../../lib/api';
@@ -169,6 +170,7 @@ function LapTable({ laps, units, title }: { laps: Lap[]; units: 'km' | 'mi'; tit
 export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: string; activityId: string; onClose: () => void }) {
   const me = useMe();
   const units = me.units;
+  const showInsights = useSection('activity.insights');
   const { data, error, loading, reload } = useApi<Response>(`/api/runners/${runnerId}/activities/${encodeURIComponent(activityId)}`);
   const [xMode, setXMode] = useState<'distance' | 'time'>('distance');
   const [hover, setHover] = useState<number | null>(null);
@@ -235,7 +237,7 @@ export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: st
         <div className="flex-1 overflow-y-auto px-5 py-6 md:px-8 space-y-8">
           {loading && !data && <Loading label={t('Loading the recording…')} />}
           <ErrorNote message={error} onRetry={reload} />
-          {a && <ActivityInsightPanel runnerId={runnerId} activityId={activityId} />}
+          {a && showInsights && <ActivityInsightPanel runnerId={runnerId} activityId={activityId} />}
           {a && (
             <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-3">
               <Stat label={t('Distance')} value={a.distanceM != null ? formatDistance(a.distanceM, units, 2) : '–'} />

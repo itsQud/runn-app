@@ -7,10 +7,19 @@ import { GroupedBarChart, Legend, LineChart, Ring } from '../charts';
 import { SERIES } from '../styles';
 import { Card, CardTitle, ErrorNote, Loading, Stat } from '../ui';
 import { GoalCard } from './GoalCard';
+import { useSection } from '../../lib/sections';
 import { GoalEditor } from './GoalEditor';
 import { num, t } from '../../i18n/i18n';
 
 export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canEditGoal: boolean }) {
+  const show = {
+    goal: useSection('progress.goal'),
+    adherence: useSection('progress.adherence'),
+    weekly: useSection('progress.weekly'),
+    fitness: useSection('progress.fitness'),
+    weeklyAdherence: useSection('progress.weeklyAdherence'),
+    predictions: useSection('progress.predictions'),
+  };
   const me = useMe();
   const u = me.units;
   const { data, error, loading, reload } = useApi<Insights>(`/api/runners/${runnerId}/insights`);
@@ -25,9 +34,10 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
   return (
     <div className="space-y-6">
       <ErrorNote message={error} onRetry={reload} />
-      <GoalCard insights={data} canEdit={canEditGoal} onEdit={() => setEditingGoal(true)} />
+      {show.goal && <GoalCard insights={data} canEdit={canEditGoal} onEdit={() => setEditingGoal(true)} />}
 
       {/* Headline numbers */}
+      {show.adherence && (
       <Card className="p-6">
         <div className="flex flex-col md:flex-row gap-6 md:items-center">
           <div className="flex items-center gap-4">
@@ -52,8 +62,10 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
           </dl>
         </div>
       </Card>
+      )}
 
       <div className="grid lg:grid-cols-2 gap-6 [&>*]:min-w-0">
+        {show.weekly && (
         <Card className="p-6">
           <CardTitle action={<Legend items={[{ label: t('Planned'), color: SERIES.planned }, { label: t('Ran'), color: SERIES.actual }]} />}>{t('Weekly distance')}</CardTitle>
           <GroupedBarChart
@@ -76,7 +88,9 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
             }))}
           />
         </Card>
+        )}
 
+        {show.fitness && (
         <Card className="p-6">
           <CardTitle>{t('Fitness trend')}</CardTitle>
           {data.vdotTrend.some((p) => p.vdot != null) ? (
@@ -98,9 +112,11 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
             <p className="text-sm font-body text-on-surface-variant py-10 text-center">{t('Not enough runs of 20+ minutes yet to show a trend.')}</p>
           )}
         </Card>
+        )}
       </div>
 
       <div className="grid lg:grid-cols-2 gap-6 [&>*]:min-w-0">
+        {show.weeklyAdherence && (
         <Card className="p-6">
           <CardTitle>{t('Weekly adherence')}</CardTitle>
           <ul className="space-y-2.5">
@@ -115,7 +131,9 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
             ))}
           </ul>
         </Card>
+        )}
 
+        {show.predictions && (
         <Card className="p-6">
           <CardTitle>{t('Race predictions today')}</CardTitle>
           {data.predictions ? (
@@ -137,6 +155,7 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
           )}
           <p className="text-xs font-label text-on-surface-variant mt-3">{t('From current fitness, assuming race-specific training.')}</p>
         </Card>
+        )}
       </div>
 
       {editingGoal && <GoalEditor runnerId={runnerId} goal={data.goal} onClose={() => setEditingGoal(false)} onSaved={reload} />}

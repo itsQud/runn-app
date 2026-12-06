@@ -6,6 +6,9 @@ import { HttpError } from './auth.ts';
 import { GarminAuthError } from './garmin/auth.ts';
 import { migrateLegacyAppSettings } from './legacy.ts';
 import { authRouter } from './routes/auth.ts';
+import { adminRouter } from './routes/admin.ts';
+import { translationsRouter } from './routes/translations.ts';
+import { applyServerOverrides } from './translations.ts';
 import { integrationsRouter, mcpRouter } from './routes/integrations.ts';
 import { runnersRouter } from './routes/runners.ts';
 import { aiCoachRouter } from './routes/aiCoach.ts';
@@ -41,6 +44,8 @@ app.use(express.json({ limit: '200kb' }));
 app.use(langMiddleware);
 
 app.use('/api', authRouter);
+app.use('/api', adminRouter);
+app.use('/api', translationsRouter);
 app.use('/api', oauthRouter(APP_ORIGIN));
 // Public calendar feed (secret link) must come before routers that require a signed-in user.
 app.use('/api', calendarFeedPublicRouter(APP_ORIGIN));
@@ -93,6 +98,7 @@ if (!process.env.ANTHROPIC_API_KEY) {
       : '[runn-trainer] ANTHROPIC_API_KEY is not set: Runn trainer features will answer "not available".',
   );
 }
+applyServerOverrides();
 ensureDemoAccounts();
 adjustPendingFlags();
 startMorningJob();

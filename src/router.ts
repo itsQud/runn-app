@@ -14,9 +14,12 @@ export type Route =
   | { name: 'login' }
   | { name: 'signup' }
   | { name: 'welcome' }
+  | { name: 'admin'; tab: AdminTab }
   | { name: 'not-found' };
 
 export type RunnerTab = 'calendar' | 'activities' | 'progress';
+export type AdminTab = 'overview' | 'users' | 'groups' | 'runn-trainer' | 'translations';
+const ADMIN_TABS: AdminTab[] = ['overview', 'users', 'groups', 'runn-trainer', 'translations'];
 const TABS: RunnerTab[] = ['calendar', 'activities', 'progress'];
 
 export function parseHash(hash: string): Route {
@@ -34,6 +37,7 @@ export function parseHash(hash: string): Route {
   if (a === 'settings' && b === 'coach') return { name: 'coach' };
   if (a === 'settings' && b === 'data-sources') return { name: 'data-sources' };
   if (a === 'settings' && (b === 'profile' || !b)) return { name: 'profile' };
+  if (a === 'admin') return { name: 'admin', tab: ADMIN_TABS.includes(b as AdminTab) ? (b as AdminTab) : 'overview' };
   if (a === 'runners' && b) return { name: 'runner', id: decodeURIComponent(b), tab: TABS.includes(c as RunnerTab) ? (c as RunnerTab) : 'calendar' };
   return { name: 'not-found' };
 }
@@ -49,6 +53,7 @@ export const href = {
   login: '#/login',
   signup: '#/signup',
   welcome: '#/welcome',
+  admin: '#/admin/overview',
   runner: (id: string, tab: RunnerTab = 'calendar') => `#/runners/${encodeURIComponent(id)}/${tab}`,
 };
 

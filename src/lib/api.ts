@@ -51,6 +51,9 @@ export interface Me {
   level?: RunnerLevelInfo | null;
   language: 'lt' | 'en';
   isDemo: boolean;
+  isAdmin?: boolean;
+  /** Cards the admin hid for all of this user's groups. */
+  hiddenSections?: string[];
   lastSyncAt: string | null;
 }
 
@@ -225,7 +228,7 @@ export interface RunnTrainerInfo {
   status: 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete' | null;
   renewsOn: string | null;
   endsOn: string | null;
-  provider: 'stripe' | 'test' | 'demo' | 'beta' | null;
+  provider: 'stripe' | 'test' | 'demo' | 'beta' | 'admin' | null;
   autoMode: boolean;
   priceEur: number;
   billing: 'stripe' | 'test' | 'off';

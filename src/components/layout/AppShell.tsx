@@ -110,6 +110,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   const me = useMe();
   const { updateMe } = useAuth();
   const items = navItems(me.role, route);
+  if (me.isAdmin) items.push({ label: t('Admin'), icon: 'admin_panel_settings', href: href.admin, active: route.name === 'admin' });
 
   return (
     <div className="min-h-screen bg-surface selection:bg-primary-container selection:text-on-primary-container">

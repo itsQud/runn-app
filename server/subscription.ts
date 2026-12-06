@@ -3,7 +3,7 @@
 // Without Stripe, a development server offers a test switch so the features can be tried;
 // in production it refuses until payments are configured.
 
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { HttpError, type User } from './auth.ts';
 import { get, run } from './db.ts';
 import { t } from './i18n.ts';
@@ -16,7 +16,7 @@ interface Row {
   status: SubscriptionStatus;
   current_period_end: string | null;
   cancel_at_period_end: number;
-  provider: 'stripe' | 'test';
+  provider: 'stripe' | 'test' | 'admin';
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
 }
@@ -43,6 +43,8 @@ export function hasRunnTrainer(user: Pick<User, 'id' | 'role' | 'is_demo'>): boo
   if (user.is_demo) return process.env.NODE_ENV !== 'production' || process.env.RUNN_DEMO_TRAINER === '1';
   const s = subRow(user.id);
   if (!s) return false;
+  // Given by an admin: active until the date the admin set (or open-ended).
+  if (s.provider === 'admin') return s.status === 'active' && (!s.current_period_end || Date.parse(s.current_period_end) > Date.now());
   if (s.status === 'active' || s.status === 'trialing') return true;
   // Canceled or failed payment: keep access until the paid period ends.
   return Boolean(s.current_period_end && Date.parse(s.current_period_end) > Date.now() && s.status !== 'incomplete');
@@ -58,8 +60,8 @@ export function subscriptionInfo(user: User) {
   return {
     active: hasRunnTrainer(user),
     status: user.is_demo && hasRunnTrainer(user) ? ('active' as const) : (s?.status ?? null),
-    renewsOn: s && !s.cancel_at_period_end && s.status === 'active' ? s.current_period_end : null,
-    endsOn: s && (s.cancel_at_period_end || s.status === 'canceled') ? s.current_period_end : null,
+    renewsOn: s && s.provider !== 'admin' && !s.cancel_at_period_end && s.status === 'active' ? s.current_period_end : null,
+    endsOn: s && (s.provider === 'admin' || s.cancel_at_period_end || s.status === 'canceled') ? s.current_period_end : null,
     provider: user.is_demo && hasRunnTrainer(user) ? ('demo' as const) : (s?.provider ?? null),
     autoMode: Boolean(auto),
     priceEur: RUNN_TRAINER_PRICE_EUR,
@@ -98,6 +100,7 @@ export function startTestSubscription(user: User) {
   if (billingMode() !== 'test') throw new HttpError(400, t('Test subscriptions are only available on a development server.'));
   const end = new Date(Date.now() + 30 * 86400_000).toISOString();
   upsert(user.id, { status: 'active', current_period_end: end, cancel_at_period_end: 0, provider: 'test' });
+  recordPurchase(user.id, RUNN_TRAINER_PRICE_EUR, 'test');
 }
 
 export function cancelTestSubscription(user: User) {
@@ -190,6 +193,8 @@ export function handleStripeEvent(event: { type: string; data: { object: Record<
       stripe_subscription_id: (obj.subscription as string) ?? null,
       current_period_end: new Date(Date.now() + 31 * 86400_000).toISOString(),
     });
+    const total = Number(obj.amount_total);
+    recordPurchase(userId, Number.isFinite(total) && total > 0 ? total / 100 : RUNN_TRAINER_PRICE_EUR, 'stripe');
     return true;
   }
   if (event.type.startsWith('customer.subscription.')) {
@@ -209,4 +214,18 @@ export function handleStripeEvent(event: { type: string; data: { object: Record<
     return true;
   }
   return false;
+}
+
+// ---------- Admin ----------
+
+/** An admin turns the Runn trainer on (until a date, or open-ended) or off for a runner. */
+export function adminSetRunnTrainer(userId: string, active: boolean, until: string | null) {
+  const now = new Date().toISOString();
+  if (active) upsert(userId, { status: 'active', provider: 'admin', cancel_at_period_end: 0, current_period_end: until ? new Date(`${until}T23:59:59`).toISOString() : null });
+  else upsert(userId, { status: 'canceled', provider: 'admin', cancel_at_period_end: 1, current_period_end: now });
+}
+
+/** A paid checkout, for the admin's purchase statistics. */
+export function recordPurchase(userId: string | null, amountEur: number, provider: string) {
+  run('INSERT INTO purchases (id, user_id, amount_eur, provider, created_at) VALUES (?, ?, ?, ?, ?)', randomUUID(), userId, amountEur, provider, new Date().toISOString());
 }

@@ -1,4 +1,5 @@
 import { levelInfo, LEVELS, setLevel } from '../runnerLevel.ts';
+import { hiddenSections } from '../admin.ts';
 import { Router } from 'express';
 import {
   createSession,
@@ -27,7 +28,7 @@ function meResponse(user: User) {
   const runnTrainer = user.role === 'runner' ? subscriptionInfo(user) : null;
   // aiCoach: the Runn trainer writes this runner's plan (subscribed, and no personal trainer owns it).
   const level = user.role === 'runner' ? levelInfo(user.id) : null;
-  return { user: { ...publicUser(user), aiCoach: Boolean(runnTrainer?.active && !user.coach_id), runnTrainer, level }, coach: coach ?? null };
+  return { user: { ...publicUser(user), aiCoach: Boolean(runnTrainer?.active && !user.coach_id), runnTrainer, level, hiddenSections: hiddenSections(user) }, coach: coach ?? null };
 }
 
 authRouter.post(

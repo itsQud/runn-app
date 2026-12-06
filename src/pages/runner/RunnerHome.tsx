@@ -12,6 +12,7 @@ import { GoalCard } from '../../components/runner/GoalCard';
 import { StatusIcon } from '../../components/runner/status';
 import { SyncButton } from '../../components/runner/SyncButton';
 import { Card, CardTitle, ErrorNote, Icon, Loading, Page, PageHeader } from '../../components/ui';
+import { useSection } from '../../lib/sections';
 import { btn } from '../../components/styles';
 import { num, stored, t } from '../../i18n/i18n';
 import { ActivityDrawer } from '../../components/runner/ActivityDrawer';
@@ -33,6 +34,18 @@ export function RunnerHome() {
   const week = useApi<{ today: string; days: CalendarDay[] }>(`/api/runners/${me.id}/calendar?from=${weekStart}&to=${addDays(weekStart, 6)}`);
   const insights = useApi<Insights>(`/api/runners/${me.id}/insights`);
   const recent = useApi<{ activities: LabeledActivity[] }>(`/api/runners/${me.id}/activities?limit=3`);
+  const show = {
+    connect: useSection('today.connect'),
+    aiPlan: useSection('today.aiPlan'),
+    daily: useSection('today.daily'),
+    recovery: useSection('today.recovery'),
+    today: useSection('today.today'),
+    week: useSection('today.week'),
+    weekStrip: useSection('today.weekStrip'),
+    recent: useSection('today.recent'),
+    goal: useSection('today.goal'),
+    coach: useSection('today.coach'),
+  };
   const [openDate, setOpenDate] = useState<string | null>(null);
   const [openActivity, setOpenActivity] = useState<string | null>(null);
 
@@ -62,7 +75,7 @@ export function RunnerHome() {
         actions={overview.data && !noConnections ? <SyncButton runnerId={me.id} lastSyncAt={overview.data.runner.lastSyncAt} onSynced={reloadAll} /> : undefined}
       />
 
-      {noConnections && (
+      {show.connect && noConnections && (
         <Card className="p-5 flex flex-col sm:flex-row sm:items-center gap-4 bg-primary-fixed/30 border-primary/20">
           <Icon name="link" className="text-primary text-3xl" />
           <div className="flex-1">
@@ -75,11 +88,11 @@ export function RunnerHome() {
         </Card>
       )}
 
-      <AiCoachCard onPlanChanged={reloadAll} />
+      {show.aiPlan && <AiCoachCard onPlanChanged={reloadAll} />}
 
-      <DailyRecommendationCard runnerId={me.id} self onChanged={reloadAll} />
+      {show.daily && <DailyRecommendationCard runnerId={me.id} self onChanged={reloadAll} />}
 
-      {week.data && (
+      {show.recovery && week.data && (
         <RecoveryCard
           runnerId={me.id}
           self
@@ -91,6 +104,7 @@ export function RunnerHome() {
 
       <div className="grid lg:grid-cols-[1.3fr_1fr] gap-6">
         {/* Today */}
+        {show.today && (
         <Card className="p-6 flex flex-col">
           <CardTitle action={todayDay?.status && <StatusIcon status={todayDay.status} />}>{t('Today')}</CardTitle>
           {week.loading && !week.data ? (
@@ -149,8 +163,10 @@ export function RunnerHome() {
             </p>
           )}
         </Card>
+        )}
 
         {/* This week summary */}
+        {show.week && (
         <Card className="p-6">
           <CardTitle action={<a className={btn.ghost} href={href.progress}>{t('Progress')}</a>}>{t('This week')}</CardTitle>
           <div className="flex items-center gap-5">
@@ -171,9 +187,11 @@ export function RunnerHome() {
             </dl>
           </div>
         </Card>
+        )}
       </div>
 
       {/* Week strip */}
+      {show.weekStrip && (
       <section aria-label={t('This week')} className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-headline text-lg text-on-surface">{t('Week at a glance')}</h2>
@@ -218,8 +236,10 @@ export function RunnerHome() {
           })}
         </div>
       </section>
+      )}
 
       <div className="grid lg:grid-cols-[1.3fr_1fr] gap-6 items-start">
+        {show.recent ? (
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-headline text-lg text-on-surface">{t('Recent activities')}</h2>
@@ -239,9 +259,12 @@ export function RunnerHome() {
             <p className="text-sm font-body text-on-surface-variant">{t('No activities yet.')}</p>
           )}
         </section>
+        ) : (
+          <div />
+        )}
         <div className="space-y-6">
-          {insights.data && <GoalCard insights={insights.data} canEdit={false} compact />}
-          {!me.aiCoach && (
+          {show.goal && insights.data && <GoalCard insights={insights.data} canEdit={false} compact />}
+          {show.coach && !me.aiCoach && (
             <Card className="p-5 flex items-center gap-4">
               <span className="w-11 h-11 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant flex items-center justify-center">
                 <Icon name="sports" />

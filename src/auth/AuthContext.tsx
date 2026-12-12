@@ -16,7 +16,7 @@ interface AuthValue {
   login: (email: string, password: string) => Promise<void>;
   signup: (input: { name: string; email: string; password: string; role: Role }) => Promise<void>;
   logout: () => Promise<void>;
-  updateMe: (patch: Partial<Pick<Me, 'name' | 'units' | 'maxHr' | 'language'>> & { autoMode?: boolean; level?: string }) => Promise<void>;
+  updateMe: (patch: Partial<Pick<Me, 'name' | 'units' | 'maxHr' | 'language'>> & { autoMode?: boolean; level?: string; emailUpdates?: boolean }) => Promise<void>;
   refreshMe: () => Promise<void>;
   joinCoach: (inviteCode: string) => Promise<void>;
   leaveCoach: () => Promise<void>;

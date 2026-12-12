@@ -56,6 +56,8 @@ export interface Me {
   hiddenSections?: string[];
   /** New-runner wizard: done, closed with X, or started. */
   profile?: { completed: boolean; dismissed: boolean; started: boolean } | null;
+  /** Email when the daily update changes the plan (or suggests a change). */
+  emailUpdates?: boolean;
   lastSyncAt: string | null;
 }
 

@@ -152,6 +152,8 @@ if (!userCols.has('auto_mode')) db.exec('ALTER TABLE users ADD COLUMN auto_mode 
 if (!userCols.has('level')) db.exec('ALTER TABLE users ADD COLUMN level TEXT');
 if (!userCols.has('level_source')) db.exec('ALTER TABLE users ADD COLUMN level_source TEXT');
 if (!userCols.has('level_assessment')) db.exec('ALTER TABLE users ADD COLUMN level_assessment TEXT');
+if (!userCols.has('email_updates')) db.exec('ALTER TABLE users ADD COLUMN email_updates INTEGER NOT NULL DEFAULT 1');
+if (!userCols.has('email_token')) db.exec('ALTER TABLE users ADD COLUMN email_token TEXT');
 if (!userCols.has('is_admin')) db.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0');
 // Answers from the new-runner wizard (JSON): see server/onboarding.ts.
 if (!userCols.has('profile')) db.exec('ALTER TABLE users ADD COLUMN profile TEXT');

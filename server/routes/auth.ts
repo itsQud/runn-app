@@ -24,6 +24,7 @@ import { createAccount } from '../accounts.ts';
 import { num, route, str } from './util.ts';
 import { asLang, currentLang, t } from '../i18n.ts';
 import { subscriptionInfo } from '../subscription.ts';
+import { setPlanEmails, unsubscribe, wantsPlanEmails } from '../email.ts';
 
 export const authRouter = Router();
 
@@ -34,7 +35,7 @@ function meResponse(user: User) {
   const runnTrainer = user.role === 'runner' ? subscriptionInfo(user) : null;
   // aiCoach: the Runn trainer writes this runner's plan (subscribed, and no personal trainer owns it).
   const level = user.role === 'runner' ? levelInfo(user.id) : null;
-  return { user: { ...publicUser(user), aiCoach: Boolean(runnTrainer?.active && !user.coach_id), runnTrainer, level, hiddenSections: hiddenSections(user), profile: user.role === 'runner' ? profileState(user.id) : null }, coach: coach ?? null };
+  return { user: { ...publicUser(user), aiCoach: Boolean(runnTrainer?.active && !user.coach_id), runnTrainer, level, hiddenSections: hiddenSections(user), profile: user.role === 'runner' ? profileState(user.id) : null, emailUpdates: wantsPlanEmails(user.id) }, coach: coach ?? null };
 }
 
 authRouter.post(
@@ -92,6 +93,7 @@ authRouter.patch(
       if (u.role !== 'runner') throw new HttpError(400, t('Auto mode is for runners.'));
       run('UPDATE users SET auto_mode = ? WHERE id = ?', req.body.autoMode ? 1 : 0, u.id);
     }
+    if (req.body?.emailUpdates !== undefined) setPlanEmails(u.id, Boolean(req.body.emailUpdates));
     if (req.body?.level !== undefined) {
       if (u.role !== 'runner') throw new HttpError(400, t('Only runners have a running level.'));
       const lv = req.body.level;
@@ -137,3 +139,19 @@ authRouter.post(
     res.json(meResponse(get<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`, req.user!.id)!));
   }),
 );
+
+// The "turn these emails off" link in every plan email: works without signing in (a per-user token).
+// POST is the one-click unsubscribe mail apps send (List-Unsubscribe-Post).
+const unsubscribePage = (ok: boolean) => `<!doctype html><html lang="lt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Runn</title>
+<body style="font-family:Arial,Helvetica,sans-serif;background:#f6f4fb;color:#1c1b20;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0">
+<div style="background:#fff;border-radius:16px;padding:28px;max-width:420px;text-align:center">
+<p style="font-size:18px;font-weight:bold;margin:0 0 8px">${ok ? t('Done: no more plan emails.') : t('This link doesn’t work any more.')}</p>
+<p style="font-size:14px;color:#48454e;margin:0 0 20px">${t('You can turn them back on in Settings.')}</p>
+<a href="/#/settings/profile" style="display:inline-block;background:#673de6;color:#fff;text-decoration:none;font-weight:bold;font-size:14px;padding:12px 22px;border-radius:999px">${t('Open Runn')}</a>
+</div></body></html>`;
+const handleUnsubscribe = route((req, res) => {
+  const ok = unsubscribe(String(req.query.u ?? ''), String(req.query.t ?? ''));
+  res.type('html').send(unsubscribePage(ok));
+});
+authRouter.get('/email/unsubscribe', handleUnsubscribe);
+authRouter.post('/email/unsubscribe', handleUnsubscribe);

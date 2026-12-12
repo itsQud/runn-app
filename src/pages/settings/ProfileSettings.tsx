@@ -192,6 +192,34 @@ function InviteCodeCard() {
   );
 }
 
+/** Runner: the email after the daily update when the plan changes. */
+function EmailUpdatesCard() {
+  const me = useMe();
+  const { updateMe } = useAuth();
+  const [error, setError] = useState<string>();
+  return (
+    <Card className="p-6">
+      <CardTitle>{t('Emails')}</CardTitle>
+      <label className="flex items-start gap-3 cursor-pointer">
+        <input
+          type="checkbox"
+          className="mt-1 h-5 w-5 accent-[var(--color-primary)]"
+          checked={me.emailUpdates ?? true}
+          onChange={(e) => {
+            setError(undefined);
+            void updateMe({ emailUpdates: e.target.checked }).catch((x: unknown) => setError(errorText(x)));
+          }}
+        />
+        <span>
+          <span className="block font-label font-semibold text-on-surface">{t('Email me when my plan changes')}</span>
+          <span className="block text-sm font-body text-on-surface-variant">{t('Every morning Runn updates your data and plan. If the Runn trainer changes or suggests changing today’s session, you get a short email.')}</span>
+        </span>
+      </label>
+      <ErrorNote message={error} />
+    </Card>
+  );
+}
+
 export function ProfileSettings() {
   const me = useMe();
   const showAppearance = useSection('settings.appearance');
@@ -201,6 +229,7 @@ export function ProfileSettings() {
       <PageHeader eyebrow={t('Settings')} title={t('Profile')} />
       <SettingsTabs active="profile" />
       <ProfileCard />
+      {me.role === 'runner' && <EmailUpdatesCard />}
       {showAppearance && <ThemeCard />}
       {me.role === 'runner' && (
         <a href={href.welcome} className="flex items-center gap-3 rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4 text-sm font-label text-on-surface hover:bg-surface-container-low">

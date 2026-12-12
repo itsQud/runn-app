@@ -1243,4 +1243,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Planning the long runs…": "Planuoja ilguosius bėgimus…",
   "Adding easy weeks to recover…": "Įterpia lengvesnes savaites atsigauti…",
   "Checking the plan once more…": "Dar kartą patikrina planą…",
+  "Emails": "El. laiškai",
+  "Email me when my plan changes": "Rašyti man, kai pasikeičia planas",
+  "Every morning Runn updates your data and plan. If the Runn trainer changes or suggests changing today’s session, you get a short email.": "Kiekvieną rytą Runn atnaujina jūsų duomenis ir planą. Jei Runn treneris pakeičia šiandienos treniruotę ar siūlo ją pakeisti, gausite trumpą laišką.",
 };

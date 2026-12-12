@@ -12,13 +12,14 @@
     "dev:api": "tsx watch server/index.ts",
     "seed": "tsx server/seed.ts",
     "i18n:check": "node scripts/i18n-check.mjs",
-    "test:server": "RUNN_DB=:memory: RUNN_DEFAULT_LANG=en tsx --test server/analytics/analytics.test.ts server/aiCoach.test.ts server/analytics/simpleCoach.test.ts server/i18n.test.ts server/oauth.test.ts server/garmin/workouts.test.ts server/activityDetails.test.ts server/wellness.test.ts server/runnTrainer.test.ts server/availabilityPlan.test.ts server/admin.test.ts server/garmin/intervals.test.ts server/onboarding.test.ts",
+    "test:server": "RUNN_DB=:memory: RUNN_DEFAULT_LANG=en tsx --test server/analytics/analytics.test.ts server/aiCoach.test.ts server/analytics/simpleCoach.test.ts server/i18n.test.ts server/oauth.test.ts server/garmin/workouts.test.ts server/activityDetails.test.ts server/wellness.test.ts server/runnTrainer.test.ts server/availabilityPlan.test.ts server/admin.test.ts server/garmin/intervals.test.ts server/onboarding.test.ts server/dailyUpdate.test.ts",
     "start": "NODE_ENV=production tsx server/index.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "express": "^5.3.0",
+    "nodemailer": "^10.6.6",
     "oauth-1.0a": "^2.2.6",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
@@ -30,6 +31,7 @@
     "@tailwindcss/vite": "^4.2.2",
     "@types/express": "^5.0.6",
     "@types/node": "^24.12.2",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",

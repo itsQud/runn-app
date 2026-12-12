@@ -1,13 +1,10 @@
 import express, { Router, type Request } from 'express';
-import { assertRunnerAccess, HttpError, requireRole, requireUser, USER_COLUMNS, type User } from '../auth.ts';
+import { assertRunnerAccess, HttpError, requireRole, requireUser, type User } from '../auth.ts';
 import { get } from '../db.ts';
-import { syncActivities } from '../activities.ts';
-import { getIntegration } from '../db.ts';
 import { todayLocal } from '../analytics/dates.ts';
 import {
   activityInsight,
   applyRecommendation,
-  autoModeRunners,
   cachedActivityInsight,
   cachedCalendarInsight,
   calendarInsight,
@@ -32,7 +29,7 @@ import {
 } from '../subscription.ts';
 import { aiConfigured } from '../claude.ts';
 import { param, route } from './util.ts';
-import { asLang, t, withLang } from '../i18n.ts';
+import { t } from '../i18n.ts';
 
 /** Stripe calls this with the raw body; mount before express.json(). */
 export function stripeWebhookRouter() {
@@ -126,17 +123,8 @@ export function runnTrainerRouter(appOrigin: string) {
       const active = hasRunnTrainer(runner);
       const autoMode = Boolean(get<{ auto_mode: number }>('SELECT auto_mode FROM users WHERE id = ?', runner.id)?.auto_mode);
       if (!active) return res.json({ active, autoMode, recommendation: null });
-      // The runner opening the app writes today's recommendation; the trainer sees what exists.
-      let recommendation = getRecommendation(runner.id);
-      let error: string | null = null;
-      if (!recommendation && req.user!.id === runner.id) {
-        try {
-          recommendation = await dailyRecommendation(runner);
-        } catch (err) {
-          error = err instanceof HttpError ? err.message : t('The Runn trainer is not available right now. Try again later.');
-        }
-      }
-      res.json({ active, autoMode, recommendation, error });
+      // Written by the daily update (or the Sync button); opening the app only reads it.
+      res.json({ active, autoMode, recommendation: getRecommendation(runner.id), error: null });
     }),
   );
   router.post(
@@ -196,29 +184,3 @@ export function runnTrainerRouter(appOrigin: string) {
   return router;
 }
 
-/**
- * Auto mode, every 20 minutes between 6:00 and 12:00 server time: refresh the runner's Garmin
- * data if it's older than an hour, then write (and apply) today's recommendation once.
- */
-export function startMorningJob() {
-  const tick = async () => {
-    const hour = new Date().getHours();
-    if (hour < 6 || hour >= 12) return;
-    for (const runner of autoModeRunners()) {
-      if (!hasRunnTrainer(runner) || getRecommendation(runner.id)) continue;
-      try {
-        const fresh = get<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`, runner.id)!;
-        const stale = !fresh.last_sync_at || Date.now() - Date.parse(fresh.last_sync_at) > 3600_000;
-        if (stale && getIntegration(runner.id, 'garmin')) await syncActivities(runner.id);
-        // Wait for last night's data until 9:00; after that, decide with what there is.
-        const hasNight = Boolean(get('SELECT 1 FROM wellness WHERE user_id = ? AND date = ?', runner.id, todayLocal()));
-        if (!hasNight && hour < 9) continue;
-        await withLang(asLang(fresh.language) ?? 'lt', () => dailyRecommendation(fresh));
-      } catch (err) {
-        console.error('[auto-mode]', runner.id, err instanceof Error ? err.message : err);
-      }
-    }
-  };
-  setInterval(() => void tick(), 20 * 60 * 1000).unref();
-  setTimeout(() => void tick(), 30_000).unref();
-}

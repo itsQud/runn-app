@@ -1,7 +1,7 @@
 import { Router, type Request } from 'express';
 import { assertRunnerAccess, HttpError, randomUUID, requireRole, requireUser, USER_COLUMNS, type User } from '../auth.ts';
 import { all, get, getIntegration, run, tx } from '../db.ts';
-import { listActivities, syncActivities } from '../activities.ts';
+import { listActivities } from '../activities.ts';
 import { evaluateRange, labelActivity, type WorkoutKind } from '../analytics/compliance.ts';
 import { addDays, daysBetween, isDate, todayLocal } from '../analytics/dates.ts';
 import { generatePlan } from '../analytics/planGenerator.ts';
@@ -19,7 +19,6 @@ export const runnersRouter = Router();
 runnersRouter.use(requireUser);
 
 const KINDS: WorkoutKind[] = ['easy', 'long', 'tempo', 'intervals', 'recovery', 'race', 'rest'];
-const SYNC_STALE_MS = 30 * 60 * 1000;
 
 function runnerFor(req: Request): User {
   return assertRunnerAccess(req.user!, param(req, 'id'));
@@ -33,13 +32,6 @@ function assertPlanEditor(req: Request, runner: User) {
   throw new HttpError(403, u.role === 'runner' ? t('Your trainer manages your plan and goal.') : t("You can't edit this runner's plan."));
 }
 
-function maybeBackgroundSync(runner: User) {
-  if (runner.is_demo) return;
-  const stale = !runner.last_sync_at || Date.now() - Date.parse(runner.last_sync_at) > SYNC_STALE_MS;
-  if (stale && (getIntegration(runner.id, 'garmin') || getIntegration(runner.id, 'strava'))) {
-    syncActivities(runner.id).catch((err) => console.error('[sync]', err));
-  }
-}
 
 // ---------- Roster (trainer) ----------
 
@@ -48,7 +40,6 @@ runnersRouter.get(
   requireRole('trainer'),
   route((req, res) => {
     const runners = all<User>(`SELECT ${USER_COLUMNS} FROM users WHERE coach_id = ? ORDER BY name`, req.user!.id);
-    runners.forEach(maybeBackgroundSync);
     res.json({ runners: runners.map((r) => rosterSummary(r)) });
   }),
 );
@@ -69,7 +60,6 @@ runnersRouter.get(
   '/runners/:id',
   route((req, res) => {
     const runner = runnerFor(req);
-    maybeBackgroundSync(runner);
     const coach = runner.coach_id ? get<{ id: string; name: string }>('SELECT id, name FROM users WHERE id = ?', runner.coach_id) : null;
     res.json({
       runner: {

@@ -16,7 +16,8 @@ import { aiCoachRouter } from './routes/aiCoach.ts';
 import { oauthRouter } from './routes/oauth.ts';
 import { calendarFeedPublicRouter, calendarFeedRouter } from './routes/calendarFeed.ts';
 import { langMiddleware, t } from './i18n.ts';
-import { runnTrainerRouter, startMorningJob, stripeWebhookRouter } from './routes/runnTrainer.ts';
+import { runnTrainerRouter, stripeWebhookRouter } from './routes/runnTrainer.ts';
+import { startDailyUpdate } from './dailyUpdate.ts';
 import { aiConfigured } from './claude.ts';
 import { startBackups } from './backup.ts';
 import { ensureDemoAccounts } from './seed.ts';
@@ -103,7 +104,7 @@ if (!process.env.ANTHROPIC_API_KEY) {
 applyServerOverrides();
 ensureDemoAccounts();
 adjustPendingFlags();
-startMorningJob();
+startDailyUpdate();
 startBackups();
 
 app.listen(PORT, () => console.log(`Runn listening on port ${PORT}${process.env.NODE_ENV === 'production' ? ` (${APP_ORIGIN})` : ''}`));

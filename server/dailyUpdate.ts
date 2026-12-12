@@ -52,10 +52,11 @@ export function zonedNow(now = new Date(), tz = TZ): { day: string; hour: number
 /**
  * Who is in today's queue, in order: runners whose session Auto mode may change come first (they
  * need it before they run), then other Runn trainer users, then everyone with Garmin or Strava.
- * Demo accounts and runners with nothing to update are left out, and so is anyone already done today.
+ * Demo accounts without a connected watch and runners with nothing to update are left out, and so is
+ * anyone already done today.
  */
 export function dailyQueue(day: string): User[] {
-  const runners = all<User & { auto_mode: number }>(`SELECT ${USER_COLUMNS}, auto_mode FROM users WHERE role = 'runner' AND is_demo = 0 ORDER BY created_at`);
+  const runners = all<User & { auto_mode: number }>(`SELECT ${USER_COLUMNS}, auto_mode FROM users WHERE role = 'runner' ORDER BY created_at`);
   const done = new Set(all<{ user_id: string }>('SELECT user_id FROM daily_update_done WHERE day = ?', day).map((r) => r.user_id));
   const rank = (u: User & { auto_mode: number }) => {
     const trainer = hasRunnTrainer(u);
@@ -65,7 +66,11 @@ export function dailyQueue(day: string): User[] {
   };
   return runners
     .filter((u) => !done.has(u.id))
-    .filter((u) => hasRunnTrainer(u) || getIntegration(u.id, 'garmin') || getIntegration(u.id, 'strava'))
+    .filter((u) => {
+      const connected = Boolean(getIntegration(u.id, 'garmin') || getIntegration(u.id, 'strava'));
+      // A demo account joins only once someone connected a real watch to it.
+      return u.is_demo ? connected : connected || hasRunnTrainer(u);
+    })
     .sort((a, b) => rank(a) - rank(b));
 }
 

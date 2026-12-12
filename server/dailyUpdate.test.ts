@@ -28,6 +28,11 @@ test('the queue: Auto mode first, nobody without anything to update, nobody twic
   assert.ok(!ids.includes(plain.id), 'no Garmin, no Strava, no Runn trainer: nothing to update');
   assert.ok(ids.indexOf(auto.id) < ids.indexOf(trainer.id), 'Auto mode runners come first');
 
+  run('UPDATE users SET is_demo = 1 WHERE id = ?', trainer.id);
+  assert.ok(!dailyQueue(day).some((u) => u.id === trainer.id), 'a demo account without a watch is left out');
+  run("INSERT INTO integrations (user_id, provider, data, connected_at) VALUES (?, 'strava', '{}', ?)", trainer.id, new Date().toISOString());
+  assert.ok(dailyQueue(day).some((u) => u.id === trainer.id), 'a demo account with a real connection is updated');
+
   run('INSERT INTO daily_update_done (user_id, day) VALUES (?, ?)', auto.id, day);
   assert.ok(!dailyQueue(day).some((u) => u.id === auto.id), 'already updated today');
   assert.ok(dailyQueue('2026-12-13').some((u) => u.id === auto.id), 'back in the queue the next day');

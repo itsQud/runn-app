@@ -243,11 +243,12 @@ export function LineChart({
 }
 
 /** Ring showing a 0–1 share (e.g. plan adherence). */
-export function Ring({ value, size = 88, label }: { value: number | null; size?: number; label: string }) {
+/** `quiet`: grey instead of green/amber/red, for screens whose one accent is elsewhere. */
+export function Ring({ value, size = 88, label, quiet }: { value: number | null; size?: number; label: string; quiet?: boolean }) {
   const r = (size - 10) / 2;
   const c = 2 * Math.PI * r;
   const v = value ?? 0;
-  const color = value == null ? 'var(--color-outline-variant)' : v >= 0.8 ? '#1b6d24' : v >= 0.6 ? 'var(--color-chart)' : '#ba1a1a';
+  const color = value == null || v === 0 ? 'transparent' : quiet ? 'var(--color-on-surface-variant)' : v >= 0.8 ? '#1b6d24' : v >= 0.6 ? 'var(--color-chart)' : '#ba1a1a';
   return (
     <div className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} role="img" aria-label={label}>

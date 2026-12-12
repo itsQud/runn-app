@@ -1273,4 +1273,5 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Your current fitness: VDOT {n}. The pace zones on the pace chart come from it.": "Jūsų dabartinė forma: VDOT {n}. Pagal ją nubrėžtos tempo zonos tempo grafike.",
   "Physical condition": "Fizinės būklės įvertinimas",
   "Garmin zones: % of your max heart rate ({n} bpm).": "Garmin zonos: % nuo maksimalaus pulso ({n} k./min.).",
+  "no data": "nėra duomenų",
 };

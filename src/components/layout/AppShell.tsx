@@ -140,7 +140,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
         </div>
       </nav>
 
-      <div className="md:ml-60 min-h-screen flex flex-col pb-20 md:pb-0">
+      <div className="md:ml-60 min-h-screen flex flex-col pb-24 md:pb-0">
         {/* Top bar */}
         <header className="sticky top-0 z-30 bg-surface/85 backdrop-blur-md border-b border-outline-variant/10">
           <div className="flex items-center justify-between gap-3 px-4 sm:px-6 md:px-10 h-16">
@@ -162,18 +162,19 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
         <main className="flex-1 flex flex-col">{children}</main>
       </div>
 
-      {/* Mobile tab bar */}
-      <nav aria-label={t('Main')} className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest/95 backdrop-blur border-t border-outline-variant/20 pb-[env(safe-area-inset-bottom)]">
-        <ul className="flex">
+      {/* Mobile tab bar: lifted off the bottom edge and in from the sides, so the outer tabs aren't
+          lost in the phone's rounded corners. */}
+      <nav aria-label={t('Main')} className="md:hidden fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 rounded-2xl bg-surface-container-lowest/95 backdrop-blur border border-outline-variant/30 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.25)]">
+        <ul className="flex px-1">
           {items.map((item) => (
             <li key={item.label} className="flex-1">
               <a
                 href={item.href}
                 aria-current={item.active ? 'page' : undefined}
-                className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-label ${item.active ? 'text-primary font-semibold' : 'text-on-surface-variant'}`}
+                className={`flex flex-col items-center gap-0.5 py-1.5 text-[10px] font-label ${item.active ? 'text-primary font-semibold' : 'text-on-surface-variant'}`}
               >
-                <span className={`px-4 py-0.5 rounded-full ${item.active ? 'bg-primary-fixed' : ''}`}>
-                  <Icon name={item.icon} filled={item.active} className="text-[22px]" />
+                <span className={`px-3 py-0.5 rounded-full ${item.active ? 'bg-primary-fixed' : ''}`}>
+                  <Icon name={item.icon} filled={item.active} className="!text-[20px]" />
                 </span>
                 {item.label}
               </a>

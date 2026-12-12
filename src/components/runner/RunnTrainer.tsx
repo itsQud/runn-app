@@ -7,7 +7,7 @@ import { useApi } from '../../lib/useApi';
 import { href } from '../../router';
 import { num, stored, t } from '../../i18n/i18n';
 import { Card, ErrorNote, Icon } from '../ui';
-import { btn, hero } from '../styles';
+import { btn, btnCompact, hero } from '../styles';
 import { RUNN_TRAINER_FEATURES } from './coachMeta';
 
 const price = () => `${num(8.9, 2)} €`;
@@ -223,7 +223,7 @@ export function DailyRecommendationCard({ runnerId, self, onChanged, isHero }: {
   const w = rec.todayWorkout;
 
   return (
-    <Card className={isHero ? `p-5 md:p-7 ${hero}` : 'p-6 bg-gradient-to-br from-primary-fixed/30 to-surface-container-lowest border-primary/15'}>
+    <Card className={isHero ? `p-4 md:p-7 ${hero}` : 'p-4 md:p-6 bg-gradient-to-br from-primary-fixed/30 to-surface-container-lowest border-primary/15'}>
       <div className="flex gap-4 items-start">
         <span className="hidden sm:block">
           <TrainerMark />
@@ -232,12 +232,12 @@ export function DailyRecommendationCard({ runnerId, self, onChanged, isHero }: {
           <div className="flex flex-wrap items-center gap-2">
             <Eyebrow>{t('Runn trainer')}</Eyebrow>
             {rec.status === 'auto_applied' && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-0.5 text-xs font-label font-semibold text-on-primary">
-                <Icon name="bolt" className="text-sm" filled /> {t('Auto mode changed it')}
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 md:px-2.5 py-0.5 text-[11px] md:text-xs font-label font-semibold text-on-primary">
+                <Icon name="bolt" className="!text-[13px] md:!text-sm" filled /> {t('Auto mode changed it')}
               </span>
             )}
           </div>
-          <p className="mt-2 font-headline text-xl text-on-surface">{rec.headline}</p>
+          <p className="mt-1.5 md:mt-2 font-headline text-base md:text-xl leading-snug text-on-surface">{rec.headline}</p>
 
           {rec.decision !== 'keep' && rec.planned && (
             <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-label text-on-surface-variant">
@@ -253,19 +253,19 @@ export function DailyRecommendationCard({ runnerId, self, onChanged, isHero }: {
             </p>
           )}
 
-          <div className="mt-4 flex flex-wrap items-center gap-2 empty:hidden">
+          <div className="mt-3 md:mt-4 flex flex-wrap items-center gap-2 empty:hidden">
             {rec.status === 'suggested' && rec.decision !== 'keep' && self && (
               <>
-                <button type="button" className={btn.primary} disabled={busy} onClick={() => void act('apply')}>
+                <button type="button" className={`${btn.primary} ${btnCompact}`} disabled={busy} onClick={() => void act('apply')}>
                   <Icon name="check" className="text-base" /> {t('Change today’s session')}
                 </button>
-                <button type="button" className={btn.secondary} disabled={busy} onClick={() => void act('dismiss')}>
+                <button type="button" className={`${btn.secondary} ${btnCompact}`} disabled={busy} onClick={() => void act('dismiss')}>
                   {t('Keep my plan')}
                 </button>
               </>
             )}
             {changed && (
-              <button type="button" className={btn.secondary} disabled={busy} onClick={() => void act('undo')}>
+              <button type="button" className={`${btn.secondary} ${btnCompact}`} disabled={busy} onClick={() => void act('undo')}>
                 <Icon name="undo" className="text-base" /> {t('Undo, keep the original')}
               </button>
             )}
@@ -278,10 +278,10 @@ export function DailyRecommendationCard({ runnerId, self, onChanged, isHero }: {
           </div>
 
           {/* The reasoning is long: one tap away, at the bottom. */}
-          <button type="button" className="mt-3 inline-flex items-center gap-0.5 text-xs font-label font-semibold text-primary" onClick={() => setWhy((x) => !x)} aria-expanded={why}>
+          <button type="button" className="mt-2 md:mt-3 inline-flex items-center gap-0.5 text-xs font-label font-semibold text-primary" onClick={() => setWhy((x) => !x)} aria-expanded={why}>
             {why ? t('Less') : t('Why?')} <Icon name={why ? 'expand_less' : 'expand_more'} className="text-base" />
           </button>
-          {why && <p className="mt-1 text-sm font-body text-on-surface-variant leading-relaxed">{rec.reason}</p>}
+          {why && <p className="mt-1 text-xs md:text-sm font-body text-on-surface-variant leading-relaxed">{rec.reason}</p>}
           <ErrorNote message={error} />
         </div>
       </div>

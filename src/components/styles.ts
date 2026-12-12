@@ -18,6 +18,9 @@ export const inputClass =
 // CSS variables, so charts follow the colour theme.
 export const SERIES = { actual: 'var(--color-chart)', planned: 'var(--color-chart-planned)' };
 
+/** Add to a btn.* class: smaller on a phone, the usual size from md up. */
+export const btnCompact = 'max-md:px-3 max-md:py-1.5 max-md:text-xs max-md:gap-1.5';
+
 /**
  * The main card at the top of each section (Today, Calendar, Activities, Goal): stands out with a
  * violet top bar, a soft violet wash and a deeper shadow. Add to a <Card>'s className.

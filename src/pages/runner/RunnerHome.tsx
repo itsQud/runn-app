@@ -15,7 +15,7 @@ import { Card, CardTitle, ErrorNote, Icon, Loading, Page, PageHeader } from '../
 import { useSection } from '../../lib/sections';
 import { PromoBanner } from '../../components/PromoBanner';
 import { NoticeCard } from '../../components/NoticeCard';
-import { btn } from '../../components/styles';
+import { btn, btnCompact } from '../../components/styles';
 import { num, stored, t } from '../../i18n/i18n';
 import { ActivityDrawer } from '../../components/runner/ActivityDrawer';
 import { RecoveryCard } from '../../components/runner/RecoveryCard';
@@ -121,19 +121,19 @@ export function RunnerHome() {
       <div className="grid lg:grid-cols-[1.3fr_1fr] gap-6">
         {/* Today */}
         {show.today && (
-        <Card className="p-6 flex flex-col">
-          <CardTitle action={todayDay?.status && <StatusIcon status={todayDay.status} />}>{t('Today')}</CardTitle>
+        <Card className="p-4 md:p-6 flex flex-col">
+          <CardTitle action={todayDay?.status && <StatusIcon status={todayDay.status} className="!text-on-surface-variant" />}>{t('Today')}</CardTitle>
           {week.loading && !week.data ? (
             <Loading />
           ) : todayDay?.workout && todayDay.workout.kind !== 'rest' ? (
             <div className="flex-1 flex flex-col">
-              <div className="flex items-start gap-4">
-                <span className={`w-14 h-14 rounded-2xl flex items-center justify-center ${KIND_META[todayDay.workout.kind].chip}`}>
-                  <Icon name={KIND_META[todayDay.workout.kind].icon} className="text-2xl" />
+              <div className="flex items-start gap-3 md:gap-4">
+                <span className="w-10 h-10 md:w-14 md:h-14 shrink-0 rounded-xl md:rounded-2xl flex items-center justify-center bg-surface-container-high text-on-surface-variant">
+                  <Icon name={KIND_META[todayDay.workout.kind].icon} className="!text-[20px] md:!text-2xl" />
                 </span>
                 <div className="min-w-0">
-                  <p className="font-headline text-2xl text-on-surface">{stored(todayDay.workout.title)}</p>
-                  <p className="text-sm font-label text-on-surface-variant mt-0.5">
+                  <p className="font-headline text-base md:text-2xl text-on-surface">{stored(todayDay.workout.title)}</p>
+                  <p className="text-xs md:text-sm font-label text-on-surface-variant mt-0.5">
                     {[
                       todayDay.workout.distanceM && formatDistance(todayDay.workout.distanceM, u),
                       todayDay.workout.durationS && formatDuration(todayDay.workout.durationS),
@@ -144,28 +144,28 @@ export function RunnerHome() {
                   </p>
                 </div>
               </div>
-              {todayDay.workout.notes && <p className="text-sm font-body text-on-surface-variant mt-4 leading-relaxed">{stored(todayDay.workout.notes)}</p>}
+              {todayDay.workout.notes && <p className="text-xs md:text-sm font-body text-on-surface-variant mt-3 md:mt-4 leading-relaxed">{stored(todayDay.workout.notes)}</p>}
               {todayDay.activities.some((a) => a.isRun) && (
                 <p className="text-sm font-label text-secondary mt-4 flex items-center gap-1.5">
                   <Icon name="check_circle" className="text-base" filled /> {t('Done:')}{' '}
                   {formatDistance(todayDay.activities.filter((a) => a.isRun).reduce((s, a) => s + (a.distanceM ?? 0), 0), u)}
                 </p>
               )}
-              <div className="mt-auto pt-5 flex flex-wrap gap-2">
-                <button type="button" className={btn.secondary} onClick={() => setOpenDate(today)}>
-                  <Icon name="battery_3_bar" className="text-base" /> {t('Not feeling it?')}
+              <div className="mt-auto pt-3 md:pt-5 flex flex-wrap gap-2">
+                <button type="button" className={`${btn.secondary} ${btnCompact}`} onClick={() => setOpenDate(today)}>
+                  <Icon name="battery_3_bar" className="!text-[16px]" /> {t('Not feeling it?')}
                 </button>
               </div>
             </div>
           ) : (
             <div className="flex-1 flex flex-col">
-              <div className="flex items-center gap-4">
-                <span className="w-14 h-14 rounded-2xl bg-surface-container-high flex items-center justify-center text-on-surface-variant">
-                  <Icon name="bedtime" className="text-2xl" />
+              <div className="flex items-center gap-3 md:gap-4">
+                <span className="w-10 h-10 md:w-14 md:h-14 shrink-0 rounded-xl md:rounded-2xl bg-surface-container-high flex items-center justify-center text-on-surface-variant">
+                  <Icon name="bedtime" className="!text-[20px] md:!text-2xl" />
                 </span>
                 <div>
-                  <p className="font-headline text-2xl text-on-surface">{todayDay?.workout ? t('Rest day') : t('Nothing planned')}</p>
-                  <p className="text-sm font-label text-on-surface-variant">
+                  <p className="font-headline text-base md:text-2xl text-on-surface">{todayDay?.workout ? t('Rest day') : t('Nothing planned')}</p>
+                  <p className="text-xs md:text-sm font-label text-on-surface-variant">
                     {stored(todayDay?.workout?.notes) ?? (coach ? t('Enjoy it, or check with your trainer.') : t('Recover well.'))}
                   </p>
                 </div>
@@ -173,7 +173,7 @@ export function RunnerHome() {
             </div>
           )}
           {todayDay?.availability && (
-            <p className="mt-4 text-xs font-label rounded-lg bg-surface-container-low p-2.5 text-on-surface-variant">
+            <p className="mt-3 md:mt-4 text-[11px] md:text-xs font-label rounded-lg bg-surface-container-low p-2.5 text-on-surface-variant">
               {todayDay.availability.status === 'unavailable' ? t('You marked today as “can’t train”') : t('You marked today as “low intensity”')}
               {todayDay.availability.note ? `: ${stored(todayDay.availability.note)}` : ''}.
             </p>
@@ -183,14 +183,14 @@ export function RunnerHome() {
 
         {/* This week summary */}
         {show.week && (
-        <Card className="p-6">
-          <CardTitle action={<a className={btn.ghost} href={href.progress}>{t('Progress')}</a>}>{t('This week')}</CardTitle>
-          <div className="flex items-center gap-5">
-            <Ring value={thisWeek?.adherence.rate ?? null} label={t('This week’s adherence {pct}', { pct: percent(thisWeek?.adherence.rate) })} />
+        <Card className="p-4 md:p-6">
+          <CardTitle action={<a className="text-xs md:text-sm font-label text-on-surface-variant hover:text-on-surface" href={href.progress}>{t('Progress')}</a>}>{t('This week')}</CardTitle>
+          <div className="flex items-center gap-4 md:gap-5">
+            <Ring quiet value={thisWeek?.adherence.rate ?? null} label={t('This week’s adherence {pct}', { pct: percent(thisWeek?.adherence.rate) })} />
             <dl className="space-y-2">
               <div>
                 <dt className="text-xs font-label text-on-surface-variant">{t('Ran')}</dt>
-                <dd className="font-headline text-2xl text-on-surface">
+                <dd className="font-headline text-lg md:text-2xl text-on-surface">
                   {thisWeek ? num(metresToUnit(thisWeek.actualDistanceM, u), 1) : '–'}{' '}
                   <span className="text-sm text-on-surface-variant">
                     {t('of {planned} {unit} planned', { planned: thisWeek ? num(metresToUnit(thisWeek.plannedDistanceM, u), 0) : '–', unit: unitLabel(u) })}
@@ -210,8 +210,8 @@ export function RunnerHome() {
       {show.weekStrip && (
       <section aria-label={t('Coming up')} className="space-y-2">
         <div className="flex items-center justify-between">
-          <h2 className="font-headline text-lg text-on-surface">{t('Coming up')}</h2>
-          <a href={href.calendar} className={btn.ghost} aria-label={t('Full calendar')}>
+          <h2 className="font-headline text-base md:text-lg text-on-surface">{t('Coming up')}</h2>
+          <a href={href.calendar} className={`${btn.ghost} !text-on-surface-variant`} aria-label={t('Full calendar')}>
             <Icon name="calendar_month" className="text-base" /> <Icon name="arrow_forward" className="text-base" />
           </a>
         </div>
@@ -227,15 +227,15 @@ export function RunnerHome() {
                 key={date}
                 type="button"
                 onClick={() => d && setOpenDate(date)}
-                className={`relative rounded-2xl p-3 text-left border transition-colors flex flex-col gap-1 min-h-28 ${
-                  isToday ? 'border-primary bg-surface-container-lowest ring-1 ring-primary' : i === 0 ? 'border-outline-variant/20 bg-surface-container' : 'border-outline-variant/20 bg-surface-container-lowest hover:bg-surface-container-low'
+                className={`relative rounded-xl md:rounded-2xl p-2.5 md:p-3 text-left border transition-colors flex flex-col gap-1 min-h-24 md:min-h-28 ${
+                  isToday ? 'border-on-surface/30 bg-surface-container-lowest ring-1 ring-on-surface/20' : i === 0 ? 'border-outline-variant/20 bg-surface-container' : 'border-outline-variant/20 bg-surface-container-lowest hover:bg-surface-container-low'
                 } ${d?.availability?.status === 'unavailable' ? 'bg-error-container/50' : d?.availability?.status === 'low' ? 'bg-[#fff3df]' : ''}`}
               >
-                <span className={`text-[11px] font-label uppercase ${isToday ? 'text-primary font-bold' : 'text-on-surface-variant'}`}>
+                <span className={`text-[10px] md:text-[11px] font-label uppercase ${isToday ? 'text-on-surface font-bold' : 'text-on-surface-variant'}`}>
                   {[t('Yesterday'), t('Today'), t('Tomorrow')][i]}
                 </span>
-                <span className={`flex h-9 w-9 items-center justify-center rounded-full ${session ? KIND_META[w.kind].chip : 'bg-surface-container-high text-on-surface-variant'}`}>
-                  <Icon name={session ? KIND_META[w.kind].icon : 'bedtime'} className="text-lg" />
+                <span className="flex h-7 w-7 md:h-9 md:w-9 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant">
+                  <Icon name={session ? KIND_META[w.kind].icon : 'bedtime'} className="!text-[16px] md:!text-lg" />
                 </span>
                 <span className="text-xs font-label font-semibold text-on-surface leading-tight line-clamp-2">{w ? stored(w.title) : t('Nothing planned')}</span>
                 {session && w.distanceM != null && <span className="text-[11px] font-label text-on-surface-variant tabular-nums">{formatDistance(w.distanceM, u, 0)}</span>}

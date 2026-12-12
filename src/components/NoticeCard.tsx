@@ -1,21 +1,22 @@
 // One look for every "do this next" card on Today (connect Garmin, finish the profile, …):
-// same padding, icon size and colour, title and text styles, and one primary button.
+// same padding, icon size and colour, title and text styles, and one quiet button (the screen's one
+// accent belongs to its main card).
 import { Card } from './ui';
-import { btn } from './styles';
+import { btn, btnCompact } from './styles';
 
 export function NoticeCard({ icon, title, text, action }: { icon: string; title: string; text: string; action?: { href: string; label: string } }) {
   return (
-    <Card className="p-4 md:p-5 flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-3">
+    <Card className="p-3.5 md:p-5 flex items-center gap-3 md:gap-4">
       {/* The icon font fixes its own size, so it is set inline. */}
-      <span aria-hidden className="material-symbols-outlined shrink-0 text-primary" style={{ fontSize: 28 }}>
+      <span aria-hidden className="material-symbols-outlined shrink-0 text-on-surface-variant" style={{ fontSize: 24 }}>
         {icon}
       </span>
       <div className="flex-1 min-w-0">
-        <p className="font-headline text-on-surface">{title}</p>
-        <p className="text-sm font-body text-on-surface-variant">{text}</p>
+        <p className="font-headline text-sm md:text-base text-on-surface">{title}</p>
+        <p className="text-xs md:text-sm font-body text-on-surface-variant">{text}</p>
       </div>
       {action && (
-        <a href={action.href} className={`${btn.primary} shrink-0 w-full sm:w-auto`}>
+        <a href={action.href} className={`${btn.secondary} ${btnCompact} shrink-0`}>
           {action.label}
         </a>
       )}

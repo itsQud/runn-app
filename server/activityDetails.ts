@@ -10,7 +10,7 @@ import { get, run } from './db.ts';
 import { userGarminGet } from './garmin/api.ts';
 import { stravaGet } from './strava.ts';
 
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2; // 2: demo accounts with a real watch get their real recordings
 
 export interface Lap {
   index: number;
@@ -367,7 +367,9 @@ export async function getActivityDetails(userId: string, activityId: string, isD
   if (cached) return JSON.parse(cached.data) as ActivityDetails;
 
   let base: Omit<ActivityDetails, 'splits'>;
-  if (isDemo || row.id.startsWith('demo-')) {
+  // Only seeded demo activities get a generated recording; a demo account connected to a real watch
+  // shows what the watch recorded.
+  if (row.id.startsWith('demo-') || (isDemo && !row.id.startsWith('garmin-') && !row.id.startsWith('strava-'))) {
     base = demoRecording({ id: row.id, name: row.name, distanceM: row.distance_m ?? 5000, durationS: row.duration_s ?? 1800, avgHr: row.avg_hr ?? undefined, maxHr: row.max_hr ?? undefined });
   } else if (row.source === 'garmin') {
     base = await fromGarmin(userId, row.id.replace(/^garmin-/, ''));

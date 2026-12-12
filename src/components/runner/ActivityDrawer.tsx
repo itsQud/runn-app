@@ -7,7 +7,8 @@ import type { Activity, Source } from '../../lib/api';
 import { formatDate, formatDistance, formatDuration, formatPace, metresToUnit, unitLabel } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { num, stored, t, tMaybe } from '../../i18n/i18n';
-import { MetricStack, RouteShape, type MetricMeta } from '../activityCharts';
+import { MetricStack, RouteMap, type MetricMeta } from '../activityCharts';
+import { TONE_COLOR, type Band, type Tone } from '../chartBands';
 import { ErrorNote, Icon, Loading } from '../ui';
 import { btn } from '../styles';
 
@@ -30,11 +31,56 @@ interface Details {
   laps: Lap[];
   summary: Record<string, number>;
 }
+interface Paces {
+  easySlow: number;
+  easyFast: number;
+  tempo: number;
+  threshold: number;
+  interval: number;
+}
 interface Response {
   activity: Activity;
   details: Details | null;
   maxHr: number | null;
+  vdot: number | null;
+  paces: Paces | null;
 }
+
+/** Garmin's default heart-rate zones (% of max HR) with Garmin's colours: grey, blue, green, orange, red. */
+const HR_ZONES = [
+  { from: 0.5, to: 0.6, color: '#8e8e93', name: () => t('Warm up') },
+  { from: 0.6, to: 0.7, color: '#1f7ae0', name: () => t('Easy') },
+  { from: 0.7, to: 0.8, color: '#1e9e55', name: () => t('Aerobic') },
+  { from: 0.8, to: 0.9, color: '#f08c00', name: () => t('Threshold') },
+  { from: 0.9, to: 10, color: '#e03131', name: () => t('Maximum') },
+];
+const hrBands = (maxHr: number): Band[] =>
+  HR_ZONES.map((z, i) => ({ from: i === 0 ? null : Math.round(z.from * maxHr), to: i === 4 ? null : Math.round(z.to * maxHr), tone: 'zone' as Tone, color: z.color, label: `${i + 1} · ${z.name()}` }));
+
+/** Good / fair / weak bands for running form, from Garmin's own colour gauges. */
+const g = (good: [number | null, number | null], ok: [number | null, number | null][], bad: [number | null, number | null][]): Band[] => [
+  { from: good[0], to: good[1], tone: 'good', label: t('Good') },
+  ...ok.map(([from, to]) => ({ from, to, tone: 'ok' as Tone, label: t('Fair') })),
+  ...bad.map(([from, to]) => ({ from, to, tone: 'bad' as Tone, label: t('Weak') })),
+];
+const FORM_BANDS: Record<string, Band[]> = {
+  cadence: g([174, null], [[164, 174]], [[null, 164]]),
+  groundContactTime: g([null, 240], [[240, 272]], [[272, null]]),
+  verticalOscillation: g([null, 8.2], [[8.2, 9.8]], [[9.8, null]]),
+  verticalRatio: g([null, 7.5], [[7.5, 8.7]], [[8.7, null]]),
+  groundContactBalance: g([49.2, 50.8], [[48.5, 49.2], [50.8, 51.5]], [[null, 48.5], [51.5, null]]),
+  performanceCondition: g([2, null], [[-2, 2]], [[null, -2]]),
+  stamina: g([50, null], [[25, 50]], [[null, 25]]),
+  potentialStamina: g([50, null], [[25, 50]], [[null, 25]]),
+};
+/** The runner's own pace zones (s/km), slowest first. */
+const paceBands = (p: Paces): Band[] => [
+  { from: p.easySlow, to: null, tone: 'zone', color: '#8e8e93', label: t('Very slow') },
+  { from: p.easyFast, to: p.easySlow, tone: 'zone', color: '#1f7ae0', label: t('Easy') },
+  { from: p.threshold, to: p.easyFast, tone: 'zone', color: '#1e9e55', label: t('Steady') },
+  { from: p.interval, to: p.threshold, tone: 'zone', color: '#f08c00', label: t('Tempo') },
+  { from: null, to: p.interval, tone: 'zone', color: '#e03131', label: t('Fast') },
+];
 
 const fixed = (d: number) => (v: number) => num(v, d);
 
@@ -80,7 +126,7 @@ function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: Re
 /** Time in each heart-rate zone (% of max heart rate), from every sample. */
 function HrZones({ time, hr, maxHr }: { time: number[]; hr: (number | null)[]; maxHr: number }) {
   const zones = useMemo(() => {
-    const bounds = [0.5, 0.6, 0.7, 0.8, 0.9, 10];
+    const bounds = [...HR_ZONES.map((z) => z.from), 10];
     const secs = [0, 0, 0, 0, 0];
     for (let i = 1; i < hr.length; i++) {
       const v = hr[i];
@@ -92,17 +138,19 @@ function HrZones({ time, hr, maxHr }: { time: number[]; hr: (number | null)[]; m
     const total = secs.reduce((s, v) => s + v, 0) || 1;
     return secs.map((s, i) => ({ zone: i + 1, secs: s, share: s / total, from: Math.round(bounds[i] * maxHr), to: i < 4 ? Math.round(bounds[i + 1] * maxHr) - 1 : maxHr }));
   }, [time, hr, maxHr]);
-  // Sequential single-hue ramp: light (easy) → dark (hard).
-  const shades = [20, 40, 60, 80, 100].map((p) => `color-mix(in srgb, var(--color-chart) ${p}%, var(--color-surface-container-lowest))`);
   return (
     <ul className="space-y-2">
       {zones.map((z) => (
-        <li key={z.zone} className="grid grid-cols-[88px_1fr_96px] items-center gap-3 text-sm font-label">
-          <span className="text-on-surface">
-            {t('Zone {n}', { n: z.zone })} <span className="text-xs text-on-surface-variant">{z.from}–{z.to}</span>
+        <li key={z.zone} className="grid grid-cols-[112px_1fr_96px] items-center gap-3 text-sm font-label">
+          <span className="text-on-surface leading-tight">
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: HR_ZONES[z.zone - 1].color }} />
+              {z.zone} · {HR_ZONES[z.zone - 1].name()}
+            </span>
+            <span className="text-xs text-on-surface-variant">{z.from}–{z.to}</span>
           </span>
           <span className="h-3 rounded-full bg-surface-container-high overflow-hidden" role="img" aria-label={`${t('Zone {n}', { n: z.zone })}: ${Math.round(z.share * 100)}%`}>
-            <span className="block h-full rounded-full" style={{ width: `${z.share * 100}%`, background: shades[z.zone - 1] }} />
+            <span className="block h-full rounded-full" style={{ width: `${z.share * 100}%`, background: HR_ZONES[z.zone - 1].color }} />
           </span>
           <span className="text-right tabular-nums text-on-surface">
             {formatDuration(z.secs)} <span className="text-xs text-on-surface-variant">{Math.round(z.share * 100)}%</span>
@@ -110,6 +158,137 @@ function HrZones({ time, hr, maxHr }: { time: number[]; hr: (number | null)[]; m
         </li>
       ))}
     </ul>
+  );
+}
+
+interface Finding {
+  tone: Exclude<Tone, 'zone'>;
+  title: string;
+  text: string;
+  /** Informational line: own icon, no good/weak colour. */
+  icon?: string;
+}
+
+/** Physical condition from this recording: aerobic base (heart-rate drift), effort, running form. */
+function conditionFindings(d: Details, isRun: boolean, maxHr: number | null, vdot: number | null): Finding[] {
+  const out: Finding[] = [];
+  const hr = d.series.heartRate;
+  const speed = d.series.speed;
+  const dur = d.time.length ? d.time[d.time.length - 1] - d.time[0] : 0;
+
+  // Aerobic base: on a steady run of 20+ minutes, how much more heart rate the same pace costs at the end.
+  if (isRun && hr && speed && dur >= 20 * 60) {
+    const half = d.time[0] + dur / 2;
+    const start = d.time[0] + Math.min(600, dur * 0.15); // skip the warm-up
+    const eff = (from: number, to: number) => {
+      let sp = 0;
+      let h = 0;
+      let n = 0;
+      for (let i = 0; i < d.time.length; i++) {
+        if (d.time[i] < from || d.time[i] >= to || hr[i] == null || speed[i] == null || speed[i]! < 1) continue;
+        sp += speed[i]!;
+        h += hr[i]!;
+        n++;
+      }
+      return n > 30 ? sp / h : null;
+    };
+    const e1 = eff(start, half);
+    const e2 = eff(half, d.time[0] + dur);
+    if (e1 && e2) {
+      const drift = Math.round((1 - e2 / e1) * 1000) / 10;
+      const tone = drift < 5 ? 'good' : drift < 10 ? 'ok' : 'bad';
+      out.push({
+        tone,
+        title: t('Aerobic base'),
+        text:
+          tone === 'good'
+            ? t('Heart rate stayed steady for the pace (drift {n} %): a good aerobic base.', { n: num(Math.max(0, drift), 1) })
+            : tone === 'ok'
+              ? t('Heart rate crept up {n} % for the same pace in the second half. More easy runs will help.', { n: num(drift, 1) })
+              : t('Heart rate rose {n} % for the same pace: tiredness, heat or too little easy running.', { n: num(drift, 1) }),
+      });
+    }
+  }
+
+  // Effort: where the heart rate spent its time.
+  if (hr && maxHr) {
+    const secs = [0, 0, 0, 0, 0];
+    for (let i = 1; i < hr.length; i++) {
+      const v = hr[i];
+      if (v == null) continue;
+      const z = HR_ZONES.findIndex((zz) => v / maxHr >= zz.from && v / maxHr < zz.to);
+      if (z >= 0) secs[z] += Math.min(30, d.time[i] - d.time[i - 1]);
+    }
+    const total = secs.reduce((x, y) => x + y, 0);
+    if (total > 300) {
+      const easy = (secs[0] + secs[1]) / total;
+      const hard = (secs[3] + secs[4]) / total;
+      const main = secs.indexOf(Math.max(...secs));
+      out.push({
+        tone: 'good',
+        icon: 'favorite',
+        title: t('Effort'),
+        text:
+          hard >= 0.4
+            ? t('A hard session: {n} % of the time in zones 4–5. Give yourself an easy day after it.', { n: Math.round(hard * 100) })
+            : easy >= 0.7
+              ? t('An easy session: {n} % of the time in zones 1–2. This is what builds endurance.', { n: Math.round(easy * 100) })
+              : t('Mostly in zone {z} ({name}).', { z: main + 1, name: HR_ZONES[main].name() }),
+      });
+    }
+  }
+
+  // Running form: Garmin's running dynamics against Garmin's gauges.
+  if (isRun) {
+    const avgOf = (k: string) => {
+      const v = (d.series[k] ?? []).filter((x): x is number => x != null && x > 0);
+      return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null;
+    };
+    const checks: [string, number | null, Band[]][] = [
+      [t('cadence'), avgOf('cadence'), FORM_BANDS.cadence],
+      [t('ground contact'), avgOf('groundContactTime'), FORM_BANDS.groundContactTime],
+      [t('bounce'), avgOf('verticalOscillation'), FORM_BANDS.verticalOscillation],
+    ];
+    const graded = checks
+      .filter(([, v]) => v != null)
+      .map(([name, v, bands]) => ({ name, tone: (bands.find((b) => (b.from == null || v! >= b.from) && (b.to == null || v! < b.to))?.tone ?? 'ok') as Exclude<Tone, 'zone'> }));
+    if (graded.length) {
+      const weak = graded.filter((x) => x.tone === 'bad').map((x) => x.name);
+      const fair = graded.filter((x) => x.tone === 'ok').map((x) => x.name);
+      const tone = weak.length ? 'bad' : fair.length ? 'ok' : 'good';
+      out.push({
+        tone,
+        title: t('Running form'),
+        text: tone === 'good' ? t('Cadence and form are in Garmin’s good range.') : t('To work on: {list}.', { list: [...weak, ...fair].join(', ') }),
+      });
+    }
+  }
+
+  if (vdot) out.push({ tone: 'good', icon: 'trending_up', title: t('Fitness now'), text: t('Your current fitness: VDOT {n}. The pace zones on the pace chart come from it.', { n: num(vdot, 1) }) });
+  return out;
+}
+
+function ConditionPanel({ details, isRun, maxHr, vdot }: { details: Details; isRun: boolean; maxHr: number | null; vdot: number | null }) {
+  const findings = useMemo(() => conditionFindings(details, isRun, maxHr, vdot), [details, isRun, maxHr, vdot]);
+  if (!findings.length) return null;
+  const icon = { good: 'check_circle', ok: 'error', bad: 'cancel' } as const;
+  return (
+    <section className="space-y-3">
+      <h3 className="font-headline text-lg text-on-surface">{t('Physical condition')}</h3>
+      <ul className="grid gap-3 md:grid-cols-2">
+        {findings.map((f) => (
+          <li key={f.title} className="flex gap-3 rounded-2xl bg-surface-container-low p-4">
+            <span aria-hidden className="material-symbols-outlined shrink-0" style={{ fontSize: 22, color: f.icon ? 'var(--color-primary)' : TONE_COLOR[f.tone] }}>
+              {f.icon ?? icon[f.tone]}
+            </span>
+            <span>
+              <span className="block font-label text-sm font-semibold text-on-surface">{f.title}</span>
+              <span className="block text-sm font-body text-on-surface-variant">{f.text}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -193,9 +372,21 @@ export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: st
   const catalog = useMemo(() => metricCatalog(units), [units]);
   const metrics = useMemo<MetricMeta[]>(() => {
     if (!d) return [];
-    const keys = Object.keys(d.series).sort((x, y) => (ORDER.indexOf(x) + 1 || 99) - (ORDER.indexOf(y) + 1 || 99));
-    return keys.map((key) => ({ key, ...(catalog[key] ?? { label: prettify(key), unit: '', format: fixed(1) }) }));
-  }, [d, catalog]);
+    const isRun = a?.isRun ?? true;
+    const maxHr = data?.maxHr ?? d.summary.maxHr;
+    // Pace and running form say nothing for strength, cycling or other non-runs.
+    const runOnly = new Set(['speed', 'gradeAdjustedSpeed', 'groundContactTime', 'groundContactBalance', 'verticalOscillation', 'verticalRatio', 'strideLength']);
+    const keys = Object.keys(d.series)
+      .filter((k) => isRun || !runOnly.has(k))
+      .sort((x, y) => (ORDER.indexOf(x) + 1 || 99) - (ORDER.indexOf(y) + 1 || 99));
+    return keys.map((key) => {
+      const base: MetricMeta = { key, ...(catalog[key] ?? { label: prettify(key), unit: '', format: fixed(1) }) };
+      if (key === 'heartRate' && maxHr) return { ...base, bands: hrBands(maxHr) };
+      if (key === 'speed' && data?.paces && units === 'km') return { ...base, bands: paceBands(data.paces), smooth: 30 };
+      if (isRun && FORM_BANDS[key]) return { ...base, bands: FORM_BANDS[key] };
+      return base;
+    });
+  }, [d, a, data, catalog, units]);
   const hasDistance = Boolean(d?.distance.some((v) => v != null));
   const mode = hasDistance ? xMode : 'time';
   const toUnit = useMemo(() => (m: number) => metresToUnit(m, units), [units]);
@@ -263,8 +454,10 @@ export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: st
 
           {data && !d && <p className="text-sm font-body text-on-surface-variant">{t('No detailed recording is available for this activity.')}</p>}
 
+          {d && a && <ConditionPanel details={d} isRun={a.isRun} maxHr={data?.maxHr ?? s.maxHr ?? null} vdot={data?.vdot ?? null} />}
+
           {d && (
-            <div className="grid gap-8 xl:grid-cols-[1fr_340px]">
+            <div className="grid gap-8 xl:grid-cols-[1fr_380px]">
               <section className="space-y-4 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h3 className="font-headline text-lg text-on-surface">{t('Recording')}</h3>
@@ -298,7 +491,7 @@ export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: st
                 {d.route && (
                   <section className="space-y-3">
                     <h3 className="font-headline text-lg text-on-surface">{t('Route')}</h3>
-                    <RouteShape route={d.route} hoverPoint={hoverRoutePoint} />
+                    <RouteMap route={d.route} hoverPoint={hoverRoutePoint} />
                     <p className="text-xs font-label text-on-surface-variant flex gap-4">
                       <span className="flex items-center gap-1.5">
                         <span className="h-2.5 w-2.5 rounded-full bg-[#1b6d24]" /> {t('Start')}
@@ -313,7 +506,7 @@ export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: st
                   <section className="space-y-3">
                     <h3 className="font-headline text-lg text-on-surface">{t('Heart rate zones')}</h3>
                     <HrZones time={d.time} hr={d.series.heartRate} maxHr={(data?.maxHr ?? s.maxHr)!} />
-                    <p className="text-xs font-label text-on-surface-variant">{t('Zones are % of your max heart rate ({n} bpm).', { n: num((data?.maxHr ?? s.maxHr)!, 0) })}</p>
+                    <p className="text-xs font-label text-on-surface-variant">{t('Garmin zones: % of your max heart rate ({n} bpm).', { n: num((data?.maxHr ?? s.maxHr)!, 0) })}</p>
                   </section>
                 )}
               </aside>

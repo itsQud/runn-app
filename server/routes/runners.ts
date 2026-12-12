@@ -9,6 +9,7 @@ import { buildInsights, getAvailability, getGoal, getWorkouts, rosterSummary } f
 import { num, param, route, str } from './util.ts';
 import { pushToGarmin, syncStatus } from '../garmin/workouts.ts';
 import { getActivityDetails } from '../activityDetails.ts';
+import { paceAtFraction } from '../analytics/fitness.ts';
 import { t } from '../i18n.ts';
 import { wellnessOverview } from '../wellness.ts';
 import { clearAvailability, setAvailability } from '../availabilityPlan.ts';
@@ -127,8 +128,14 @@ runnersRouter.get(
     const activity = listActivities(runner.id).find((a) => a.id === activityId);
     if (!activity) throw new HttpError(404, t('Activity not found.'));
     const details = await getActivityDetails(runner.id, activityId, Boolean(runner.is_demo));
-    const maxHr = runner.max_hr ?? buildInsights(runner).maxHr ?? null;
-    res.json({ activity, details, maxHr });
+    const insights = buildInsights(runner);
+    const maxHr = runner.max_hr ?? insights.maxHr ?? null;
+    // The runner's own pace zones (s/km), so the pace chart can show easy / tempo / fast.
+    const vdot = insights.fitness?.vdot ?? null;
+    const paces = vdot
+      ? { easySlow: Math.round(paceAtFraction(vdot, 0.59)), easyFast: Math.round(paceAtFraction(vdot, 0.74)), tempo: Math.round(paceAtFraction(vdot, 0.83)), threshold: Math.round(paceAtFraction(vdot, 0.88)), interval: Math.round(paceAtFraction(vdot, 0.97)) }
+      : null;
+    res.json({ activity, details, maxHr, vdot: vdot ? Math.round(vdot * 10) / 10 : null, paces });
   }),
 );
 

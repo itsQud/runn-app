@@ -1,9 +1,14 @@
-// Charts for one activity recording: a stack of single-metric line charts that share the x axis
-// (distance or time) and one hover cursor. Every recorded sample is drawn — no smoothing, no thinning.
-import { memo, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+// Charts for one activity recording: a stack of single-metric charts that share the x axis
+// (distance or time) and one hover cursor. Each chart shows a smoothed line (what to read) over the
+// raw samples (faint), coloured bands for good / fair / weak values (or heart-rate zones), and a
+// short verdict. Plus the route on a real map (OpenStreetMap).
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { num, t } from '../i18n/i18n';
 import { formatDuration } from '../lib/format';
 import { SERIES } from './styles';
+import { bandColor, inBand, smoothSeries, timeInBands, TONE_COLOR, verdictOf, VERDICT_LABEL, type Band } from './chartBands';
 
 export interface MetricMeta {
   key: string;
@@ -14,6 +19,9 @@ export interface MetricMeta {
   format: (v: number) => string;
   /** Lower is better / faster (pace): flip the y axis so better is up. */
   invert?: boolean;
+  bands?: Band[];
+  /** Smoothing window in seconds (default 20). */
+  smooth?: number;
 }
 
 /** Measures the container so the charts draw at their real width. */
@@ -30,7 +38,7 @@ function useContainerWidth() {
   return [ref, width] as const;
 }
 
-const H = 132;
+const H = 180;
 const PAD = { top: 10, right: 12, bottom: 22, left: 52 };
 
 /** Index of the sample closest to x (x values ascending, nulls skipped). */
@@ -60,6 +68,7 @@ function niceTicks(min: number, max: number, count = 4): number[] {
 interface ChartProps {
   meta: MetricMeta;
   xs: (number | null)[];
+  time: number[];
   values: (number | null)[];
   xMax: number;
   width: number;
@@ -68,21 +77,24 @@ interface ChartProps {
   xLabel: (x: number) => string;
 }
 
-/** One metric. The line path is memoised so moving the cursor only redraws the cursor. */
-const MetricChart = memo(function MetricChart({ meta, xs, values, xMax, width, hover, onHover, xLabel }: ChartProps) {
+/** One metric. Lines and bands are memoised so moving the cursor only redraws the cursor. */
+const MetricChart = memo(function MetricChart({ meta, xs, time, values, xMax, width, hover, onHover, xLabel }: ChartProps) {
   const ys = useMemo(() => values.map((v) => (v == null ? null : meta.transform ? meta.transform(v) : v)), [values, meta]);
+  const smooth = useMemo(() => smoothSeries(ys, time, meta.smooth ?? 20), [ys, time, meta.smooth]);
+  const bandSecs = useMemo(() => (meta.bands ? timeInBands(smooth, time, meta.bands) : []), [smooth, time, meta.bands]);
+  const verdict = verdictOf(meta.bands, bandSecs);
   const geo = useMemo(() => {
-    const finite = ys.filter((v): v is number => v != null && Number.isFinite(v));
+    const finite = smooth.filter((v): v is number => v != null && Number.isFinite(v));
     if (!finite.length || width <= 0) return null;
-    // Robust range (0.5–99.5 percentile) so a single GPS spike doesn't flatten the chart.
+    // Range from the smoothed line (1–99 percentile): spikes in the raw data don't flatten the chart.
     const sorted = [...finite].sort((a, b) => a - b);
-    let min = sorted[Math.floor(sorted.length * 0.005)];
-    let max = sorted[Math.ceil(sorted.length * 0.995) - 1];
+    let min = sorted[Math.floor(sorted.length * 0.01)];
+    let max = sorted[Math.ceil(sorted.length * 0.99) - 1];
     if (max === min) {
       min -= 1;
       max += 1;
     }
-    const pad = (max - min) * 0.08;
+    const pad = (max - min) * 0.15;
     min -= pad;
     max += pad;
     const innerW = width - PAD.left - PAD.right;
@@ -93,25 +105,40 @@ const MetricChart = memo(function MetricChart({ meta, xs, values, xMax, width, h
       const f = (c - min) / (max - min);
       return PAD.top + (meta.invert ? f : 1 - f) * innerH;
     };
-    let d = '';
-    let pen = false;
-    for (let i = 0; i < ys.length; i++) {
-      const x = xs[i];
-      const y = ys[i];
-      if (x == null || y == null || !Number.isFinite(y)) {
-        pen = false;
-        continue;
+    const path = (arr: (number | null)[]) => {
+      let d = '';
+      let pen = false;
+      for (let i = 0; i < arr.length; i++) {
+        const x = xs[i];
+        const y = arr[i];
+        if (x == null || y == null || !Number.isFinite(y)) {
+          pen = false;
+          continue;
+        }
+        d += `${pen ? 'L' : 'M'}${sx(x).toFixed(1)},${sy(y).toFixed(1)}`;
+        pen = true;
       }
-      d += `${pen ? 'L' : 'M'}${sx(x).toFixed(1)},${sy(y).toFixed(1)}`;
-      pen = true;
-    }
+      return d;
+    };
     const avg = finite.reduce((s, v) => s + v, 0) / finite.length;
-    return { d, sx, sy, min, max, avg, ticks: niceTicks(min, max), innerW, innerH };
-  }, [ys, xs, xMax, width, meta.invert]);
+    // Bands clipped to the visible range.
+    const bands = (meta.bands ?? [])
+      .map((b) => {
+        const lo = Math.max(min, b.from ?? min);
+        const hi = Math.min(max, b.to ?? max);
+        if (hi <= lo) return null;
+        const y1 = sy(meta.invert ? lo : hi);
+        const y2 = sy(meta.invert ? hi : lo);
+        return { b, y: Math.min(y1, y2), h: Math.abs(y2 - y1) };
+      })
+      .filter((x): x is { b: Band; y: number; h: number } => x != null);
+    return { raw: path(ys), line: path(smooth), sx, sy, min, max, avg, ticks: niceTicks(min, max), innerW, innerH, bands };
+  }, [ys, smooth, xs, xMax, width, meta.invert, meta.bands]);
 
   if (!geo) return null;
-  const hv = hover != null ? ys[hover] : null;
+  const hv = hover != null ? smooth[hover] : null;
   const hx = hover != null ? xs[hover] : null;
+  const hoverBand = hv != null && meta.bands ? meta.bands.find((b) => inBand(hv, b)) : undefined;
 
   const move = (e: PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -120,13 +147,21 @@ const MetricChart = memo(function MetricChart({ meta, xs, values, xMax, width, h
   };
 
   return (
-    <figure className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest px-3 pt-3">
-      <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 px-1">
-        <span className="font-label text-sm font-semibold text-on-surface">{meta.label}</span>
+    <figure className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest px-3 pt-3 pb-2">
+      <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1">
+        <span className="flex items-center gap-2">
+          <span className="font-label text-sm font-semibold text-on-surface">{meta.label}</span>
+          {verdict && (
+            <span className="rounded-full px-2 py-0.5 text-xs font-label font-semibold" style={{ color: TONE_COLOR[verdict], background: `color-mix(in srgb, ${TONE_COLOR[verdict]} 12%, transparent)` }}>
+              {VERDICT_LABEL(verdict)}
+            </span>
+          )}
+        </span>
         <span className="font-label text-xs text-on-surface-variant tabular-nums">
           {hv != null && Number.isFinite(hv) ? (
             <>
               <span className="text-base font-semibold text-on-surface">{meta.format(hv)}</span> {meta.unit}
+              {hoverBand && <span style={{ color: bandColor(hoverBand) }}> · {hoverBand.label}</span>}
             </>
           ) : (
             <>
@@ -136,15 +171,27 @@ const MetricChart = memo(function MetricChart({ meta, xs, values, xMax, width, h
         </span>
       </figcaption>
       <svg width={width} height={H} className="block touch-none" onPointerMove={move} onPointerDown={move} onPointerLeave={() => onHover(null)} role="img" aria-label={`${meta.label}, ${t('avg')} ${meta.format(geo.avg)} ${meta.unit}`}>
+        {geo.bands.map(({ b, y, h }) => (
+          <g key={`${b.from}-${b.to}`}>
+            <rect x={PAD.left} y={y} width={geo.innerW} height={h} fill={bandColor(b)} fillOpacity={0.1} />
+            {h >= 14 && (
+              <text x={width - PAD.right - 6} y={y + 12} textAnchor="end" className="text-[10px] font-label font-semibold" fill={bandColor(b)}>
+                {b.label}
+              </text>
+            )}
+          </g>
+        ))}
         {geo.ticks.map((v) => (
           <g key={v}>
-            <line x1={PAD.left} x2={width - PAD.right} y1={geo.sy(v)} y2={geo.sy(v)} stroke="var(--color-surface-variant)" strokeWidth={1} />
+            <line x1={PAD.left} x2={width - PAD.right} y1={geo.sy(v)} y2={geo.sy(v)} stroke="var(--color-surface-variant)" strokeWidth={1} strokeOpacity={0.6} />
             <text x={PAD.left - 8} y={geo.sy(v) + 4} textAnchor="end" className="fill-on-surface-variant text-[11px] font-label tabular-nums">
               {meta.format(v)}
             </text>
           </g>
         ))}
-        <path d={geo.d} fill="none" stroke={SERIES.actual} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={geo.raw} fill="none" stroke={SERIES.actual} strokeOpacity={0.18} strokeWidth={1} strokeLinejoin="round" />
+        <path d={geo.line} fill="none" stroke={SERIES.actual} strokeWidth={2.25} strokeLinejoin="round" strokeLinecap="round" />
+        <line x1={PAD.left} x2={width - PAD.right} y1={geo.sy(geo.avg)} y2={geo.sy(geo.avg)} stroke="var(--color-on-surface)" strokeOpacity={0.45} strokeDasharray="4 4" strokeWidth={1} />
         {[0, 0.25, 0.5, 0.75, 1].map((f) => (
           <text key={f} x={PAD.left + f * geo.innerW} y={H - 6} textAnchor={f === 0 ? 'start' : f === 1 ? 'end' : 'middle'} className="fill-on-surface-variant text-[11px] font-label tabular-nums">
             {xLabel(f * xMax)}
@@ -157,6 +204,20 @@ const MetricChart = memo(function MetricChart({ meta, xs, values, xMax, width, h
           </g>
         )}
       </svg>
+      {meta.bands && (
+        <p className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-[11px] font-label text-on-surface-variant">
+          {[...new Set(meta.bands.map((b) => b.label))].map((label) => {
+            const first = meta.bands!.find((b) => b.label === label)!;
+            const secs = meta.bands!.reduce((sum, b, i) => sum + (b.label === label ? (bandSecs[i] ?? 0) : 0), 0);
+            return (
+              <span key={label} className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm" style={{ background: bandColor(first), opacity: 0.7 }} />
+                {label} · {formatDuration(secs)}
+              </span>
+            );
+          })}
+        </p>
+      )}
     </figure>
   );
 });
@@ -190,36 +251,48 @@ export function MetricStack({
   return (
     <div ref={ref} className="space-y-3 [&>*]:min-w-0">
       {width > 0 &&
-        metrics.map((m) => <MetricChart key={m.key} meta={m} xs={xs} values={series[m.key]} xMax={xMax} width={chartWidth} hover={hover} onHover={onHover} xLabel={xLabel} />)}
+        metrics.map((m) => <MetricChart key={m.key} meta={m} xs={xs} time={time} values={series[m.key]} xMax={xMax} width={chartWidth} hover={hover} onHover={onHover} xLabel={xLabel} />)}
     </div>
   );
 }
 
-/** The route as a line, north up (equirectangular projection is fine at running distances). */
-export function RouteShape({ route, hoverPoint }: { route: [number, number][]; hoverPoint?: [number, number] | null }) {
-  const geo = useMemo(() => {
-    const lat0 = route.reduce((s, p) => s + p[0], 0) / route.length;
-    const k = Math.cos((lat0 * Math.PI) / 180);
-    const pts = route.map(([la, lo]) => [lo * k, -la]);
-    const xs = pts.map((p) => p[0]);
-    const ys = pts.map((p) => p[1]);
-    const minX = Math.min(...xs);
-    const minY = Math.min(...ys);
-    const span = Math.max(Math.max(...xs) - minX, Math.max(...ys) - minY) || 1;
-    const size = 280;
-    const proj = (la: number, lo: number) => [12 + ((lo * k - minX) / span) * (size - 24), 12 + ((-la - minY) / span) * (size - 24)];
-    const d = route.map(([la, lo], i) => `${i ? 'L' : 'M'}${proj(la, lo).map((v) => v.toFixed(1)).join(',')}`).join('');
-    return { d, proj, size, start: proj(route[0][0], route[0][1]), end: proj(route[route.length - 1][0], route[route.length - 1][1]) };
+/** The route on an OpenStreetMap map: drag and zoom, start and finish marked, the hovered point follows the charts. */
+export function RouteMap({ route, hoverPoint }: { route: [number, number][]; hoverPoint?: [number, number] | null }) {
+  const el = useRef<HTMLDivElement>(null);
+  const map = useRef<L.Map | null>(null);
+  const marker = useRef<L.CircleMarker | null>(null);
+
+  useEffect(() => {
+    if (!el.current) return;
+    const m = L.map(el.current, { scrollWheelZoom: false, attributionControl: true });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+    }).addTo(m);
+    const line = L.polyline(route, { color: SERIES.actual, weight: 4, opacity: 0.9 }).addTo(m);
+    const finish = route[route.length - 1];
+    L.circleMarker(finish, { radius: 8, color: '#1c1b20', weight: 3, fillColor: '#ffffff', fillOpacity: 1 }).addTo(m).bindTooltip(t('Finish'));
+    L.circleMarker(route[0], { radius: 6, color: '#ffffff', weight: 2, fillColor: '#1b6d24', fillOpacity: 1 }).addTo(m).bindTooltip(t('Start'));
+    m.fitBounds(line.getBounds(), { padding: [20, 20] });
+    map.current = m;
+    return () => {
+      m.remove();
+      map.current = null;
+      marker.current = null;
+    };
   }, [route]);
-  const hp = hoverPoint ? geo.proj(hoverPoint[0], hoverPoint[1]) : null;
-  return (
-    <svg viewBox={`0 0 ${geo.size} ${geo.size}`} className="w-full max-w-[320px] aspect-square" role="img" aria-label={t('Route')}>
-      <rect width={geo.size} height={geo.size} rx={20} className="fill-surface-container-low" />
-      <path d={geo.d} fill="none" stroke={SERIES.actual} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
-      {/* Finish as a ring, start as a dot on top: both stay visible on loop routes. */}
-      <circle cx={geo.end[0]} cy={geo.end[1]} r={9} fill="var(--color-surface-container-lowest)" stroke="var(--color-on-surface)" strokeWidth={3} />
-      <circle cx={geo.start[0]} cy={geo.start[1]} r={5} fill="#1b6d24" />
-      {hp && <circle cx={hp[0]} cy={hp[1]} r={7} fill="var(--color-surface-container-lowest)" stroke={SERIES.actual} strokeWidth={3} />}
-    </svg>
-  );
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    if (!hoverPoint) {
+      marker.current?.remove();
+      marker.current = null;
+      return;
+    }
+    if (!marker.current) marker.current = L.circleMarker(hoverPoint, { radius: 7, color: SERIES.actual, weight: 3, fillColor: '#ffffff', fillOpacity: 1 }).addTo(m);
+    else marker.current.setLatLng(hoverPoint);
+  }, [hoverPoint]);
+
+  return <div ref={el} className="h-[320px] w-full overflow-hidden rounded-2xl border border-outline-variant/30 isolate" role="img" aria-label={t('Route')} />;
 }

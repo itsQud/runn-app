@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { api, errorText, type ActivityInsight, type CalendarInsight, type DailyRecommendation } from '../../lib/api';
-import { formatDate, formatDistance, formatPace, timeAgo } from '../../lib/format';
+import { formatDate, formatDistance, formatPace, metresToUnit, timeAgo } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { href } from '../../router';
 import { num, stored, t } from '../../i18n/i18n';
@@ -221,6 +221,51 @@ export function DailyRecommendationCard({ runnerId, self, onChanged, isHero }: {
   };
   const changed = rec.status === 'applied' || rec.status === 'auto_applied';
   const w = rec.todayWorkout;
+
+  // Home screen: one short line ("Today: 4 km run"), nothing else. The reasoning and the undo stay one
+  // tap away under "Why?"; a suggestion still shows its two choices, since it waits for the runner.
+  if (isHero) {
+    const km = (m: number) => formatDistance(m, me.units, Number.isInteger(metresToUnit(m, me.units)) ? 0 : 1);
+    const todayRun = rec.decision === 'keep' || rec.status === 'dismissed' || rec.status === 'undone' ? rec.planned : w ? { title: w.title, distanceM: w.distanceKm ? w.distanceKm * 1000 : undefined } : null;
+    const message =
+      rec.decision === 'rest' && rec.status !== 'dismissed' && rec.status !== 'undone'
+        ? t('Today: rest')
+        : todayRun?.distanceM
+          ? t('Today: {distance} run', { distance: km(todayRun.distanceM) })
+          : todayRun
+            ? t('Today: {title}', { title: stored(todayRun.title) })
+            : t('Today: rest');
+    return (
+      <Card className={`px-4 py-3.5 md:px-6 md:py-5 ${hero}`}>
+        <p className="font-headline text-lg md:text-2xl text-on-surface">{message}</p>
+        {rec.status === 'suggested' && rec.decision !== 'keep' && self && (
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            <button type="button" className={`${btn.primary} ${btnCompact}`} disabled={busy} onClick={() => void act('apply')}>
+              {t('Change today’s session')}
+            </button>
+            <button type="button" className={`${btn.secondary} ${btnCompact}`} disabled={busy} onClick={() => void act('dismiss')}>
+              {t('Keep my plan')}
+            </button>
+          </div>
+        )}
+        <button type="button" className="mt-1.5 inline-flex items-center gap-0.5 text-xs font-label text-on-surface-variant" onClick={() => setWhy((x) => !x)} aria-expanded={why}>
+          {why ? t('Less') : t('Why?')} <Icon name={why ? 'expand_less' : 'expand_more'} className="!text-[16px]" />
+        </button>
+        {why && (
+          <div className="mt-1 space-y-2 text-xs md:text-sm font-body text-on-surface-variant leading-relaxed">
+            <p>{rec.headline}</p>
+            <p>{rec.reason}</p>
+            {changed && (
+              <button type="button" className={`${btn.secondary} ${btnCompact}`} disabled={busy} onClick={() => void act('undo')}>
+                <Icon name="undo" className="!text-[16px]" /> {t('Undo, keep the original')}
+              </button>
+            )}
+          </div>
+        )}
+        <ErrorNote message={error} />
+      </Card>
+    );
+  }
 
   return (
     <Card className={isHero ? `p-4 md:p-7 ${hero}` : 'p-4 md:p-6 bg-gradient-to-br from-primary-fixed/30 to-surface-container-lowest border-primary/15'}>

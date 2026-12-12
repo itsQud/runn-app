@@ -1274,4 +1274,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Physical condition": "Fizinės būklės įvertinimas",
   "Garmin zones: % of your max heart rate ({n} bpm).": "Garmin zonos: % nuo maksimalaus pulso ({n} k./min.).",
   "no data": "nėra duomenų",
+  "Today: rest": "Šiandien poilsis",
+  "Today: {distance} run": "Šiandien {distance} bėgimas",
+  "Today: {title}": "Šiandien: {title}",
 };

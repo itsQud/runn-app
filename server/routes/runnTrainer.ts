@@ -1,6 +1,7 @@
 import express, { Router, type Request } from 'express';
 import { assertRunnerAccess, HttpError, requireRole, requireUser, type User } from '../auth.ts';
-import { get } from '../db.ts';
+import { get, getIntegration } from '../db.ts';
+import { pushToGarmin } from '../garmin/workouts.ts';
 import { todayLocal } from '../analytics/dates.ts';
 import {
   activityInsight,
@@ -21,6 +22,8 @@ import {
   startTrial,
   trialAvailable,
   handleStripeEvent,
+  leaveRunnTrainer,
+  rejoinRunnTrainer,
   hasRunnTrainer,
   requireRunnTrainer,
   startTestSubscription,
@@ -75,6 +78,28 @@ export function runnTrainerRouter(appOrigin: string) {
         return res.json({ activated: true, test: true });
       }
       res.json({ url: await checkoutUrl(req.user!, appOrigin) });
+    }),
+  );
+  router.post(
+    '/me/runn-trainer/leave',
+    requireUser,
+    requireRole('runner'),
+    route((req, res) => {
+      const user = req.user!;
+      const paid = subscriptionInfo(user).provider === 'stripe' && hasRunnTrainer(user);
+      const { removed } = leaveRunnTrainer(user, { clearPlan: req.body?.clearPlan !== false, today: todayLocal() });
+      // Take the removed sessions off the watch too (in the background).
+      if (removed && getIntegration(user.id, 'garmin')) pushToGarmin(user.id).catch((err) => console.error('[leave] garmin', err instanceof Error ? err.message : err));
+      res.json({ left: true, removed, cancelPaymentUrl: paid ? '/api/me/subscription/cancel' : null });
+    }),
+  );
+  router.post(
+    '/me/runn-trainer/rejoin',
+    requireUser,
+    requireRole('runner'),
+    route((req, res) => {
+      rejoinRunnTrainer(req.user!.id);
+      res.json({ ok: true });
     }),
   );
   router.post(

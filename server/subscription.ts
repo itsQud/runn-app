@@ -36,9 +36,15 @@ const subRow = (userId: string) =>
 /** While Runn is being tested, every runner (demo accounts too) gets the Runn trainer free: RUNN_TRAINER_FREE=1. */
 export const trainerFreeForAll = () => process.env.RUNN_TRAINER_FREE === '1';
 
-/** Does this runner have the Runn trainer right now? Demo runners always do. */
+/** The runner chose to leave the Runn trainer: it stays off, even while it's free for everyone. */
+export function leftRunnTrainer(userId: string): boolean {
+  return Boolean(get<{ runn_trainer_off: number }>('SELECT runn_trainer_off FROM users WHERE id = ?', userId)?.runn_trainer_off);
+}
+
+/** Does this runner have the Runn trainer right now? Demo runners always do (unless they left it). */
 export function hasRunnTrainer(user: Pick<User, 'id' | 'role' | 'is_demo'>): boolean {
   if (user.role !== 'runner') return false;
+  if (leftRunnTrainer(user.id)) return false;
   if (trainerFreeForAll()) return true;
   // Demo accounts have a public password: on a public server they'd spend our Anthropic credit,
   // so they get the Runn trainer only in development or when RUNN_DEMO_TRAINER=1.
@@ -58,11 +64,16 @@ export function subscriptionInfo(user: User) {
   const s = subRow(user.id);
   const auto = get<{ auto_mode: number }>('SELECT auto_mode FROM users WHERE id = ?', user.id)?.auto_mode ?? 0;
   const paid = s && (s.status === 'active' || s.status === 'trialing');
+  const left = user.role === 'runner' && leftRunnTrainer(user.id);
+  if (left) {
+    return { active: false, left: true, status: null, renewsOn: null, endsOn: null, trialAvailable: false, provider: null, autoMode: false, priceEur: RUNN_TRAINER_PRICE_EUR, billing: billingMode() };
+  }
   if (user.role === 'runner' && trainerFreeForAll() && !paid) {
-    return { active: true, status: 'active' as const, renewsOn: null, endsOn: null, trialAvailable: false, provider: 'beta' as const, autoMode: Boolean(auto), priceEur: RUNN_TRAINER_PRICE_EUR, billing: billingMode() };
+    return { active: true, left: false, status: 'active' as const, renewsOn: null, endsOn: null, trialAvailable: false, provider: 'beta' as const, autoMode: Boolean(auto), priceEur: RUNN_TRAINER_PRICE_EUR, billing: billingMode() };
   }
   return {
     active: hasRunnTrainer(user),
+    left: false,
     status: user.is_demo && hasRunnTrainer(user) ? ('active' as const) : (s?.status ?? null),
     renewsOn: s && s.provider !== 'admin' && !s.cancel_at_period_end && s.status === 'active' ? s.current_period_end : null,
     trialAvailable: trialAvailable(user),
@@ -104,6 +115,7 @@ function upsert(userId: string, fields: Partial<Row>) {
 export function startTestSubscription(user: User) {
   if (billingMode() !== 'test') throw new HttpError(400, t('Test subscriptions are only available on a development server.'));
   const end = new Date(Date.now() + 30 * 86400_000).toISOString();
+  rejoinRunnTrainer(user.id);
   upsert(user.id, { status: 'active', current_period_end: end, cancel_at_period_end: 0, provider: 'test' });
   recordPurchase(user.id, RUNN_TRAINER_PRICE_EUR, 'test');
 }
@@ -191,6 +203,7 @@ export function handleStripeEvent(event: { type: string; data: { object: Record<
   if (event.type === 'checkout.session.completed') {
     const userId = obj.client_reference_id as string | undefined;
     if (!userId || !get('SELECT 1 FROM users WHERE id = ?', userId)) return false;
+    rejoinRunnTrainer(userId); // paying again means they want it back
     upsert(userId, {
       provider: 'stripe',
       status: 'active',
@@ -226,6 +239,7 @@ export function handleStripeEvent(event: { type: string; data: { object: Record<
 /** An admin turns the Runn trainer on (until a date, or open-ended) or off for a runner. */
 export function adminSetRunnTrainer(userId: string, active: boolean, until: string | null) {
   const now = new Date().toISOString();
+  if (active) rejoinRunnTrainer(userId);
   if (active) upsert(userId, { status: 'active', provider: 'admin', cancel_at_period_end: 0, current_period_end: until ? new Date(`${until}T23:59:59`).toISOString() : null });
   else upsert(userId, { status: 'canceled', provider: 'admin', cancel_at_period_end: 1, current_period_end: now });
 }
@@ -239,10 +253,36 @@ export function recordPurchase(userId: string | null, amountEur: number, provide
 
 /** A runner who never had the Runn trainer in any form can start the free month. */
 export function trialAvailable(user: Pick<User, 'id' | 'role' | 'is_demo'>): boolean {
-  return user.role === 'runner' && !user.is_demo && !subRow(user.id);
+  return user.role === 'runner' && !user.is_demo && !subRow(user.id) && !leftRunnTrainer(user.id);
+}
+
+// ---------- Leaving the Runn trainer (and coming back) ----------
+
+/**
+ * The runner leaves the Runn trainer: from now on no insights, no daily advice, no Auto mode and no
+ * plans from it. Their personal trainer's plan (if any) and their Garmin/Strava data stay. With
+ * `clearPlan` (only for runners without a personal trainer), the plan from tomorrow on is removed,
+ * since the Runn trainer wrote it. A paid subscription still has to be canceled with Stripe.
+ */
+export function leaveRunnTrainer(user: Pick<User, 'id' | 'coach_id'>, opts: { clearPlan: boolean; today: string }): { removed: number } {
+  run('UPDATE users SET runn_trainer_off = 1, auto_mode = 0, ai_coach = 0 WHERE id = ?', user.id);
+  // A free month or a test subscription ends now; it isn't meant to be paused.
+  run("UPDATE subscriptions SET status = 'canceled', current_period_end = ?, updated_at = ? WHERE user_id = ? AND provider IN ('trial', 'test')", new Date().toISOString(), new Date().toISOString(), user.id);
+  let removed = 0;
+  if (opts.clearPlan && !user.coach_id) {
+    removed = get<{ n: number }>('SELECT COUNT(*) AS n FROM workouts WHERE runner_id = ? AND date > ?', user.id, opts.today)?.n ?? 0;
+    run('DELETE FROM workouts WHERE runner_id = ? AND date > ?', user.id, opts.today);
+  }
+  return { removed };
+}
+
+/** Back to the Runn trainer: on again while it's free for everyone or still paid; otherwise it can be bought again. */
+export function rejoinRunnTrainer(userId: string) {
+  run('UPDATE users SET runn_trainer_off = 0 WHERE id = ?', userId);
 }
 
 export function startTrial(user: User) {
   if (!trialAvailable(user)) throw new HttpError(409, t('The free month has already been used.'));
+  rejoinRunnTrainer(user.id);
   upsert(user.id, { status: 'trialing', provider: 'trial', cancel_at_period_end: 0, current_period_end: new Date(Date.now() + TRIAL_DAYS * 86400_000).toISOString() });
 }

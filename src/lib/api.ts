@@ -238,6 +238,8 @@ export interface RunnTrainerInfo {
   provider: 'stripe' | 'test' | 'demo' | 'beta' | 'admin' | 'trial' | null;
   /** Never had the Runn trainer: the first 30 days are free. */
   trialAvailable?: boolean;
+  /** The runner left the Runn trainer: it stays off until they come back. */
+  left?: boolean;
   autoMode: boolean;
   priceEur: number;
   billing: 'stripe' | 'test' | 'off';

@@ -342,4 +342,5 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Done: no more plan emails.": "Atlikta: plano laiškų daugiau nebegausite.",
   "This link doesn’t work any more.": "Ši nuoroda nebegalioja.",
   "You can turn them back on in Settings.": "Vėl įjungti galite nustatymuose.",
+  "Too many attempts. Try again in {min} min.": "Per daug bandymų. Bandykite po {min} min.",
 };

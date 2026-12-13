@@ -40,6 +40,17 @@ const app = express();
 app.disable('x-powered-by');
 // Behind the host's HTTPS proxy: trust it so secure cookies and req.protocol work.
 app.set('trust proxy', 1);
+// Security headers: HTTPS only from now on (production), no sniffing, no framing by other sites,
+// no full URLs leaked to other sites, and nothing from the API kept in caches.
+app.use((req, res, next) => {
+  if (process.env.NODE_ENV === 'production') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
+  next();
+});
 // Stripe needs the raw body to check its signature, so it comes before the JSON parser.
 app.use('/api', stripeWebhookRouter());
 app.use(express.json({ limit: '200kb' }));

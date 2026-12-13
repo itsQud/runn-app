@@ -6,9 +6,11 @@ const profileState = (id: string) => {
   const p = getProfile(id);
   return { completed: Boolean(p?.completedAt), dismissed: Boolean(p?.dismissedAt), started: Boolean(p) };
 };
-import { Router } from 'express';
+import { randomBytes } from 'node:crypto';
+import { Router, type Request } from 'express';
 import {
   createSession,
+  hashPassword,
   destroySession,
   HttpError,
   newInviteCode,
@@ -20,6 +22,7 @@ import {
   type User,
 } from '../auth.ts';
 import { get, run } from '../db.ts';
+import { authAttempts, loginFailures } from '../rateLimit.ts';
 import { createAccount } from '../accounts.ts';
 import { num, route, str } from './util.ts';
 import { asLang, currentLang, t } from '../i18n.ts';
@@ -38,9 +41,22 @@ function meResponse(user: User) {
   return { user: { ...publicUser(user), aiCoach: Boolean(runnTrainer?.active && !user.coach_id), runnTrainer, level, hiddenSections: hiddenSections(user), profile: user.role === 'runner' ? profileState(user.id) : null, emailUpdates: wantsPlanEmails(user.id) }, coach: coach ?? null };
 }
 
+/** Stops guessing: too many attempts from one address (any account) get a "wait" answer. */
+function checkAttempts(req: Request) {
+  const ip = req.ip ?? 'unknown';
+  const wait = authAttempts.blockedFor(ip);
+  if (wait) throw new HttpError(429, t('Too many attempts. Try again in {min} min.', { min: Math.ceil(wait / 60) }));
+  authAttempts.hit(ip);
+  return ip;
+}
+
+// Compared against when the email has no account, so a wrong email takes as long as a wrong password.
+const DUMMY_HASH = hashPassword(randomBytes(16).toString('hex'));
+
 authRouter.post(
   '/auth/signup',
   route((req, res) => {
+    checkAttempts(req);
     const name = str(req.body?.name, 'Name', { max: 80 });
     const email = str(req.body?.email, 'Email', { max: 200 }).toLowerCase();
     const password = str(req.body?.password, 'Password', { max: 200 });
@@ -58,10 +74,19 @@ authRouter.post(
 authRouter.post(
   '/auth/login',
   route((req, res) => {
-    const email = str(req.body?.email, 'Email').toLowerCase();
-    const password = str(req.body?.password, 'Password');
+    const ip = checkAttempts(req);
+    const email = str(req.body?.email, 'Email', { max: 200 }).toLowerCase();
+    const password = str(req.body?.password, 'Password', { max: 200 });
+    const key = `${ip}|${email}`;
+    const wait = loginFailures.blockedFor(key);
+    if (wait) throw new HttpError(429, t('Too many attempts. Try again in {min} min.', { min: Math.ceil(wait / 60) }));
     const row = get<User & { password_hash: string }>(`SELECT ${USER_COLUMNS}, password_hash FROM users WHERE email = ?`, email);
-    if (!row || !verifyPassword(password, row.password_hash)) throw new HttpError(401, t('Email or password is not right.'));
+    const ok = verifyPassword(password, row?.password_hash ?? DUMMY_HASH);
+    if (!row || !ok) {
+      loginFailures.hit(key);
+      throw new HttpError(401, t('Email or password is not right.'));
+    }
+    loginFailures.reset(key);
     createSession(res, row.id);
     res.json(meResponse(row));
   }),

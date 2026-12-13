@@ -1277,4 +1277,6 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Today: rest": "Šiandien poilsis",
   "Today: {distance} run": "Šiandien {distance} bėgimas",
   "Today: {title}": "Šiandien: {title}",
+  "Changed by the Runn trainer": "Pakeitė Runn treneris",
+  "As planned": "Pagal planą",
 };

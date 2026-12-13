@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
-import type { CalendarDay, Insights, LabeledActivity, RunnerOverview } from '../../lib/api';
-import { addDays, formatDate, formatDistance, formatDuration, formatPace, KIND_META, metresToUnit, percent, startOfWeek, todayIso, unitLabel } from '../../lib/format';
+import type { CalendarDay, DailyRecommendation, Insights, LabeledActivity, RunnerOverview } from '../../lib/api';
+import { addDays, formatDate, formatDistance, KIND_META, metresToUnit, percent, startOfWeek, todayIso, unitLabel } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { href } from '../../router';
 import { Ring } from '../../components/charts';
@@ -15,11 +15,11 @@ import { Card, CardTitle, ErrorNote, Icon, Loading, Page, PageHeader } from '../
 import { useSection } from '../../lib/sections';
 import { PromoBanner } from '../../components/PromoBanner';
 import { NoticeCard } from '../../components/NoticeCard';
-import { btn, btnCompact } from '../../components/styles';
+import { btn } from '../../components/styles';
 import { num, stored, t } from '../../i18n/i18n';
 import { ActivityDrawer } from '../../components/runner/ActivityDrawer';
 import { RecoveryCard } from '../../components/runner/RecoveryCard';
-import { DailyRecommendationCard } from '../../components/runner/RunnTrainer';
+import { TodayCard } from '../../components/runner/TodayCard';
 
 function greeting() {
   const h = new Date().getHours();
@@ -50,9 +50,8 @@ export function RunnerHome() {
     recent: useSection('today.recent'),
     goal: useSection('today.goal'),
   };
-  // The main card on top: the Runn trainer's advice for today, or (without it) sleep and recovery.
-  const daily = useApi<{ active: boolean; recommendation: unknown }>(me.runnTrainer?.active ? `/api/runners/${me.id}/daily` : null);
-  const heroIsDaily = Boolean(me.runnTrainer?.active && show.daily && (daily.loading || !daily.data || (daily.data.active && daily.data.recommendation)));
+  // The main card on top is today's session; the Runn trainer's change (if any) is shown inside it.
+  const daily = useApi<{ active: boolean; recommendation: DailyRecommendation | null }>(me.runnTrainer?.active ? `/api/runners/${me.id}/daily` : null);
   const [openDate, setOpenDate] = useState<string | null>(null);
   const [openActivity, setOpenActivity] = useState<string | null>(null);
 
@@ -82,15 +81,19 @@ export function RunnerHome() {
         actions={overview.data && !noConnections ? <SyncButton runnerId={me.id} lastSyncAt={overview.data.runner.lastSyncAt} onSynced={reloadAll} /> : undefined}
       />
 
-      {heroIsDaily ? <DailyRecommendationCard runnerId={me.id} self isHero onChanged={reloadAll} /> : null}
-      {!heroIsDaily && show.recovery && week.data && (
-        <RecoveryCard
-          isHero
+      {show.today && (
+        <TodayCard
           runnerId={me.id}
-          self
-          hardToday={!me.runnTrainer?.active && todayDay?.workout && ['tempo', 'intervals', 'long', 'race'].includes(todayDay.workout.kind) ? stored(todayDay.workout.title) : null}
-          todayFlagged={Boolean(todayDay?.availability)}
-          onChanged={reloadAll}
+          day={todayDay}
+          loading={week.loading}
+          units={u}
+          rec={me.runnTrainer?.active && show.daily ? (daily.data?.recommendation ?? null) : null}
+          restNote={coach ? t('Enjoy it, or check with your trainer.') : t('Recover well.')}
+          onNotFeelingIt={() => setOpenDate(today)}
+          onChanged={() => {
+            daily.reload();
+            reloadAll();
+          }}
         />
       )}
 
@@ -106,7 +109,7 @@ export function RunnerHome() {
 
       {show.aiPlan && <AiCoachCard onPlanChanged={reloadAll} />}
 
-      {heroIsDaily && show.recovery && week.data && (
+      {show.recovery && week.data && (
         <RecoveryCard
           runnerId={me.id}
           self
@@ -118,69 +121,7 @@ export function RunnerHome() {
 
 
 
-      <div className="grid lg:grid-cols-[1.3fr_1fr] gap-6">
-        {/* Today */}
-        {show.today && (
-        <Card className="p-4 md:p-6 flex flex-col">
-          <CardTitle action={todayDay?.status && <StatusIcon status={todayDay.status} className="!text-on-surface-variant" />}>{t('Today')}</CardTitle>
-          {week.loading && !week.data ? (
-            <Loading />
-          ) : todayDay?.workout && todayDay.workout.kind !== 'rest' ? (
-            <div className="flex-1 flex flex-col">
-              <div className="flex items-start gap-3 md:gap-4">
-                <span className="w-10 h-10 md:w-14 md:h-14 shrink-0 rounded-xl md:rounded-2xl flex items-center justify-center bg-surface-container-high text-on-surface-variant">
-                  <Icon name={KIND_META[todayDay.workout.kind].icon} className="!text-[20px] md:!text-2xl" />
-                </span>
-                <div className="min-w-0">
-                  <p className="font-headline text-base md:text-2xl text-on-surface">{stored(todayDay.workout.title)}</p>
-                  <p className="text-xs md:text-sm font-label text-on-surface-variant mt-0.5">
-                    {[
-                      todayDay.workout.distanceM && formatDistance(todayDay.workout.distanceM, u),
-                      todayDay.workout.durationS && formatDuration(todayDay.workout.durationS),
-                      todayDay.workout.paceSPerKm && t('at {pace}', { pace: formatPace(todayDay.workout.paceSPerKm, u) }),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                </div>
-              </div>
-              {todayDay.workout.notes && <p className="text-xs md:text-sm font-body text-on-surface-variant mt-3 md:mt-4 leading-relaxed">{stored(todayDay.workout.notes)}</p>}
-              {todayDay.activities.some((a) => a.isRun) && (
-                <p className="text-sm font-label text-secondary mt-4 flex items-center gap-1.5">
-                  <Icon name="check_circle" className="text-base" filled /> {t('Done:')}{' '}
-                  {formatDistance(todayDay.activities.filter((a) => a.isRun).reduce((s, a) => s + (a.distanceM ?? 0), 0), u)}
-                </p>
-              )}
-              <div className="mt-auto pt-3 md:pt-5 flex flex-wrap gap-2">
-                <button type="button" className={`${btn.secondary} ${btnCompact}`} onClick={() => setOpenDate(today)}>
-                  <Icon name="battery_3_bar" className="!text-[16px]" /> {t('Not feeling it?')}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="flex-1 flex flex-col">
-              <div className="flex items-center gap-3 md:gap-4">
-                <span className="w-10 h-10 md:w-14 md:h-14 shrink-0 rounded-xl md:rounded-2xl bg-surface-container-high flex items-center justify-center text-on-surface-variant">
-                  <Icon name="bedtime" className="!text-[20px] md:!text-2xl" />
-                </span>
-                <div>
-                  <p className="font-headline text-base md:text-2xl text-on-surface">{todayDay?.workout ? t('Rest day') : t('Nothing planned')}</p>
-                  <p className="text-xs md:text-sm font-label text-on-surface-variant">
-                    {stored(todayDay?.workout?.notes) ?? (coach ? t('Enjoy it, or check with your trainer.') : t('Recover well.'))}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-          {todayDay?.availability && (
-            <p className="mt-3 md:mt-4 text-[11px] md:text-xs font-label rounded-lg bg-surface-container-low p-2.5 text-on-surface-variant">
-              {todayDay.availability.status === 'unavailable' ? t('You marked today as “can’t train”') : t('You marked today as “low intensity”')}
-              {todayDay.availability.note ? `: ${stored(todayDay.availability.note)}` : ''}.
-            </p>
-          )}
-        </Card>
-        )}
-
+      <div>
         {/* This week summary */}
         {show.week && (
         <Card className="p-4 md:p-6">

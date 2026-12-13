@@ -1279,4 +1279,5 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Today: {title}": "Šiandien: {title}",
   "Changed by the Runn trainer": "Pakeitė Runn treneris",
   "As planned": "Pagal planą",
+  "Activities appear once {name} connects Garmin or Strava.": "Veiklos atsiras, kai {name} prijungs Garmin arba Strava.",
 };

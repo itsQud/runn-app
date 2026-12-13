@@ -18,6 +18,7 @@ export function TodayCard({
   restNote,
   onNotFeelingIt,
   onChanged,
+  self = true,
 }: {
   runnerId: string;
   day: CalendarDay | undefined;
@@ -26,8 +27,10 @@ export function TodayCard({
   /** Today's Runn trainer decision, if the runner has the Runn trainer. */
   rec: DailyRecommendation | null;
   restNote: string;
-  onNotFeelingIt: () => void;
+  onNotFeelingIt?: () => void;
   onChanged: () => void;
+  /** The runner's own view. Their trainer sees the same card but can only undo a change. */
+  self?: boolean;
 }) {
   const [why, setWhy] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -36,6 +39,7 @@ export function TodayCard({
   const session = w && w.kind !== 'rest';
   const changed = rec?.status === 'applied' || rec?.status === 'auto_applied';
   const suggested = rec?.status === 'suggested' && rec.decision !== 'keep';
+  const canChoose = suggested && self;
 
   const act = async (action: 'apply' | 'dismiss' | 'undo') => {
     setBusy(true);
@@ -125,7 +129,7 @@ export function TodayCard({
           )}
 
           <div className="mt-3 md:mt-4 flex flex-wrap gap-2 empty:hidden">
-            {suggested && (
+            {canChoose && (
               <>
                 <button type="button" className={`${btn.primary} ${btnCompact}`} disabled={busy} onClick={() => void act('apply')}>
                   {t('Change today’s session')}
@@ -140,7 +144,7 @@ export function TodayCard({
                 <Icon name="undo" className="!text-[16px]" /> {t('Undo, keep the original')}
               </button>
             )}
-            {session && !suggested && (
+            {session && !canChoose && onNotFeelingIt && (
               <button type="button" className={`${btn.secondary} ${btnCompact}`} onClick={onNotFeelingIt}>
                 <Icon name="battery_3_bar" className="!text-[16px]" /> {t('Not feeling it?')}
               </button>

@@ -17,10 +17,10 @@ export type Route =
   | { name: 'admin'; tab: AdminTab }
   | { name: 'not-found' };
 
-export type RunnerTab = 'calendar' | 'activities' | 'progress';
+export type RunnerTab = 'today' | 'calendar' | 'activities' | 'progress';
 export type AdminTab = 'overview' | 'users' | 'groups' | 'runn-trainer' | 'trainer-settings' | 'translations';
 const ADMIN_TABS: AdminTab[] = ['overview', 'users', 'groups', 'runn-trainer', 'trainer-settings', 'translations'];
-const TABS: RunnerTab[] = ['calendar', 'activities', 'progress'];
+const TABS: RunnerTab[] = ['today', 'calendar', 'activities', 'progress'];
 
 export function parseHash(hash: string): Route {
   const path = hash.replace(/^#/, '').split('?')[0] || '/';
@@ -38,7 +38,7 @@ export function parseHash(hash: string): Route {
   if (a === 'settings' && b === 'data-sources') return { name: 'data-sources' };
   if (a === 'settings' && (b === 'profile' || !b)) return { name: 'profile' };
   if (a === 'admin') return { name: 'admin', tab: ADMIN_TABS.includes(b as AdminTab) ? (b as AdminTab) : 'overview' };
-  if (a === 'runners' && b) return { name: 'runner', id: decodeURIComponent(b), tab: TABS.includes(c as RunnerTab) ? (c as RunnerTab) : 'calendar' };
+  if (a === 'runners' && b) return { name: 'runner', id: decodeURIComponent(b), tab: TABS.includes(c as RunnerTab) ? (c as RunnerTab) : 'today' };
   return { name: 'not-found' };
 }
 
@@ -54,7 +54,7 @@ export const href = {
   signup: '#/signup',
   welcome: '#/welcome',
   admin: '#/admin/overview',
-  runner: (id: string, tab: RunnerTab = 'calendar') => `#/runners/${encodeURIComponent(id)}/${tab}`,
+  runner: (id: string, tab: RunnerTab = 'today') => `#/runners/${encodeURIComponent(id)}/${tab}`,
 };
 
 export function useRoute(): Route {

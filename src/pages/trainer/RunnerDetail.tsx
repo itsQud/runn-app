@@ -1,23 +1,52 @@
 import { useState } from 'react';
-import { api, errorText, type Insights, type RunnerOverview } from '../../lib/api';
+import { api, errorText, type CalendarDay, type DailyRecommendation, type Insights, type RunnerOverview, type Units } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
 import { href, type RunnerTab } from '../../router';
 import { ActivityList } from '../../components/runner/ActivityList';
 import { CalendarView } from '../../components/runner/CalendarView';
 import { ProgressView } from '../../components/runner/ProgressView';
-import { OutlookPill } from '../../components/runner/status';
 import { SyncButton } from '../../components/runner/SyncButton';
 import { RecoveryCard } from '../../components/runner/RecoveryCard';
-import { DailyRecommendationCard } from '../../components/runner/RunnTrainer';
+import { SevenDays } from '../../components/runner/SevenDays';
+import { TodayCard } from '../../components/runner/TodayCard';
+import { OUTLOOK } from '../../components/runner/statusMeta';
+import { todayIso } from '../../lib/format';
 import { DemoBadge, ErrorNote, Icon, Loading, Page } from '../../components/ui';
 import { btn } from '../../components/styles';
 import { t } from '../../i18n/i18n';
 
+// The same four sections, names and icons the runner has in their own menu.
 const TABS: { tab: RunnerTab; label: () => string; icon: string }[] = [
-  { tab: 'calendar', label: () => t('Plan & calendar'), icon: 'calendar_month' },
-  { tab: 'progress', label: () => t('Progress & goal'), icon: 'monitoring' },
+  { tab: 'today', label: () => t('Today'), icon: 'today' },
+  { tab: 'calendar', label: () => t('Calendar'), icon: 'calendar_month' },
   { tab: 'activities', label: () => t('Activities'), icon: 'directions_run' },
+  { tab: 'progress', label: () => t('Goal'), icon: 'flag' },
 ];
+
+/** The runner's Today, as they see it: today's session (with the Runn trainer's change) and recovery. */
+function RunnerToday({ id, units, coachNote }: { id: string; units: Units; coachNote: string }) {
+  const today = todayIso();
+  const day = useApi<{ days: CalendarDay[] }>(`/api/runners/${id}/calendar?from=${today}&to=${today}`);
+  const daily = useApi<{ active: boolean; recommendation: DailyRecommendation | null }>(`/api/runners/${id}/daily`);
+  return (
+    <>
+      <TodayCard
+        runnerId={id}
+        self={false}
+        day={day.data?.days.find((d) => d.date === today)}
+        loading={day.loading}
+        units={units}
+        rec={daily.data?.recommendation ?? null}
+        restNote={coachNote}
+        onChanged={() => {
+          day.reload();
+          daily.reload();
+        }}
+      />
+      <RecoveryCard runnerId={id} self={false} />
+    </>
+  );
+}
 
 export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
   const overview = useApi<RunnerOverview>(`/api/runners/${id}`);
@@ -50,53 +79,38 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
     }
   };
 
+  const initials = runner.name
+    .split(/\s+/)
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join('');
+  const facts = [
+    runner.isDemo ? t('Demo data') : connected ? t('Data from {sources}', { sources: connected }) : t('No data source connected'),
+    insights.data?.goal && pred ? `${insights.data.goal.raceName} · ${OUTLOOK[pred.outlook].label}${pred.probability != null ? ` ${Math.round(pred.probability * 100)}%` : ''}` : null,
+    runner.profile?.days ? t('{n} days a week', { n: runner.profile.days === 5 ? '5+' : runner.profile.days }) : null,
+    runner.profile?.weekdayTime ? t('weekdays up to {n} min', { n: runner.profile.weekdayTime }) : null,
+    runner.profile?.race?.surface === 'trail' ? t('Trail') : null,
+    runner.profile?.injury && runner.profile.injury !== 'no' ? (runner.profile.injury === 'now' ? t('Hurts now') : t('Recent injury')) : null,
+  ].filter(Boolean);
+
   return (
     <Page wide>
-      <div className="space-y-4">
-        <a href={href.home} className="inline-flex items-center gap-1 text-sm font-label text-on-surface-variant hover:text-primary">
-          <Icon name="arrow_back" className="text-base" /> {t('Roster')}
+      {/* Header: back to the roster, who this is, sync. Kept quiet: the section's main card is the accent. */}
+      <div className="space-y-2 md:space-y-3">
+        <a href={href.home} className="inline-flex items-center gap-1 text-xs md:text-sm font-label text-on-surface-variant hover:text-on-surface">
+          <Icon name="arrow_back" className="!text-[16px]" /> {t('Roster')}
         </a>
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div className="flex items-center gap-4 min-w-0">
-            <span className="w-14 h-14 rounded-2xl bg-primary-fixed text-on-primary-fixed-variant flex items-center justify-center font-headline text-xl">
-              {runner.name
-                .split(/\s+/)
-                .map((p) => p[0])
-                .slice(0, 2)
-                .join('')}
-            </span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 md:w-12 md:h-12 shrink-0 rounded-[9999px] bg-surface-container-high text-on-surface-variant flex items-center justify-center font-headline text-sm md:text-base">{initials}</span>
             <div className="min-w-0">
-              <h1 className="font-headline text-3xl font-light text-on-surface tracking-tight flex items-center gap-2">
-                {runner.name} {runner.isDemo && <DemoBadge />}
+              <h1 className="font-headline text-xl md:text-3xl text-on-surface tracking-tight flex items-center gap-2">
+                <span className="truncate">{runner.name}</span> {runner.isDemo && <DemoBadge />}
               </h1>
-              <div className="flex flex-wrap items-center gap-2 mt-1 text-sm font-label text-on-surface-variant">
-                <span>{runner.isDemo ? t('Demo data') : connected ? t('Data from {sources}', { sources: connected }) : t('No data source connected')}</span>
-                {runner.profile && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="inline-flex flex-wrap items-center gap-1.5">
-                      {runner.profile.days && <span className="rounded-md bg-surface-container px-1.5 py-0.5 text-xs">{t('{n} days a week', { n: runner.profile.days === 5 ? '5+' : runner.profile.days })}</span>}
-                      {runner.profile.weekdayTime && <span className="rounded-md bg-surface-container px-1.5 py-0.5 text-xs">{t('weekdays up to {n} min', { n: runner.profile.weekdayTime })}</span>}
-                      {runner.profile.race?.surface === 'trail' && <span className="rounded-md bg-surface-container px-1.5 py-0.5 text-xs">{t('Trail')}</span>}
-                      {runner.profile.injury && runner.profile.injury !== 'no' && (
-                        <span className="inline-flex items-center gap-0.5 rounded-md bg-[#ffefd1] px-1.5 py-0.5 text-xs text-[#6b3d00]">
-                          <Icon name="healing" className="text-sm" /> {runner.profile.injury === 'now' ? t('Hurts now') : t('Recent injury')}
-                        </span>
-                      )}
-                    </span>
-                  </>
-                )}
-                {insights.data?.goal && pred && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>{insights.data.goal.raceName}</span>
-                    <OutlookPill outlook={pred.outlook} probability={pred.probability} />
-                  </>
-                )}
-              </div>
+              <p className="text-[11px] md:text-xs font-label text-on-surface-variant">{facts.join(' · ')}</p>
             </div>
           </div>
-          <div className="flex items-start gap-2">
+          <div className="flex items-center gap-1">
             {(runner.connections.garmin || runner.connections.strava) && (
               <SyncButton
                 runnerId={id}
@@ -108,37 +122,40 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
                 }}
               />
             )}
-            <button type="button" className={btn.secondary} onClick={() => void remove()} aria-label={t('Remove runner from roster')}>
-              <Icon name="person_remove" className="text-base" />
+            <button type="button" className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-lg sm:rounded-xl text-on-surface-variant hover:bg-surface-container-high" onClick={() => void remove()} aria-label={t('Remove runner from roster')} title={t('Remove runner from roster')}>
+              <Icon name="person_remove" className="!text-[18px] sm:!text-xl" />
             </button>
           </div>
         </div>
         <ErrorNote message={removeError} />
       </div>
 
-      <DailyRecommendationCard runnerId={id} self={false} />
-      <RecoveryCard runnerId={id} self={false} />
-
-      <nav aria-label={t('Runner sections')} className="flex gap-1 border-b border-outline-variant/20 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+      <nav aria-label={t('Runner sections')} className="flex sm:gap-1 border-b border-outline-variant/20">
         {TABS.map((item) => (
           <a
             key={item.tab}
             href={href.runner(id, item.tab)}
             aria-current={tab === item.tab ? 'page' : undefined}
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-label whitespace-nowrap border-b-2 -mb-px transition-colors ${
+            className={`flex flex-1 sm:flex-none flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 px-1 sm:px-4 py-2 md:py-3 text-[11px] sm:text-sm font-label whitespace-nowrap border-b-2 -mb-px transition-colors ${
               tab === item.tab ? 'border-primary text-primary font-semibold' : 'border-transparent text-on-surface-variant hover:text-on-surface'
             }`}
           >
-            <Icon name={item.icon} className="text-lg" filled={tab === item.tab} />
+            <Icon name={item.icon} className="!text-[18px] md:!text-xl" filled={tab === item.tab} />
             {item.label()}
           </a>
         ))}
       </nav>
 
-      <div key={key}>
-        {tab === 'calendar' && <CalendarView runnerId={id} canEditPlan={canEditPlan} canEditAvailability={false} goal={insights.data?.goal} />}
+      <div key={key} className="space-y-4 md:space-y-8">
+        {tab === 'today' && <RunnerToday id={id} units={runner.units} coachNote={t('Recover well.')} />}
+        {tab === 'calendar' && (
+          <>
+            <SevenDays runnerId={id} canEditPlan={canEditPlan} onChanged={() => setKey((k) => k + 1)} />
+            <CalendarView runnerId={id} canEditPlan={canEditPlan} canEditAvailability={false} goal={insights.data?.goal} />
+          </>
+        )}
         {tab === 'progress' && <ProgressView runnerId={id} canEditGoal={canEditPlan} />}
-        {tab === 'activities' && <ActivityList runnerId={id} emptyHint={<p>Activities appear once {runner.name.split(' ')[0]} connects Garmin or Strava.</p>} />}
+        {tab === 'activities' && <ActivityList runnerId={id} emptyHint={<p>{t('Activities appear once {name} connects Garmin or Strava.', { name: runner.name.split(' ')[0] })}</p>} />}
       </div>
     </Page>
   );

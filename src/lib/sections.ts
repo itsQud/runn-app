@@ -15,6 +15,7 @@ export const SECTION_PAGES = (): { page: string; icon: string; sections: { key: 
       { key: 'today.today', label: t('Today') },
       { key: 'today.week', label: t('This week') },
       { key: 'today.weekStrip', label: t('Coming up') },
+      { key: 'today.nutrition', label: t('Nutrition') },
       { key: 'today.recent', label: t('Latest activity') },
       { key: 'today.goal', label: t('Goal') },
     ],

@@ -2,6 +2,8 @@ import express, { Router, type Request } from 'express';
 import { assertRunnerAccess, HttpError, requireRole, requireUser, type User } from '../auth.ts';
 import { get, getIntegration } from '../db.ts';
 import { pushToGarmin } from '../garmin/workouts.ts';
+import { IMAGE_DIR, recentRecipes } from '../nutrition.ts';
+import { join } from 'node:path';
 import { todayLocal } from '../analytics/dates.ts';
 import {
   activityInsight,
@@ -176,6 +178,28 @@ export function runnTrainerRouter(appOrigin: string) {
       res.json({ recommendation: getRecommendation(runner.id, today) });
     }),
   );
+
+  // ---------- Nutrition ----------
+
+  router.get(
+    '/runners/:id/nutrition',
+    requireUser,
+    route((req, res) => {
+      const runner = assertRunnerAccess(req.user!, param(req, 'id'));
+      if (!hasRunnTrainer(runner)) return res.json({ active: false, today: null, recipes: [] });
+      const recipes = recentRecipes(runner.id);
+      res.json({ active: true, today: recipes.find((r) => r.date === todayLocal()) ?? null, recipes });
+    }),
+  );
+  // Dish photos: random file names, so they can be served without signing in (e.g. in <img>).
+  router.get('/nutrition/images/:file', (req, res) => {
+    const file = String(req.params.file);
+    if (!/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(file)) return res.status(404).end();
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.sendFile(join(IMAGE_DIR, file), (err) => {
+      if (err && !res.headersSent) res.status(404).end();
+    });
+  });
 
   // ---------- Calendar insights ----------
 

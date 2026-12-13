@@ -18,6 +18,7 @@ import { calendarFeedPublicRouter, calendarFeedRouter } from './routes/calendarF
 import { langMiddleware, t } from './i18n.ts';
 import { runnTrainerRouter, stripeWebhookRouter } from './routes/runnTrainer.ts';
 import { startDailyUpdate } from './dailyUpdate.ts';
+import { startNutritionQueue } from './nutrition.ts';
 import { aiConfigured } from './claude.ts';
 import { startBackups } from './backup.ts';
 import { ensureDemoAccounts } from './seed.ts';
@@ -116,6 +117,7 @@ applyServerOverrides();
 ensureDemoAccounts();
 adjustPendingFlags();
 startDailyUpdate();
+startNutritionQueue();
 startBackups();
 
 app.listen(PORT, () => console.log(`Runn listening on port ${PORT}${process.env.NODE_ENV === 'production' ? ` (${APP_ORIGIN})` : ''}`));

@@ -245,6 +245,29 @@ export interface RunnTrainerInfo {
   billing: 'stripe' | 'test' | 'off';
 }
 
+/** Today's dish from the Runn trainer (one of the last 10 kept). */
+export interface Recipe {
+  id: string;
+  date: string;
+  createdAt: string;
+  image: string | null;
+  dayTip: string;
+  title: string;
+  meal: 'breakfast' | 'lunch' | 'dinner' | 'snack';
+  why: string;
+  description: string;
+  prepMinutes: number;
+  servings: number;
+  ingredients: { item: string; amount: string }[];
+  steps: string[];
+  nutrition: { kcal: number; proteinG: number; carbsG: number; fatG: number; fiberG: number };
+  nutritionScore: number;
+  nutritionNote: string;
+  fitScore: number;
+  fitNote: string;
+  vitamins: { name: string; why: string }[];
+}
+
 export interface ActivityInsight {
   activityId: string;
   headline: string;

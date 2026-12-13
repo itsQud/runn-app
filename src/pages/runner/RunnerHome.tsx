@@ -20,6 +20,7 @@ import { num, stored, t } from '../../i18n/i18n';
 import { ActivityDrawer } from '../../components/runner/ActivityDrawer';
 import { RecoveryCard } from '../../components/runner/RecoveryCard';
 import { TodayCard } from '../../components/runner/TodayCard';
+import { NutritionCard } from '../../components/runner/NutritionCard';
 
 function greeting() {
   const h = new Date().getHours();
@@ -48,6 +49,7 @@ export function RunnerHome() {
     week: useSection('today.week'),
     weekStrip: useSection('today.weekStrip'),
     recent: useSection('today.recent'),
+    nutrition: useSection('today.nutrition'),
     goal: useSection('today.goal'),
   };
   // The main card on top is today's session; the Runn trainer's change (if any) is shown inside it.
@@ -191,6 +193,8 @@ export function RunnerHome() {
         </div>
       </section>
       )}
+
+      {show.nutrition && <NutritionCard runnerId={me.id} />}
 
       <div className="grid lg:grid-cols-[1.3fr_1fr] gap-6 items-start">
         {show.recent ? (

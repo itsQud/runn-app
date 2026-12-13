@@ -11,6 +11,7 @@ import { pushToGarmin } from './garmin/workouts.ts';
 import { dailyRecommendation } from './runnTrainer.ts';
 import { hasRunnTrainer } from './subscription.ts';
 import { t } from './i18n.ts';
+import { queueAfterMorningData } from './nutrition.ts';
 
 run('CREATE TABLE IF NOT EXISTS sync_runs (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, at TEXT NOT NULL, data TEXT NOT NULL)');
 
@@ -97,6 +98,9 @@ export async function syncEverything(runner: User): Promise<SyncRun> {
       garmin = { state: 'error', detail: message(err), created: 0, updated: 0, removed: 0 };
     }
   }
+
+  // Morning data in: today's dish follows 10 minutes later.
+  if (imp.state !== 'error') queueAfterMorningData(runner);
 
   const result: SyncRun = { at: new Date().toISOString(), import: imp, plan, garmin };
   run(

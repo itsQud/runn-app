@@ -169,7 +169,7 @@ export function summarizeRecording(d: ActivityDetails, maxHr: number | null) {
   };
 }
 
-function trainingContext(runner: User, today: string) {
+export function trainingContext(runner: User, today: string) {
   const insights = buildInsights(runner, today);
   const vdot = insights.fitness?.vdot;
   return {

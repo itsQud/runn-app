@@ -9,6 +9,7 @@ import { href } from '../../router';
 import { useSection } from '../../lib/sections';
 import { btn, inputClass } from '../../components/styles';
 import { SettingsTabs } from './SettingsTabs';
+import { LeaveButton, LeaveConfirm } from '../../components/runner/LeaveConfirm';
 import { t } from '../../i18n/i18n';
 
 function ProfileCard() {
@@ -89,12 +90,14 @@ function PersonalTrainer() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [leaving, setLeaving] = useState(false);
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError(undefined);
     try {
       await fn();
       setCode('');
+      setLeaving(false);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -113,17 +116,17 @@ function PersonalTrainer() {
             {coach ? t('Your trainer manages your plan and goal and can see your activities and availability.') : t('Got an invite code from your trainer? They’ll write your plan and see your training.')}
           </p>
         </div>
-        {coach && (
-          <button
-            type="button"
-            className={btn.danger}
-            disabled={busy}
-            onClick={() => window.confirm(t('Stop training with {name}? Your planned workouts stay in your calendar.', { name: coach.name })) && void run(leaveCoach)}
-          >
-            {t('Leave trainer')}
-          </button>
-        )}
+        {coach && !leaving && <LeaveButton disabled={busy} onClick={() => setLeaving(true)} />}
       </div>
+      {coach && leaving && (
+        <LeaveConfirm
+          title={t('Leave your personal trainer?')}
+          points={[t('{name} no longer sees your training and can’t change your plan.', { name: coach.name }), t('Your planned workouts stay in your calendar.')]}
+          busy={busy}
+          onConfirm={() => void run(leaveCoach)}
+          onCancel={() => setLeaving(false)}
+        />
+      )}
       {!coach && (
         <form
           onSubmit={(e) => {

@@ -9,6 +9,7 @@ import { num, stored, t } from '../../i18n/i18n';
 import { Card, ErrorNote, Icon } from '../ui';
 import { btn, btnCompact, hero } from '../styles';
 import { RUNN_TRAINER_FEATURES } from './coachMeta';
+import { LeaveButton, LeaveConfirm } from './LeaveConfirm';
 
 const price = () => `${num(8.9, 2)} €`;
 
@@ -78,9 +79,8 @@ export function RunnTrainerTeaser({ text }: { text: string }) {
 // ---------- Settings ----------
 
 /** Leaving the Runn trainer: what stops, what stays, and (without a personal trainer) whether to clear its plan. */
-function LeaveRunnTrainer({ onDone }: { onDone: () => void }) {
+function LeaveRunnTrainer({ onCancel }: { onCancel: () => void }) {
   const { refreshMe, coach } = useAuth();
-  const [open, setOpen] = useState(false);
   const [clearPlan, setClearPlan] = useState(true);
   const [working, setWorking] = useState(false);
   const [err, setErr] = useState<string>();
@@ -95,42 +95,33 @@ function LeaveRunnTrainer({ onDone }: { onDone: () => void }) {
         if (portal.url) window.location.href = portal.url;
       }
       await refreshMe();
-      onDone();
     } catch (e) {
       setErr(errorText(e));
       setWorking(false);
     }
   };
-  if (!open)
-    return (
-      <button type="button" className="text-xs font-label text-on-surface-variant underline-offset-2 hover:underline" onClick={() => setOpen(true)}>
-        {t('Leave the Runn trainer')}
-      </button>
-    );
   return (
-    <div className="rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-4 space-y-3">
-      <p className="font-label font-semibold text-on-surface">{t('Leave the Runn trainer?')}</p>
-      <ul className="space-y-1 text-sm font-body text-on-surface-variant">
-        <li>{t('From now on: no insights, no assessments, no daily advice and no Auto mode.')}</li>
-        <li>{coach ? t('Your personal trainer’s plan stays.') : t('Your calendar keeps what you have done so far.')}</li>
-        <li>{t('Your Garmin or Strava data keeps coming in, if connected.')}</li>
-      </ul>
-      {!coach && (
-        <label className="flex items-start gap-2 text-sm font-body text-on-surface cursor-pointer">
-          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--color-primary)]" checked={clearPlan} onChange={(e) => setClearPlan(e.target.checked)} />
-          {t('Also remove the Runn trainer’s plan from tomorrow on (and from the watch)')}
-        </label>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={`${btn.danger} !bg-error !text-on-error hover:!opacity-90`} disabled={working} onClick={() => void leave()}>
-          {working ? t('Saving…') : t('Leave')}
-        </button>
-        <button type="button" className={btn.secondary} disabled={working} onClick={() => setOpen(false)}>
-          {t('Stay')}
-        </button>
-      </div>
+    <>
+      <LeaveConfirm
+        title={t('Leave the Runn trainer?')}
+        points={[
+          t('From now on: no insights, no assessments, no daily advice and no Auto mode.'),
+          coach ? t('Your personal trainer’s plan stays.') : t('Your calendar keeps what you have done so far.'),
+          t('Your Garmin or Strava data keeps coming in, if connected.'),
+        ]}
+        busy={working}
+        onConfirm={() => void leave()}
+        onCancel={onCancel}
+      >
+        {!coach && (
+          <label className="flex items-start gap-2 text-sm font-body text-on-surface cursor-pointer">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--color-primary)]" checked={clearPlan} onChange={(e) => setClearPlan(e.target.checked)} />
+            {t('Also remove the Runn trainer’s plan from tomorrow on (and from the watch)')}
+          </label>
+        )}
+      </LeaveConfirm>
       <ErrorNote message={err} />
-    </div>
+    </>
   );
 }
 
@@ -141,6 +132,7 @@ export function RunnTrainerSettings() {
   const { subscribe, busy, error } = useSubscribe();
   const [working, setWorking] = useState(false);
   const [err, setErr] = useState<string>();
+  const [leaving, setLeaving] = useState(false);
   if (!info) return null;
 
   const rejoin = async () => {
@@ -175,21 +167,6 @@ export function RunnTrainerSettings() {
       </div>
     );
   }
-
-  const cancel = async () => {
-    if (info.provider !== 'stripe' && !window.confirm(t('Cancel the Runn trainer? Insights, daily advice and Auto mode stop; your calendar stays as it is.'))) return;
-    setWorking(true);
-    setErr(undefined);
-    try {
-      const r = await api<{ url?: string }>('/api/me/subscription/cancel', { method: 'POST' });
-      if (r.url) window.location.href = r.url;
-      else await refreshMe();
-    } catch (e) {
-      setErr(errorText(e));
-    } finally {
-      setWorking(false);
-    }
-  };
 
   if (!info.active) {
     return (
@@ -257,11 +234,7 @@ export function RunnTrainerSettings() {
                   : t('{price} a month', { price: price() })}
           </p>
         </div>
-        {info.provider === 'stripe' && !info.endsOn && (
-          <button type="button" className={btn.ghost} disabled={working} onClick={() => void cancel()}>
-            {t('Manage or cancel')}
-          </button>
-        )}
+        {!leaving && <LeaveButton disabled={working} onClick={() => setLeaving(true)} />}
       </div>
       <label className="flex items-start gap-3 rounded-xl bg-surface-container-lowest p-4 cursor-pointer">
         <input
@@ -279,7 +252,7 @@ export function RunnTrainerSettings() {
         </span>
       </label>
       <ErrorNote message={err} />
-      <LeaveRunnTrainer onDone={() => undefined} />
+      {leaving && <LeaveRunnTrainer onCancel={() => setLeaving(false)} />}
     </div>
   );
 }

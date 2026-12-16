@@ -12,6 +12,8 @@ import { dailyRecommendation } from './runnTrainer.ts';
 import { hasRunnTrainer } from './subscription.ts';
 import { t } from './i18n.ts';
 import { queueAfterMorningData } from './nutrition.ts';
+import { scheduleWellnessRetry } from './wellnessRetry.ts';
+import { logContext, withLogContext } from './requestLog.ts';
 
 run('CREATE TABLE IF NOT EXISTS sync_runs (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, at TEXT NOT NULL, data TEXT NOT NULL)');
 
@@ -35,7 +37,12 @@ export function lastSync(userId: string): SyncRun | null {
   return row ? (JSON.parse(row.data) as SyncRun) : null;
 }
 
-export async function syncEverything(runner: User): Promise<SyncRun> {
+/** One sync. Every Garmin, Strava and Claude request it makes goes to the admin request log under this runner. */
+export function syncEverything(runner: User): Promise<SyncRun> {
+  return withLogContext({ userId: runner.id, trigger: logContext().trigger ?? 'manual sync', retry: 0 }, () => syncSteps(runner));
+}
+
+async function syncSteps(runner: User): Promise<SyncRun> {
   const garminOn = Boolean(getIntegration(runner.id, 'garmin'));
   const stravaOn = Boolean(getIntegration(runner.id, 'strava'));
   const sources = [garminOn && 'Garmin', stravaOn && 'Strava'].filter(Boolean) as string[];
@@ -101,6 +108,8 @@ export async function syncEverything(runner: User): Promise<SyncRun> {
 
   // Morning data in: today's dish follows 10 minutes later.
   if (imp.state !== 'error') queueAfterMorningData(runner);
+  // Garmin may not have last night's sleep or HRV yet: try again a few times in the background.
+  if (garminOn) scheduleWellnessRetry(runner);
 
   const result: SyncRun = { at: new Date().toISOString(), import: imp, plan, garmin };
   run(

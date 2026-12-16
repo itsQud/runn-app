@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { deleteIntegration, getIntegration, getSetting, saveIntegration, setSetting } from './db.ts';
+import { loggedFetch, withLogContext } from './requestLog.ts';
 
 // Strava OAuth. The client secret never leaves this server.
 
@@ -108,14 +109,18 @@ export async function stravaGet<T>(userId: string, path: string): Promise<T> {
   const stored = getIntegration<StravaConnection>(userId, 'strava');
   if (!stored) throw new Error('Strava is not connected.');
   const { connectedAt, ...s } = stored;
-  if (s.expiresAt - 60 < Date.now() / 1000) {
-    const t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: s.refreshToken });
-    Object.assign(s, { accessToken: t.access_token, refreshToken: t.refresh_token, expiresAt: t.expires_at });
-    saveIntegration(userId, 'strava', s, connectedAt);
-  }
-  const res = await fetch(`https://www.strava.com/api/v3${path}`, { headers: { Authorization: `Bearer ${s.accessToken}` } });
+  const { res, text } = await withLogContext({ userId }, () =>
+    loggedFetch('strava', `https://www.strava.com/api/v3${path}`, async () => {
+      if (s.expiresAt - 60 < Date.now() / 1000) {
+        const t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: s.refreshToken });
+        Object.assign(s, { accessToken: t.access_token, refreshToken: t.refresh_token, expiresAt: t.expires_at });
+        saveIntegration(userId, 'strava', s, connectedAt);
+      }
+      return { headers: { Authorization: `Bearer ${s.accessToken}` } };
+    }),
+  );
   if (!res.ok) throw new Error(`Strava API ${path} failed (${res.status}).`);
-  return (await res.json()) as T;
+  return JSON.parse(text) as T;
 }
 
 export async function disconnectStrava(userId: string) {

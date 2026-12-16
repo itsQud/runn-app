@@ -5,6 +5,7 @@ import { adminStats, createGroup, deleteGroup, listGroups, listUsers, recordVisi
 import { adminSetRunnTrainer } from '../subscription.ts';
 import { getIntensity, resetIntensity, saveIntensity } from '../trainerSettings.ts';
 import { t } from '../i18n.ts';
+import { listRequestLog, requestLogEntry, requestLogSummary, type LogKind } from '../requestLog.ts';
 import { param, route, str } from './util.ts';
 
 export const adminRouter = Router();
@@ -90,3 +91,32 @@ adminRouter.put(
 adminRouter.get('/admin/trainer-settings', route((_req, res) => res.json({ levels: getIntensity() })));
 adminRouter.put('/admin/trainer-settings', route((req, res) => res.json({ levels: saveIntensity(req.body?.levels) })));
 adminRouter.delete('/admin/trainer-settings', route((_req, res) => res.json({ levels: resetIntensity() })));
+
+// Request log: Garmin/Strava sync requests and Claude calls, with what came back and the retries.
+const logKind = (v: unknown): LogKind => (v === 'claude' ? 'claude' : 'sync');
+adminRouter.get(
+  '/admin/logs',
+  route((req, res) => {
+    const q = req.query;
+    const days = [1, 7, 30].includes(Number(q.days)) ? Number(q.days) : 7;
+    const kind = logKind(q.kind);
+    res.json({
+      ...listRequestLog({
+        kind,
+        errorsOnly: q.errors === '1',
+        userId: typeof q.user === 'string' && q.user ? q.user : undefined,
+        before: Number(q.before) || undefined,
+        limit: Number(q.limit) || 100,
+      }),
+      summary: requestLogSummary(kind, days),
+    });
+  }),
+);
+adminRouter.get(
+  '/admin/logs/:id',
+  route((req, res) => {
+    const entry = requestLogEntry(Number(param(req, 'id')));
+    if (!entry) throw new HttpError(404, t('Not found.'));
+    res.json(entry);
+  }),
+);

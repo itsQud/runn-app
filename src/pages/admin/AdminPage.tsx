@@ -10,9 +10,10 @@ import { Card, CardTitle, ErrorNote, Icon, Loading, Page, PageHeader } from '../
 import { btn, inputClass } from '../../components/styles';
 import { TranslationsAdmin } from './TranslationsAdmin';
 import { TrainerSettings } from './TrainerSettings';
+import { RequestLogs } from './RequestLogs';
 
 import type { AdminTab } from '../../router';
-const ADMIN_TABS: AdminTab[] = ['overview', 'users', 'groups', 'runn-trainer', 'trainer-settings', 'translations'];
+const ADMIN_TABS: AdminTab[] = ['overview', 'users', 'groups', 'runn-trainer', 'trainer-settings', 'translations', 'sync-log', 'claude-log'];
 
 interface Stats {
   visitors: { today: number; last7: number; last30: number };
@@ -51,6 +52,8 @@ const TAB_META: Record<AdminTab, { label: () => string; icon: string }> = {
   'runn-trainer': { label: () => t('Runn trainer'), icon: 'neurology' },
   'trainer-settings': { label: () => t('Training intensity'), icon: 'tune' },
   translations: { label: () => t('Translations'), icon: 'translate' },
+  'sync-log': { label: () => t('Sync log'), icon: 'sync' },
+  'claude-log': { label: () => t('Claude log'), icon: 'smart_toy' },
 };
 
 export function AdminPage({ tab }: { tab: AdminTab }) {
@@ -77,6 +80,8 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
       {tab === 'runn-trainer' && <RunnTrainerAdmin />}
       {tab === 'trainer-settings' && <TrainerSettings />}
       {tab === 'translations' && <TranslationsAdmin />}
+      {tab === 'sync-log' && <RequestLogs key="sync" kind="sync" />}
+      {tab === 'claude-log' && <RequestLogs key="claude" kind="claude" />}
     </Page>
   );
 }

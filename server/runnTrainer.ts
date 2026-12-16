@@ -266,7 +266,7 @@ export async function activityInsight(runner: User, activityId: string, force = 
       last4Weeks: { runs: before.length, km: r1(before.reduce((s, a) => s + (a.distanceM ?? 0), 0) / 1000), similarRuns: before.slice(0, 6).map((a) => ({ date: a.date, name: a.name, km: a.distanceM ? r1(a.distanceM / 1000) : null, pace: a.paceSPerKm ? fmtPace(a.paceSPerKm) : null, avgHr: a.avgHr ?? null })) },
       runner: { fitness: ctx.fitness, maxHr: ctx.maxHr, goal: ctx.goal },
     };
-    const out = await askClaude({ schema: ActivityInsightSchema, system: ACTIVITY_SYSTEM, prompt: `Analyse this run:\n\n${JSON.stringify(data, null, 1)}`, tag: 'activity' });
+    const out = await askClaude({ schema: ActivityInsightSchema, system: ACTIVITY_SYSTEM, prompt: `Analyse this run:\n\n${JSON.stringify(data, null, 1)}`, tag: 'activity', userId: runner.id });
     out.insights = out.insights.slice(0, 4);
     out.recommendations = out.recommendations.slice(0, 2);
     const now = new Date().toISOString();
@@ -485,7 +485,7 @@ export async function dailyRecommendation(runner: User, opts: { force?: boolean;
       freeDaysForMove: freeDays,
       runner: { fitness: ctx.fitness, goal: ctx.goal, avgWeeklyKm6w: ctx.avgWeeklyKm6w },
     };
-    const raw = await askClaude({ schema: RecommendationSchema, system: DAILY_SYSTEM, prompt: `What should I do today?\n\n${JSON.stringify(data, null, 1)}`, effort: 'low', maxTokens: 8000, tag: 'daily' });
+    const raw = await askClaude({ schema: RecommendationSchema, system: DAILY_SYSTEM, prompt: `What should I do today?\n\n${JSON.stringify(data, null, 1)}`, effort: 'low', maxTokens: 8000, tag: 'daily', userId: runner.id });
     const rec = sanitizeRecommendation(raw, { today, planned, freeDays });
     const stored = { ...rec, planned: planned && planned.kind !== 'rest' ? { kind: planned.kind, title: planned.title, distanceM: planned.distanceM } : null };
     run(
@@ -582,7 +582,7 @@ export async function calendarInsight(runner: User, force = false): Promise<Cale
       }),
       runner: { fitness: ctx.fitness, goal: ctx.goal, adherence6w: ctx.planAdherence6w, thisWeekStarts: startOfWeek(today) },
     };
-    const out = await askClaude({ schema: CalendarInsightSchema, system: CALENDAR_SYSTEM, prompt: `Give me your read of my training calendar:\n\n${JSON.stringify(data, null, 1)}`, tag: 'calendar' });
+    const out = await askClaude({ schema: CalendarInsightSchema, system: CALENDAR_SYSTEM, prompt: `Give me your read of my training calendar:\n\n${JSON.stringify(data, null, 1)}`, tag: 'calendar', userId: runner.id });
     const horizon = addDays(today, 14);
     out.watch = out.watch.filter((w) => /^\d{4}-\d{2}-\d{2}$/.test(w.date) && w.date > today && w.date <= horizon).slice(0, 3);
     const now = new Date().toISOString();

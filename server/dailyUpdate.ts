@@ -19,6 +19,7 @@ import { calendarInsight, getRecommendation, type DailyRecommendation } from './
 import { hasRunnTrainer } from './subscription.ts';
 import { emailConfigured, sendPlanEmail, wantsPlanEmails } from './email.ts';
 import { asLang, t, withLang } from './i18n.ts';
+import { withLogContext } from './requestLog.ts';
 
 run(`CREATE TABLE IF NOT EXISTS daily_update_runs (
   day TEXT PRIMARY KEY,
@@ -91,7 +92,7 @@ export function planEmailFor(before: DailyRecommendation | null, after: DailyRec
 async function updateRunner(runner: User, day: string): Promise<{ ok: boolean; emailed: boolean }> {
   const fresh = get<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`, runner.id);
   if (!fresh) return { ok: true, emailed: false };
-  return withLang(asLang(fresh.language) ?? 'lt', async () => {
+  return withLogContext({ userId: fresh.id, trigger: 'daily update' }, () => withLang(asLang(fresh.language) ?? 'lt', async () => {
     let ok = true;
     let emailed = false;
     try {
@@ -116,7 +117,7 @@ async function updateRunner(runner: User, day: string): Promise<{ ok: boolean; e
     }
     run('INSERT INTO daily_update_done (user_id, day) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET day = excluded.day', fresh.id, day);
     return { ok, emailed };
-  });
+  }));
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

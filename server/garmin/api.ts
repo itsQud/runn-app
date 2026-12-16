@@ -1,6 +1,7 @@
 import { getIntegration, saveIntegration } from '../db.ts';
 import { exchangeOAuth2, refreshDiToken, type GarminTokens } from './auth.ts';
 import { nativeHeaders, USER_AGENT } from './http.ts';
+import { loggedFetch, withLogContext } from '../requestLog.ts';
 
 const API = 'https://connectapi.garmin.com';
 
@@ -33,9 +34,9 @@ async function authorize(tokens: GarminTokens, onRefresh?: (t: GarminTokens) => 
 
 /** Calls the Garmin Connect API with the given tokens, refreshing the access token when it is about to expire. */
 export async function garminGet<T>(path: string, tokens: GarminTokens, onRefresh?: (t: GarminTokens) => void): Promise<T> {
-  const res = await fetch(`${API}${path}`, { headers: await authorize(tokens, onRefresh) });
+  const { res, text } = await loggedFetch('garmin', `${API}${path}`, async () => ({ headers: await authorize(tokens, onRefresh) }));
   if (!res.ok) throw new Error(`Garmin API ${path} failed (${res.status}).`);
-  return (await res.json()) as T;
+  return JSON.parse(text) as T;
 }
 
 /** Same as garminGet but uses (and updates) the runner's stored connection. */
@@ -43,7 +44,7 @@ export function userGarminGet<T>(userId: string, path: string): Promise<T> {
   const garmin = getIntegration<GarminConnection>(userId, 'garmin');
   if (!garmin) throw new Error('Garmin is not connected.');
   const { connectedAt, ...data } = garmin;
-  return garminGet<T>(path, data.tokens, (tokens) => saveIntegration(userId, 'garmin', { ...data, tokens }, connectedAt));
+  return withLogContext({ userId }, () => garminGet<T>(path, data.tokens, (tokens) => saveIntegration(userId, 'garmin', { ...data, tokens }, connectedAt)));
 }
 
 /** Writes to the runner's Garmin Connect account (create/schedule/delete workouts). Returns parsed JSON or null. */
@@ -51,17 +52,22 @@ export async function userGarminRequest<T = unknown>(userId: string, method: 'PO
   const garmin = getIntegration<GarminConnection>(userId, 'garmin');
   if (!garmin) throw new Error('Garmin is not connected.');
   const { connectedAt, ...data } = garmin;
-  const auth = await authorize(data.tokens, (tokens) => saveIntegration(userId, 'garmin', { ...data, tokens }, connectedAt));
-  const res = await fetch(`${API}${path}`, {
-    method,
-    headers: {
-      ...auth,
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  const { res, text } = await withLogContext({ userId }, () =>
+    loggedFetch(
+      'garmin',
+      `${API}${path}`,
+      async () => ({
+        method,
+        headers: {
+          ...(await authorize(data.tokens, (tokens) => saveIntegration(userId, 'garmin', { ...data, tokens }, connectedAt))),
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      }),
+      { logBody: body },
+    ),
+  );
   if (!res.ok && !(method === 'DELETE' && res.status === 404)) throw new Error(`Garmin API ${method} ${path} failed (${res.status}).`);
-  const text = await res.text();
   return text ? (JSON.parse(text) as T) : null;
 }
 

@@ -176,7 +176,7 @@ export async function writeTodaysRecipe(runner: User, today = todayLocal()): Pro
   busy.add(runner.id);
   try {
     const data = nutritionContext(runner, today);
-    const recipe = await askClaude({ schema: RecipeSchema, system: SYSTEM, prompt: `Choose today's dish for me.\n\n${JSON.stringify(data, null, 1)}`, effort: 'low', maxTokens: 12000, tag: 'nutrition' });
+    const recipe = await askClaude({ schema: RecipeSchema, system: SYSTEM, prompt: `Choose today's dish for me.\n\n${JSON.stringify(data, null, 1)}`, effort: 'low', maxTokens: 12000, tag: 'nutrition', userId: runner.id });
     const image = await dishPhoto(recipe.imagePrompt).catch((err) => {
       console.error('[nutrition] photo', err instanceof Error ? err.message : err);
       return null;

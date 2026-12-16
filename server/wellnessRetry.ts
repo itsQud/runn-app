@@ -18,6 +18,7 @@ import { hasRunnTrainer } from './subscription.ts';
 import { pushToGarmin } from './garmin/workouts.ts';
 import { queueAfterMorningData } from './nutrition.ts';
 import { asLang, withLang } from './i18n.ts';
+import { logRequest, withLogContext } from './requestLog.ts';
 
 export const WELLNESS_RETRIES = 5;
 const FIRST_WAIT_MS = Math.max(0, Number(process.env.RUNN_WELLNESS_RETRY_MS ?? 2 * 60 * 1000));
@@ -37,7 +38,8 @@ export function missingNight(userId: string, today = todayLocal()): ('sleep' | '
 export interface RetryDeps {
   delays: number[];
   wait: (ms: number) => Promise<void>;
-  sync: (userId: string) => Promise<unknown>;
+  /** One retry of the import; `retry` is its number (1 = the first retry). */
+  sync: (userId: string, retry: number) => Promise<unknown>;
   missing: (userId: string) => ('sleep' | 'hrv')[];
   /** Called once when the night came in on a retry. */
   arrived: (runner: User) => Promise<void>;
@@ -60,7 +62,7 @@ export async function retryUntilNight(runner: User, deps: RetryDeps): Promise<{ 
     if (!getIntegration(runner.id, 'garmin')) return { tries, complete: false }; // disconnected meanwhile
     tries++;
     try {
-      await deps.sync(runner.id);
+      await deps.sync(runner.id, tries);
     } catch (err) {
       deps.log(`[wellness] retry ${tries}/${deps.delays.length} for ${runner.id} failed: ${message(err)}`);
     }
@@ -105,15 +107,39 @@ export function scheduleWellnessRetry(runner: User, today = todayLocal()): boole
   if (pending.has(runner.id)) return false;
   if (!missingNight(runner.id, today).length) return false;
   pending.add(runner.id);
-  retryUntilNight(runner, {
-    delays: retryDelays(),
-    wait: sleep,
-    sync: (id) => syncWellness(id),
-    // The day can turn over during the retries: keep asking about the morning they started for.
-    missing: (id) => missingNight(id, today),
-    arrived: nightArrived,
-    log: (m) => console.log(m),
-  })
+  const startedMissing = missingNight(runner.id, today);
+  const started = performance.now();
+  const trigger = 'sleep & HRV retry';
+  withLogContext({ userId: runner.id, trigger }, () =>
+    retryUntilNight(runner, {
+      delays: retryDelays(),
+      wait: sleep,
+      // Each retry's Garmin requests are logged with its number; so is what the Runn trainer does with the night.
+      sync: (id, retry) => withLogContext({ retry }, () => syncWellness(id)),
+      // The day can turn over during the retries: keep asking about the morning they started for.
+      missing: (id) => missingNight(id, today),
+      arrived: nightArrived,
+      log: (m) => console.log(m),
+    }),
+  )
+    .then(({ tries, complete }) => {
+      const stillMissing = missingNight(runner.id, today);
+      // One summary row for the admin log: how many retries this morning took and how it ended.
+      logRequest({
+        kind: 'sync',
+        service: 'garmin',
+        operation: 'Sleep & HRV retries',
+        userId: runner.id,
+        trigger,
+        retry: tries,
+        attempts: tries,
+        ok: complete,
+        durationMs: performance.now() - started,
+        request: { day: today, missingAtStart: startedMissing, maxRetries: WELLNESS_RETRIES },
+        response: { retries: tries, complete, stillMissing },
+        error: complete ? null : stillMissing.length ? `still missing: ${stillMissing.join(', ')}` : 'stopped (Garmin disconnected)',
+      });
+    })
     .catch((err) => console.error('[wellness] retry', runner.id, message(err)))
     .finally(() => pending.delete(runner.id));
   return true;

@@ -227,6 +227,7 @@ export async function requestAiPlan(runner: User, req: AiPlanRequest): Promise<{
     prompt: `Write my plan for ${window.from} to ${window.to}. Here is my training data:\n\n${JSON.stringify(context, null, 1)}`,
     maxTokens: 20000,
     tag: 'plan',
+    userId: runner.id,
   });
   const plan = normalizePlan(raw, { from: window.from, to: window.to, availability, raceDate });
   return { plan, from: window.from, to: window.to, model: AI_MODEL };

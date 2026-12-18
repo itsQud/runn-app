@@ -22,6 +22,14 @@ export interface StravaState {
   connectedAt?: string;
 }
 
+export interface SuuntoState {
+  connected: boolean;
+  /** The server has the app's Suunto partner keys. */
+  configured: boolean;
+  username?: string;
+  connectedAt?: string;
+}
+
 export type GarminLoginResult = { status: 'connected' } | { status: 'mfa_required'; loginId: string };
 export type StravaReturn = 'connected' | 'denied' | 'expired' | 'error';
 
@@ -30,6 +38,12 @@ interface IntegrationsValue {
   loadError?: string;
   garmin: GarminState;
   strava: StravaState;
+  suunto: SuuntoState;
+  /** Set once when the page is opened by Suunto's redirect back to the app. */
+  suuntoReturn?: StravaReturn;
+  clearSuuntoReturn: () => void;
+  startSuuntoSignIn: () => Promise<void>;
+  disconnectSuunto: () => Promise<void>;
   /** Set once when the page is opened by Strava's redirect back to the app. */
   stravaReturn?: StravaReturn;
   clearStravaReturn: () => void;
@@ -57,9 +71,9 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return body;
 }
 
-function readStravaReturn(): StravaReturn | undefined {
+function readReturn(service: 'strava' | 'suunto'): StravaReturn | undefined {
   const [path, query] = window.location.hash.split('?');
-  const value = new URLSearchParams(query).get('strava');
+  const value = new URLSearchParams(query).get(service);
   if (!value) return undefined;
   window.history.replaceState(null, '', `${window.location.pathname}${path}`);
   return (['connected', 'denied', 'expired'] as const).find((v) => v === value) ?? 'error';
@@ -72,13 +86,16 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
   const [loadError, setLoadError] = useState<string>();
   const [garmin, setGarmin] = useState<GarminState>({ connected: false });
   const [strava, setStrava] = useState<StravaState>({ connected: false, configured: false });
-  const [stravaReturn, setStravaReturn] = useState<StravaReturn | undefined>(readStravaReturn);
+  const [suunto, setSuunto] = useState<SuuntoState>({ connected: false, configured: false });
+  const [stravaReturn, setStravaReturn] = useState<StravaReturn | undefined>(() => readReturn('strava'));
+  const [suuntoReturn, setSuuntoReturn] = useState<StravaReturn | undefined>(() => readReturn('suunto'));
 
   const refresh = useCallback(async () => {
     try {
-      const data = await api<{ garmin: GarminState; strava: StravaState }>('/api/integrations');
+      const data = await api<{ garmin: GarminState; strava: StravaState; suunto?: SuuntoState }>('/api/integrations');
       setGarmin(data.garmin);
       setStrava(data.strava);
+      if (data.suunto) setSuunto(data.suunto);
       setLoadError(undefined);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : String(err));
@@ -90,11 +107,12 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
   // Initial load: state is only set in the promise callbacks, after the fetch.
   useEffect(() => {
     let cancelled = false;
-    api<{ garmin: GarminState; strava: StravaState }>('/api/integrations')
+    api<{ garmin: GarminState; strava: StravaState; suunto?: SuuntoState }>('/api/integrations')
       .then((data) => {
         if (cancelled) return;
         setGarmin(data.garmin);
         setStrava(data.strava);
+        if (data.suunto) setSuunto(data.suunto);
       })
       .catch((err: unknown) => !cancelled && setLoadError(err instanceof Error ? err.message : String(err)))
       .finally(() => !cancelled && setLoading(false));
@@ -145,6 +163,18 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
 
   const clearStravaReturn = useCallback(() => setStravaReturn(undefined), []);
 
+  const startSuuntoSignIn = useCallback(async () => {
+    const { url } = await api<{ url: string }>('/api/suunto/authorize');
+    window.location.assign(url);
+  }, []);
+
+  const disconnectSuunto = useCallback(async () => {
+    await api('/api/suunto', { method: 'DELETE' });
+    await refresh();
+  }, [refresh]);
+
+  const clearSuuntoReturn = useCallback(() => setSuuntoReturn(undefined), []);
+
   return (
     <IntegrationsContext.Provider
       value={{
@@ -152,6 +182,11 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
         loadError,
         garmin,
         strava,
+        suunto,
+        suuntoReturn,
+        clearSuuntoReturn,
+        startSuuntoSignIn,
+        disconnectSuunto,
         stravaReturn,
         clearStravaReturn,
         refresh,

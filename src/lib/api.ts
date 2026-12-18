@@ -61,7 +61,7 @@ export interface Me {
   lastSyncAt: string | null;
 }
 
-export type Source = 'garmin' | 'strava';
+export type Source = 'garmin' | 'strava' | 'suunto';
 export type WorkoutKind = 'easy' | 'long' | 'tempo' | 'intervals' | 'recovery' | 'race' | 'rest';
 export type DayStatus = 'completed' | 'partial' | 'missed' | 'excused' | 'unplanned' | 'rest' | 'pending' | 'upcoming';
 export type ActivityLabel = 'on_plan' | 'partial' | 'off_plan' | 'cross_training';

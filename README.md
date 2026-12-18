@@ -1,10 +1,11 @@
 # Runn
 
-Training plans for runners and their trainers, with Garmin + Strava sync and goal-race predictions.
+Training plans for runners and their trainers, with Garmin, Suunto and Strava sync and goal-race predictions.
 The product plan behind it is in [docs/PLAN.md](docs/PLAN.md).
 
 - **Runners** connect Garmin and/or Strava, see their plan in a calendar next to what they actually ran, and mark days they can't train or want to keep easy. With Garmin connected they can **send the next 6 weeks of planned workouts to Garmin Connect and their watch**; the Calendar shows what changed since the last send (new, changed, removed) and re-sends only those days.
 - **Activity details:** click any activity for a side drawer with every recorded data point charted — heart rate, running power, pace, cadence, elevation, ground contact time, vertical oscillation, stride length, respiration and any other metric Garmin or Strava provides — on a shared cursor, plus km splits, device laps, heart-rate zones and the route.
+- **Suunto:** runners sign in with Suunto in Settings → Data sources; workouts, sleep and Resources are imported on sync and pushed by Suunto's webhooks as soon as the watch syncs. Needs Suunto partner access and keys on the server: step by step in [docs/SUUNTO.md](docs/SUUNTO.md).
 - **Sleep and recovery:** with Garmin connected, each sync also imports sleep (time, stages, score), resting heart rate, HRV and Body Battery (first sync: 4 weeks, then the last 3 days). Runn compares this morning with the runner's own last four weeks; when they're not recovered, the runner and trainer both see why, the runner can make today easy in one tap, and the next Runn trainer plan starts easier. Without Garmin connected (demo accounts included) none of this is shown or used. These Garmin endpoints are unofficial, so they can change.
 - **Google Calendar:** Settings → Data sources creates a private calendar link (iCalendar) that Google Calendar, Apple Calendar or Outlook subscribe to; plan changes appear there by themselves. Google fetches the link from its servers, so it works once the app is online.
 - **Sign in** with email and password, or **Continue with Google / Apple** (once their keys are configured: step by step in `docs/SOCIAL-SIGNIN.md`).
@@ -72,6 +73,7 @@ server/                  Express API
   claude.ts              the one server-side Claude client
   analytics/             plan matching, VDOT fitness, race + goal prediction, plan generators (incl. simpleCoach.ts)
   garmin/                Garmin sign-in, API client, per-runner MCP server
+  suunto.ts              Suunto sign-in (OAuth), API client; suuntoWebhook.ts receives Suunto's pushes
 ```
 
 ## Configuration
@@ -79,6 +81,7 @@ server/                  Express API
 Everything works without configuration. Optional `.env.local` (see `.env.example`):
 
 - `STRAVA_CLIENT_ID` / `STRAVA_CLIENT_SECRET`: Strava app keys (they can also be entered once in the Strava connect window).
+- `SUUNTO_CLIENT_ID`, `SUUNTO_CLIENT_SECRET`, `SUUNTO_SUBSCRIPTION_KEY`, `SUUNTO_WEBHOOK_SECRET`: turn on Suunto (see `docs/SUUNTO.md`).
 - `ANTHROPIC_API_KEY`: the app's own Anthropic key for every Runn trainer feature (put it in `.env.local`). Without it those features answer "not available".
 - `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_WEBHOOK_SECRET`: the subscription payments (see above).
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: turns on “Continue with Google”. Create an OAuth client of type *Web application* in Google Cloud Console and add the redirect URI `{APP_ORIGIN}/api/auth/oauth/google/callback` (for local use: `http://localhost:5173/api/auth/oauth/google/callback`).

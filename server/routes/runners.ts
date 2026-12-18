@@ -70,7 +70,7 @@ runnersRouter.get(
         units: runner.units,
         isDemo: Boolean(runner.is_demo),
         lastSyncAt: runner.last_sync_at,
-        connections: { garmin: Boolean(getIntegration(runner.id, 'garmin')), strava: Boolean(getIntegration(runner.id, 'strava')) },
+        connections: { garmin: Boolean(getIntegration(runner.id, 'garmin')), strava: Boolean(getIntegration(runner.id, 'strava')), suunto: Boolean(getIntegration(runner.id, 'suunto')) },
         // Answers from the new-runner wizard, for the trainer's summary.
         profile: getProfile(runner.id)?.completedAt ? getProfile(runner.id)!.answers : null,
       },

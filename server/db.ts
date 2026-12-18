@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 
 CREATE TABLE IF NOT EXISTS integrations (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  provider TEXT NOT NULL CHECK (provider IN ('garmin', 'strava')),
+  provider TEXT NOT NULL,
   data TEXT NOT NULL,
   connected_at TEXT NOT NULL,
   PRIMARY KEY (user_id, provider)
@@ -315,7 +315,29 @@ export function setSetting(key: string, value: unknown) {
 
 // ---- Integrations ----
 
-export function getIntegration<T>(userId: string, provider: 'garmin' | 'strava'): (T & { connectedAt: string }) | undefined {
+export type Provider = 'garmin' | 'strava' | 'suunto';
+
+// Older databases only allowed Garmin and Strava in the integrations table. SQLite cannot drop a
+// CHECK constraint, so the table is copied once into one without it (the app checks the provider).
+{
+  const sql = get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'integrations'")?.sql ?? '';
+  if (/CHECK\s*\(\s*provider\s+IN/i.test(sql)) {
+    tx(() => {
+      db.exec(`CREATE TABLE integrations_new (
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        provider TEXT NOT NULL,
+        data TEXT NOT NULL,
+        connected_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, provider)
+      )`);
+      db.exec('INSERT INTO integrations_new (user_id, provider, data, connected_at) SELECT user_id, provider, data, connected_at FROM integrations');
+      db.exec('DROP TABLE integrations');
+      db.exec('ALTER TABLE integrations_new RENAME TO integrations');
+    });
+  }
+}
+
+export function getIntegration<T>(userId: string, provider: Provider): (T & { connectedAt: string }) | undefined {
   const row = get<{ data: string; connected_at: string }>(
     'SELECT data, connected_at FROM integrations WHERE user_id = ? AND provider = ?',
     userId,
@@ -324,7 +346,7 @@ export function getIntegration<T>(userId: string, provider: 'garmin' | 'strava')
   return row ? { ...(JSON.parse(row.data) as T), connectedAt: row.connected_at } : undefined;
 }
 
-export function saveIntegration(userId: string, provider: 'garmin' | 'strava', data: unknown, connectedAt?: string) {
+export function saveIntegration(userId: string, provider: Provider, data: unknown, connectedAt?: string) {
   run(
     `INSERT INTO integrations (user_id, provider, data, connected_at) VALUES (?, ?, ?, ?)
      ON CONFLICT(user_id, provider) DO UPDATE SET data = excluded.data`,
@@ -335,6 +357,6 @@ export function saveIntegration(userId: string, provider: 'garmin' | 'strava', d
   );
 }
 
-export function deleteIntegration(userId: string, provider: 'garmin' | 'strava') {
+export function deleteIntegration(userId: string, provider: Provider) {
   run('DELETE FROM integrations WHERE user_id = ? AND provider = ?', userId, provider);
 }

@@ -1,10 +1,11 @@
 import { refreshLevel } from './runnerLevel.ts';
-import { all, get, getIntegration, run, tx } from './db.ts';
+import { all, get, getIntegration, run, saveIntegration, tx } from './db.ts';
 import { userGarminGet } from './garmin/api.ts';
 import { stravaGet } from './strava.ts';
-import { syncWellness } from './wellness.ts';
+import { suuntoGet } from './suunto.ts';
+import { syncSuuntoWellness, syncWellness } from './wellness.ts';
 
-export type Source = 'garmin' | 'strava';
+export type Source = 'garmin' | 'strava' | 'suunto';
 
 /** One workout as shown in the app. Metric units; the client formats km/mi. */
 export interface Activity {
@@ -118,6 +119,50 @@ export function fromStrava(a: StravaRaw): ActivityRow {
   };
 }
 
+// Suunto App activity ids (apizone.suunto.com, "Activities" document). Unknown ids show as "Activity".
+const SUUNTO_TYPES: Record<number, string> = {
+  0: 'Walking', 1: 'Running', 2: 'Cycling', 3: 'CrossCountrySkiing', 10: 'MountainBiking', 11: 'Hiking', 12: 'RollerSkating',
+  13: 'DownhillSkiing', 14: 'Paddling', 15: 'Rowing', 16: 'Golf', 17: 'Indoor', 19: 'BallGames', 20: 'OutdoorGym', 21: 'Swimming',
+  22: 'TrailRunning', 23: 'Gym', 24: 'NordicWalking', 29: 'Climbing', 31: 'SkiTouring', 32: 'FitnessClass', 51: 'Yoga',
+  52: 'IndoorCycling', 53: 'Treadmill', 54: 'Crossfit', 55: 'Crosstrainer', 56: 'RollerSkiing', 57: 'IndoorRowing', 58: 'Stretching',
+  59: 'TrackAndField', 60: 'Orienteering', 65: 'SnowShoeing', 68: 'Multisport', 70: 'Trekking', 73: 'CircuitTraining', 74: 'Triathlon',
+  83: 'Mountaineering', 85: 'OpenwaterSwimming', 92: 'Swimrun', 93: 'Duathlon', 95: 'ObstacleRacing', 99: 'GravelCycling',
+  103: 'TrackRunning', 105: 'EBiking', 115: 'VerticalRunning', 117: 'SkateSkiing', 118: 'ClassicSkiing', 120: 'Pilates',
+};
+
+export interface SuuntoRaw {
+  workoutKey: string;
+  workoutName?: string;
+  activityId?: number;
+  startTime: number; // epoch ms (UTC)
+  timeOffsetInMinutes?: number;
+  totalTime?: number; // s
+  totalDistance?: number; // m
+  totalAscent?: number; // m
+  energyConsumption?: number; // kcal
+  hrdata?: { workoutAvgHR?: number; workoutMaxHR?: number; avg?: number; hrmax?: number };
+}
+
+export function fromSuunto(a: SuuntoRaw): ActivityRow {
+  // Suunto gives UTC milliseconds plus the runner's offset at the time.
+  const start = new Date(a.startTime + (a.timeOffsetInMinutes ?? 0) * 60000).toISOString().slice(0, 19);
+  const type = prettyType(SUUNTO_TYPES[a.activityId ?? -1] ?? 'activity');
+  return {
+    id: `suunto-${a.workoutKey}`,
+    source: 'suunto',
+    name: a.workoutName?.trim() || type,
+    type,
+    start_local: start,
+    date: start.slice(0, 10),
+    distance_m: pos(a.totalDistance),
+    duration_s: pos(a.totalTime),
+    avg_hr: pos(a.hrdata?.workoutAvgHR ?? a.hrdata?.avg),
+    max_hr: pos(a.hrdata?.workoutMaxHR ?? a.hrdata?.hrmax),
+    elevation_m: a.totalAscent ?? null,
+    calories: pos(a.energyConsumption),
+  };
+}
+
 export function saveActivities(userId: string, rows: ActivityRow[]) {
   tx(() => {
     for (const r of rows) {
@@ -144,6 +189,13 @@ export function saveActivities(userId: string, rows: ActivityRow[]) {
     }
     run(`UPDATE users SET last_sync_at = ? WHERE id = ?`, new Date().toISOString(), userId);
   });
+}
+
+function markSuuntoSynced(userId: string) {
+  const s = getIntegration<Record<string, unknown>>(userId, 'suunto');
+  if (!s || s.synced) return;
+  const { connectedAt, ...data } = s;
+  saveIntegration(userId, 'suunto', { ...data, synced: true }, connectedAt);
 }
 
 /** Pulls recent activities from every connected service into the database. */
@@ -178,6 +230,21 @@ export async function syncActivities(userId: string, count?: number) {
       errors.push({ source: 'strava', message: message(err) });
     }
   }
+  if (getIntegration(userId, 'suunto')) {
+    // One request: new workouts also arrive by webhook, and Suunto asks partners not to poll.
+    try {
+      const first = !getIntegration<{ synced?: boolean }>(userId, 'suunto')?.synced;
+      const since = Date.now() - (first ? 120 : 14) * 86400000;
+      const list = await suuntoGet<{ payload?: SuuntoRaw[] }>(userId, `/v3/workouts?since=${since}&limit=${Math.min(count, 100)}&filter-by-modification-time=false`);
+      const rows = (list?.payload ?? []).filter((w) => w.workoutKey && w.startTime).map(fromSuunto);
+      saveActivities(userId, rows);
+      imported += rows.length;
+      await syncSuuntoWellness(userId, first);
+      markSuuntoSynced(userId);
+    } catch (err) {
+      errors.push({ source: 'suunto', message: message(err) });
+    }
+  }
   if (imported > 0 || !get<{ l: string | null }>('SELECT level_assessment AS l FROM users WHERE id = ?', userId)?.l) refreshLevel(userId);
   return { imported, errors };
 }
@@ -192,8 +259,9 @@ function isSameWorkout(a: ActivityRow, b: ActivityRow): boolean {
 }
 
 export function mergeRows(rows: ActivityRow[]): Activity[] {
-  // Garmin first so the device's numbers win; gaps are filled from Strava.
-  const sorted = [...rows].sort((a, b) => (a.source === b.source ? 0 : a.source === 'garmin' ? -1 : 1));
+  // Watch services first so the device's numbers win (Garmin, then Suunto); gaps are filled from Strava.
+  const rank: Record<Source, number> = { garmin: 0, suunto: 1, strava: 2 };
+  const sorted = [...rows].sort((a, b) => rank[a.source] - rank[b.source]);
   const merged: { row: ActivityRow; sources: Source[] }[] = [];
   for (const row of sorted) {
     const twin = merged.find((m) => !m.sources.includes(row.source) && isSameWorkout(m.row, row));

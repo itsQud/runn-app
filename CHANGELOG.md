@@ -24,6 +24,9 @@ First tagged version: everything built up to now.
 - Versioning: the app version (package.json) and git commit are shown at the bottom of Admin and logged when the server starts.
 - CHANGELOG, release scripts (`npm run release:patch|minor|major`) and GitHub Actions: checks on every pull request, and a GitHub Release for every version tag.
 
+### Changed
+- Welcome wizard: tapping an answer moves on; only a back arrow (#6).
+
 ### Security
 - Sign-in rate limiting, equal timing for unknown emails, security headers.
 

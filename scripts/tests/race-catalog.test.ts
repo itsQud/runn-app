@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { getRaceCatalog, searchRaces } from '../../src/lib/raceCatalog.ts';
+
+const today = '2026-12-18';
+
+test('finds local and international races by name, local aliases and Lithuanian letters', async () => {
+  const catalog = await getRaceCatalog();
+  assert.equal(searchRaces(catalog, 'vilniaus maratonas', today)[0]?.date, '2027-09-12');
+  const vilnius = searchRaces(catalog, 'vilnius marathon', today);
+  assert.equal(vilnius[0]?.name, 'Swedbank Vilniaus maratonas');
+  assert.equal(vilnius.filter((race) => race.date === '2027-09-12').length, 1);
+  assert.equal(searchRaces(catalog, 'prahos maratonas', today)[0]?.date, '2027-05-02');
+  assert.ok(searchRaces(catalog, 'zelvos', today)[0]?.name.includes('Želvos'));
+});
+
+test('excludes expired editions, limits suggestions and allows a missing manual race', async () => {
+  const catalog = await getRaceCatalog();
+  assert.ok(catalog.length > 400);
+  assert.equal(searchRaces(catalog, 'mano nepaskelbta trasa', today).length, 0);
+  assert.ok(!searchRaces(catalog, 'vilniaus maratonas', '2027-09-13').some((race) => race.date === '2027-09-12'));
+  assert.equal(searchRaces(catalog, '', today, 5).length, 5);
+});

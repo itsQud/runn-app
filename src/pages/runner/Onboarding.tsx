@@ -10,6 +10,7 @@ import { addDays, todayIso } from '../../lib/format';
 import { href } from '../../router';
 import { t } from '../../i18n/i18n';
 import { Icon } from '../../components/ui';
+import { RaceNameInput } from '../../components/runner/RaceNameInput';
 import { inputClass as baseInput } from '../../components/styles';
 
 // Fields use the wizard's one text size too.
@@ -298,10 +299,16 @@ function Wizard() {
             forward();
           }}
         >
-          <label className="block space-y-1.5 wizard-rise">
-            <span className="font-semibold text-on-surface">{t('Race name')}</span>
-            <input className={inputClass} value={race?.name ?? ''} maxLength={100} placeholder={t('e.g. Vilnius Marathon')} onChange={(e) => setRace({ name: e.target.value })} />
-          </label>
+          <div className="wizard-rise">
+            <RaceNameInput
+              className={inputClass}
+              label={t('Race name')}
+              value={race?.name ?? ''}
+              minDate={addDays(todayIso(), 3)}
+              onChange={(name) => setRace({ name })}
+              onSelect={(event) => setRace({ name: event.name, date: event.date })}
+            />
+          </div>
           <label className="block space-y-1.5 wizard-rise" style={{ ['--d' as string]: '0.05s' }}>
             <span className="font-semibold text-on-surface">{t('Race date')}</span>
             <input type="date" className={inputClass} min={addDays(todayIso(), 3)} value={race?.date ?? ''} onChange={(e) => setRace({ date: e.target.value })} />

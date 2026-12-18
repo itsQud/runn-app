@@ -1,0 +1,134 @@
+[
+  {
+    "name": "Pažadų bėgimas",
+    "date": "2027-01-01",
+    "place": "Kaunas",
+    "source": "LBMA"
+  },
+  {
+    "name": "Pagarbos bėgimas „Gyvybės ir Mirties keliu“",
+    "date": "2027-01-09",
+    "place": "Vilnius",
+    "source": "LBMA",
+    "aliases": [
+      "Sausio 13 bėgimas",
+      "Gyvybės ir mirties keliu"
+    ]
+  },
+  {
+    "name": "XXXVII bėgimas „Aplink Želvos ežerą“",
+    "date": "2027-01-16",
+    "place": "Suginčiai, Molėtų raj.",
+    "source": "LBMA"
+  },
+  {
+    "name": "VII Utenos sporto arenos maratonas",
+    "date": "2027-01-24",
+    "place": "Utena",
+    "source": "LBMA"
+  },
+  {
+    "name": "Bėgimas Vasario 16 d. paminėti „Bėgame už Laisvę“. Lietuvos žiemos 10 km bėgimo plenti čempionatas.",
+    "date": "2027-02-16",
+    "place": "Mažeikiai",
+    "source": "LBMA"
+  },
+  {
+    "name": "Bėgimas „Vilkų takais 2027“",
+    "date": "2027-04-10",
+    "place": "Vilnius",
+    "source": "LBMA"
+  },
+  {
+    "name": "Kauno Akropolio maratonas",
+    "date": "2027-04-25",
+    "place": "Kaunas",
+    "source": "Organizer",
+    "aliases": [
+      "Kaunas Marathon",
+      "Kauno maratonas"
+    ]
+  },
+  {
+    "name": "SwampMan Backyard Ultra by Trailo Kalvė",
+    "date": "2027-04-30",
+    "place": "Alytus",
+    "source": "LBMA"
+  },
+  {
+    "name": "Vodafone Prague Marathon",
+    "date": "2027-05-02",
+    "place": "Praha, Czechia",
+    "source": "RunCzech",
+    "aliases": [
+      "Prahos maratonas",
+      "Praha maraton",
+      "Pražský maraton",
+      "Prague International Marathon"
+    ]
+  },
+  {
+    "name": "Birštono pusmaratonis. Lietuvos 10 km bėgimo plentu čempionatas.",
+    "date": "2027-06-19",
+    "place": "Birštonas",
+    "source": "LBMA"
+  },
+  {
+    "name": "Mano MAMA juda – Gelgaudiškio TRAIL spalvų bėgimas 2027",
+    "date": "2027-06-20",
+    "place": "Gelgaudiškis, Šakių r.",
+    "source": "LBMA"
+  },
+  {
+    "name": "Druskininkų naktinis bėgimas 2027",
+    "date": "2027-08-07",
+    "place": "Druskininkai",
+    "source": "LBMA"
+  },
+  {
+    "name": "TEMPLE Kauno pusmaratonis `27",
+    "date": "2027-08-28",
+    "place": "Kaunas",
+    "source": "LBMA"
+  },
+  {
+    "name": "Alytaus Pusmaratonis – 2027",
+    "date": "2027-08-29",
+    "place": "Alytus",
+    "source": "LBMA"
+  },
+  {
+    "name": "Swedbank Vilniaus maratonas",
+    "date": "2027-09-12",
+    "place": "Vilnius",
+    "source": "Organizer",
+    "aliases": [
+      "Vilnius Marathon",
+      "Vilniaus maratonas"
+    ]
+  },
+  {
+    "name": "CHILI Backyard Ultra 2027",
+    "date": "2027-09-18",
+    "place": "Prienai",
+    "source": "LBMA"
+  },
+  {
+    "name": "Greičio ratai 2027",
+    "date": "2027-09-24",
+    "place": "Vilnius",
+    "source": "LBMA"
+  },
+  {
+    "name": "Vilniaus rajono sporto šventė „Juodšilių ruduo“",
+    "date": "2027-10-23",
+    "place": "Juodšiliai, Vilniaus raj.",
+    "source": "LBMA"
+  },
+  {
+    "name": "XIX bėgimas „Varnutės ruduo“ 2027",
+    "date": "2027-10-30",
+    "place": "Jonava",
+    "source": "LBMA"
+  }
+]

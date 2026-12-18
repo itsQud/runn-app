@@ -5,6 +5,7 @@ import { addDays, formatRaceTime, metresToUnit, parseTime, RACE_PRESETS, todayIs
 import { ErrorNote, Field, Modal } from '../ui';
 import { btn, inputClass } from '../styles';
 import { t } from '../../i18n/i18n';
+import { RaceNameInput } from './RaceNameInput';
 
 export function GoalEditor({ runnerId, goal, onClose, onSaved }: { runnerId: string; goal: Goal | null; onClose: () => void; onSaved: () => void }) {
   const me = useMe();
@@ -71,9 +72,15 @@ export function GoalEditor({ runnerId, goal, onClose, onSaved }: { runnerId: str
       }
     >
       <form id="goal-form" onSubmit={submit} className="space-y-4">
-        <Field label={t('Race')}>
-          <input className={inputClass} required maxLength={100} value={raceName} onChange={(e) => setRaceName(e.target.value)} placeholder={t('e.g. Vilnius Marathon')} />
-        </Field>
+        <RaceNameInput
+          className={inputClass}
+          label={t('Race name')}
+          value={raceName}
+          minDate={addDays(todayIso(), 1)}
+          required
+          onChange={setRaceName}
+          onSelect={(event) => { setRaceName(event.name); setRaceDate(event.date); }}
+        />
         <Field label={t('Race date')}>
           <input type="date" className={inputClass} required min={addDays(todayIso(), 1)} value={raceDate} onChange={(e) => setRaceDate(e.target.value)} />
         </Field>

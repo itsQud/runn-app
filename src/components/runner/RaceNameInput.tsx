@@ -61,7 +61,7 @@ export function RaceNameInput({ className, label, value, minDate, required, onCh
   }
 
   return (
-    <div className="relative">
+    <div>
       <label htmlFor={inputId} className="mb-1.5 block font-semibold text-on-surface">{label}</label>
       <input
         id={inputId}
@@ -94,13 +94,13 @@ export function RaceNameInput({ className, label, value, minDate, required, onCh
       </p>
       {shown && (
         <ul id={listId} role="listbox" aria-label={t('Race suggestions')}
-          className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-outline-variant bg-surface shadow-lg">
+          className="mt-2 max-h-44 w-full overflow-y-auto overscroll-contain rounded-xl border border-outline-variant bg-surface sm:max-h-52">
           {matches.map((race, index) => (
             <li key={`${race.source}-${race.date}-${race.name}`} id={`${listId}-${index}`} role="option"
               aria-selected={active === index}
               className={`cursor-pointer px-3 py-2 text-on-surface ${active === index ? 'bg-primary-fixed' : 'hover:bg-surface-container'}`}
               onMouseDown={(event) => event.preventDefault()} onClick={() => select(race)}>
-              <div className="font-semibold">{race.name}</div>
+              <div className="font-semibold [overflow-wrap:anywhere]">{race.name}</div>
               <div className="text-sm text-on-surface-variant">{[race.date, race.place, race.source].filter(Boolean).join(' · ')}</div>
             </li>
           ))}

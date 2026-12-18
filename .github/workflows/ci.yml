@@ -1,10 +1,11 @@
-# Runs on every pull request and every push to main: typecheck + build, server tests, translations.
+# Runs on every pull request and every push to the main branch: typecheck + build, server tests, translations.
 name: CI
 
 on:
   pull_request:
   push:
-    branches: [main]
+    # The default branch is still called feature-dashboard-ui-…; keep both until it is renamed to main.
+    branches: [main, feature-dashboard-ui-10296059230059215463]
 
 jobs:
   check:

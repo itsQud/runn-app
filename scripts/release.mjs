@@ -19,7 +19,14 @@ const fail = (msg) => {
 
 if (!['patch', 'minor', 'major'].includes(bump)) fail('say which part to bump: patch, minor or major');
 if (!dryRun) {
-  if (git('rev-parse', '--abbrev-ref', 'HEAD') !== 'main') fail('releases are cut from main (git checkout main && git pull)');
+  // The main branch is whatever GitHub's default branch is (origin/HEAD), normally "main".
+  let main = 'main';
+  try {
+    main = git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD').replace(/^origin\//, '');
+  } catch {
+    /* no origin/HEAD: assume main */
+  }
+  if (git('rev-parse', '--abbrev-ref', 'HEAD') !== main) fail(`releases are cut from ${main} (git checkout ${main} && git pull)`);
   if (git('status', '--porcelain')) fail('commit or stash your changes first');
 }
 

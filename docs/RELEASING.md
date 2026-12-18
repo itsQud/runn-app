@@ -14,6 +14,8 @@ While the version starts with `0.`, anything can still change; that's expected b
 
 ## Working together
 
+`main` below means GitHub's default branch. Until it is renamed, that branch is called `feature-dashboard-ui-10296059230059215463`.
+
 1. **Never commit straight to `main`.** Start a branch from the latest `main`:
    `git checkout main && git pull && git checkout -b feature/short-name` (or `fix/short-name`).
 2. **Add a line to `CHANGELOG.md` under `## [Unreleased]`** in the section that fits (Added, Changed, Fixed, Removed, Security), written for a user, not about code. Small internal changes (refactors, tests) don't need one.

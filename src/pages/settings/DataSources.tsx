@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { timeAgo, useIntegrations } from '../../integrations/IntegrationsContext';
 import { GarminWizard } from '../../components/wizard/GarminWizard';
 import { StravaWizard } from '../../components/wizard/StravaWizard';
+import { OuraWizard } from '../../components/wizard/OuraWizard';
 import { primaryButton, secondaryButton } from '../../components/wizard/Wizard';
 import { Page, PageHeader } from '../../components/ui';
 import { SettingsTabs } from './SettingsTabs';
@@ -112,14 +113,17 @@ function GarminMcpDetails({ url, token }: { url: string; token: string }) {
 }
 
 export const DataSources = () => {
-  const { loading, loadError, garmin, strava, disconnectGarmin, disconnectStrava, stravaReturn, clearStravaReturn } = useIntegrations();
-  const [open, setOpen] = useState<'garmin' | 'strava' | null>(stravaReturn ? 'strava' : null);
+  const { loading, loadError, garmin, strava, oura, disconnectGarmin, disconnectStrava, disconnectOura, stravaReturn, clearStravaReturn, ouraReturn, clearOuraReturn } =
+    useIntegrations();
+  const [open, setOpen] = useState<'garmin' | 'strava' | 'oura' | null>(stravaReturn ? 'strava' : ouraReturn ? 'oura' : null);
   const garminAction = useAsyncAction();
   const stravaAction = useAsyncAction();
+  const ouraAction = useAsyncAction();
 
   const closeWizard = () => {
     setOpen(null);
     clearStravaReturn();
+    clearOuraReturn();
   };
 
   return (
@@ -174,12 +178,35 @@ export const DataSources = () => {
             {stravaAction.error && <p className="text-sm font-label text-error">{stravaAction.error}</p>}
           </SourceCard>
 
+          <SourceCard
+            icon="radio_button_unchecked"
+            name="Oura Ring"
+            description={
+              oura.connected
+                ? `${oura.email ? `${oura.email} · ` : ''}${t('connected {ago}', { ago: timeAgo(oura.connectedAt) })}`
+                : t('Sleep, HRV, readiness and workouts')
+            }
+            connected={oura.connected}
+          >
+            {oura.connected ? (
+              <button type="button" className={secondaryButton} disabled={ouraAction.busy} onClick={() => void ouraAction.run(disconnectOura)}>
+                {ouraAction.busy ? t('Disconnecting…') : t('Disconnect')}
+              </button>
+            ) : (
+              <button type="button" className={primaryButton} onClick={() => setOpen('oura')}>
+                {t('Connect')}
+              </button>
+            )}
+            {ouraAction.error && <p className="text-sm font-label text-error">{ouraAction.error}</p>}
+          </SourceCard>
+
           <CalendarFeedCard />
         </div>
       )}
 
       {open === 'garmin' && <GarminWizard onClose={closeWizard} />}
       {open === 'strava' && <StravaWizard onClose={closeWizard} returned={stravaReturn} />}
+      {open === 'oura' && <OuraWizard onClose={closeWizard} returned={ouraReturn} />}
     </Page>
   );
 };

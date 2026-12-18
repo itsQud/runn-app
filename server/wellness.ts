@@ -1,5 +1,7 @@
-// Recovery data from the watch: sleep, resting heart rate, HRV and Body Battery, one row per morning.
-// Imported from Garmin Connect (Strava has no such data). The plan coaches and the trainer use the
+// Recovery data from the watch or ring: sleep, resting heart rate, HRV and Body Battery, one row per morning.
+// Imported from Garmin Connect and/or the Oura Ring (Strava has no such data). With both connected,
+// each morning is merged: Oura's night (sleep, lowest heart rate, HRV, readiness) wins, Garmin fills
+// the rest (Body Battery, stress). The plan coaches and the trainer use the
 // "readiness" summary: how today compares with the runner's own normal over the last four weeks.
 
 import { all, get, getIntegration, run, tx } from './db.ts';
@@ -24,7 +26,14 @@ export interface WellnessDay {
   hrvBaselineHigh: number | null;
   bodyBattery: number | null; // highest of the day ≈ charge after sleep
   stressAvg: number | null;
+  /** Oura only: the readiness score (0–100) and body temperature against the runner's normal (°C). */
+  readinessScore?: number | null;
+  tempDeviation?: number | null;
+  /** Where this morning came from (set when reading). */
+  sources?: WellnessSource[];
 }
+
+export type WellnessSource = 'garmin' | 'oura';
 
 const EMPTY: Omit<WellnessDay, 'date'> = {
   sleepS: null,
@@ -90,7 +99,7 @@ export function parseGarminWellness(date: string, sleep: GarminSleepRaw | null, 
   };
 }
 
-const hasData = (d: WellnessDay) => Object.entries(d).some(([k, v]) => k !== 'date' && v != null);
+const hasData = (d: WellnessDay) => Object.entries(d).some(([k, v]) => k !== 'date' && k !== 'sources' && v != null);
 
 // ---------- Storage ----------
 
@@ -111,7 +120,8 @@ interface Row {
   stress_avg: number | null;
 }
 
-export function saveWellness(userId: string, days: WellnessDay[]) {
+export function saveWellness(userId: string, days: WellnessDay[], source: WellnessSource = 'garmin') {
+  if (source === 'oura') return saveOura(userId, days);
   tx(() => {
     for (const d of days) {
       if (!hasData(d)) continue;
@@ -143,7 +153,73 @@ export function saveWellness(userId: string, days: WellnessDay[]) {
   });
 }
 
-export function getWellness(userId: string, from: string, to: string): WellnessDay[] {
+function saveOura(userId: string, days: WellnessDay[]) {
+  tx(() => {
+    for (const d of days) {
+      if (!hasData(d)) continue;
+      run(
+        `INSERT INTO wellness_oura (user_id, date, sleep_s, deep_s, rem_s, light_s, awake_s, sleep_score, resting_hr, hrv_ms, readiness_score, temp_deviation, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(user_id, date) DO UPDATE SET sleep_s = excluded.sleep_s, deep_s = excluded.deep_s, rem_s = excluded.rem_s, light_s = excluded.light_s,
+           awake_s = excluded.awake_s, sleep_score = excluded.sleep_score, resting_hr = excluded.resting_hr, hrv_ms = excluded.hrv_ms,
+           readiness_score = excluded.readiness_score, temp_deviation = excluded.temp_deviation, updated_at = excluded.updated_at`,
+        userId,
+        d.date,
+        d.sleepS,
+        d.deepS,
+        d.remS,
+        d.lightS,
+        d.awakeS,
+        d.sleepScore,
+        d.restingHr,
+        d.hrvMs,
+        d.readinessScore ?? null,
+        d.tempDeviation ?? null,
+        new Date().toISOString(),
+      );
+    }
+  });
+}
+
+interface OuraRow {
+  date: string;
+  sleep_s: number | null;
+  deep_s: number | null;
+  rem_s: number | null;
+  light_s: number | null;
+  awake_s: number | null;
+  sleep_score: number | null;
+  resting_hr: number | null;
+  hrv_ms: number | null;
+  readiness_score: number | null;
+  temp_deviation: number | null;
+}
+
+function getOura(userId: string, from: string, to: string): WellnessDay[] {
+  return all<OuraRow>(
+    `SELECT date, sleep_s, deep_s, rem_s, light_s, awake_s, sleep_score, resting_hr, hrv_ms, readiness_score, temp_deviation
+     FROM wellness_oura WHERE user_id = ? AND date >= ? AND date <= ? ORDER BY date`,
+    userId,
+    from,
+    to,
+  ).map((r) => ({
+    ...EMPTY,
+    date: r.date,
+    sleepS: r.sleep_s,
+    deepS: r.deep_s,
+    remS: r.rem_s,
+    lightS: r.light_s,
+    awakeS: r.awake_s,
+    sleepScore: r.sleep_score,
+    restingHr: r.resting_hr,
+    hrvMs: r.hrv_ms,
+    readinessScore: r.readiness_score,
+    tempDeviation: r.temp_deviation,
+  }));
+}
+
+export function getWellness(userId: string, from: string, to: string, source: WellnessSource = 'garmin'): WellnessDay[] {
+  if (source === 'oura') return getOura(userId, from, to);
   return all<Row>(
     `SELECT date, sleep_s, deep_s, rem_s, light_s, awake_s, sleep_score, resting_hr, hrv_ms, hrv_status, hrv_baseline_low, hrv_baseline_high, body_battery, stress_avg
      FROM wellness WHERE user_id = ? AND date >= ? AND date <= ? ORDER BY date`,
@@ -166,6 +242,41 @@ export function getWellness(userId: string, from: string, to: string): WellnessD
     bodyBattery: r.body_battery,
     stressAvg: r.stress_avg,
   }));
+}
+
+// ---------- Garmin + Oura ----------
+
+/**
+ * One list of mornings from both sources (pure, tested). Where Oura has a value it wins, as the ring
+ * is made for the night; Garmin fills the gaps. Garmin's HRV status and baseline are left out when the
+ * HRV number itself is Oura's, since the two measure it differently.
+ */
+export function mergeWellness(garmin: WellnessDay[], oura: WellnessDay[]): WellnessDay[] {
+  const byDate = new Map<string, WellnessDay>();
+  for (const g of garmin) byDate.set(g.date, { ...g, sources: ['garmin'] });
+  for (const o of oura) {
+    const g = byDate.get(o.date);
+    if (!g) {
+      byDate.set(o.date, { ...EMPTY, ...o, sources: ['oura'] });
+      continue;
+    }
+    const merged: WellnessDay = { ...g, sources: ['garmin', 'oura'] };
+    for (const [k, v] of Object.entries(o)) if (k !== 'date' && k !== 'sources' && v != null) Object.assign(merged, { [k]: v });
+    if (o.hrvMs != null) Object.assign(merged, { hrvStatus: null, hrvBaselineLow: null, hrvBaselineHigh: null });
+    byDate.set(o.date, merged);
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** The sleep and recovery sources this runner has connected now. */
+export function wellnessSources(userId: string): WellnessSource[] {
+  return (['garmin', 'oura'] as const).filter((p) => Boolean(getIntegration(userId, p)));
+}
+
+/** Mornings from every connected source, merged. */
+export function connectedWellness(userId: string, from: string, to: string): WellnessDay[] {
+  const sources = wellnessSources(userId);
+  return mergeWellness(sources.includes('garmin') ? getWellness(userId, from, to) : [], sources.includes('oura') ? getWellness(userId, from, to, 'oura') : []);
 }
 
 // ---------- Import ----------
@@ -227,6 +338,9 @@ export interface Readiness {
   hrvNormal: [number, number] | null;
   hrvStatus: string | null;
   bodyBattery: number | null;
+  readinessScore: number | null;
+  tempDeviation: number | null;
+  sources: WellnessSource[];
 }
 
 const median = (xs: number[]) => {
@@ -278,6 +392,15 @@ export function readiness(days: WellnessDay[], today = todayLocal()): Readiness 
     reasons.push(t('HRV is out of balance.'));
   }
   if (latest.bodyBattery != null && latest.bodyBattery < 35) reasons.push(t('Body Battery only reached {v}.', { v: latest.bodyBattery }));
+  // Oura: its own readiness score (below 60 is "pay attention") and a raised body temperature, often an early sign of illness.
+  if (latest.readinessScore != null && latest.readinessScore < 60) {
+    reasons.push(t('Oura readiness only {v}.', { v: Math.round(latest.readinessScore) }));
+    if (latest.readinessScore < 45) severe = true;
+  }
+  if (latest.tempDeviation != null && latest.tempDeviation >= 0.8) {
+    reasons.push(t('Body temperature {v} °C above your normal.', { v: latest.tempDeviation.toFixed(1) }));
+    if (latest.tempDeviation >= 1.2) severe = true;
+  }
 
   const level: ReadinessLevel = severe || reasons.length >= 2 ? 'poor' : reasons.length === 1 ? 'fair' : 'good';
   return {
@@ -292,16 +415,23 @@ export function readiness(days: WellnessDay[], today = todayLocal()): Readiness 
     hrvNormal,
     hrvStatus: latest.hrvStatus,
     bodyBattery: latest.bodyBattery,
+    readinessScore: latest.readinessScore ?? null,
+    tempDeviation: latest.tempDeviation ?? null,
+    sources: latest.sources ?? ['garmin'],
   };
 }
 
 /**
- * The last five weeks of mornings. Only runners with Garmin connected have any: without it (demo
- * accounts included) nothing is shown or used, and data from an earlier Garmin connection is ignored.
+ * The last five weeks of mornings. Only runners with Garmin or Oura connected have any: without them
+ * (demo accounts included) nothing is shown or used, and data from an earlier connection is ignored.
  */
 export function wellnessDays(runner: Pick<User, 'id' | 'email' | 'is_demo'>, today = todayLocal()): WellnessDay[] {
-  if (!getIntegration(runner.id, 'garmin')) return [];
-  return getWellness(runner.id, addDays(today, -35), today);
+  return connectedWellness(runner.id, addDays(today, -35), today);
+}
+
+/** One morning from every connected source, merged (undefined when there is none). */
+export function nightOf(userId: string, date: string): WellnessDay | undefined {
+  return connectedWellness(userId, date, date)[0];
 }
 
 /** Readiness plus the last two weeks, for the runner's and trainer's screens. */

@@ -22,17 +22,31 @@ export interface StravaState {
   connectedAt?: string;
 }
 
+export interface OuraState {
+  connected: boolean;
+  configured: boolean;
+  email?: string | null;
+  connectedAt?: string;
+  /** The Redirect URI to register on developer.ouraring.com (shown in the one-time setup). */
+  redirectUri?: string;
+}
+
 export type GarminLoginResult = { status: 'connected' } | { status: 'mfa_required'; loginId: string };
 export type StravaReturn = 'connected' | 'denied' | 'expired' | 'error';
+export type OuraReturn = StravaReturn;
 
 interface IntegrationsValue {
   loading: boolean;
   loadError?: string;
   garmin: GarminState;
   strava: StravaState;
+  oura: OuraState;
   /** Set once when the page is opened by Strava's redirect back to the app. */
   stravaReturn?: StravaReturn;
   clearStravaReturn: () => void;
+  /** Set once when the page is opened by Oura's redirect back to the app. */
+  ouraReturn?: OuraReturn;
+  clearOuraReturn: () => void;
   refresh: () => Promise<void>;
   garminLogin: (email: string, password: string) => Promise<GarminLoginResult>;
   garminMfa: (loginId: string, code: string) => Promise<void>;
@@ -40,6 +54,9 @@ interface IntegrationsValue {
   saveStravaApp: (clientId: string, clientSecret: string) => Promise<void>;
   startStravaSignIn: () => Promise<void>;
   disconnectStrava: () => Promise<void>;
+  saveOuraApp: (clientId: string, clientSecret: string) => Promise<void>;
+  startOuraSignIn: () => Promise<void>;
+  disconnectOura: () => Promise<void>;
 }
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -57,9 +74,9 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return body;
 }
 
-function readStravaReturn(): StravaReturn | undefined {
+function readReturn(param: 'strava' | 'oura'): StravaReturn | undefined {
   const [path, query] = window.location.hash.split('?');
-  const value = new URLSearchParams(query).get('strava');
+  const value = new URLSearchParams(query).get(param);
   if (!value) return undefined;
   window.history.replaceState(null, '', `${window.location.pathname}${path}`);
   return (['connected', 'denied', 'expired'] as const).find((v) => v === value) ?? 'error';
@@ -72,13 +89,16 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
   const [loadError, setLoadError] = useState<string>();
   const [garmin, setGarmin] = useState<GarminState>({ connected: false });
   const [strava, setStrava] = useState<StravaState>({ connected: false, configured: false });
-  const [stravaReturn, setStravaReturn] = useState<StravaReturn | undefined>(readStravaReturn);
+  const [oura, setOura] = useState<OuraState>({ connected: false, configured: false });
+  const [stravaReturn, setStravaReturn] = useState<StravaReturn | undefined>(() => readReturn('strava'));
+  const [ouraReturn, setOuraReturn] = useState<OuraReturn | undefined>(() => readReturn('oura'));
 
   const refresh = useCallback(async () => {
     try {
-      const data = await api<{ garmin: GarminState; strava: StravaState }>('/api/integrations');
+      const data = await api<{ garmin: GarminState; strava: StravaState; oura: OuraState }>('/api/integrations');
       setGarmin(data.garmin);
       setStrava(data.strava);
+      setOura(data.oura);
       setLoadError(undefined);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : String(err));
@@ -90,11 +110,12 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
   // Initial load: state is only set in the promise callbacks, after the fetch.
   useEffect(() => {
     let cancelled = false;
-    api<{ garmin: GarminState; strava: StravaState }>('/api/integrations')
+    api<{ garmin: GarminState; strava: StravaState; oura: OuraState }>('/api/integrations')
       .then((data) => {
         if (cancelled) return;
         setGarmin(data.garmin);
         setStrava(data.strava);
+        setOura(data.oura);
       })
       .catch((err: unknown) => !cancelled && setLoadError(err instanceof Error ? err.message : String(err)))
       .finally(() => !cancelled && setLoading(false));
@@ -143,7 +164,26 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
     await refresh();
   }, [refresh]);
 
+  const saveOuraApp = useCallback(
+    async (clientId: string, clientSecret: string) => {
+      await api('/api/oura/app', { method: 'POST', body: JSON.stringify({ clientId, clientSecret }) });
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const startOuraSignIn = useCallback(async () => {
+    const { url } = await api<{ url: string }>('/api/oura/authorize');
+    window.location.assign(url);
+  }, []);
+
+  const disconnectOura = useCallback(async () => {
+    await api('/api/oura', { method: 'DELETE' });
+    await refresh();
+  }, [refresh]);
+
   const clearStravaReturn = useCallback(() => setStravaReturn(undefined), []);
+  const clearOuraReturn = useCallback(() => setOuraReturn(undefined), []);
 
   return (
     <IntegrationsContext.Provider
@@ -152,8 +192,11 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
         loadError,
         garmin,
         strava,
+        oura,
         stravaReturn,
         clearStravaReturn,
+        ouraReturn,
+        clearOuraReturn,
         refresh,
         garminLogin,
         garminMfa,
@@ -161,6 +204,9 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
         saveStravaApp,
         startStravaSignIn,
         disconnectStrava,
+        saveOuraApp,
+        startOuraSignIn,
+        disconnectOura,
       }}
     >
       {children}

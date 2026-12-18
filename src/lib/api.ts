@@ -61,7 +61,7 @@ export interface Me {
   lastSyncAt: string | null;
 }
 
-export type Source = 'garmin' | 'strava';
+export type Source = 'garmin' | 'strava' | 'oura';
 export type WorkoutKind = 'easy' | 'long' | 'tempo' | 'intervals' | 'recovery' | 'race' | 'rest';
 export type DayStatus = 'completed' | 'partial' | 'missed' | 'excused' | 'unplanned' | 'rest' | 'pending' | 'upcoming';
 export type ActivityLabel = 'on_plan' | 'partial' | 'off_plan' | 'cross_training';
@@ -205,6 +205,10 @@ export interface WellnessDay {
   hrvMs: number | null;
   hrvStatus: string | null;
   bodyBattery: number | null;
+  /** Oura only. */
+  readinessScore?: number | null;
+  tempDeviation?: number | null;
+  sources?: ('garmin' | 'oura')[];
 }
 
 export type ReadinessLevel = 'good' | 'fair' | 'poor';
@@ -220,12 +224,16 @@ export interface Readiness {
   hrvMs: number | null;
   hrvNormal: [number, number] | null;
   bodyBattery: number | null;
+  readinessScore?: number | null;
+  tempDeviation?: number | null;
+  sources?: ('garmin' | 'oura')[];
 }
 
 export interface WellnessOverview {
   readiness: Readiness | null;
   days: WellnessDay[];
   garminConnected: boolean;
+  ouraConnected?: boolean;
 }
 
 // ---------- Runn trainer (subscription) ----------

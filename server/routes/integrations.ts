@@ -17,6 +17,16 @@ import {
   verifyAppCredentials,
   type StravaConnection,
 } from '../strava.ts';
+import {
+  consumeOuraState,
+  disconnectOura,
+  exchangeOuraCode,
+  ouraApp,
+  ouraAuthorizeUrl,
+  saveOuraApp,
+  verifyOuraCredentials,
+  type OuraConnection,
+} from '../oura.ts';
 import { HttpError } from '../auth.ts';
 import { route, str } from './util.ts';
 import { t } from '../i18n.ts';
@@ -37,6 +47,7 @@ export function integrationsRouter(appOrigin: string) {
       const id = req.user!.id;
       const garmin = getIntegration<GarminConnection>(id, 'garmin');
       const strava = getIntegration<StravaConnection>(id, 'strava');
+      const oura = getIntegration<OuraConnection>(id, 'oura');
       res.json({
         garmin: garmin
           ? {
@@ -50,6 +61,9 @@ export function integrationsRouter(appOrigin: string) {
         strava: strava
           ? { connected: true, configured: true, athlete: strava.athlete, connectedAt: strava.connectedAt }
           : { connected: false, configured: Boolean(stravaApp()) },
+        oura: oura
+          ? { connected: true, configured: true, email: oura.user?.email ?? null, connectedAt: oura.connectedAt }
+          : { connected: false, configured: Boolean(ouraApp()), redirectUri: `${appOrigin}/api/oura/callback` },
         lastSyncAt: req.user!.last_sync_at,
       });
     }),
@@ -155,6 +169,65 @@ export function integrationsRouter(appOrigin: string) {
     ...runnerOnly,
     route(async (req, res) => {
       await disconnectStrava(req.user!.id);
+      res.json({ ok: true });
+    }),
+  );
+
+  // ---------- Oura ----------
+
+  const ouraRedirect = `${appOrigin}/api/oura/callback`;
+
+  r.post(
+    '/oura/app',
+    ...runnerOnly,
+    route(async (req, res) => {
+      const clientId = str(req.body?.clientId, 'Client ID');
+      const clientSecret = str(req.body?.clientSecret, 'Client Secret');
+      if (clientId.length < 8 || clientSecret.length < 8) {
+        throw new HttpError(400, t('Copy the Client ID and Client Secret from your application on developer.ouraring.com.'));
+      }
+      if (!(await verifyOuraCredentials({ clientId, clientSecret }))) {
+        throw new HttpError(400, t('Oura did not recognise that Client ID and Client Secret.'));
+      }
+      saveOuraApp({ clientId, clientSecret });
+      res.json({ ok: true });
+    }),
+  );
+
+  r.get(
+    '/oura/authorize',
+    ...runnerOnly,
+    route((req, res) => {
+      res.json({ url: ouraAuthorizeUrl(req.user!.id, ouraRedirect) });
+    }),
+  );
+
+  // Oura redirects the browser here; the OAuth state says which runner started it.
+  r.get(
+    '/oura/callback',
+    route(async (req, res) => {
+      const back = (result: string) => res.redirect(`${appOrigin}/#/settings/data-sources?oura=${encodeURIComponent(result)}`);
+      const { code, state, error } = req.query as Record<string, string | undefined>;
+      const userId = consumeOuraState(state);
+      if (!userId) return back('expired');
+      if (error) return back(error === 'access_denied' ? 'denied' : 'error');
+      if (!code) return back('error');
+      try {
+        await exchangeOuraCode(userId, code, ouraRedirect);
+        backgroundSync(userId);
+        back('connected');
+      } catch (err) {
+        console.error('[oura] token exchange failed', err);
+        back('error');
+      }
+    }),
+  );
+
+  r.delete(
+    '/oura',
+    ...runnerOnly,
+    route(async (req, res) => {
+      await disconnectOura(req.user!.id);
       res.json({ ok: true });
     }),
   );

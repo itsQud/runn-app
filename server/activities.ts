@@ -2,9 +2,11 @@ import { refreshLevel } from './runnerLevel.ts';
 import { all, get, getIntegration, run, tx } from './db.ts';
 import { userGarminGet } from './garmin/api.ts';
 import { stravaGet } from './strava.ts';
+import { ouraList, syncOuraWellness } from './oura.ts';
+import { addDays, todayLocal } from './analytics/dates.ts';
 import { syncWellness } from './wellness.ts';
 
-export type Source = 'garmin' | 'strava';
+export type Source = 'garmin' | 'strava' | 'oura';
 
 /** One workout as shown in the app. Metric units; the client formats km/mi. */
 export interface Activity {
@@ -48,7 +50,7 @@ const prettyType = (raw: string) =>
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .toLowerCase()
     .replace(/^\w/, (c) => c.toUpperCase());
-// Both APIs give local times; normalise to "YYYY-MM-DDTHH:mm:ss".
+// Every API gives local times (Oura with an offset, which is dropped); normalise to "YYYY-MM-DDTHH:mm:ss".
 const localIso = (s: string) => s.replace(' ', 'T').replace(/Z$/, '').slice(0, 19);
 const pos = (n?: number | null) => (n != null && n > 0 ? n : null);
 
@@ -118,6 +120,37 @@ export function fromStrava(a: StravaRaw): ActivityRow {
   };
 }
 
+export interface OuraWorkoutRaw {
+  id: string;
+  activity: string; // e.g. "running", "walking", "cycling"
+  label?: string | null;
+  start_datetime: string; // local time with offset, e.g. "2026-12-18T07:02:11+02:00"
+  end_datetime: string;
+  distance?: number | null;
+  calories?: number | null;
+  source?: string;
+}
+
+export function fromOura(a: OuraWorkoutRaw): ActivityRow {
+  const start = localIso(a.start_datetime);
+  const seconds = (Date.parse(a.end_datetime) - Date.parse(a.start_datetime)) / 1000;
+  const type = prettyType(a.activity || 'activity');
+  return {
+    id: `oura-${a.id}`,
+    source: 'oura',
+    name: a.label || type,
+    type,
+    start_local: start,
+    date: start.slice(0, 10),
+    distance_m: pos(a.distance),
+    duration_s: pos(Number.isFinite(seconds) ? Math.round(seconds) : null),
+    avg_hr: null,
+    max_hr: null,
+    elevation_m: null,
+    calories: pos(a.calories),
+  };
+}
+
 export function saveActivities(userId: string, rows: ActivityRow[]) {
   tx(() => {
     for (const r of rows) {
@@ -169,6 +202,23 @@ export async function syncActivities(userId: string, count?: number) {
       errors.push({ source: 'garmin', message: message(err) });
     }
   }
+  if (getIntegration(userId, 'oura')) {
+    try {
+      const today = todayLocal();
+      const days = count > 40 ? 120 : 21;
+      const list = await ouraList<OuraWorkoutRaw>(userId, 'workout', addDays(today, -days), today);
+      saveActivities(userId, list.map(fromOura));
+      imported += list.length;
+    } catch (err) {
+      errors.push({ source: 'oura', message: message(err) });
+    }
+    // Sleep, lowest night heart rate, HRV and readiness.
+    try {
+      await syncOuraWellness(userId);
+    } catch (err) {
+      errors.push({ source: 'oura', message: message(err) });
+    }
+  }
   if (getIntegration(userId, 'strava')) {
     try {
       const list = await stravaGet<StravaRaw[]>(userId, `/athlete/activities?per_page=${Math.min(count, 100)}`);
@@ -192,8 +242,9 @@ function isSameWorkout(a: ActivityRow, b: ActivityRow): boolean {
 }
 
 export function mergeRows(rows: ActivityRow[]): Activity[] {
-  // Garmin first so the device's numbers win; gaps are filled from Strava.
-  const sorted = [...rows].sort((a, b) => (a.source === b.source ? 0 : a.source === 'garmin' ? -1 : 1));
+  // Garmin first so the device's numbers win; gaps are filled from Strava, then Oura.
+  const rank: Record<Source, number> = { garmin: 0, strava: 1, oura: 2 };
+  const sorted = [...rows].sort((a, b) => rank[a.source] - rank[b.source]);
   const merged: { row: ActivityRow; sources: Source[] }[] = [];
   for (const row of sorted) {
     const twin = merged.find((m) => !m.sources.includes(row.source) && isSameWorkout(m.row, row));

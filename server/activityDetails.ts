@@ -3,6 +3,7 @@
 //
 // Garmin: /activity-service/activity/{id}/details (all metric streams) + /splits + the summary.
 // Strava: /activities/{id}/streams + /laps.
+// Oura: summary only (its API has no recording of a workout).
 // Demo activities get a realistic generated recording so the screen can be tried without a watch.
 // Fetched once and cached (recordings don't change).
 
@@ -23,7 +24,7 @@ export interface Lap {
 }
 
 export interface ActivityDetails {
-  source: 'garmin' | 'strava' | 'demo';
+  source: 'garmin' | 'strava' | 'oura' | 'demo';
   /** Seconds since the start, one per sample. */
   time: number[];
   /** Metres since the start, one per sample (null where unknown). */
@@ -351,7 +352,7 @@ function fillSummary(d: Omit<ActivityDetails, 'splits'>) {
 
 interface ActivityRowLite {
   id: string;
-  source: 'garmin' | 'strava';
+  source: 'garmin' | 'strava' | 'oura';
   name: string;
   distance_m: number | null;
   duration_s: number | null;
@@ -371,6 +372,9 @@ export async function getActivityDetails(userId: string, activityId: string, isD
   // shows what the watch recorded.
   if (row.id.startsWith('demo-') || (isDemo && !row.id.startsWith('garmin-') && !row.id.startsWith('strava-'))) {
     base = demoRecording({ id: row.id, name: row.name, distanceM: row.distance_m ?? 5000, durationS: row.duration_s ?? 1800, avgHr: row.avg_hr ?? undefined, maxHr: row.max_hr ?? undefined });
+  } else if (row.source === 'oura') {
+    // Oura shares only the workout summary, no recording.
+    base = { source: 'oura', time: [], distance: [], series: {}, route: null, laps: [], summary: {} };
   } else if (row.source === 'garmin') {
     base = await fromGarmin(userId, row.id.replace(/^garmin-/, ''));
   } else {

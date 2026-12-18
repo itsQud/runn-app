@@ -61,7 +61,7 @@ export interface Me {
   lastSyncAt: string | null;
 }
 
-export type Source = 'garmin' | 'strava';
+export type Source = 'garmin' | 'strava' | 'whoop';
 export type WorkoutKind = 'easy' | 'long' | 'tempo' | 'intervals' | 'recovery' | 'race' | 'rest';
 export type DayStatus = 'completed' | 'partial' | 'missed' | 'excused' | 'unplanned' | 'rest' | 'pending' | 'upcoming';
 export type ActivityLabel = 'on_plan' | 'partial' | 'off_plan' | 'cross_training';
@@ -205,6 +205,10 @@ export interface WellnessDay {
   hrvMs: number | null;
   hrvStatus: string | null;
   bodyBattery: number | null;
+  /** WHOOP recovery, 0–100 %. */
+  recoveryScore?: number | null;
+  /** WHOOP day strain, 0–21. */
+  strain?: number | null;
 }
 
 export type ReadinessLevel = 'good' | 'fair' | 'poor';
@@ -220,12 +224,16 @@ export interface Readiness {
   hrvMs: number | null;
   hrvNormal: [number, number] | null;
   bodyBattery: number | null;
+  recoveryScore?: number | null;
+  strain?: number | null;
 }
 
 export interface WellnessOverview {
   readiness: Readiness | null;
   days: WellnessDay[];
   garminConnected: boolean;
+  /** Connected sources of sleep and recovery data: "Garmin", "WHOOP". */
+  sources?: string[];
 }
 
 // ---------- Runn trainer (subscription) ----------

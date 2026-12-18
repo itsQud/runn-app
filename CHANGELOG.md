@@ -8,6 +8,9 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 
 ## [Unreleased]
 
+### Added
+- WHOOP: connect in Data sources; imports workouts, sleep, resting HR, HRV, recovery % and strain; red recovery counts towards readiness (#7). Needs `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET` (docs/WHOOP.md).
+
 ## [0.1.0] - 2026-12-18
 
 First tagged version: everything built up to now.

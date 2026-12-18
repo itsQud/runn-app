@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 
 CREATE TABLE IF NOT EXISTS integrations (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  provider TEXT NOT NULL CHECK (provider IN ('garmin', 'strava')),
+  provider TEXT NOT NULL,
   data TEXT NOT NULL,
   connected_at TEXT NOT NULL,
   PRIMARY KEY (user_id, provider)
@@ -282,6 +282,30 @@ CREATE TABLE IF NOT EXISTS oauth_pending (
 );
 `);
 
+// Older databases only allowed Garmin and Strava in `integrations` (a CHECK constraint SQLite can't
+// alter): copy the rows into a table without it. The provider is checked in code (IntegrationProvider).
+const integrationsSql = (db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'integrations'").get() as { sql: string } | undefined)?.sql ?? '';
+if (integrationsSql.includes('CHECK')) {
+  db.exec(`
+    BEGIN;
+    CREATE TABLE integrations_new (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      provider TEXT NOT NULL,
+      data TEXT NOT NULL,
+      connected_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, provider)
+    );
+    INSERT INTO integrations_new SELECT user_id, provider, data, connected_at FROM integrations;
+    DROP TABLE integrations;
+    ALTER TABLE integrations_new RENAME TO integrations;
+    COMMIT;
+  `);
+}
+const wellnessCols = new Set((db.prepare('PRAGMA table_info(wellness)').all() as { name: string }[]).map((c) => c.name));
+// WHOOP: recovery score (0–100 %) and day strain (0–21).
+if (!wellnessCols.has('recovery_score')) db.exec('ALTER TABLE wellness ADD COLUMN recovery_score REAL');
+if (!wellnessCols.has('strain')) db.exec('ALTER TABLE wellness ADD COLUMN strain REAL');
+
 export type Row = Record<string, unknown>;
 
 export function all<T = Row>(sql: string, ...params: (string | number | null)[]): T[] {
@@ -315,7 +339,9 @@ export function setSetting(key: string, value: unknown) {
 
 // ---- Integrations ----
 
-export function getIntegration<T>(userId: string, provider: 'garmin' | 'strava'): (T & { connectedAt: string }) | undefined {
+export type IntegrationProvider = 'garmin' | 'strava' | 'whoop';
+
+export function getIntegration<T>(userId: string, provider: IntegrationProvider): (T & { connectedAt: string }) | undefined {
   const row = get<{ data: string; connected_at: string }>(
     'SELECT data, connected_at FROM integrations WHERE user_id = ? AND provider = ?',
     userId,
@@ -324,7 +350,7 @@ export function getIntegration<T>(userId: string, provider: 'garmin' | 'strava')
   return row ? { ...(JSON.parse(row.data) as T), connectedAt: row.connected_at } : undefined;
 }
 
-export function saveIntegration(userId: string, provider: 'garmin' | 'strava', data: unknown, connectedAt?: string) {
+export function saveIntegration(userId: string, provider: IntegrationProvider, data: unknown, connectedAt?: string) {
   run(
     `INSERT INTO integrations (user_id, provider, data, connected_at) VALUES (?, ?, ?, ?)
      ON CONFLICT(user_id, provider) DO UPDATE SET data = excluded.data`,
@@ -335,6 +361,6 @@ export function saveIntegration(userId: string, provider: 'garmin' | 'strava', d
   );
 }
 
-export function deleteIntegration(userId: string, provider: 'garmin' | 'strava') {
+export function deleteIntegration(userId: string, provider: IntegrationProvider) {
   run('DELETE FROM integrations WHERE user_id = ? AND provider = ?', userId, provider);
 }

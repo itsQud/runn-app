@@ -22,17 +22,32 @@ export interface StravaState {
   connectedAt?: string;
 }
 
+export interface WhoopState {
+  connected: boolean;
+  /** WHOOP_CLIENT_ID / WHOOP_CLIENT_SECRET are set on the server. */
+  configured: boolean;
+  user?: { id: number; name: string };
+  connectedAt?: string;
+}
+
 export type GarminLoginResult = { status: 'connected' } | { status: 'mfa_required'; loginId: string };
 export type StravaReturn = 'connected' | 'denied' | 'expired' | 'error';
+export type WhoopReturn = StravaReturn;
 
 interface IntegrationsValue {
   loading: boolean;
   loadError?: string;
   garmin: GarminState;
   strava: StravaState;
+  whoop: WhoopState;
   /** Set once when the page is opened by Strava's redirect back to the app. */
   stravaReturn?: StravaReturn;
   clearStravaReturn: () => void;
+  /** Set once when the page is opened by WHOOP's redirect back to the app. */
+  whoopReturn?: WhoopReturn;
+  clearWhoopReturn: () => void;
+  startWhoopSignIn: () => Promise<void>;
+  disconnectWhoop: () => Promise<void>;
   refresh: () => Promise<void>;
   garminLogin: (email: string, password: string) => Promise<GarminLoginResult>;
   garminMfa: (loginId: string, code: string) => Promise<void>;
@@ -57,9 +72,9 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return body;
 }
 
-function readStravaReturn(): StravaReturn | undefined {
+function readReturn(key: 'strava' | 'whoop'): StravaReturn | undefined {
   const [path, query] = window.location.hash.split('?');
-  const value = new URLSearchParams(query).get('strava');
+  const value = new URLSearchParams(query).get(key);
   if (!value) return undefined;
   window.history.replaceState(null, '', `${window.location.pathname}${path}`);
   return (['connected', 'denied', 'expired'] as const).find((v) => v === value) ?? 'error';
@@ -72,13 +87,16 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
   const [loadError, setLoadError] = useState<string>();
   const [garmin, setGarmin] = useState<GarminState>({ connected: false });
   const [strava, setStrava] = useState<StravaState>({ connected: false, configured: false });
-  const [stravaReturn, setStravaReturn] = useState<StravaReturn | undefined>(readStravaReturn);
+  const [whoop, setWhoop] = useState<WhoopState>({ connected: false, configured: false });
+  const [stravaReturn, setStravaReturn] = useState<StravaReturn | undefined>(() => readReturn('strava'));
+  const [whoopReturn, setWhoopReturn] = useState<WhoopReturn | undefined>(() => readReturn('whoop'));
 
   const refresh = useCallback(async () => {
     try {
-      const data = await api<{ garmin: GarminState; strava: StravaState }>('/api/integrations');
+      const data = await api<{ garmin: GarminState; strava: StravaState; whoop?: WhoopState }>('/api/integrations');
       setGarmin(data.garmin);
       setStrava(data.strava);
+      if (data.whoop) setWhoop(data.whoop);
       setLoadError(undefined);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : String(err));
@@ -90,11 +108,12 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
   // Initial load: state is only set in the promise callbacks, after the fetch.
   useEffect(() => {
     let cancelled = false;
-    api<{ garmin: GarminState; strava: StravaState }>('/api/integrations')
+    api<{ garmin: GarminState; strava: StravaState; whoop?: WhoopState }>('/api/integrations')
       .then((data) => {
         if (cancelled) return;
         setGarmin(data.garmin);
         setStrava(data.strava);
+        if (data.whoop) setWhoop(data.whoop);
       })
       .catch((err: unknown) => !cancelled && setLoadError(err instanceof Error ? err.message : String(err)))
       .finally(() => !cancelled && setLoading(false));
@@ -145,6 +164,18 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
 
   const clearStravaReturn = useCallback(() => setStravaReturn(undefined), []);
 
+  const startWhoopSignIn = useCallback(async () => {
+    const { url } = await api<{ url: string }>('/api/whoop/authorize');
+    window.location.assign(url);
+  }, []);
+
+  const disconnectWhoop = useCallback(async () => {
+    await api('/api/whoop', { method: 'DELETE' });
+    await refresh();
+  }, [refresh]);
+
+  const clearWhoopReturn = useCallback(() => setWhoopReturn(undefined), []);
+
   return (
     <IntegrationsContext.Provider
       value={{
@@ -154,6 +185,11 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
         strava,
         stravaReturn,
         clearStravaReturn,
+        whoop,
+        whoopReturn,
+        clearWhoopReturn,
+        startWhoopSignIn,
+        disconnectWhoop,
         refresh,
         garminLogin,
         garminMfa,

@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const ROOT = new URL('..', import.meta.url).pathname;
 const [bump] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const dryRun = process.argv.includes('--dry-run');
-const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
+const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const fail = (msg) => {
   console.error(`release: ${msg}`);
   process.exit(1);
@@ -24,7 +24,12 @@ if (!dryRun) {
   try {
     main = git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD').replace(/^origin\//, '');
   } catch {
-    /* no origin/HEAD: assume main */
+    // No origin/HEAD in this clone: ask GitHub.
+    try {
+      main = git('ls-remote', '--symref', 'origin', 'HEAD').match(/ref: refs\/heads\/(\S+)/)?.[1] ?? main;
+    } catch {
+      /* offline: assume main */
+    }
   }
   if (git('rev-parse', '--abbrev-ref', 'HEAD') !== main) fail(`releases are cut from ${main} (git checkout ${main} && git pull)`);
   if (git('status', '--porcelain')) fail('commit or stash your changes first');

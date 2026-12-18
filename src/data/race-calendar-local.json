@@ -13,7 +13,17 @@
     "aliases": [
       "Sausio 13 bėgimas",
       "Gyvybės ir mirties keliu"
-    ]
+    ],
+    "distancesM": [
+      9000
+    ],
+    "officialUrl": "https://www.lbmaregistracija.lt/sausio13/nuostatai/",
+    "imageUrl": "https://www.lbmaregistracija.lt/wp-content/uploads/sites/13/2019/12/cropped-title-scaled.jpg",
+    "registrations": {
+      "count": 1261,
+      "checkedOn": "2026-12-19",
+      "url": "https://www.lbmaregistracija.lt/sausio13/dalyviai/"
+    }
   },
   {
     "name": "XXXVII bėgimas „Aplink Želvos ežerą“",
@@ -65,7 +75,11 @@
       "Praha maraton",
       "Pražský maraton",
       "Prague International Marathon"
-    ]
+    ],
+    "distancesM": [
+      42195
+    ],
+    "officialUrl": "https://www.runczech.com/en/events/vodafone-prague-marathon-2027/races/vodafone-prague-marathon"
   },
   {
     "name": "Birštono pusmaratonis. Lietuvos 10 km bėgimo plentu čempionatas.",
@@ -105,7 +119,16 @@
     "aliases": [
       "Vilnius Marathon",
       "Vilniaus maratonas"
-    ]
+    ],
+    "distancesM": [
+      200,
+      1000,
+      5000,
+      10000,
+      21098,
+      42195
+    ],
+    "officialUrl": "https://www.vilniausmaratonas.lt/informacija/nuostatai/"
   },
   {
     "name": "CHILI Backyard Ultra 2027",

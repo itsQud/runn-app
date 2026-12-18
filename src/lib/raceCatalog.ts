@@ -4,6 +4,22 @@ export interface PublicRace {
   place: string;
   source: string;
   aliases?: string[];
+  distancesM?: number[];
+  officialUrl?: string;
+  imageUrl?: string;
+  registrations?: { count: number; checkedOn: string; url: string };
+}
+
+export function officialDistances(race: PublicRace): number[] {
+  return [...new Set((race.distancesM ?? []).filter((m) => Number.isSafeInteger(m) && m > 0))].sort((a, b) => a - b);
+}
+
+export function acceptsRaceDistance(race: PublicRace | undefined, metres: number): boolean {
+  return Number.isFinite(metres) && metres >= 1000 && (!race || officialDistances(race).includes(metres));
+}
+
+export function formatOfficialDistance(metres: number): string {
+  return metres < 1000 ? `${metres} m` : `${(metres / 1000).toLocaleString(undefined, { maximumFractionDigits: 3 })} km`;
 }
 
 function normalize(value: string) {

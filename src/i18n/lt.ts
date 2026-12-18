@@ -3,6 +3,12 @@
 // Check for gaps with: npm run i18n:check
 
 export const LT: Record<string, string | readonly [string, string, string]> = {
+  'Registered: {count} (checked {date})': 'Užsiregistravo: {count} (tikrinta {date})',
+  'Registration count not available.': 'Registracijos skaičius nepasiekiamas.',
+  'Official event page': 'Organizatoriaus puslapis',
+  'Enter race details manually': 'Įvesti varžybų duomenis ranka',
+  'Official distances have not been verified.': 'Oficialūs atstumai dar nepatvirtinti.',
+  'Training goals require at least 1 km.': 'Treniruočių tikslams galima rinktis nuo 1 km.',
   // ---- App shell & navigation ----
   'Runn · training plans that know if they work': 'Runn · treniruočių planai, kurie parodo, ar veikia',
   'This page doesn’t exist': 'Tokio puslapio nėra',

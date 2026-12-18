@@ -1,8 +1,9 @@
 // New-runner wizard (#/welcome): a plain white full screen, a big X to leave, one to three short
-// multiple-choice questions per screen, and arrows to move between steps (the forward arrow lights
-// up once the step is answered). One text size per device: bigger on desktop than on phones.
+// multiple-choice questions per screen. Tapping an answer moves on by itself: on a screen with
+// several questions, once they are all answered (or when the last one is tapped). Only a back arrow
+// is shown; screens with typed fields have a Continue button. One text size per device.
 // The answers become the profile, and the Runn trainer writes the first plan from it.
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { api, errorText } from '../../lib/api';
 import { addDays, todayIso } from '../../lib/format';
@@ -133,7 +134,6 @@ function Wizard() {
     });
   }, []);
 
-  const set = (patch: Partial<Answers>) => setA((x) => ({ ...x, ...patch }));
   const setRace = (patch: Partial<Race>) =>
     setA((x) => ({ ...x, race: { name: '', date: '', distanceM: 0, surface: 'road', targetTimeS: null, ...x.race, ...patch } }));
   const watchAsked = state && !state.connected.garmin && !state.connected.strava;
@@ -154,29 +154,48 @@ function Wizard() {
   const isLast = screen === 'coaching';
 
   const race = a.race;
-  const ready: Record<string, boolean> = {
-    race: a.hasRace != null,
-    raceForm: Boolean(race?.name.trim() && race.date && race.distanceM >= 1000 && race.surface && (race.targetTimeS != null || timeText === '')),
-    aim: Boolean(a.aim),
-    load: Boolean(a.weeklyKm && (a.weeklyKm === 'none' || a.longest)),
-    schedule: Boolean(a.days && a.longRunDay && a.weekdayTime),
-    injury: Boolean(a.injury),
-    watch: Boolean(a.watch),
+  const readyWith = (x: Answers): Record<string, boolean> => ({
+    race: x.hasRace != null,
+    raceForm: Boolean(x.race?.name.trim() && x.race.date && x.race.distanceM >= 1000 && x.race.surface && (x.race.targetTimeS != null || timeText === '')),
+    aim: Boolean(x.aim),
+    load: Boolean(x.weeklyKm && (x.weeklyKm === 'none' || x.longest)),
+    schedule: Boolean(x.days && x.longRunDay && x.weekdayTime),
+    injury: Boolean(x.injury),
+    watch: Boolean(x.watch),
     garmin: garmin.connected,
-    coaching: a.coaching === 'runn' || a.coaching === 'later' || (a.coaching === 'trainer' && Boolean(coach)),
-  };
+    coaching: x.coaching === 'runn' || x.coaching === 'later' || (x.coaching === 'trainer' && Boolean(coach)),
+  });
+  const ready = readyWith(a);
 
-  const save = (dismissed = false) => api('/api/me/onboarding', { method: 'PUT', json: { answers: a, dismissed } }).catch(() => undefined);
+  const save = (dismissed = false, answers = a) => api('/api/me/onboarding', { method: 'PUT', json: { answers, dismissed } }).catch(() => undefined);
+  // A pending auto-advance (the tapped answer pops first, then the screen moves on).
+  const advanceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(advanceTimer.current), []);
   const go = (to: number) => {
+    clearTimeout(advanceTimer.current);
     setDir(to > step ? 'next' : 'back');
     setStep(Math.max(0, Math.min(to, screens.length - 1)));
     setError(undefined);
   };
-  const forward = () => {
-    if (!ready[screen] || busy) return;
-    if (isLast) return void finish();
-    void save();
+  /** Next screen, or finish on the last one. `answers` are passed in because state may not have caught up yet. */
+  const forward = (answers = a) => {
+    if (!readyWith(answers)[screen] || busy) return;
+    if (isLast) return void finish(answers);
+    void save(false, answers);
     go(step + 1);
+  };
+  /**
+   * An answer was tapped. Moves on once the screen is complete: right away when this tap completed
+   * it, or when the tapped question is the screen's last one (so a screen that was already filled in,
+   * e.g. from your runs or after going back, moves on when you tap its last question).
+   */
+  const pick = (patch: Partial<Answers>, lastQuestion = true) => {
+    const next = { ...a, ...patch };
+    setA(next);
+    if (busy || !readyWith(next)[screen]) return;
+    if (!lastQuestion && readyWith(a)[screen]) return;
+    clearTimeout(advanceTimer.current);
+    advanceTimer.current = setTimeout(() => forward(next), isLast ? 150 : 320);
   };
   const close = async () => {
     await save(true);
@@ -191,9 +210,11 @@ function Wizard() {
       await joinCoach(code);
     } catch (err) {
       setError(errorText(err));
+      return;
     } finally {
       setBusy(false);
     }
+    void finish({ ...a, coaching: 'trainer' }); // joined: that was the last answer
   };
 
   const connectGarmin = async () => {
@@ -218,15 +239,15 @@ function Wizard() {
     }
   };
 
-  const finish = async () => {
+  const finish = async (answers = a) => {
     setBusy(true);
     setError(undefined);
     try {
       // Choosing the Runn trainer starts the free first month (or nothing, if it is already on).
-      if (a.coaching === 'runn' && !me.runnTrainer?.active && me.runnTrainer?.trialAvailable) {
+      if (answers.coaching === 'runn' && !me.runnTrainer?.active && me.runnTrainer?.trialAvailable) {
         await api('/api/me/subscription/checkout', { method: 'POST' });
       }
-      const out = await api<{ request: Record<string, unknown> | null }>('/api/me/onboarding/finish', { method: 'POST', json: { answers: a } });
+      const out = await api<{ request: Record<string, unknown> | null }>('/api/me/onboarding/finish', { method: 'POST', json: { answers } });
       await refreshMe();
       setFinished({ request: out.request });
     } catch (err) {
@@ -238,6 +259,19 @@ function Wizard() {
 
   if (!state) return <div className="fixed inset-0 z-50 bg-white" />;
 
+  // Screens with typed fields (and a Garmin that is already connected) move on with this button.
+  const continueButton = (
+    <button
+      type="submit"
+      disabled={!ready[screen] || busy}
+      onClick={screen === 'raceForm' ? undefined : () => forward()}
+      className="wizard-rise h-12 md:h-14 w-full rounded-2xl bg-primary font-semibold text-on-primary transition-opacity disabled:opacity-40"
+      style={{ ['--d' as string]: '0.25s' }}
+    >
+      {t('Continue')}
+    </button>
+  );
+
   let body: ReactNode = null;
   switch (screen) {
     case 'race':
@@ -245,7 +279,7 @@ function Wizard() {
         <Question
           label={t('Are you training for a race on a set date?')}
           value={a.hasRace}
-          onChange={(v) => set({ hasRace: v })}
+          onChange={(v) => pick({ hasRace: v })}
           options={[
             { value: true, label: t('Yes'), icon: 'flag' },
             { value: false, label: t('No'), icon: 'directions_run' },
@@ -257,7 +291,13 @@ function Wizard() {
       const distances = [5000, 10000, 21097, 42195];
       const isOther = race && race.distanceM > 0 && !distances.includes(race.distanceM);
       body = (
-        <>
+        <form
+          className="space-y-4 md:space-y-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            forward();
+          }}
+        >
           <label className="block space-y-1.5 wizard-rise">
             <span className="font-semibold text-on-surface">{t('Race name')}</span>
             <input className={inputClass} value={race?.name ?? ''} maxLength={100} placeholder={t('e.g. Vilnius Marathon')} onChange={(e) => setRace({ name: e.target.value })} />
@@ -328,7 +368,8 @@ function Wizard() {
               </button>
             </div>
           </div>
-        </>
+          {continueButton}
+        </form>
       );
       break;
     }
@@ -337,7 +378,7 @@ function Wizard() {
         <Question
           label={t('What do you want most?')}
           value={a.aim}
-          onChange={(v) => set({ aim: v })}
+          onChange={(v) => pick({ aim: v })}
           options={[
             { value: 'start', label: t('Start running'), icon: 'directions_walk' },
             { value: 'regular', label: t('Run regularly'), icon: 'event_repeat' },
@@ -354,7 +395,7 @@ function Wizard() {
             label={t('How much do you run a week now?')}
             value={a.weeklyKm}
             note={state.suggestions ? t('From your runs: about {n} km a week.', { n: state.suggestions.weeklyKm }) : undefined}
-            onChange={(v) => set(v === 'none' ? { weeklyKm: v, longest: 'lt5' } : { weeklyKm: v })}
+            onChange={(v) => pick(v === 'none' ? { weeklyKm: v, longest: 'lt5' } : { weeklyKm: v }, v === 'none')}
             options={[
               { value: 'none', label: t('I don’t run') },
               { value: '0_25', label: t('0–25 km') },
@@ -368,7 +409,7 @@ function Wizard() {
               value={a.longest}
               delay={0.05}
               note={state.suggestions ? t('From your runs: {n} km.', { n: state.suggestions.longestKm }) : undefined}
-              onChange={(v) => set({ longest: v })}
+              onChange={(v) => pick({ longest: v })}
               options={[
                 { value: 'lt5', label: t('Under 5 km') },
                 { value: '5_10', label: t('5–10 km') },
@@ -387,7 +428,7 @@ function Wizard() {
             label={t('How many days a week can you run?')}
             value={a.days}
             cols={4}
-            onChange={(v) => set({ days: v })}
+            onChange={(v) => pick({ days: v }, false)}
             options={[
               { value: 2, label: '2' },
               { value: 3, label: '3' },
@@ -400,7 +441,7 @@ function Wizard() {
             value={a.longRunDay}
             cols={3}
             delay={0.08}
-            onChange={(v) => set({ longRunDay: v })}
+            onChange={(v) => pick({ longRunDay: v }, false)}
             options={[
               { value: 'sat', label: t('On Saturday') },
               { value: 'sun', label: t('On Sunday') },
@@ -412,7 +453,7 @@ function Wizard() {
             value={a.weekdayTime}
             cols={4}
             delay={0.16}
-            onChange={(v) => set({ weekdayTime: v })}
+            onChange={(v) => pick({ weekdayTime: v })}
             options={[
               { value: '30', label: t('30 min') },
               { value: '45', label: t('45 min') },
@@ -430,7 +471,7 @@ function Wizard() {
             label={t('Does anything hurt, or were you injured lately?')}
             value={a.injury}
             cols={1}
-            onChange={(v) => set({ injury: v })}
+            onChange={(v) => pick({ injury: v })}
             options={[
               { value: 'no', label: t('No'), icon: 'check_circle' },
               { value: 'past', label: t('It did, it’s fine now'), icon: 'healing' },
@@ -448,7 +489,7 @@ function Wizard() {
             label={t('Do you run with a watch?')}
             value={a.watch}
             cols={1}
-            onChange={(v) => set({ watch: v })}
+            onChange={(v) => pick({ watch: v })}
             options={[
               { value: 'garmin', label: 'Garmin', icon: 'watch' },
               { value: 'strava', label: t('Other, with Strava'), icon: 'sync_alt' },
@@ -461,9 +502,12 @@ function Wizard() {
       break;
     case 'garmin':
       body = garmin.connected ? (
-        <p className="wizard-rise flex items-center gap-2 font-semibold text-secondary">
-          <Icon name="check_circle" className="text-xl" filled /> {t('Garmin is connected.')}
-        </p>
+        <>
+          <p className="wizard-rise flex items-center gap-2 font-semibold text-secondary">
+            <Icon name="check_circle" className="text-xl" filled /> {t('Garmin is connected.')}
+          </p>
+          {continueButton}
+        </>
       ) : (
         <form
           className="space-y-4"
@@ -500,7 +544,7 @@ function Wizard() {
             label={t('Who will plan your training?')}
             value={a.coaching === 'both' ? 'runn' : a.coaching}
             cols={1}
-            onChange={(v) => set({ coaching: v })}
+            onChange={(v) => pick({ coaching: v })}
             options={[
               {
                 value: 'runn',
@@ -535,7 +579,6 @@ function Wizard() {
       break;
   }
 
-  const canGo = ready[screen] && !busy;
 
   if (finished) return <PlanBuildScreen request={finished.request} allSetOnly={!finished.request} garminOn={garmin.connected} />;
 
@@ -574,18 +617,8 @@ function Wizard() {
               <span key={s} className={`h-1.5 rounded-full transition-all duration-300 ${i === step ? 'w-6 bg-primary' : i < step ? 'w-1.5 bg-primary/50' : 'w-1.5 bg-on-surface/15'}`} />
             ))}
           </div>
-          <button
-            type="button"
-            key={canGo ? 'ready' : 'wait'}
-            aria-label={isLast ? t('Finish') : t('Next')}
-            disabled={!canGo}
-            onClick={forward}
-            className={`flex h-14 w-14 md:h-16 md:w-16 items-center justify-center rounded-full transition-all duration-300 ${
-              canGo ? 'wizard-ready bg-primary text-on-primary shadow-lg hover:scale-105' : 'text-on-surface/20'
-            }`}
-          >
-            <BigIcon name={isLast ? 'check' : 'arrow_forward'} size="clamp(30px, 3vw, 36px)" className={busy ? 'animate-pulse' : ''} />
-          </button>
+          {/* No forward arrow: answers move on by themselves. Same width as the back arrow keeps the dots centred. */}
+          <span className="h-14 w-14 md:h-16 md:w-16" aria-hidden />
         </div>
       </footer>
     </div>

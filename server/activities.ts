@@ -3,9 +3,12 @@ import { all, get, getIntegration, run, saveIntegration, tx } from './db.ts';
 import { userGarminGet } from './garmin/api.ts';
 import { stravaGet } from './strava.ts';
 import { suuntoGet } from './suunto.ts';
-import { syncSuuntoWellness, syncWellness } from './wellness.ts';
+import { syncGarminWellness, syncSuuntoWellness, syncWhoopWellness } from './wellness.ts';
+import { whoopCollection, whoopLocal } from './whoop.ts';
 
-export type Source = 'garmin' | 'strava' | 'suunto';
+export type Source = 'garmin' | 'strava' | 'suunto' | 'whoop';
+/** When the same workout comes from several services, the first one's numbers win (watches first). */
+const SOURCE_RANK: Record<Source, number> = { garmin: 0, suunto: 1, strava: 2, whoop: 3 };
 
 /** One workout as shown in the app. Metric units; the client formats km/mi. */
 export interface Activity {
@@ -163,6 +166,41 @@ export function fromSuunto(a: SuuntoRaw): ActivityRow {
   };
 }
 
+export interface WhoopWorkoutRaw {
+  id: string;
+  start: string;
+  end: string;
+  timezone_offset?: string;
+  sport_name?: string;
+  score_state?: string;
+  score?: {
+    average_heart_rate?: number;
+    max_heart_rate?: number;
+    kilojoule?: number;
+    distance_meter?: number;
+    altitude_gain_meter?: number;
+  };
+}
+
+export function fromWhoop(a: WhoopWorkoutRaw): ActivityRow {
+  const start = whoopLocal(a.start, a.timezone_offset);
+  const sc = a.score_state === 'SCORED' ? a.score : undefined;
+  return {
+    id: `whoop-${a.id}`,
+    source: 'whoop',
+    name: prettyType(a.sport_name || 'activity'),
+    type: prettyType(a.sport_name || 'activity'),
+    start_local: start,
+    date: start.slice(0, 10),
+    distance_m: pos(sc?.distance_meter),
+    duration_s: pos((Date.parse(a.end) - Date.parse(a.start)) / 1000),
+    avg_hr: pos(sc?.average_heart_rate),
+    max_hr: pos(sc?.max_heart_rate),
+    elevation_m: sc?.altitude_gain_meter ?? null,
+    calories: sc?.kilojoule ? Math.round(sc.kilojoule / 4.184) : null,
+  };
+}
+
 export function saveActivities(userId: string, rows: ActivityRow[]) {
   tx(() => {
     for (const r of rows) {
@@ -214,9 +252,9 @@ export async function syncActivities(userId: string, count?: number) {
     } catch (err) {
       errors.push({ source: 'garmin', message: message(err) });
     }
-    // Sleep, resting heart rate, HRV and Body Battery (Garmin only).
+    // Sleep, resting heart rate, HRV and Body Battery.
     try {
-      await syncWellness(userId);
+      await syncGarminWellness(userId);
     } catch (err) {
       errors.push({ source: 'garmin', message: message(err) });
     }
@@ -245,6 +283,24 @@ export async function syncActivities(userId: string, count?: number) {
       errors.push({ source: 'suunto', message: message(err) });
     }
   }
+  if (getIntegration(userId, 'whoop')) {
+    try {
+      // First WHOOP import: about four months, for trends and fitness; later the last two weeks.
+      const first = !get("SELECT 1 FROM activities WHERE user_id = ? AND source = 'whoop' LIMIT 1", userId);
+      const since = new Date(Date.now() - (first ? 120 : 14) * 86400000);
+      const list = await whoopCollection<WhoopWorkoutRaw>(userId, '/v2/activity/workout', since, first ? 12 : 4);
+      saveActivities(userId, list.map(fromWhoop));
+      imported += list.length;
+    } catch (err) {
+      errors.push({ source: 'whoop', message: message(err) });
+    }
+    // Sleep, recovery, HRV and strain (after Garmin's, which wins where both have a number).
+    try {
+      await syncWhoopWellness(userId);
+    } catch (err) {
+      errors.push({ source: 'whoop', message: message(err) });
+    }
+  }
   if (imported > 0 || !get<{ l: string | null }>('SELECT level_assessment AS l FROM users WHERE id = ?', userId)?.l) refreshLevel(userId);
   return { imported, errors };
 }
@@ -259,9 +315,8 @@ function isSameWorkout(a: ActivityRow, b: ActivityRow): boolean {
 }
 
 export function mergeRows(rows: ActivityRow[]): Activity[] {
-  // Watch services first so the device's numbers win (Garmin, then Suunto); gaps are filled from Strava.
-  const rank: Record<Source, number> = { garmin: 0, suunto: 1, strava: 2 };
-  const sorted = [...rows].sort((a, b) => rank[a.source] - rank[b.source]);
+  // Garmin first so the device's numbers win, then Suunto; gaps are filled from Strava, then WHOOP.
+  const sorted = [...rows].sort((a, b) => SOURCE_RANK[a.source] - SOURCE_RANK[b.source]);
   const merged: { row: ActivityRow; sources: Source[] }[] = [];
   for (const row of sorted) {
     const twin = merged.find((m) => !m.sources.includes(row.source) && isSameWorkout(m.row, row));

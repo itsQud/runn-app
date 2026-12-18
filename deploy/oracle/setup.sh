@@ -7,7 +7,7 @@ set -euo pipefail
 
 DOMAIN="${1:?Usage: bash setup.sh your-domain.lt [git-url] [branch]}"
 REPO="${2:-git@github.com:itsQud/runn-app.git}"
-BRANCH="${3:-feature-dashboard-ui-10296059230059215463}"
+BRANCH="${3:-main}"
 APP_DIR=/opt/runn
 DATA_DIR=/var/lib/runn
 ENV_FILE=/etc/runn.env

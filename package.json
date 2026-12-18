@@ -1,7 +1,7 @@
 {
   "name": "app",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n web,api -c blue,green \"vite\" \"tsx watch server/index.ts\"",
@@ -12,7 +12,10 @@
     "dev:api": "tsx watch server/index.ts",
     "seed": "tsx server/seed.ts",
     "i18n:check": "node scripts/i18n-check.mjs",
-    "test:server": "RUNN_DB=:memory: RUNN_DEFAULT_LANG=en tsx --test server/analytics/analytics.test.ts server/aiCoach.test.ts server/analytics/simpleCoach.test.ts server/i18n.test.ts server/oauth.test.ts server/garmin/workouts.test.ts server/activityDetails.test.ts server/wellness.test.ts server/runnTrainer.test.ts server/availabilityPlan.test.ts server/admin.test.ts server/garmin/intervals.test.ts server/onboarding.test.ts server/dailyUpdate.test.ts server/rateLimit.test.ts server/leaveRunnTrainer.test.ts server/nutrition.test.ts server/wellnessRetry.test.ts server/requestLog.test.ts server/suunto.test.ts",
+    "test:server": "RUNN_DB=:memory: RUNN_DEFAULT_LANG=en tsx --test server/analytics/analytics.test.ts server/aiCoach.test.ts server/analytics/simpleCoach.test.ts server/i18n.test.ts server/oauth.test.ts server/garmin/workouts.test.ts server/activityDetails.test.ts server/wellness.test.ts server/runnTrainer.test.ts server/availabilityPlan.test.ts server/admin.test.ts server/garmin/intervals.test.ts server/onboarding.test.ts server/dailyUpdate.test.ts server/rateLimit.test.ts server/leaveRunnTrainer.test.ts server/nutrition.test.ts server/wellnessRetry.test.ts server/requestLog.test.ts server/whoop.test.ts server/suunto.test.ts",
+    "release:patch": "node scripts/release.mjs patch",
+    "release:minor": "node scripts/release.mjs minor",
+    "release:major": "node scripts/release.mjs major",
     "start": "NODE_ENV=production tsx server/index.ts"
   },
   "dependencies": {

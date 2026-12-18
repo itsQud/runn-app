@@ -441,7 +441,7 @@ function fillSummary(d: Omit<ActivityDetails, 'splits'>) {
 
 interface ActivityRowLite {
   id: string;
-  source: 'garmin' | 'strava' | 'suunto';
+  source: 'garmin' | 'strava' | 'suunto' | 'whoop';
   name: string;
   distance_m: number | null;
   duration_s: number | null;
@@ -453,6 +453,8 @@ interface ActivityRowLite {
 export async function getActivityDetails(userId: string, activityId: string, isDemo: boolean): Promise<ActivityDetails | null> {
   const row = get<ActivityRowLite>('SELECT id, source, name, distance_m, duration_s, avg_hr, max_hr FROM activities WHERE id = ? AND user_id = ?', activityId, userId);
   if (!row) return null;
+  // WHOOP's API has no recording (samples, laps or route) for a workout: only its summary.
+  if (row.source === 'whoop') return null;
   const cached = get<{ data: string }>('SELECT data FROM activity_details WHERE activity_id = ? AND user_id = ? AND version = ?', activityId, userId, CACHE_VERSION);
   if (cached) return JSON.parse(cached.data) as ActivityDetails;
 

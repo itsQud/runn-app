@@ -20,7 +20,7 @@ Duomenų bazė **neturi būti programos aplanke**, nes jį kiekvienas diegimas g
 ## 2. Programos sukūrimas
 
 1. hPanel → **Websites** → **Add website** → **Node.js Apps**.
-2. Pasirinkite **Import Git repository**, prijunkite GitHub, pasirinkite `runn-app` ir šaką `feature-dashboard-ui-10296059230059215463` (arba tą, į kurią sujungsite pakeitimus).
+2. Pasirinkite **Import Git repository**, prijunkite GitHub, pasirinkite `runn-app` ir šaką `main`.
 3. Nustatymai:
 
    | Laukas | Reikšmė |
@@ -48,6 +48,7 @@ Pagal poreikį:
 |---|---|
 | `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` | Runn trenerio prenumerata (8,90 €/mėn.). **Be jų viešame serveryje prenumeratos įjungti negalima.** |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Strava prijungimas |
+| `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET` | WHOOP prijungimas (žr. `docs/WHOOP.md`) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | „Tęsti su Google“ (kaip gauti: `docs/SOCIAL-SIGNIN.md`) |
 | `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | „Tęsti su Apple“ |
 

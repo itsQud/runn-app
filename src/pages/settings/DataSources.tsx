@@ -112,7 +112,7 @@ function GarminMcpDetails({ url, token }: { url: string; token: string }) {
 }
 
 export const DataSources = () => {
-  const { loading, loadError, garmin, strava, suunto, disconnectGarmin, disconnectStrava, stravaReturn, clearStravaReturn, startSuuntoSignIn, disconnectSuunto, suuntoReturn, clearSuuntoReturn } =
+  const { loading, loadError, garmin, strava, suunto, startSuuntoSignIn, disconnectSuunto, suuntoReturn, clearSuuntoReturn, whoop, disconnectGarmin, disconnectStrava, stravaReturn, clearStravaReturn, whoopReturn, clearWhoopReturn, startWhoopSignIn, disconnectWhoop } =
     useIntegrations();
   const [open, setOpen] = useState<'garmin' | 'strava' | null>(stravaReturn ? 'strava' : null);
   const garminAction = useAsyncAction();
@@ -128,6 +128,13 @@ export const DataSources = () => {
           : suuntoReturn === 'error'
             ? t('Suunto could not be connected. Please try again.')
             : undefined;
+  const whoopAction = useAsyncAction();
+  const whoopNote: Record<NonNullable<typeof whoopReturn>, string> = {
+    connected: t('WHOOP is connected. Your workouts, sleep and recovery are being imported.'),
+    denied: t('WHOOP access was not allowed, so nothing was connected.'),
+    expired: t('The WHOOP sign-in took too long. Please try again.'),
+    error: t('WHOOP could not be connected. Please try again.'),
+  };
 
   const closeWizard = () => {
     setOpen(null);
@@ -184,6 +191,34 @@ export const DataSources = () => {
               </button>
             )}
             {stravaAction.error && <p className="text-sm font-label text-error">{stravaAction.error}</p>}
+          </SourceCard>
+
+          <SourceCard
+            icon="ecg_heart"
+            name="WHOOP"
+            description={whoop.connected ? `${whoop.user?.name ?? 'WHOOP'} · ${t('connected {ago}', { ago: timeAgo(whoop.connectedAt) })}` : t('Sleep, recovery, HRV, strain and workouts')}
+            connected={whoop.connected}
+          >
+            {whoopReturn && (
+              <p role="status" className={`text-sm font-label ${whoopReturn === 'connected' ? 'text-on-surface-variant' : 'text-error'}`}>
+                {whoopNote[whoopReturn]}{' '}
+                <button type="button" className="text-primary font-semibold hover:underline" onClick={clearWhoopReturn}>
+                  {t('Close')}
+                </button>
+              </p>
+            )}
+            {whoop.connected ? (
+              <button type="button" className={secondaryButton} disabled={whoopAction.busy} onClick={() => void whoopAction.run(disconnectWhoop)}>
+                {whoopAction.busy ? t('Disconnecting…') : t('Disconnect')}
+              </button>
+            ) : whoop.configured ? (
+              <button type="button" className={primaryButton} disabled={whoopAction.busy} onClick={() => void whoopAction.run(startWhoopSignIn)}>
+                {whoopAction.busy ? t('Opening WHOOP…') : t('Connect')}
+              </button>
+            ) : (
+              <p className="text-sm font-label text-on-surface-variant">{t('WHOOP is not available yet: the app administrator still has to set it up.')}</p>
+            )}
+            {whoopAction.error && <p className="text-sm font-label text-error">{whoopAction.error}</p>}
           </SourceCard>
 
           <SourceCard

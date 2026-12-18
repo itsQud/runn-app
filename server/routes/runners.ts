@@ -11,7 +11,7 @@ import { pushToGarmin, syncStatus } from '../garmin/workouts.ts';
 import { getActivityDetails } from '../activityDetails.ts';
 import { paceAtFraction } from '../analytics/fitness.ts';
 import { t } from '../i18n.ts';
-import { wellnessOverview } from '../wellness.ts';
+import { wellnessOverview, wellnessSources } from '../wellness.ts';
 import { clearAvailability, setAvailability } from '../availabilityPlan.ts';
 import { lastSync, syncEverything } from '../syncAll.ts';
 import { getProfile } from '../onboarding.ts';
@@ -70,7 +70,12 @@ runnersRouter.get(
         units: runner.units,
         isDemo: Boolean(runner.is_demo),
         lastSyncAt: runner.last_sync_at,
-        connections: { garmin: Boolean(getIntegration(runner.id, 'garmin')), strava: Boolean(getIntegration(runner.id, 'strava')), suunto: Boolean(getIntegration(runner.id, 'suunto')) },
+        connections: {
+          garmin: Boolean(getIntegration(runner.id, 'garmin')),
+          strava: Boolean(getIntegration(runner.id, 'strava')),
+          suunto: Boolean(getIntegration(runner.id, 'suunto')),
+          whoop: Boolean(getIntegration(runner.id, 'whoop')),
+        },
         // Answers from the new-runner wizard, for the trainer's summary.
         profile: getProfile(runner.id)?.completedAt ? getProfile(runner.id)!.answers : null,
       },
@@ -145,7 +150,7 @@ runnersRouter.get(
   '/runners/:id/wellness',
   route((req, res) => {
     const runner = runnerFor(req);
-    res.json({ ...wellnessOverview(runner), garminConnected: Boolean(getIntegration(runner.id, 'garmin')) });
+    res.json({ ...wellnessOverview(runner), garminConnected: Boolean(getIntegration(runner.id, 'garmin')), sources: wellnessSources(runner.id) });
   }),
 );
 

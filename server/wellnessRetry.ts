@@ -11,7 +11,7 @@
 
 import { USER_COLUMNS, type User } from './auth.ts';
 import { get, getIntegration } from './db.ts';
-import { syncWellness } from './wellness.ts';
+import { syncWellness, wellnessSources } from './wellness.ts';
 import { todayLocal } from './analytics/dates.ts';
 import { dailyRecommendation, getRecommendation } from './runnTrainer.ts';
 import { hasRunnTrainer } from './subscription.ts';
@@ -59,7 +59,7 @@ export async function retryUntilNight(runner: User, deps: RetryDeps): Promise<{ 
   let missing = before;
   for (const ms of deps.delays) {
     await deps.wait(ms);
-    if (!getIntegration(runner.id, 'garmin')) return { tries, complete: false }; // disconnected meanwhile
+    if (!wellnessSources(runner.id).length) return { tries, complete: false }; // disconnected meanwhile
     tries++;
     try {
       await deps.sync(runner.id, tries);
@@ -103,7 +103,7 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms).unref()
  * the retries in the background (once per runner at a time). Returns true when it started them.
  */
 export function scheduleWellnessRetry(runner: User, today = todayLocal()): boolean {
-  if (!getIntegration(runner.id, 'garmin')) return false;
+  if (!wellnessSources(runner.id).length) return false;
   if (pending.has(runner.id)) return false;
   if (!missingNight(runner.id, today).length) return false;
   pending.add(runner.id);
@@ -127,7 +127,7 @@ export function scheduleWellnessRetry(runner: User, today = todayLocal()): boole
       // One summary row for the admin log: how many retries this morning took and how it ended.
       logRequest({
         kind: 'sync',
-        service: 'garmin',
+        service: getIntegration(runner.id, 'garmin') ? 'garmin' : 'whoop',
         operation: 'Sleep & HRV retries',
         userId: runner.id,
         trigger,
@@ -137,7 +137,7 @@ export function scheduleWellnessRetry(runner: User, today = todayLocal()): boole
         durationMs: performance.now() - started,
         request: { day: today, missingAtStart: startedMissing, maxRetries: WELLNESS_RETRIES },
         response: { retries: tries, complete, stillMissing },
-        error: complete ? null : stillMissing.length ? `still missing: ${stillMissing.join(', ')}` : 'stopped (Garmin disconnected)',
+        error: complete ? null : stillMissing.length ? `still missing: ${stillMissing.join(', ')}` : 'stopped (disconnected)',
       });
     })
     .catch((err) => console.error('[wellness] retry', runner.id, message(err)))

@@ -17,6 +17,7 @@ import {
   verifyAppCredentials,
   type StravaConnection,
 } from '../strava.ts';
+import { consumeWhoopState, disconnectWhoop, exchangeWhoopCode, whoopApp, whoopAuthorizeUrl, type WhoopConnection } from '../whoop.ts';
 import { HttpError } from '../auth.ts';
 import { route, str } from './util.ts';
 import { t } from '../i18n.ts';
@@ -37,6 +38,7 @@ export function integrationsRouter(appOrigin: string) {
       const id = req.user!.id;
       const garmin = getIntegration<GarminConnection>(id, 'garmin');
       const strava = getIntegration<StravaConnection>(id, 'strava');
+      const whoop = getIntegration<WhoopConnection>(id, 'whoop');
       res.json({
         garmin: garmin
           ? {
@@ -50,6 +52,9 @@ export function integrationsRouter(appOrigin: string) {
         strava: strava
           ? { connected: true, configured: true, athlete: strava.athlete, connectedAt: strava.connectedAt }
           : { connected: false, configured: Boolean(stravaApp()) },
+        whoop: whoop
+          ? { connected: true, configured: true, user: whoop.user, connectedAt: whoop.connectedAt }
+          : { connected: false, configured: Boolean(whoopApp()) },
         lastSyncAt: req.user!.last_sync_at,
       });
     }),
@@ -155,6 +160,50 @@ export function integrationsRouter(appOrigin: string) {
     ...runnerOnly,
     route(async (req, res) => {
       await disconnectStrava(req.user!.id);
+      res.json({ ok: true });
+    }),
+  );
+
+  // ---------- WHOOP ----------
+  // One WHOOP app for all of Runn (WHOOP_CLIENT_ID / WHOOP_CLIENT_SECRET); runners only sign in.
+
+  const whoopRedirect = `${appOrigin}/api/whoop/callback`;
+
+  r.get(
+    '/whoop/authorize',
+    ...runnerOnly,
+    route((req, res) => {
+      if (!whoopApp()) throw new HttpError(503, t('WHOOP is not set up on this server yet.'));
+      res.json({ url: whoopAuthorizeUrl(req.user!.id, whoopRedirect) });
+    }),
+  );
+
+  // WHOOP redirects the browser here; the OAuth state says which runner started it.
+  r.get(
+    '/whoop/callback',
+    route(async (req, res) => {
+      const back = (result: string) => res.redirect(`${appOrigin}/#/settings/data-sources?whoop=${encodeURIComponent(result)}`);
+      const { code, state, error } = req.query as Record<string, string | undefined>;
+      const userId = consumeWhoopState(state);
+      if (!userId) return back('expired');
+      if (error) return back(error === 'access_denied' ? 'denied' : 'error');
+      if (!code) return back('error');
+      try {
+        await exchangeWhoopCode(userId, code, whoopRedirect);
+        backgroundSync(userId);
+        back('connected');
+      } catch (err) {
+        console.error('[whoop] token exchange failed', err);
+        back('error');
+      }
+    }),
+  );
+
+  r.delete(
+    '/whoop',
+    ...runnerOnly,
+    route(async (req, res) => {
+      await disconnectWhoop(req.user!.id);
       res.json({ ok: true });
     }),
   );

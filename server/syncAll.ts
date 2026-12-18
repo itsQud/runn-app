@@ -37,7 +37,7 @@ export function lastSync(userId: string): SyncRun | null {
   return row ? (JSON.parse(row.data) as SyncRun) : null;
 }
 
-/** One sync. Every Garmin, Strava and Claude request it makes goes to the admin request log under this runner. */
+/** One sync. Every Garmin, Strava, WHOOP and Claude request it makes goes to the admin request log under this runner. */
 export function syncEverything(runner: User): Promise<SyncRun> {
   return withLogContext({ userId: runner.id, trigger: logContext().trigger ?? 'manual sync', retry: 0 }, () => syncSteps(runner));
 }
@@ -45,19 +45,20 @@ export function syncEverything(runner: User): Promise<SyncRun> {
 async function syncSteps(runner: User): Promise<SyncRun> {
   const garminOn = Boolean(getIntegration(runner.id, 'garmin'));
   const stravaOn = Boolean(getIntegration(runner.id, 'strava'));
-  const sources = [garminOn && 'Garmin', stravaOn && 'Strava'].filter(Boolean) as string[];
+  const whoopOn = Boolean(getIntegration(runner.id, 'whoop'));
+  const sources = [garminOn && 'Garmin', stravaOn && 'Strava', whoopOn && 'WHOOP'].filter(Boolean) as string[];
 
   // 1. Import
   let imp: SyncRun['import'];
   if (!sources.length) {
-    imp = { state: 'skipped', detail: t('Garmin or Strava is not connected.'), imported: 0, sources };
+    imp = { state: 'skipped', detail: t('Garmin, Strava or WHOOP is not connected.'), imported: 0, sources };
   } else {
     const r = await syncActivities(runner.id);
     imp = r.errors.length
       ? { state: 'error', detail: r.errors.map((e) => e.message).join('; '), imported: r.imported, sources }
       : {
           state: 'ok',
-          detail: garminOn
+          detail: garminOn || whoopOn
             ? t('Runs, sleep and recovery imported from {sources}.', { sources: sources.join(' + ') })
             : t('Runs imported from {sources}.', { sources: sources.join(' + ') }),
           imported: r.imported,
@@ -108,8 +109,8 @@ async function syncSteps(runner: User): Promise<SyncRun> {
 
   // Morning data in: today's dish follows 10 minutes later.
   if (imp.state !== 'error') queueAfterMorningData(runner);
-  // Garmin may not have last night's sleep or HRV yet: try again a few times in the background.
-  if (garminOn) scheduleWellnessRetry(runner);
+  // Garmin or WHOOP may not have last night's sleep or HRV yet: try again a few times in the background.
+  if (garminOn || whoopOn) scheduleWellnessRetry(runner);
 
   const result: SyncRun = { at: new Date().toISOString(), import: imp, plan, garmin };
   run(

@@ -1,9 +1,12 @@
 // Recovery data from the watch: sleep, resting heart rate, HRV and Body Battery, one row per morning.
-// Imported from Garmin Connect (Strava has no such data). The plan coaches and the trainer use the
+// Imported from Garmin Connect and/or WHOOP (Strava has no such data). With both connected, Garmin's
+// sleep, resting heart rate and HRV are kept (the two measure HRV differently) and WHOOP adds its
+// recovery score and strain. The plan coaches and the trainer use the
 // "readiness" summary: how today compares with the runner's own normal over the last four weeks.
 
 import { all, get, getIntegration, run, tx } from './db.ts';
 import { userGarminGet, type GarminConnection } from './garmin/api.ts';
+import { whoopCollection, whoopLocal } from './whoop.ts';
 import { addDays, todayLocal } from './analytics/dates.ts';
 import { t } from './i18n.ts';
 import type { User } from './auth.ts';
@@ -24,6 +27,8 @@ export interface WellnessDay {
   hrvBaselineHigh: number | null;
   bodyBattery: number | null; // highest of the day ≈ charge after sleep
   stressAvg: number | null;
+  recoveryScore: number | null; // WHOOP recovery, 0–100 %
+  strain: number | null; // WHOOP day strain, 0–21
 }
 
 const EMPTY: Omit<WellnessDay, 'date'> = {
@@ -40,6 +45,8 @@ const EMPTY: Omit<WellnessDay, 'date'> = {
   hrvBaselineHigh: null,
   bodyBattery: null,
   stressAvg: null,
+  recoveryScore: null,
+  strain: null,
 };
 
 const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
@@ -87,7 +94,83 @@ export function parseGarminWellness(date: string, sleep: GarminSleepRaw | null, 
     bodyBattery: n(summary?.bodyBatteryHighestValue),
     // Garmin uses -1/-2 for "not enough data".
     stressAvg: n(summary?.averageStressLevel),
+    recoveryScore: null,
+    strain: null,
   };
+}
+
+// ---------- Parsing WHOOP responses (pure, tested) ----------
+
+export interface WhoopSleepRaw {
+  id: string;
+  start: string;
+  end: string;
+  timezone_offset?: string;
+  nap?: boolean;
+  score_state?: string;
+  score?: {
+    stage_summary?: {
+      total_awake_time_milli?: number;
+      total_light_sleep_time_milli?: number;
+      total_slow_wave_sleep_time_milli?: number;
+      total_rem_sleep_time_milli?: number;
+    };
+    sleep_performance_percentage?: number;
+  };
+}
+export interface WhoopRecoveryRaw {
+  sleep_id?: string;
+  score_state?: string;
+  score?: { recovery_score?: number; resting_heart_rate?: number; hrv_rmssd_milli?: number; user_calibrating?: boolean };
+}
+export interface WhoopCycleRaw {
+  start: string;
+  timezone_offset?: string;
+  score_state?: string;
+  score?: { strain?: number };
+}
+
+const sec = (ms: number | undefined) => (typeof ms === 'number' && ms > 0 ? Math.round(ms / 1000) : null);
+
+/**
+ * One morning per main sleep (naps are left out), dated by the local day the sleep ended, with the
+ * recovery WHOOP worked out from that sleep; strain goes on the local day its cycle started.
+ * keepWatchFields: Garmin is connected too, so only WHOOP's own numbers (recovery, strain) are kept.
+ */
+export function parseWhoopWellness(sleeps: WhoopSleepRaw[], recoveries: WhoopRecoveryRaw[], cycles: WhoopCycleRaw[], keepWatchFields = false): WellnessDay[] {
+  const byDate = new Map<string, WellnessDay>();
+  const day = (date: string) => byDate.get(date) ?? byDate.set(date, { ...EMPTY, date }).get(date)!;
+  const recoveryBySleep = new Map(recoveries.filter((r) => r.sleep_id && r.score_state === 'SCORED').map((r) => [r.sleep_id!, r.score!]));
+  // Oldest first, so the latest main sleep of a day wins.
+  for (const s of [...sleeps].sort((a, b) => a.end.localeCompare(b.end))) {
+    if (s.nap) continue;
+    const d = day(whoopLocal(s.end, s.timezone_offset).slice(0, 10));
+    const st = s.score_state === 'SCORED' ? s.score?.stage_summary : undefined;
+    const r = recoveryBySleep.get(s.id);
+    if (!keepWatchFields) {
+      const light = sec(st?.total_light_sleep_time_milli);
+      const deep = sec(st?.total_slow_wave_sleep_time_milli);
+      const rem = sec(st?.total_rem_sleep_time_milli);
+      const asleep = (light ?? 0) + (deep ?? 0) + (rem ?? 0);
+      Object.assign(d, {
+        sleepS: asleep > 0 ? asleep : null,
+        deepS: deep,
+        remS: rem,
+        lightS: light,
+        awakeS: sec(st?.total_awake_time_milli),
+        sleepScore: s.score_state === 'SCORED' ? n(s.score?.sleep_performance_percentage) : null,
+        restingHr: n(r?.resting_heart_rate),
+        hrvMs: n(r?.hrv_rmssd_milli),
+      });
+    }
+    // While WHOOP is still calibrating (first days) the recovery score isn't meaningful yet.
+    d.recoveryScore = r && !r.user_calibrating && typeof r.recovery_score === 'number' ? r.recovery_score : null;
+  }
+  for (const c of cycles) {
+    if (c.score_state !== 'SCORED' || typeof c.score?.strain !== 'number') continue;
+    day(whoopLocal(c.start, c.timezone_offset).slice(0, 10)).strain = Math.round(c.score.strain * 10) / 10;
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 const hasData = (d: WellnessDay) => Object.entries(d).some(([k, v]) => k !== 'date' && v != null);
@@ -109,19 +192,21 @@ interface Row {
   hrv_baseline_high: number | null;
   body_battery: number | null;
   stress_avg: number | null;
+  recovery_score: number | null;
+  strain: number | null;
 }
+
+/** Saves mornings. A field a source didn't send (null) keeps what is already stored for that day. */
+const WELLNESS_FIELDS = ['sleep_s', 'deep_s', 'rem_s', 'light_s', 'awake_s', 'sleep_score', 'resting_hr', 'hrv_ms', 'hrv_status', 'hrv_baseline_low', 'hrv_baseline_high', 'body_battery', 'stress_avg', 'recovery_score', 'strain'];
 
 export function saveWellness(userId: string, days: WellnessDay[]) {
   tx(() => {
     for (const d of days) {
       if (!hasData(d)) continue;
       run(
-        `INSERT INTO wellness (user_id, date, sleep_s, deep_s, rem_s, light_s, awake_s, sleep_score, resting_hr, hrv_ms, hrv_status, hrv_baseline_low, hrv_baseline_high, body_battery, stress_avg, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(user_id, date) DO UPDATE SET sleep_s = excluded.sleep_s, deep_s = excluded.deep_s, rem_s = excluded.rem_s, light_s = excluded.light_s,
-           awake_s = excluded.awake_s, sleep_score = excluded.sleep_score, resting_hr = excluded.resting_hr, hrv_ms = excluded.hrv_ms, hrv_status = excluded.hrv_status,
-           hrv_baseline_low = excluded.hrv_baseline_low, hrv_baseline_high = excluded.hrv_baseline_high, body_battery = excluded.body_battery,
-           stress_avg = excluded.stress_avg, updated_at = excluded.updated_at`,
+        `INSERT INTO wellness (user_id, date, sleep_s, deep_s, rem_s, light_s, awake_s, sleep_score, resting_hr, hrv_ms, hrv_status, hrv_baseline_low, hrv_baseline_high, body_battery, stress_avg, recovery_score, strain, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(user_id, date) DO UPDATE SET ${WELLNESS_FIELDS.map((f) => `${f} = COALESCE(excluded.${f}, wellness.${f})`).join(', ')}, updated_at = excluded.updated_at`,
         userId,
         d.date,
         d.sleepS,
@@ -137,6 +222,8 @@ export function saveWellness(userId: string, days: WellnessDay[]) {
         d.hrvBaselineHigh,
         d.bodyBattery,
         d.stressAvg,
+        d.recoveryScore,
+        d.strain,
         new Date().toISOString(),
       );
     }
@@ -145,7 +232,7 @@ export function saveWellness(userId: string, days: WellnessDay[]) {
 
 export function getWellness(userId: string, from: string, to: string): WellnessDay[] {
   return all<Row>(
-    `SELECT date, sleep_s, deep_s, rem_s, light_s, awake_s, sleep_score, resting_hr, hrv_ms, hrv_status, hrv_baseline_low, hrv_baseline_high, body_battery, stress_avg
+    `SELECT date, sleep_s, deep_s, rem_s, light_s, awake_s, sleep_score, resting_hr, hrv_ms, hrv_status, hrv_baseline_low, hrv_baseline_high, body_battery, stress_avg, recovery_score, strain
      FROM wellness WHERE user_id = ? AND date >= ? AND date <= ? ORDER BY date`,
     userId,
     from,
@@ -165,6 +252,8 @@ export function getWellness(userId: string, from: string, to: string): WellnessD
     hrvBaselineHigh: r.hrv_baseline_high,
     bodyBattery: r.body_battery,
     stressAvg: r.stress_avg,
+    recoveryScore: r.recovery_score,
+    strain: r.strain,
   }));
 }
 
@@ -178,16 +267,53 @@ async function soft<T>(p: Promise<T>): Promise<T | null> {
   }
 }
 
-/**
- * Imports the last few mornings from Garmin. The first import fetches four weeks so there is a
- * personal baseline to compare with; later ones refresh the last three days.
- */
+/** The first import fetches four weeks so there is a personal baseline to compare with; later ones refresh the last three days. */
+function daysToImport(userId: string, today: string) {
+  const known = get<{ c: number }>('SELECT COUNT(*) AS c FROM wellness WHERE user_id = ? AND date >= ?', userId, addDays(today, -28))?.c ?? 0;
+  return known >= 7 ? 3 : 28;
+}
+
+/** Imports the last few mornings from every connected source (Garmin, WHOOP). */
 export async function syncWellness(userId: string, today = todayLocal()): Promise<number> {
+  const errors: string[] = [];
+  let count = 0;
+  for (const sync of [syncGarminWellness, syncWhoopWellness]) {
+    try {
+      count += await sync(userId, today);
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : String(err));
+    }
+  }
+  if (errors.length) throw new Error(errors.join(' '));
+  return count;
+}
+
+/** Imports the last few mornings from WHOOP: sleep, recovery (resting HR, HRV, recovery %) and strain. */
+export async function syncWhoopWellness(userId: string, today = todayLocal()): Promise<number> {
+  if (!getIntegration(userId, 'whoop')) return 0;
+  // From the evening before the first morning, so that night's sleep is included.
+  const start = new Date(`${addDays(today, -daysToImport(userId, today))}T12:00:00Z`);
+  let sleeps: WhoopSleepRaw[], recoveries: WhoopRecoveryRaw[], cycles: WhoopCycleRaw[];
+  try {
+    [sleeps, recoveries, cycles] = await Promise.all([
+      whoopCollection<WhoopSleepRaw>(userId, '/v2/activity/sleep', start),
+      whoopCollection<WhoopRecoveryRaw>(userId, '/v2/recovery', start),
+      whoopCollection<WhoopCycleRaw>(userId, '/v2/cycle', start),
+    ]);
+  } catch {
+    throw new Error(t('Could not read sleep and recovery data from WHOOP.'));
+  }
+  const days = parseWhoopWellness(sleeps, recoveries, cycles, Boolean(getIntegration(userId, 'garmin')));
+  saveWellness(userId, days);
+  return days.filter(hasData).length;
+}
+
+/** Imports the last few mornings from Garmin. */
+export async function syncGarminWellness(userId: string, today = todayLocal()): Promise<number> {
   const garmin = getIntegration<GarminConnection>(userId, 'garmin');
   if (!garmin) return 0;
   const name = encodeURIComponent(garmin.displayName);
-  const known = get<{ c: number }>('SELECT COUNT(*) AS c FROM wellness WHERE user_id = ? AND date >= ?', userId, addDays(today, -28))?.c ?? 0;
-  const days = known >= 7 ? 3 : 28;
+  const days = daysToImport(userId, today);
   const dates = Array.from({ length: days }, (_, i) => addDays(today, -i));
   const out: WellnessDay[] = [];
   let failures = 0;
@@ -227,6 +353,8 @@ export interface Readiness {
   hrvNormal: [number, number] | null;
   hrvStatus: string | null;
   bodyBattery: number | null;
+  recoveryScore: number | null;
+  strain: number | null;
 }
 
 const median = (xs: number[]) => {
@@ -278,6 +406,11 @@ export function readiness(days: WellnessDay[], today = todayLocal()): Readiness 
     reasons.push(t('HRV is out of balance.'));
   }
   if (latest.bodyBattery != null && latest.bodyBattery < 35) reasons.push(t('Body Battery only reached {v}.', { v: latest.bodyBattery }));
+  // WHOOP: red recovery is 0–33 %.
+  if (latest.recoveryScore != null && latest.recoveryScore < 34) {
+    reasons.push(t('WHOOP recovery only {v}%.', { v: Math.round(latest.recoveryScore) }));
+    if (latest.recoveryScore < 20) severe = true;
+  }
 
   const level: ReadinessLevel = severe || reasons.length >= 2 ? 'poor' : reasons.length === 1 ? 'fair' : 'good';
   return {
@@ -292,15 +425,22 @@ export function readiness(days: WellnessDay[], today = todayLocal()): Readiness 
     hrvNormal,
     hrvStatus: latest.hrvStatus,
     bodyBattery: latest.bodyBattery,
+    recoveryScore: latest.recoveryScore,
+    strain: latest.strain,
   };
 }
 
+/** Sources of sleep and recovery data this runner has connected, by name ("Garmin", "WHOOP"). */
+export function wellnessSources(userId: string): string[] {
+  return [getIntegration(userId, 'garmin') && 'Garmin', getIntegration(userId, 'whoop') && 'WHOOP'].filter(Boolean) as string[];
+}
+
 /**
- * The last five weeks of mornings. Only runners with Garmin connected have any: without it (demo
- * accounts included) nothing is shown or used, and data from an earlier Garmin connection is ignored.
+ * The last five weeks of mornings. Only runners with Garmin or WHOOP connected have any: without one
+ * (demo accounts included) nothing is shown or used, and data from an earlier connection is ignored.
  */
 export function wellnessDays(runner: Pick<User, 'id' | 'email' | 'is_demo'>, today = todayLocal()): WellnessDay[] {
-  if (!getIntegration(runner.id, 'garmin')) return [];
+  if (!wellnessSources(runner.id).length) return [];
   return getWellness(runner.id, addDays(today, -35), today);
 }
 
@@ -341,6 +481,8 @@ export function demoWellness(today: string, seed: number, badNight: boolean): We
       hrvBaselineHigh: Math.round(hrv * 1.12),
       bodyBattery: last ? 31 : Math.round(70 + random() * 25),
       stressAvg: Math.round(22 + random() * 15),
+      recoveryScore: null,
+      strain: null,
     };
   });
 }

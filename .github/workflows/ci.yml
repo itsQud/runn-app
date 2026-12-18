@@ -4,8 +4,7 @@ name: CI
 on:
   pull_request:
   push:
-    # The default branch is still called feature-dashboard-ui-…; keep both until it is renamed to main.
-    branches: [main, feature-dashboard-ui-10296059230059215463]
+    branches: [main]
 
 jobs:
   check:

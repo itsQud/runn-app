@@ -71,7 +71,7 @@ Turi parašyti „successfully authenticated“.
 Serveryje paleiskite (vietoj `runn.jusu-domenas.lt` įrašykite savo domeną):
 
 ```bash
-git clone --branch feature-dashboard-ui-10296059230059215463 git@github.com:itsQud/runn-app.git /tmp/runn-setup && bash /tmp/runn-setup/deploy/oracle/setup.sh runn.jusu-domenas.lt
+git clone --branch main git@github.com:itsQud/runn-app.git /tmp/runn-setup && bash /tmp/runn-setup/deploy/oracle/setup.sh runn.jusu-domenas.lt
 ```
 
 Skriptas įdiegia Node.js 24 ir Caddy, atidaro prievadus, nukopijuoja kodą į `/opt/runn`, jį sukompiliuoja ir paleidžia kaip

@@ -10,8 +10,6 @@ import { GeneratePlanModal } from './GeneratePlanModal';
 import { StatusIcon } from './status';
 import { DAY_STATUS } from './statusMeta';
 import { num, stored, t, tMaybe, tn } from '../../i18n/i18n';
-import { CalendarInsightPanel } from './RunnTrainer';
-import { useSection } from '../../lib/sections';
 import { PlanBuildScreen } from '../../pages/runner/PlanBuild';
 import { href } from '../../router';
 import { useIntegrationsOptional } from '../../integrations/IntegrationsContext';
@@ -93,7 +91,6 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
     return { planned, done };
   };
 
-  const showInsights = useSection('calendar.insights');
   return (
     <div className="space-y-4 md:space-y-5">
       {/* Toolbar */}
@@ -213,7 +210,6 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
           onChanged={changed}
         />
       )}
-      {showInsights && <CalendarInsightPanel runnerId={runnerId} />}
       {building && <PlanBuildScreen garminOn={Boolean(garmin?.connected)} onClose={() => { setBuilding(false); changed(); }} />}
       {generating && (
         <GeneratePlanModal

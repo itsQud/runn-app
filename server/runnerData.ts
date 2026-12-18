@@ -1,10 +1,10 @@
 import { listActivities, type Activity } from './activities.ts';
 import { adherence, evaluateRange, weeklySummaries, type Availability, type Workout, type WorkoutKind } from './analytics/compliance.ts';
 import { addDays, startOfWeek, todayLocal } from './analytics/dates.ts';
-import { estimateFitness, observedMaxHr, predictGoal, racePredictions, type GoalInput } from './analytics/fitness.ts';
+import { estimateFitness, fitnessRuns, observedMaxHr, predictGoal, racePredictions, type GoalInput } from './analytics/fitness.ts';
 import { all, get } from './db.ts';
 import type { User } from './auth.ts';
-import { readiness, wellnessDays } from './wellness.ts';
+import { readiness, wellnessDays, type WellnessDay } from './wellness.ts';
 
 interface WorkoutRow {
   id: string;
@@ -64,70 +64,102 @@ export function getGoal(runnerId: string): Goal | undefined {
 
 const km = (m: number) => m / 1000;
 
+/** Typical resting heart rate in the two weeks up to asOf (median), from the watch's mornings. */
+function restingHrAsOf(days: WellnessDay[], asOf: string): number | undefined {
+  const values = days.filter((d) => d.date > addDays(asOf, -14) && d.date <= asOf && d.restingHr != null).map((d) => d.restingHr!);
+  if (values.length < 3) return undefined;
+  const s = [...values].sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)];
+}
+
 /** Everything the Progress page and the goal card need for one runner. */
 export function buildInsights(runner: User, today = todayLocal()) {
   const activities = listActivities(runner.id, { from: addDays(today, -400) });
   const workouts = getWorkouts(runner.id, addDays(today, -400));
   const availability = getAvailability(runner.id, addDays(today, -400));
+  const wellness = wellnessDays(runner, today);
   const maxHr = runner.max_hr ?? observedMaxHr(activities, today);
+  const goal = getGoal(runner.id);
 
-  const fitness = estimateFitness(activities, today, maxHr);
-  const sixWeeksAgo = addDays(today, -42);
-  const recentRuns = activities.filter((a) => a.isRun && a.date > sixWeeksAgo && a.date <= today);
-  const avgWeeklyKm = km(recentRuns.reduce((s, a) => s + (a.distanceM ?? 0), 0)) / 6;
-  const longestRunKm = km(Math.max(0, ...recentRuns.map((a) => a.distanceM ?? 0)));
+  /** Fitness, training load and the goal prediction as they stood on one day (today, or a week ago to compare). */
+  const snapshot = (asOf: string) => {
+    const acts = activities.filter((a) => a.date <= asOf);
+    const fitness = estimateFitness(acts, asOf, maxHr, restingHrAsOf(wellness, asOf));
+    const sixWeeksAgo = addDays(asOf, -42);
+    const recentRuns = acts.filter((a) => a.isRun && a.date > sixWeeksAgo);
+    const avgWeeklyKm = km(recentRuns.reduce((s, a) => s + (a.distanceM ?? 0), 0)) / 6;
+    const longestRunKm = km(Math.max(0, ...recentRuns.map((a) => a.distanceM ?? 0)));
+    const adherence6w = adherence(evaluateRange(addDays(asOf, -41), addDays(asOf, -1), asOf, workouts, acts, availability));
 
-  const last6 = evaluateRange(addDays(today, -41), addDays(today, -1), today, workouts, activities, availability);
-  const adherence6w = adherence(last6);
+    // Consistency fallback: weeks (of the last 6) with 3+ runs.
+    let consistentWeeks = 0;
+    for (let w = 0; w < 6; w++) {
+      const end = addDays(asOf, -7 * w);
+      const start = addDays(end, -6);
+      if (recentRuns.filter((a) => a.date >= start && a.date <= end).length >= 3) consistentWeeks++;
+    }
 
-  // Consistency fallback: weeks (of the last 6) with 3+ runs.
-  let consistentWeeks = 0;
-  for (let w = 0; w < 6; w++) {
-    const end = addDays(today, -7 * w);
-    const start = addDays(end, -6);
-    if (recentRuns.filter((a) => a.date >= start && a.date <= end).length >= 3) consistentWeeks++;
-  }
+    let prediction = null;
+    if (goal) {
+      const planWindowEnd = addDays(goal.raceDate, -14);
+      const upcoming = workouts.filter((w) => w.date > asOf && w.date <= planWindowEnd && w.kind !== 'rest');
+      const plannedWeeks = new Set(upcoming.map((w) => startOfWeek(w.date)));
+      const plannedWeeklyKm = plannedWeeks.size ? km(upcoming.reduce((s, w) => s + (w.distanceM ?? 0), 0)) / plannedWeeks.size : undefined;
+      const plannedLongestKm = upcoming.length ? km(Math.max(...upcoming.map((w) => w.distanceM ?? 0))) : undefined;
+      prediction = predictGoal(goal, {
+        today: asOf,
+        fitness,
+        runsAvailable: fitnessRuns(acts, asOf).length,
+        adherence: adherence6w.rate,
+        consistency: consistentWeeks / 6,
+        avgWeeklyKm,
+        longestRunKm,
+        plannedWeeklyKm,
+        plannedLongestKm,
+      });
+    }
+    return { fitness, avgWeeklyKm, longestRunKm, adherence6w, prediction };
+  };
+
+  const now = snapshot(today);
+  const weekAgoDate = addDays(today, -7);
+  const before = goal ? snapshot(weekAgoDate) : null;
+  const runsLast7 = activities.filter((a) => a.isRun && a.date > weekAgoDate && a.date <= today);
 
   // Fitness trend: estimate as of the end of each of the last 12 weeks.
   const thisWeek = startOfWeek(today);
   const vdotTrend = Array.from({ length: 12 }, (_, i) => {
     const weekStart = addDays(thisWeek, -7 * (11 - i));
     const asOf = i === 11 ? today : addDays(weekStart, 6);
-    return { weekStart, vdot: estimateFitness(activities, asOf, maxHr)?.vdot ?? null };
+    return { weekStart, vdot: estimateFitness(activities, asOf, maxHr, restingHrAsOf(wellness, asOf))?.vdot ?? null };
   });
-
-  const goal = getGoal(runner.id);
-  let prediction = null;
-  if (goal) {
-    const planWindowEnd = addDays(goal.raceDate, -14);
-    const upcoming = workouts.filter((w) => w.date > today && w.date <= planWindowEnd && w.kind !== 'rest');
-    const plannedWeeks = new Set(upcoming.map((w) => startOfWeek(w.date)));
-    const plannedWeeklyKm = plannedWeeks.size ? km(upcoming.reduce((s, w) => s + (w.distanceM ?? 0), 0)) / plannedWeeks.size : undefined;
-    const plannedLongestKm = upcoming.length ? km(Math.max(...upcoming.map((w) => w.distanceM ?? 0))) : undefined;
-    prediction = predictGoal(goal, {
-      today,
-      fitness,
-      adherence: adherence6w.rate,
-      consistency: consistentWeeks / 6,
-      avgWeeklyKm,
-      longestRunKm,
-      plannedWeeklyKm,
-      plannedLongestKm,
-    });
-  }
 
   return {
     today,
     maxHr: maxHr ?? null,
-    fitness,
-    predictions: fitness ? racePredictions(fitness.vdot) : null,
+    fitness: now.fitness,
+    predictions: now.fitness ? racePredictions(now.fitness.vdot) : null,
     vdotTrend,
     weeks: weeklySummaries(8, today, workouts, activities, availability),
-    adherence6w,
-    avgWeeklyKm,
-    longestRunKm,
+    adherence6w: now.adherence6w,
+    avgWeeklyKm: now.avgWeeklyKm,
+    longestRunKm: now.longestRunKm,
     goal: goal ?? null,
-    prediction,
+    prediction: now.prediction,
+    /** The same prediction a week ago, and what happened since, to show how it moved. */
+    predictionWeekAgo:
+      before?.prediction && now.prediction
+        ? {
+            asOf: weekAgoDate,
+            predictedTimeS: before.prediction.predictedTimeS,
+            currentTimeS: before.prediction.currentTimeS,
+            probability: before.prediction.probability,
+            vdot: before.prediction.currentVdot,
+            avgWeeklyKm: before.avgWeeklyKm,
+            runsLast7Days: runsLast7.length,
+            kmLast7Days: km(runsLast7.reduce((s, a) => s + (a.distanceM ?? 0), 0)),
+          }
+        : null,
   };
 }
 

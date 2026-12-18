@@ -15,7 +15,7 @@
 import { USER_COLUMNS, type User } from './auth.ts';
 import { all, get, getIntegration, run } from './db.ts';
 import { syncEverything } from './syncAll.ts';
-import { calendarInsight, getRecommendation, type DailyRecommendation } from './runnTrainer.ts';
+import { getRecommendation, type DailyRecommendation } from './runnTrainer.ts';
 import { hasRunnTrainer } from './subscription.ts';
 import { emailConfigured, sendPlanEmail, wantsPlanEmails } from './email.ts';
 import { asLang, t, withLang } from './i18n.ts';
@@ -99,8 +99,6 @@ async function updateRunner(runner: User, day: string): Promise<{ ok: boolean; e
       const result = await syncEverything(fresh);
       ok = [result.import, result.plan, result.garmin].every((s) => s.state !== 'error');
       if (hasRunnTrainer(fresh)) {
-        // Written now, so opening the calendar later doesn't have to wait for the Runn trainer.
-        await calendarInsight(fresh).catch((err) => console.error('[daily] calendar insight', fresh.id, err instanceof Error ? err.message : err));
         const mail = planEmailFor(before, getRecommendation(fresh.id));
         if (mail && wantsPlanEmails(fresh.id)) {
           emailed = await sendPlanEmail(fresh, mail).catch((err) => {

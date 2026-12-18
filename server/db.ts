@@ -281,6 +281,11 @@ CREATE TABLE IF NOT EXISTS oauth_pending (
   created_at INTEGER NOT NULL
 );
 `);
+// Sleep timing from Garmin: bedtime and wake-up (local time), the watch's sleep need, recommended bedtime and stages.
+const wellnessCols = new Set((db.prepare('PRAGMA table_info(wellness)').all() as { name: string }[]).map((c) => c.name));
+for (const [col, type] of [['sleep_start', 'TEXT'], ['sleep_end', 'TEXT'], ['sleep_need_s', 'REAL'], ['sleep_need_baseline_s', 'REAL'], ['bedtime_window', 'TEXT'], ['sleep_stages', 'TEXT']] as const) {
+  if (!wellnessCols.has(col)) db.exec(`ALTER TABLE wellness ADD COLUMN ${col} ${type}`);
+}
 
 export type Row = Record<string, unknown>;
 

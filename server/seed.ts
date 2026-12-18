@@ -133,7 +133,8 @@ export function seed(opts: { reset?: boolean } = {}) {
         const effort = KIND_EFFORT[kind] ?? 0.67;
         const pace = paceAtFraction(vdotThen, effort) * (0.97 + random() * 0.06);
         const durationS = (distanceM / 1000) * pace;
-        const hrShare = Math.min(0.97, 0.37 + 0.64 * effort + (random() - 0.5) * 0.04);
+        // Heart rate that matches the effort on Daniels’ zones (see effortFromHr in analytics/fitness.ts).
+        const hrShare = Math.min(0.97, (effort + 0.09) / 1.04 + (random() - 0.5) * 0.04);
         const a: Partial<Activity> & { id: string } = { id: `demo-${id.slice(0, 8)}-${n++}` };
         const hour = 6 + Math.floor(random() * 13);
         run(

@@ -2,11 +2,14 @@ import { refreshLevel } from './runnerLevel.ts';
 import { all, get, getIntegration, run, tx } from './db.ts';
 import { userGarminGet } from './garmin/api.ts';
 import { stravaGet } from './strava.ts';
-import { ouraList, syncOuraWellness } from './oura.ts';
+import { syncGarminWellness, syncOuraWellness, syncWhoopWellness } from './wellness.ts';
+import { whoopCollection, whoopLocal } from './whoop.ts';
+import { ouraList } from './oura.ts';
 import { addDays, todayLocal } from './analytics/dates.ts';
-import { syncWellness } from './wellness.ts';
 
-export type Source = 'garmin' | 'strava' | 'oura';
+export type Source = 'garmin' | 'strava' | 'whoop' | 'oura';
+/** When the same workout comes from several services, the first one's numbers win. */
+const SOURCE_RANK: Record<Source, number> = { garmin: 0, strava: 1, whoop: 2, oura: 3 };
 
 /** One workout as shown in the app. Metric units; the client formats km/mi. */
 export interface Activity {
@@ -50,7 +53,7 @@ const prettyType = (raw: string) =>
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .toLowerCase()
     .replace(/^\w/, (c) => c.toUpperCase());
-// Every API gives local times (Oura with an offset, which is dropped); normalise to "YYYY-MM-DDTHH:mm:ss".
+// Both APIs give local times; normalise to "YYYY-MM-DDTHH:mm:ss".
 const localIso = (s: string) => s.replace(' ', 'T').replace(/Z$/, '').slice(0, 19);
 const pos = (n?: number | null) => (n != null && n > 0 ? n : null);
 
@@ -120,6 +123,41 @@ export function fromStrava(a: StravaRaw): ActivityRow {
   };
 }
 
+export interface WhoopWorkoutRaw {
+  id: string;
+  start: string;
+  end: string;
+  timezone_offset?: string;
+  sport_name?: string;
+  score_state?: string;
+  score?: {
+    average_heart_rate?: number;
+    max_heart_rate?: number;
+    kilojoule?: number;
+    distance_meter?: number;
+    altitude_gain_meter?: number;
+  };
+}
+
+export function fromWhoop(a: WhoopWorkoutRaw): ActivityRow {
+  const start = whoopLocal(a.start, a.timezone_offset);
+  const sc = a.score_state === 'SCORED' ? a.score : undefined;
+  return {
+    id: `whoop-${a.id}`,
+    source: 'whoop',
+    name: prettyType(a.sport_name || 'activity'),
+    type: prettyType(a.sport_name || 'activity'),
+    start_local: start,
+    date: start.slice(0, 10),
+    distance_m: pos(sc?.distance_meter),
+    duration_s: pos((Date.parse(a.end) - Date.parse(a.start)) / 1000),
+    avg_hr: pos(sc?.average_heart_rate),
+    max_hr: pos(sc?.max_heart_rate),
+    elevation_m: sc?.altitude_gain_meter ?? null,
+    calories: sc?.kilojoule ? Math.round(sc.kilojoule / 4.184) : null,
+  };
+}
+
 export interface OuraWorkoutRaw {
   id: string;
   activity: string; // e.g. "running", "walking", "cycling"
@@ -128,11 +166,10 @@ export interface OuraWorkoutRaw {
   end_datetime: string;
   distance?: number | null;
   calories?: number | null;
-  source?: string;
 }
 
 export function fromOura(a: OuraWorkoutRaw): ActivityRow {
-  const start = localIso(a.start_datetime);
+  const start = a.start_datetime.replace(' ', 'T').slice(0, 19); // local time; the offset is dropped
   const seconds = (Date.parse(a.end_datetime) - Date.parse(a.start_datetime)) / 1000;
   const type = prettyType(a.activity || 'activity');
   return {
@@ -143,7 +180,7 @@ export function fromOura(a: OuraWorkoutRaw): ActivityRow {
     start_local: start,
     date: start.slice(0, 10),
     distance_m: pos(a.distance),
-    duration_s: pos(Number.isFinite(seconds) ? Math.round(seconds) : null),
+    duration_s: Number.isFinite(seconds) ? pos(Math.round(seconds)) : null,
     avg_hr: null,
     max_hr: null,
     elevation_m: null,
@@ -195,28 +232,11 @@ export async function syncActivities(userId: string, count?: number) {
     } catch (err) {
       errors.push({ source: 'garmin', message: message(err) });
     }
-    // Sleep, resting heart rate, HRV and Body Battery (Garmin only).
+    // Sleep, resting heart rate, HRV and Body Battery.
     try {
-      await syncWellness(userId);
+      await syncGarminWellness(userId);
     } catch (err) {
       errors.push({ source: 'garmin', message: message(err) });
-    }
-  }
-  if (getIntegration(userId, 'oura')) {
-    try {
-      const today = todayLocal();
-      const days = count > 40 ? 120 : 21;
-      const list = await ouraList<OuraWorkoutRaw>(userId, 'workout', addDays(today, -days), today);
-      saveActivities(userId, list.map(fromOura));
-      imported += list.length;
-    } catch (err) {
-      errors.push({ source: 'oura', message: message(err) });
-    }
-    // Sleep, lowest night heart rate, HRV and readiness.
-    try {
-      await syncOuraWellness(userId);
-    } catch (err) {
-      errors.push({ source: 'oura', message: message(err) });
     }
   }
   if (getIntegration(userId, 'strava')) {
@@ -226,6 +246,42 @@ export async function syncActivities(userId: string, count?: number) {
       imported += list.length;
     } catch (err) {
       errors.push({ source: 'strava', message: message(err) });
+    }
+  }
+  if (getIntegration(userId, 'whoop')) {
+    try {
+      // First WHOOP import: about four months, for trends and fitness; later the last two weeks.
+      const first = !get("SELECT 1 FROM activities WHERE user_id = ? AND source = 'whoop' LIMIT 1", userId);
+      const since = new Date(Date.now() - (first ? 120 : 14) * 86400000);
+      const list = await whoopCollection<WhoopWorkoutRaw>(userId, '/v2/activity/workout', since, first ? 12 : 4);
+      saveActivities(userId, list.map(fromWhoop));
+      imported += list.length;
+    } catch (err) {
+      errors.push({ source: 'whoop', message: message(err) });
+    }
+    // Sleep, recovery, HRV and strain (after Garmin's, which wins where both have a number).
+    try {
+      await syncWhoopWellness(userId);
+    } catch (err) {
+      errors.push({ source: 'whoop', message: message(err) });
+    }
+  }
+  if (getIntegration(userId, 'oura')) {
+    try {
+      // First Oura import: about four months, for trends and fitness; later the last three weeks.
+      const first = !get("SELECT 1 FROM activities WHERE user_id = ? AND source = 'oura' LIMIT 1", userId);
+      const today = todayLocal();
+      const list = await ouraList<OuraWorkoutRaw>(userId, 'workout', addDays(today, first ? -120 : -21), today);
+      saveActivities(userId, list.map(fromOura));
+      imported += list.length;
+    } catch (err) {
+      errors.push({ source: 'oura', message: message(err) });
+    }
+    // Sleep, HRV, readiness and temperature (after Garmin's and WHOOP's, which win where both have a number).
+    try {
+      await syncOuraWellness(userId);
+    } catch (err) {
+      errors.push({ source: 'oura', message: message(err) });
     }
   }
   if (imported > 0 || !get<{ l: string | null }>('SELECT level_assessment AS l FROM users WHERE id = ?', userId)?.l) refreshLevel(userId);
@@ -242,9 +298,8 @@ function isSameWorkout(a: ActivityRow, b: ActivityRow): boolean {
 }
 
 export function mergeRows(rows: ActivityRow[]): Activity[] {
-  // Garmin first so the device's numbers win; gaps are filled from Strava, then Oura.
-  const rank: Record<Source, number> = { garmin: 0, strava: 1, oura: 2 };
-  const sorted = [...rows].sort((a, b) => rank[a.source] - rank[b.source]);
+  // Garmin first so the device's numbers win; gaps are filled from Strava, then WHOOP, then Oura.
+  const sorted = [...rows].sort((a, b) => SOURCE_RANK[a.source] - SOURCE_RANK[b.source]);
   const merged: { row: ActivityRow; sources: Source[] }[] = [];
   for (const row of sorted) {
     const twin = merged.find((m) => !m.sources.includes(row.source) && isSameWorkout(m.row, row));

@@ -270,24 +270,6 @@ CREATE TABLE IF NOT EXISTS wellness (
   PRIMARY KEY (user_id, date)
 );
 
--- The same mornings from the Oura Ring (merged with Garmin's when reading, see wellness.ts).
-CREATE TABLE IF NOT EXISTS wellness_oura (
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  date TEXT NOT NULL,
-  sleep_s REAL,
-  deep_s REAL,
-  rem_s REAL,
-  light_s REAL,
-  awake_s REAL,
-  sleep_score REAL,
-  resting_hr REAL,
-  hrv_ms REAL,
-  readiness_score REAL,
-  temp_deviation REAL,
-  updated_at TEXT NOT NULL,
-  PRIMARY KEY (user_id, date)
-);
-
 -- A verified Google/Apple identity with no account yet, waiting for the runner/trainer choice.
 CREATE TABLE IF NOT EXISTS oauth_pending (
   token TEXT PRIMARY KEY,
@@ -319,6 +301,13 @@ if (integrationsSql.includes('CHECK')) {
     COMMIT;
   `);
 }
+const wellnessCols = new Set((db.prepare('PRAGMA table_info(wellness)').all() as { name: string }[]).map((c) => c.name));
+// WHOOP: recovery score (0–100 %) and day strain (0–21).
+if (!wellnessCols.has('recovery_score')) db.exec('ALTER TABLE wellness ADD COLUMN recovery_score REAL');
+if (!wellnessCols.has('strain')) db.exec('ALTER TABLE wellness ADD COLUMN strain REAL');
+// Oura: readiness score (0–100) and body temperature against the runner's normal (°C).
+if (!wellnessCols.has('readiness_score')) db.exec('ALTER TABLE wellness ADD COLUMN readiness_score REAL');
+if (!wellnessCols.has('temp_deviation')) db.exec('ALTER TABLE wellness ADD COLUMN temp_deviation REAL');
 
 export type Row = Record<string, unknown>;
 
@@ -353,7 +342,7 @@ export function setSetting(key: string, value: unknown) {
 
 // ---- Integrations ----
 
-export type IntegrationProvider = 'garmin' | 'strava' | 'oura';
+export type IntegrationProvider = 'garmin' | 'strava' | 'whoop' | 'oura';
 
 export function getIntegration<T>(userId: string, provider: IntegrationProvider): (T & { connectedAt: string }) | undefined {
   const row = get<{ data: string; connected_at: string }>(

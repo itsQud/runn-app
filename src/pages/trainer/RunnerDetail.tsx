@@ -67,7 +67,7 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
 
   const { runner, canEditPlan } = overview.data;
   const pred = insights.data?.prediction;
-  const connected = [runner.connections.garmin && 'Garmin', runner.connections.strava && 'Strava', runner.connections.oura && 'Oura'].filter(Boolean).join(' & ');
+  const connected = [runner.connections.garmin && 'Garmin', runner.connections.strava && 'Strava', runner.connections.whoop && 'WHOOP', runner.connections.oura && 'Oura'].filter(Boolean).join(' & ');
 
   const remove = async () => {
     if (!window.confirm(t('Remove {name} from your roster? Their data stays with them.', { name: runner.name }))) return;
@@ -111,7 +111,7 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
             </div>
           </div>
           <div className="flex items-center gap-1">
-            {(runner.connections.garmin || runner.connections.strava || runner.connections.oura) && (
+            {(runner.connections.garmin || runner.connections.strava || runner.connections.whoop || runner.connections.oura) && (
               <SyncButton
                 runnerId={id}
                 lastSyncAt={runner.lastSyncAt}

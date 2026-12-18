@@ -9,10 +9,10 @@
 // two requests for the same runner never refresh at the same time.
 
 import { randomUUID } from 'node:crypto';
-import { deleteIntegration, get, getIntegration, getSetting, saveIntegration, setSetting } from './db.ts';
+import { deleteIntegration, getIntegration, getSetting, saveIntegration, setSetting } from './db.ts';
 import { loggedFetch, withLogContext } from './requestLog.ts';
-import { addDays, todayLocal } from './analytics/dates.ts';
-import { saveWellness, type WellnessDay } from './wellness.ts';
+import { addDays } from './analytics/dates.ts';
+import type { WellnessDay } from './wellness.ts';
 
 const AUTHORIZE_URL = 'https://cloud.ouraring.com/oauth/authorize';
 const TOKEN_URL = 'https://api.ouraring.com/oauth/token';
@@ -219,30 +219,10 @@ export function parseOuraWellness(dates: string[], sleeps: OuraSleepRaw[], daily
       hrvBaselineHigh: null,
       bodyBattery: null,
       stressAvg: null,
+      recoveryScore: null,
+      strain: null,
       readinessScore: pos(ready?.score),
       tempDeviation: num(ready?.temperature_deviation),
     };
   });
-}
-
-// ---------- Import ----------
-
-/**
- * Imports the last few mornings from Oura. The first import fetches four weeks so there is a personal
- * baseline to compare with; later ones refresh the last three days.
- */
-export async function syncOuraWellness(userId: string, today = todayLocal()): Promise<number> {
-  if (!getIntegration(userId, 'oura')) return 0;
-  const known = get<{ c: number }>('SELECT COUNT(*) AS c FROM wellness_oura WHERE user_id = ? AND date >= ?', userId, addDays(today, -28))?.c ?? 0;
-  const days = known >= 7 ? 3 : 28;
-  const from = addDays(today, -(days - 1));
-  const dates = Array.from({ length: days }, (_, i) => addDays(today, -i));
-  const [sleeps, dailySleep, ready] = await Promise.all([
-    ouraList<OuraSleepRaw>(userId, 'sleep', from, today),
-    ouraList<OuraDailySleepRaw>(userId, 'daily_sleep', from, today).catch(() => []),
-    ouraList<OuraReadinessRaw>(userId, 'daily_readiness', from, today).catch(() => []),
-  ]);
-  const out = parseOuraWellness(dates, sleeps, dailySleep, ready);
-  saveWellness(userId, out, 'oura');
-  return out.filter((d) => d.sleepS != null || d.hrvMs != null || d.readinessScore != null).length;
 }

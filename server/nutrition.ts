@@ -13,11 +13,11 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { USER_COLUMNS, type User } from './auth.ts';
-import { all, DATA_DIR, get, run } from './db.ts';
+import { all, DATA_DIR, get, getIntegration, run } from './db.ts';
 import { listActivities } from './activities.ts';
 import { addDays, todayLocal } from './analytics/dates.ts';
 import { getWorkouts } from './runnerData.ts';
-import { fmtSleep, readiness, wellnessDays, wellnessSources } from './wellness.ts';
+import { fmtSleep, readiness, wellnessDays } from './wellness.ts';
 import { trainingContext } from './runnTrainer.ts';
 import { askClaude } from './claude.ts';
 import { hasRunnTrainer } from './subscription.ts';
@@ -207,15 +207,15 @@ export function pruneRecipes(userId: string) {
 // ---------- 10 minutes after the morning data ----------
 
 /**
- * Called after a sync. When the morning data is in (today's Garmin or Oura night, or any sync for a
- * runner without either) and there is no dish yet, today's dish is queued for 10 minutes later.
+ * Called after a sync. When the morning data is in (today's Garmin night, or any sync for a runner
+ * without Garmin) and there is no dish yet, today's dish is queued for 10 minutes later.
  */
 export function queueAfterMorningData(runner: Pick<User, 'id' | 'role' | 'is_demo'>, today = todayLocal(), now = Date.now()) {
   if (!hasRunnTrainer(runner)) return false;
   if (todaysRecipe(runner.id, today)) return false;
-  const watch = wellnessSources(runner.id).length > 0;
-  const night = get('SELECT 1 FROM wellness WHERE user_id = ? AND date = ?', runner.id, today) ?? get('SELECT 1 FROM wellness_oura WHERE user_id = ? AND date = ?', runner.id, today);
-  if (watch && !night) return false;
+  const wearable = getIntegration(runner.id, 'garmin') || getIntegration(runner.id, 'whoop') || getIntegration(runner.id, 'oura');
+  const night = get('SELECT 1 FROM wellness WHERE user_id = ? AND date = ?', runner.id, today);
+  if (wearable && !night) return false;
   run('INSERT OR IGNORE INTO nutrition_queue (user_id, day, due_at) VALUES (?, ?, ?)', runner.id, today, new Date(now + DELAY_MS).toISOString());
   return true;
 }

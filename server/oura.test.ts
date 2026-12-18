@@ -4,8 +4,7 @@ import { createAccount } from './accounts.ts';
 import { run } from './db.ts';
 import { parseOuraWellness } from './oura.ts';
 import { fromOura, mergeRows } from './activities.ts';
-import { connectedWellness, demoWellness, mergeWellness, readiness, saveWellness, type WellnessDay } from './wellness.ts';
-import { missingNight } from './wellnessRetry.ts';
+import { demoWellness, getWellness, readiness, saveWellness, wellnessDays, wellnessSources, type WellnessDay } from './wellness.ts';
 
 const day = '2026-12-18';
 
@@ -55,49 +54,48 @@ const garminDay = (over: Partial<WellnessDay> = {}): WellnessDay => ({
   hrvBaselineHigh: 62,
   bodyBattery: 80,
   stressAvg: 25,
+  recoveryScore: null,
+  strain: null,
   ...over,
 });
 
-test('Garmin + Oura: Oura’s night wins, Garmin fills the rest', () => {
-  const [oura] = parseOuraWellness([day], [{ day, type: 'long_sleep', total_sleep_duration: 27000, average_hrv: 70, lowest_heart_rate: 45 }], [], [{ day, score: 88 }]);
-  const [m] = mergeWellness([garminDay()], [oura]);
-  assert.deepEqual(m.sources, ['garmin', 'oura']);
-  assert.equal(m.sleepS, 27000);
-  assert.equal(m.hrvMs, 70);
-  assert.equal(m.restingHr, 45);
-  assert.equal(m.sleepScore, 75, 'no Oura sleep score: Garmin’s stays');
-  assert.equal(m.bodyBattery, 80, 'Body Battery from Garmin');
-  assert.equal(m.readinessScore, 88);
-  assert.equal(m.hrvStatus, null, 'Garmin’s HRV status does not describe Oura’s HRV');
-  assert.equal(m.hrvBaselineLow, null);
+const runner = (name: string) => createAccount({ name, email: `${name}-${Date.now()}-${Math.random()}@example.com`, role: 'runner', password: 'password1' });
+const connect = (id: string, provider: string) => run('INSERT INTO integrations (user_id, provider, data, connected_at) VALUES (?, ?, ?, ?)', id, provider, '{}', new Date().toISOString());
 
-  const onlyGarmin = mergeWellness([garminDay()], []);
-  assert.deepEqual(onlyGarmin[0].sources, ['garmin']);
-  assert.equal(onlyGarmin[0].hrvStatus, 'BALANCED');
+test('Garmin + Oura: Garmin’s night stays, Oura adds readiness and temperature', () => {
+  const r = runner('oura-garmin');
+  saveWellness(r.id, [garminDay()]);
+  // What syncOuraWellness saves when another watch is connected: only Oura's own numbers.
+  saveWellness(r.id, [{ ...garminDay(), sleepS: null, deepS: null, remS: null, lightS: null, awakeS: null, sleepScore: null, restingHr: null, hrvMs: null, hrvStatus: null, hrvBaselineLow: null, hrvBaselineHigh: null, bodyBattery: null, stressAvg: null, readinessScore: 88, tempDeviation: 0.2 }]);
+  const [m] = getWellness(r.id, day, day);
+  assert.equal(m.sleepS, 25000);
+  assert.equal(m.hrvMs, 55);
+  assert.equal(m.hrvStatus, 'BALANCED');
+  assert.equal(m.bodyBattery, 80);
+  assert.equal(m.readinessScore, 88);
+  assert.equal(m.tempDeviation, 0.2);
 });
 
 test('readiness: a low Oura readiness and a raised temperature count', () => {
-  const days = demoWellness(day, 7, false).map((d) => ({ ...d, bodyBattery: null, hrvStatus: null, hrvBaselineLow: null, hrvBaselineHigh: null, sources: ['oura' as const] }));
+  const days = demoWellness(day, 7, false).map((d) => ({ ...d, bodyBattery: null, hrvStatus: null, hrvBaselineLow: null, hrvBaselineHigh: null }));
   days[days.length - 1] = { ...days[days.length - 1], readinessScore: 52, tempDeviation: 0.9 };
   const r = readiness(days, day);
   assert.equal(r?.level, 'poor');
   assert.equal(r?.readinessScore, 52);
   assert.ok(r?.reasons.some((x) => x.includes('Oura readiness only 52')));
   assert.ok(r?.reasons.some((x) => x.includes('0.9 °C')));
-  assert.deepEqual(r?.sources, ['oura']);
 });
 
-test('Oura data is used only while Oura is connected; missing night reads both sources', () => {
-  const r = createAccount({ name: 'oura', email: `oura-${Date.now()}@example.com`, role: 'runner', password: 'password1' });
+test('Oura mornings are used only while Oura is connected', () => {
+  const r = runner('oura-only');
   const [night] = parseOuraWellness([day], [{ day, type: 'long_sleep', total_sleep_duration: 27000 }], [], []);
-  saveWellness(r.id, [night], 'oura');
-  assert.deepEqual(connectedWellness(r.id, day, day), [], 'not connected: nothing used');
-  assert.deepEqual(missingNight(r.id, day), ['hrv']);
-  run("INSERT INTO integrations (user_id, provider, data, connected_at) VALUES (?, 'oura', '{}', ?)", r.id, new Date().toISOString());
-  const got = connectedWellness(r.id, day, day);
+  saveWellness(r.id, [night]);
+  assert.deepEqual(wellnessDays(r, day), [], 'not connected: nothing used');
+  connect(r.id, 'oura');
+  assert.deepEqual(wellnessSources(r.id), ['Oura']);
+  const got = wellnessDays(r, day);
   assert.equal(got.length, 1);
   assert.equal(got[0].sleepS, 27000);
-  assert.deepEqual(got[0].sources, ['oura']);
 });
 
 test('Oura workouts become activities; Garmin’s copy of the same run wins', () => {

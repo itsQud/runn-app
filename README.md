@@ -1,12 +1,13 @@
 # Runn
 
-Training plans for runners and their trainers, with Garmin, Strava and Oura Ring sync and goal-race predictions.
-The product plan behind it is in [docs/PLAN.md](docs/PLAN.md).
+Training plans for runners and their trainers, with Garmin + Strava sync and goal-race predictions.
+The product plan behind it is in [docs/PLAN.md](docs/PLAN.md). Versions, changelog and how we work together: [docs/RELEASING.md](docs/RELEASING.md) and [CHANGELOG.md](CHANGELOG.md).
 
 - **Runners** connect Garmin and/or Strava, see their plan in a calendar next to what they actually ran, and mark days they can't train or want to keep easy. With Garmin connected they can **send the next 6 weeks of planned workouts to Garmin Connect and their watch**; the Calendar shows what changed since the last send (new, changed, removed) and re-sends only those days.
 - **Activity details:** click any activity for a side drawer with every recorded data point charted — heart rate, running power, pace, cadence, elevation, ground contact time, vertical oscillation, stride length, respiration and any other metric Garmin or Strava provides — on a shared cursor, plus km splits, device laps, heart-rate zones and the route.
-- **Oura Ring:** Settings → Data sources → Oura Ring (OAuth, official Oura API v2). Each sync imports sleep (time, stages, score), the night's lowest heart rate, average HRV, the Oura readiness score and body temperature deviation (first sync: 4 weeks, then the last 3 days), plus Oura workouts as activities (merged with the same workout from Garmin or Strava, which win). With Garmin connected too, each morning is merged: Oura's night wins, Body Battery and stress come from Garmin. A readiness score under 60 or a temperature 0.8 °C above normal counts against recovery. Oura workouts have no recording, so their drawer shows the summary only.
 - **Sleep and recovery:** with Garmin connected, each sync also imports sleep (time, stages, score), resting heart rate, HRV and Body Battery (first sync: 4 weeks, then the last 3 days). Runn compares this morning with the runner's own last four weeks; when they're not recovered, the runner and trainer both see why, the runner can make today easy in one tap, and the next Runn trainer plan starts easier. Without Garmin connected (demo accounts included) none of this is shown or used. These Garmin endpoints are unofficial, so they can change.
+- **WHOOP:** runners connect WHOOP in Settings → Data sources (a WHOOP sign-in, no password in Runn). Each sync imports WHOOP workouts plus sleep, resting heart rate, HRV, recovery % and day strain through WHOOP's official API (first sync: 4 weeks of mornings and about 4 months of workouts). Recovery below 34 % (WHOOP's red) counts towards "not recovered". With Garmin connected too, Garmin's sleep and HRV numbers are kept and WHOOP adds recovery and strain; the same workout from both is shown once. Setup: [docs/WHOOP.md](docs/WHOOP.md).
+- **Oura Ring:** Settings → Data sources → Oura Ring (OAuth, Oura API v2). Each sync imports sleep (time, stages, score), the night's lowest heart rate, HRV, the Oura readiness score and body temperature deviation (first sync: 4 weeks, then the last 3 days), plus Oura workouts as activities (merged with the same workout from another service, which wins). With Garmin or WHOOP connected too, their sleep and HRV numbers are kept and Oura adds readiness and temperature. Readiness under 60 or a temperature 0.8 °C above normal counts against recovery.
 - **Google Calendar:** Settings → Data sources creates a private calendar link (iCalendar) that Google Calendar, Apple Calendar or Outlook subscribe to; plan changes appear there by themselves. Google fetches the link from its servers, so it works once the app is online.
 - **Sign in** with email and password, or **Continue with Google / Apple** (once their keys are configured: step by step in `docs/SOCIAL-SIGNIN.md`).
 - **Two ways to get training** (chosen right after a runner signs up, changeable in Settings → Profile & coach): a **personal trainer** (invite code), and/or the **Runn trainer**, a subscription for **8.90 € a month** that works on its own or next to a personal trainer. The Runn trainer runs on one Anthropic account for the whole app (`ANTHROPIC_API_KEY` on the server); runners never add keys. It:
@@ -50,6 +51,7 @@ Demo sign-ins: `demo-coach@demo.com` (trainer) and `demo-user@demo.com` (their r
 | `npm run build` | Typecheck and production build of the web app |
 | `npm run lint` | ESLint |
 | `npm run i18n:check` | Lists texts missing from the Lithuanian dictionaries |
+| `npm run release:patch` / `release:minor` / `release:major` | Cuts a release: version, changelog, tag ([docs/RELEASING.md](docs/RELEASING.md)) |
 
 ## How it fits together
 
@@ -81,6 +83,7 @@ Everything works without configuration. Optional `.env.local` (see `.env.example
 
 - `STRAVA_CLIENT_ID` / `STRAVA_CLIENT_SECRET`: Strava app keys (they can also be entered once in the Strava connect window).
 - `OURA_CLIENT_ID` / `OURA_CLIENT_SECRET`: Oura app keys (they can also be entered once in the Oura connect window). Register an application at developer.ouraring.com/applications with the redirect URI `{APP_ORIGIN}/api/oura/callback` and the scopes Email, Personal, Daily and Workout. Oura limits a new application to 10 users until it approves the app.
+- `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET`: the app's WHOOP developer app ([docs/WHOOP.md](docs/WHOOP.md)). Without them the WHOOP card says it isn't set up yet.
 - `ANTHROPIC_API_KEY`: the app's own Anthropic key for every Runn trainer feature (put it in `.env.local`). Without it those features answer "not available".
 - `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_WEBHOOK_SECRET`: the subscription payments (see above).
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: turns on “Continue with Google”. Create an OAuth client of type *Web application* in Google Cloud Console and add the redirect URI `{APP_ORIGIN}/api/auth/oauth/google/callback` (for local use: `http://localhost:5173/api/auth/oauth/google/callback`).

@@ -1,6 +1,6 @@
 // Sleep and recovery from the watch: this morning compared with the runner's own normal and with the
-// day and week before; tap a figure for its last two weeks (days without data are marked). The data
-// comes from Garmin and/or the Oura Ring.
+// day and week before; tap a figure for its last two weeks (days without data are marked). From Garmin
+// WHOOP and/or Oura: Body Battery, WHOOP recovery and strain, and Oura readiness are shown only when there is data for them.
 // For the runner, a one-tap way to make a hard day easy.
 import { useState } from 'react';
 import { api, errorText, type Readiness, type ReadinessLevel, type WellnessDay, type WellnessOverview } from '../../lib/api';
@@ -25,7 +25,7 @@ const fmtSleep = (s: number) => {
   return m === 60 ? t('{h} h', { h: h + 1 }) : m ? t('{h} h {m} min', { h, m }) : t('{h} h', { h });
 };
 
-type MetricKey = 'sleep' | 'restingHr' | 'hrv' | 'bodyBattery' | 'readiness';
+type MetricKey = 'sleep' | 'restingHr' | 'hrv' | 'bodyBattery' | 'recovery' | 'strain' | 'readiness';
 
 interface Metric {
   key: MetricKey;
@@ -39,6 +39,8 @@ interface Metric {
   /** Bars from zero (sleep, Body Battery) or a line in a padded range (heart rate, HRV). */
   bars: boolean;
   max?: number;
+  /** Shown only when some day has a value (the metric comes from one source only). */
+  optional?: boolean;
   ref?: (r: Readiness) => { value?: number; band?: [number, number]; label: string } | null;
 }
 
@@ -86,6 +88,30 @@ const METRICS: Metric[] = [
     delta: (v) => `${sign(Math.round(v))}${Math.abs(Math.round(v))}`,
     bars: true,
     max: 100,
+    optional: true,
+  },
+  {
+    key: 'recovery',
+    icon: 'ecg_heart',
+    label: () => t('Recovery'),
+    value: (d) => d.recoveryScore ?? null,
+    fmt: (v) => `${num(Math.round(v))} %`,
+    delta: (v) => `${sign(Math.round(v))}${Math.abs(Math.round(v))} %`,
+    bars: true,
+    max: 100,
+    optional: true,
+    ref: () => ({ value: 34, label: t('Dashed line: 34 %, below it WHOOP shows red') }),
+  },
+  {
+    key: 'strain',
+    icon: 'local_fire_department',
+    label: () => t('Strain'),
+    value: (d) => d.strain ?? null,
+    fmt: (v) => num(Math.round(v * 10) / 10, 1),
+    delta: (v) => `${sign(Math.round(v * 10))}${num(Math.abs(Math.round(v * 10) / 10), 1)}`,
+    bars: true,
+    max: 21,
+    optional: true,
   },
   {
     key: 'readiness',
@@ -96,22 +122,16 @@ const METRICS: Metric[] = [
     delta: (v) => `${sign(Math.round(v))}${Math.abs(Math.round(v))}`,
     bars: true,
     max: 100,
+    optional: true,
+    ref: () => ({ value: 60, label: t('Dashed line: 60, below it Oura says pay attention') }),
   },
 ];
 
-/** Sleep, resting heart rate, HRV, and Body Battery (Garmin) or, with only an Oura Ring, its readiness score. */
-const metricsFor = (days: WellnessDay[]) => {
-  const fourth = !days.some((d) => d.bodyBattery != null) && days.some((d) => d.readinessScore != null) ? 'readiness' : 'bodyBattery';
-  return METRICS.filter((m) => m.key !== (fourth === 'readiness' ? 'bodyBattery' : 'readiness'));
-};
-
-/** "Garmin", "Oura" or "Garmin + Oura": where this morning's numbers came from. */
-const sourceName = (sources?: string[]) =>
-  (sources?.length ? sources : ['garmin']).map((s) => (s === 'oura' ? 'Oura' : 'Garmin')).join(' + ');
+const GRID_COLS: Record<number, string> = { 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-4', 5: 'sm:grid-cols-5', 6: 'sm:grid-cols-3' };
 
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
-/** Value per date for the 14 days ending on `end` (null when nothing came in for that day). */
+/** Value per date for the 14 days ending on `end` (null when the watch sent nothing for that day). */
 function series(days: WellnessDay[], m: Metric, end: string) {
   const byDate = new Map(days.map((d) => [d.date, d]));
   return Array.from({ length: 14 }, (_, i) => {
@@ -180,9 +200,8 @@ function Stat({
   );
 }
 
-/** One metric over the last 14 days. Days nothing came in for are marked, so gaps are visible. */
-function MetricChart({ m, r, points }: { m: Metric; r: Readiness; points: { date: string; value: number | null }[] }) {
-  const source = sourceName(r.sources);
+/** One metric over the last 14 days. Days the watch sent nothing for are marked, so gaps are visible. */
+function MetricChart({ m, r, points, source }: { m: Metric; r: Readiness; points: { date: string; value: number | null }[]; source: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const W = 280;
   const H = 64;
@@ -273,10 +292,10 @@ function MetricChart({ m, r, points }: { m: Metric; r: Readiness; points: { date
   );
 }
 
-function Stats({ r, days }: { r: Readiness; days: WellnessDay[] }) {
+function Stats({ r, days, source }: { r: Readiness; days: WellnessDay[]; source: string }) {
   const [open, setOpen] = useState<MetricKey | null>(null);
-  const metrics = metricsFor(days);
-  const pts = Object.fromEntries(metrics.map((m) => [m.key, series(days, m, r.date)])) as Record<MetricKey, { date: string; value: number | null }[]>;
+  const shown = METRICS.filter((m) => !m.optional || days.some((d) => m.value(d) != null));
+  const pts = Object.fromEntries(shown.map((m) => [m.key, series(days, m, r.date)])) as Record<MetricKey, { date: string; value: number | null }[]>;
   const notes: Record<MetricKey, { note?: string; off?: boolean }> = {
     sleep: { note: r.sleepScore != null ? t('score {v}', { v: Math.round(r.sleepScore) }) : undefined, off: r.sleepS != null && r.sleepS < 6 * 3600 },
     restingHr: {
@@ -288,17 +307,19 @@ function Stats({ r, days }: { r: Readiness; days: WellnessDay[] }) {
       off: r.hrvMs != null && r.hrvNormal != null && r.hrvMs < r.hrvNormal[0],
     },
     bodyBattery: { note: t('of 100'), off: r.bodyBattery != null && r.bodyBattery < 35 },
+    recovery: { note: 'WHOOP', off: r.recoveryScore != null && r.recoveryScore < 34 },
+    strain: { note: t('of 21') },
     readiness: { note: t('of 100'), off: r.readinessScore != null && r.readinessScore < 60 },
   };
-  const openMetric = metrics.find((m) => m.key === open);
+  const openMetric = shown.find((m) => m.key === open);
   return (
     <>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 md:gap-2">
-        {metrics.map((m) => (
+      <div className={`grid grid-cols-2 ${GRID_COLS[shown.length] ?? 'sm:grid-cols-4'} gap-1.5 md:gap-2`}>
+        {shown.map((m) => (
           <Stat key={m.key} m={m} points={pts[m.key]} {...notes[m.key]} open={open === m.key} onToggle={() => setOpen(open === m.key ? null : m.key)} />
         ))}
       </div>
-      {openMetric && <MetricChart m={openMetric} r={r} points={pts[openMetric.key]} />}
+      {openMetric && <MetricChart m={openMetric} r={r} points={pts[openMetric.key]} source={source} />}
     </>
   );
 }
@@ -325,6 +346,8 @@ export function RecoveryCard({
   const [error, setError] = useState<string | null>(null);
   if (!data) return null;
   const r = data.readiness;
+  const sources = data.sources ?? (data.garminConnected ? ['Garmin'] : []);
+  const source = sources.join(' + ') || 'Garmin';
 
   if (!r) {
     // Nothing from this morning: say why, briefly (runner only; trainers don't need the nudge).
@@ -333,12 +356,8 @@ export function RecoveryCard({
       <NoticeCard
         icon="bedtime"
         title={t('Sleep and recovery')}
-        text={
-          data.garminConnected || data.ouraConnected
-            ? t('No sleep data from last night yet. Wear your watch or ring to bed and sync in the morning.')
-            : t('Connect Garmin or an Oura Ring and Runn will take your sleep, resting heart rate and HRV into account.')
-        }
-        action={data.garminConnected || data.ouraConnected ? undefined : { href: href.dataSources, label: t('Connect') }}
+        text={sources.length ? t('No sleep data from last night yet. Wear your watch or ring to bed and sync in the morning.') : t('Connect Garmin, WHOOP or an Oura Ring and Runn will take your sleep, resting heart rate and HRV into account.')}
+        action={sources.length ? undefined : { href: href.dataSources, label: t('Connect') }}
       />
     );
   }
@@ -369,7 +388,7 @@ export function RecoveryCard({
           )}
         </span>
       </CardTitle>
-      <Stats r={r} days={data.days} />
+      <Stats r={r} days={data.days} source={source} />
       {r.reasons.length > 0 && (
         <div className="mt-3 md:mt-4 rounded-xl bg-surface-container-low p-3 md:p-4">
           <ul className="space-y-1 text-xs md:text-sm font-body text-on-surface">
@@ -391,7 +410,7 @@ export function RecoveryCard({
         </div>
       )}
       <p className="mt-2 text-[10px] md:text-[11px] font-label text-on-surface-variant">
-        {t('From {source}, morning of {date}. Compared with the last four weeks.', { source: sourceName(r.sources), date: formatDate(r.date, { month: 'long', day: 'numeric' }) })}
+        {t('From {source}, morning of {date}. Compared with the last four weeks.', { source, date: formatDate(r.date, { month: 'long', day: 'numeric' }) })}
       </p>
     </Card>
   );

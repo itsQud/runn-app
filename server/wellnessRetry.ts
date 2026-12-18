@@ -1,5 +1,5 @@
-// Garmin and Oura often have last night's sleep and HRV only some time after the morning sync: the
-// watch or ring has to reach the phone, and the service then needs a while to work the night out. When a sync finds today's
+// Garmin often has last night's sleep and HRV only some time after the morning sync: the watch has to
+// reach the phone, and Garmin then needs a while to work the night out. When a sync finds today's
 // sleep or HRV missing, the sleep and recovery import is tried again, up to 5 more times, waiting
 // longer each time (2, 4, 8, 16 and 32 minutes by default, about an hour in all).
 //
@@ -11,8 +11,7 @@
 
 import { USER_COLUMNS, type User } from './auth.ts';
 import { get, getIntegration } from './db.ts';
-import { getWellness, mergeWellness, syncWellness, wellnessSources } from './wellness.ts';
-import { syncOuraWellness } from './oura.ts';
+import { syncWellness, wellnessSources } from './wellness.ts';
 import { todayLocal } from './analytics/dates.ts';
 import { dailyRecommendation, getRecommendation } from './runnTrainer.ts';
 import { hasRunnTrainer } from './subscription.ts';
@@ -29,19 +28,11 @@ export const retryDelays = (first = FIRST_WAIT_MS, times = WELLNESS_RETRIES) => 
 
 /** What of last night is still missing: sleep and/or HRV (empty when both are in). */
 export function missingNight(userId: string, today = todayLocal()): ('sleep' | 'hrv')[] {
-  const row = mergeWellness(getWellness(userId, today, today), getWellness(userId, today, today, 'oura'))[0];
+  const row = get<{ sleep_s: number | null; hrv_ms: number | null }>('SELECT sleep_s, hrv_ms FROM wellness WHERE user_id = ? AND date = ?', userId, today);
   const missing: ('sleep' | 'hrv')[] = [];
-  if (row?.sleepS == null) missing.push('sleep');
-  if (row?.hrvMs == null) missing.push('hrv');
+  if (row?.sleep_s == null) missing.push('sleep');
+  if (row?.hrv_ms == null) missing.push('hrv');
   return missing;
-}
-
-/** The sleep and recovery import from every connected source (Garmin, Oura). Throws only when all of them failed. */
-export async function syncAllWellness(userId: string): Promise<void> {
-  const sources = wellnessSources(userId);
-  const results = await Promise.allSettled(sources.map((s) => (s === 'oura' ? syncOuraWellness(userId) : syncWellness(userId))));
-  const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
-  if (sources.length && failed.length === sources.length) throw failed[0].reason;
 }
 
 export interface RetryDeps {
@@ -108,7 +99,7 @@ const pending = new Set<string>();
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms).unref());
 
 /**
- * Called after every sync. When the runner has Garmin or Oura and today's sleep or HRV is missing, starts
+ * Called after every sync. When the runner has Garmin and today's sleep or HRV is missing, starts
  * the retries in the background (once per runner at a time). Returns true when it started them.
  */
 export function scheduleWellnessRetry(runner: User, today = todayLocal()): boolean {
@@ -123,8 +114,8 @@ export function scheduleWellnessRetry(runner: User, today = todayLocal()): boole
     retryUntilNight(runner, {
       delays: retryDelays(),
       wait: sleep,
-      // Each retry's Garmin and Oura requests are logged with its number; so is what the Runn trainer does with the night.
-      sync: (id, retry) => withLogContext({ retry }, () => syncAllWellness(id)),
+      // Each retry's Garmin requests are logged with its number; so is what the Runn trainer does with the night.
+      sync: (id, retry) => withLogContext({ retry }, () => syncWellness(id)),
       // The day can turn over during the retries: keep asking about the morning they started for.
       missing: (id) => missingNight(id, today),
       arrived: nightArrived,
@@ -136,7 +127,7 @@ export function scheduleWellnessRetry(runner: User, today = todayLocal()): boole
       // One summary row for the admin log: how many retries this morning took and how it ended.
       logRequest({
         kind: 'sync',
-        service: wellnessSources(runner.id).join('+') || 'garmin',
+        service: getIntegration(runner.id, 'garmin') ? 'garmin' : getIntegration(runner.id, 'whoop') ? 'whoop' : 'oura',
         operation: 'Sleep & HRV retries',
         userId: runner.id,
         trigger,
@@ -146,7 +137,7 @@ export function scheduleWellnessRetry(runner: User, today = todayLocal()): boole
         durationMs: performance.now() - started,
         request: { day: today, missingAtStart: startedMissing, maxRetries: WELLNESS_RETRIES },
         response: { retries: tries, complete, stillMissing },
-        error: complete ? null : stillMissing.length ? `still missing: ${stillMissing.join(', ')}` : 'stopped (Garmin/Oura disconnected)',
+        error: complete ? null : stillMissing.length ? `still missing: ${stillMissing.join(', ')}` : 'stopped (disconnected)',
       });
     })
     .catch((err) => console.error('[wellness] retry', runner.id, message(err)))

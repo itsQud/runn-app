@@ -21,3 +21,16 @@ test('excludes expired editions, limits suggestions and allows a missing manual 
   assert.ok(!searchRaces(catalog, 'vilniaus maratonas', '2027-09-13').some((race) => race.date === '2027-09-12'));
   assert.equal(searchRaces(catalog, '', today, 5).length, 5);
 });
+
+test('official selection uses only published distances and never manual presets', async () => {
+  const { getRaceCatalog, searchRaces, officialDistances, acceptsRaceDistance } = await import('../../src/lib/raceCatalog');
+  const [race] = searchRaces(await getRaceCatalog(), 'gyvybes ir mirties keliu', '2027-01-01');
+  assert.equal(race.date, '2027-01-09');
+  assert.deepEqual(officialDistances(race), [9000]);
+  assert.equal(acceptsRaceDistance(race, 9000), true);
+  for (const distance of [5000, 10000, 21097, 42195]) assert.equal(acceptsRaceDistance(race, distance), false);
+  assert.equal(acceptsRaceDistance({ name: 'Unknown', date: race.date, place: '', source: 'AIMS' }, 9000), false);
+  assert.equal(acceptsRaceDistance(undefined, 9000), true);
+  assert.ok(race.imageUrl?.startsWith('https://'));
+  assert.ok(race.registrations && race.registrations.count > 0);
+});

@@ -11,6 +11,8 @@ import { href } from '../../router';
 import { t } from '../../i18n/i18n';
 import { Icon } from '../../components/ui';
 import { RaceNameInput } from '../../components/runner/RaceNameInput';
+import { RaceDetails } from '../../components/runner/RaceDetails';
+import { acceptsRaceDistance, formatOfficialDistance, officialDistances, type PublicRace } from '../../lib/raceCatalog';
 import { inputClass as baseInput } from '../../components/styles';
 
 // Fields use the wizard's one text size too.
@@ -122,6 +124,7 @@ function Wizard() {
   const [dir, setDir] = useState<'next' | 'back'>('next');
   const [code, setCode] = useState('');
   const [timeText, setTimeText] = useState('');
+  const [selectedRace, setSelectedRace] = useState<PublicRace>();
   const [otherKm, setOtherKm] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -157,7 +160,7 @@ function Wizard() {
   const race = a.race;
   const readyWith = (x: Answers): Record<string, boolean> => ({
     race: x.hasRace != null,
-    raceForm: Boolean(x.race?.name.trim() && x.race.date && x.race.distanceM >= 1000 && x.race.surface && (x.race.targetTimeS != null || timeText === '')),
+    raceForm: Boolean(x.race?.name.trim() && x.race.date && acceptsRaceDistance(selectedRace, x.race.distanceM) && x.race.surface && (x.race.targetTimeS != null || timeText === '')),
     aim: Boolean(x.aim),
     load: Boolean(x.weeklyKm && (x.weeklyKm === 'none' || x.longest)),
     schedule: Boolean(x.days && x.longRunDay && x.weekdayTime),
@@ -291,6 +294,8 @@ function Wizard() {
     case 'raceForm': {
       const distances = [5000, 10000, 21097, 42195];
       const isOther = race && race.distanceM > 0 && !distances.includes(race.distanceM);
+      const official = selectedRace ? officialDistances(selectedRace) : [];
+      const manual = () => { setSelectedRace(undefined); setOtherKm(''); setRace({ distanceM: 0 }); };
       body = (
         <form
           className="space-y-4 md:space-y-5"
@@ -305,14 +310,33 @@ function Wizard() {
               label={t('Race name')}
               value={race?.name ?? ''}
               minDate={addDays(todayIso(), 3)}
-              onChange={(name) => setRace({ name })}
-              onSelect={(event) => setRace({ name: event.name, date: event.date })}
+              onChange={(name) => {
+                if (selectedRace) { setSelectedRace(undefined); setOtherKm(''); setRace({ name, distanceM: 0 }); }
+                else setRace({ name });
+              }}
+              onSelect={(event) => {
+                const choices = officialDistances(event).filter((m) => m >= 1000);
+                setSelectedRace(event);
+                setOtherKm('');
+                setRace({ name: event.name, date: event.date, distanceM: choices.length === 1 ? choices[0] : 0 });
+              }}
             />
           </div>
+          {selectedRace && <RaceDetails race={selectedRace} onManual={manual} />}
           <label className="block space-y-1.5 wizard-rise" style={{ ['--d' as string]: '0.05s' }}>
             <span className="font-semibold text-on-surface">{t('Race date')}</span>
-            <input type="date" className={inputClass} min={addDays(todayIso(), 3)} value={race?.date ?? ''} onChange={(e) => setRace({ date: e.target.value })} />
+            <input type="date" className={inputClass} readOnly={Boolean(selectedRace)} min={addDays(todayIso(), 3)} value={race?.date ?? ''} onChange={(e) => setRace({ date: e.target.value })} />
           </label>
+          {selectedRace ? <div>
+            {official.some((m) => m >= 1000) ? <Question
+              label={t('Distance')} value={race?.distanceM} cols={official.length === 1 ? 1 : 2}
+              onChange={(distanceM) => setRace({ distanceM })}
+              options={official.filter((m) => m >= 1000).map((m) => ({ value: m, label: formatOfficialDistance(m) }))}
+            /> : <p>{t('Official distances have not been verified.')}</p>}
+            {official.some((m) => m < 1000) && <p className="mt-2 text-sm">
+              {official.filter((m) => m < 1000).map(formatOfficialDistance).join(', ')} · {t('Training goals require at least 1 km.')}
+            </p>}
+          </div> : <>
           <Question
             label={t('Distance')}
             value={isOther ? -1 : race?.distanceM}
@@ -337,9 +361,10 @@ function Wizard() {
             onChange={(e) => {
               setOtherKm(e.target.value);
               const km = Number(e.target.value.replace(',', '.'));
-              if (km > 0) setRace({ distanceM: Math.round(km * 1000) });
+              setRace({ distanceM: Number.isFinite(km) && km > 0 ? Math.round(km * 1000) : 0 });
             }}
           />
+          </>}
           <Question
             label={t('Surface')}
             value={race?.surface}

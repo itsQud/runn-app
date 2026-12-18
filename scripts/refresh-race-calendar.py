@@ -2,6 +2,7 @@
 """Refresh the bundled public race index. No user text or credentials leave Runn."""
 import argparse
 import datetime as dt
+import html
 import json
 from pathlib import Path
 import re
@@ -36,21 +37,69 @@ def parse_aims(raw):
     return result
 
 
+def distance_metres(value):
+    match = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*(km|k|mi|miles?|m|meters?|metres?|yd|yards?)\s*", str(value or ""), re.I)
+    if not match:
+        return None
+    n, unit = match.groups()
+    raw = float(n.replace(",", "."))
+    unit = unit.lower()
+    multiplier = 1000 if unit in ("km", "k") else 1609.344 if unit in ("mi", "mile", "miles") else 0.9144 if unit in ("yd", "yard", "yards") else 1
+    metres = round(raw * multiplier)
+    return metres if 0 < metres <= 1_000_000 else None
+
+
+def https_url(value):
+    return value if isinstance(value, str) and urllib.parse.urlsplit(value).scheme == "https" else None
+
+
+def enrich_lbma_count(rows):
+    for row in rows:
+        snapshot = row.get("registrations")
+        if row["source"] != "LBMA" or not snapshot or snapshot["url"] != "https://www.lbmaregistracija.lt/sausio13/dalyviai/":
+            continue
+        year = row["date"][:4]
+        try:
+            page = html.unescape(download(snapshot["url"]))
+            # The article title may still show last year; check the current-edition menu link.
+            edition = rf'<a\b[^>]*href="https://www\.lbmaregistracija\.lt/sausio13/dalyviai/"[^>]*>\s*<span[^>]*>Dalyviai \({year}\)</span>'
+            tally = re.search(r"UŽSIREGISTRAVĘ DALYVIAI\s*\(viso\s*[-–:]\s*(\d+)", re.sub(r"<[^>]+>", "", page), re.I)
+            if re.search(edition, page) and tally:
+                row["registrations"] = {**snapshot, "count": int(tally[1]), "checkedOn": dt.date.today().isoformat()}
+        except (OSError, ValueError):
+            print("LBMA count could not be refreshed; preserving the dated snapshot", file=sys.stderr)
+
+
 def parse_rsu(payload):
     result = []
     for item in payload.get("races", []):
         race = item.get("race", {})
         if race.get("is_private_race") == "T" or race.get("is_draft_race") == "T":
             continue
-        if not any(re.search(r"running|trail run|ultra", str(event.get("event_type", "")), re.I) for event in (race.get("events") or [])):
+        events = [event for event in (race.get("events") or [])
+                  if re.search(r"running|trail.run|ultra", str(event.get("event_type", "")), re.I)
+                  and "virtual" not in str(event.get("name", "")).lower()]
+        if not events:
             continue
         address = race.get("address") or {}
         match = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", race.get("next_date") or "")
         if match and race.get("name"):
             month, day, year = map(int, match.groups())
-            result.append(dict(name=race["name"], date=dt.date(year, month, day).isoformat(),
-                               place=", ".join(address[k] for k in ("city", "state", "country_code") if address.get(k)),
-                               source="RunSignup"))
+            date = dt.date(year, month, day)
+            row = dict(name=race["name"], date=date.isoformat(),
+                       place=", ".join(address[k] for k in ("city", "state", "country_code") if address.get(k)),
+                       source="RunSignup")
+            # Only event distances with an explicit unit and the listed edition date.
+            datestring = f"{month}/{day}/{year}"
+            distances = sorted({m for event in events
+                                if str(event.get("start_time", "")).split(" ")[0].lstrip("0").replace("/0", "/") == datestring
+                                if (m := distance_metres(event.get("distance")))})
+            if distances:
+                row["distancesM"] = distances
+            for key, value in (("officialUrl", race.get("url")), ("imageUrl", race.get("logo_url"))):
+                if https_url(value):
+                    row[key] = value
+            result.append(row)
     return result
 
 
@@ -85,6 +134,7 @@ def main():
     if not 1 <= args.pages <= 30:
         parser.error("--pages must be between 1 and 30")
     rows = json.loads((ROOT / "src/data/race-calendar-local.json").read_text())
+    enrich_lbma_count(rows)
     rows += parse_aims(download(AIMS))
     for page in range(1, 1 if args.skip_runsignup else args.pages + 1):
         params = dict(format="json", events="T", results_per_page=100, page=page, start_date=start, sort="date ASC")

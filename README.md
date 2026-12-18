@@ -1,7 +1,7 @@
 # Runn
 
 Training plans for runners and their trainers, with Garmin + Strava sync and goal-race predictions.
-The product plan behind it is in [docs/PLAN.md](docs/PLAN.md).
+The product plan behind it is in [docs/PLAN.md](docs/PLAN.md). Versions, changelog and how we work together: [docs/RELEASING.md](docs/RELEASING.md) and [CHANGELOG.md](CHANGELOG.md).
 
 - **Runners** connect Garmin and/or Strava, see their plan in a calendar next to what they actually ran, and mark days they can't train or want to keep easy. With Garmin connected they can **send the next 6 weeks of planned workouts to Garmin Connect and their watch**; the Calendar shows what changed since the last send (new, changed, removed) and re-sends only those days.
 - **Activity details:** click any activity for a side drawer with every recorded data point charted — heart rate, running power, pace, cadence, elevation, ground contact time, vertical oscillation, stride length, respiration and any other metric Garmin or Strava provides — on a shared cursor, plus km splits, device laps, heart-rate zones and the route.
@@ -49,6 +49,7 @@ Demo sign-ins: `demo-coach@demo.com` (trainer) and `demo-user@demo.com` (their r
 | `npm run build` | Typecheck and production build of the web app |
 | `npm run lint` | ESLint |
 | `npm run i18n:check` | Lists texts missing from the Lithuanian dictionaries |
+| `npm run release:patch` / `release:minor` / `release:major` | Cuts a release: version, changelog, tag ([docs/RELEASING.md](docs/RELEASING.md)) |
 
 ## How it fits together
 

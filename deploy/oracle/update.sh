@@ -10,3 +10,4 @@ npm run build
 sudo systemctl restart runn
 sleep 3
 sudo systemctl --no-pager --lines=5 status runn
+echo "Deployed $(node -p 'require("./package.json").version') ($(git rev-parse --short HEAD))"

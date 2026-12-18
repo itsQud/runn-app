@@ -5,7 +5,7 @@ import { api, errorText } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
 import { formatDate, todayIso, addDays } from '../../lib/format';
 import { SECTION_PAGES } from '../../lib/sections';
-import { num, t } from '../../i18n/i18n';
+import { locale, num, t } from '../../i18n/i18n';
 import { Card, CardTitle, ErrorNote, Icon, Loading, Page, PageHeader } from '../../components/ui';
 import { btn, inputClass } from '../../components/styles';
 import { TranslationsAdmin } from './TranslationsAdmin';
@@ -82,7 +82,21 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
       {tab === 'translations' && <TranslationsAdmin />}
       {tab === 'sync-log' && <RequestLogs key="sync" kind="sync" />}
       {tab === 'claude-log' && <RequestLogs key="claude" kind="claude" />}
+      <AppVersion />
     </Page>
+  );
+}
+
+/** Which release is live: version from package.json and the git commit (docs/RELEASING.md). */
+function AppVersion() {
+  const { data } = useApi<{ version: string; commit: string | null; startedAt: string }>('/api/admin/version');
+  if (!data) return null;
+  return (
+    <p className="pt-4 text-xs font-label text-on-surface-variant tabular-nums">
+      {t('Version')} {data.version}
+      {data.commit && <> · <a className="underline hover:text-on-surface" href={`https://github.com/itsQud/runn-app/commit/${data.commit}`} target="_blank" rel="noreferrer">{data.commit}</a></>}
+      {' · '}{t('running since')} {new Date(data.startedAt).toLocaleString(locale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+    </p>
   );
 }
 

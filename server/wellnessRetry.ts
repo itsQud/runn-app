@@ -127,7 +127,7 @@ export function scheduleWellnessRetry(runner: User, today = todayLocal()): boole
       // One summary row for the admin log: how many retries this morning took and how it ended.
       logRequest({
         kind: 'sync',
-        service: getIntegration(runner.id, 'garmin') ? 'garmin' : 'whoop',
+        service: getIntegration(runner.id, 'garmin') ? 'garmin' : getIntegration(runner.id, 'whoop') ? 'whoop' : 'oura',
         operation: 'Sleep & HRV retries',
         userId: runner.id,
         trigger,

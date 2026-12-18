@@ -1,6 +1,6 @@
 // Sleep and recovery from the watch: this morning compared with the runner's own normal and with the
 // day and week before; tap a figure for its last two weeks (days without data are marked). From Garmin
-// and/or WHOOP: Body Battery, WHOOP recovery and strain are shown only when there is data for them.
+// WHOOP and/or Oura: Body Battery, WHOOP recovery and strain, and Oura readiness are shown only when there is data for them.
 // For the runner, a one-tap way to make a hard day easy.
 import { useState } from 'react';
 import { api, errorText, type Readiness, type ReadinessLevel, type WellnessDay, type WellnessOverview } from '../../lib/api';
@@ -25,7 +25,7 @@ const fmtSleep = (s: number) => {
   return m === 60 ? t('{h} h', { h: h + 1 }) : m ? t('{h} h {m} min', { h, m }) : t('{h} h', { h });
 };
 
-type MetricKey = 'sleep' | 'restingHr' | 'hrv' | 'bodyBattery' | 'recovery' | 'strain';
+type MetricKey = 'sleep' | 'restingHr' | 'hrv' | 'bodyBattery' | 'recovery' | 'strain' | 'readiness';
 
 interface Metric {
   key: MetricKey;
@@ -112,6 +112,18 @@ const METRICS: Metric[] = [
     bars: true,
     max: 21,
     optional: true,
+  },
+  {
+    key: 'readiness',
+    icon: 'bolt',
+    label: () => t('Oura readiness'),
+    value: (d) => d.readinessScore ?? null,
+    fmt: (v) => num(Math.round(v)),
+    delta: (v) => `${sign(Math.round(v))}${Math.abs(Math.round(v))}`,
+    bars: true,
+    max: 100,
+    optional: true,
+    ref: () => ({ value: 60, label: t('Dashed line: 60, below it Oura says pay attention') }),
   },
 ];
 
@@ -297,6 +309,7 @@ function Stats({ r, days, source }: { r: Readiness; days: WellnessDay[]; source:
     bodyBattery: { note: t('of 100'), off: r.bodyBattery != null && r.bodyBattery < 35 },
     recovery: { note: 'WHOOP', off: r.recoveryScore != null && r.recoveryScore < 34 },
     strain: { note: t('of 21') },
+    readiness: { note: t('of 100'), off: r.readinessScore != null && r.readinessScore < 60 },
   };
   const openMetric = shown.find((m) => m.key === open);
   return (
@@ -343,7 +356,7 @@ export function RecoveryCard({
       <NoticeCard
         icon="bedtime"
         title={t('Sleep and recovery')}
-        text={sources.length ? t('No sleep data from last night yet. Wear your watch to bed and sync in the morning.') : t('Connect Garmin or WHOOP and Runn will take your sleep, resting heart rate and HRV into account.')}
+        text={sources.length ? t('No sleep data from last night yet. Wear your watch or ring to bed and sync in the morning.') : t('Connect Garmin, WHOOP or an Oura Ring and Runn will take your sleep, resting heart rate and HRV into account.')}
         action={sources.length ? undefined : { href: href.dataSources, label: t('Connect') }}
       />
     );

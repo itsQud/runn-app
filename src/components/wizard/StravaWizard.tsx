@@ -11,7 +11,7 @@ const RETURN_ERRORS: Record<Exclude<StravaReturn, 'connected'>, () => string> = 
   error: () => t('Strava sign-in did not finish. Please try again.'),
 };
 
-function CopyValue({ label, value }: { label: string; value: string }) {
+export function CopyValue({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-container-low px-3 py-2">

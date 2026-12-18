@@ -52,7 +52,7 @@ export function zonedNow(now = new Date(), tz = TZ): { day: string; hour: number
 
 /**
  * Who is in today's queue, in order: runners whose session Auto mode may change come first (they
- * need it before they run), then other Runn trainer users, then everyone with Garmin or Strava.
+ * need it before they run), then other Runn trainer users, then everyone with a connected service.
  * Demo accounts without a connected watch and runners with nothing to update are left out, and so is
  * anyone already done today.
  */
@@ -68,7 +68,7 @@ export function dailyQueue(day: string): User[] {
   return runners
     .filter((u) => !done.has(u.id))
     .filter((u) => {
-      const connected = Boolean(getIntegration(u.id, 'garmin') || getIntegration(u.id, 'strava') || getIntegration(u.id, 'whoop'));
+      const connected = Boolean(getIntegration(u.id, 'garmin') || getIntegration(u.id, 'strava') || getIntegration(u.id, 'whoop') || getIntegration(u.id, 'oura'));
       // A demo account joins only once someone connected a real watch to it.
       return u.is_demo ? connected : connected || hasRunnTrainer(u);
     })

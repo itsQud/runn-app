@@ -10,7 +10,7 @@ import { typeIcon } from './statusMeta';
 import { ActivityDrawer } from './ActivityDrawer';
 import { stored, t, tMaybe, tn } from '../../i18n/i18n';
 
-const SOURCE_LABEL: Record<Source, string> = { garmin: 'Garmin', strava: 'Strava', whoop: 'WHOOP' };
+const SOURCE_LABEL: Record<Source, string> = { garmin: 'Garmin', strava: 'Strava', whoop: 'WHOOP', oura: 'Oura' };
 
 function Metric({ label, value, wideOnly }: { label: string; value?: string | false; wideOnly?: boolean }) {
   if (!value) return null;
@@ -23,7 +23,7 @@ function Metric({ label, value, wideOnly }: { label: string; value?: string | fa
 }
 
 // Tiny coloured dot per data source; the name shows on hover and to screen readers.
-const SOURCE_DOT: Record<Source, string> = { garmin: 'bg-[#007cc3]', strava: 'bg-[#fc5200]', whoop: 'bg-[#1a1a1a] dark:bg-[#e5e5e5]' };
+const SOURCE_DOT: Record<Source, string> = { garmin: 'bg-[#007cc3]', strava: 'bg-[#fc5200]', whoop: 'bg-[#1a1a1a] dark:bg-[#e5e5e5]', oura: 'bg-[#8a7a5c]' };
 
 export function ActivityCard({ a, onOpen }: { a: LabeledActivity; onOpen?: () => void }) {
   const me = useMe();

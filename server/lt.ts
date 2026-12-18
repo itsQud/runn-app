@@ -347,4 +347,12 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "This link doesn’t work any more.": "Ši nuoroda nebegalioja.",
   "You can turn them back on in Settings.": "Vėl įjungti galite nustatymuose.",
   "Too many attempts. Try again in {min} min.": "Per daug bandymų. Bandykite po {min} min.",
+  // ---- Oura Ring ----
+  "Copy the Client ID and Client Secret from your application on developer.ouraring.com.": "Nukopijuokite Client ID ir Client Secret iš savo programėlės developer.ouraring.com.",
+  "Oura did not recognise that Client ID and Client Secret.": "Oura neatpažino šių Client ID ir Client Secret.",
+  "Garmin, Strava or Oura is not connected.": "Garmin, Strava ar Oura neprijungti.",
+  "Oura readiness only {v}.": "Oura pasirengimas tik {v}.",
+  "Body temperature {v} °C above your normal.": "Kūno temperatūra {v} °C aukštesnė nei įprastai.",
+  "Garmin, Strava, WHOOP or Oura is not connected.": "Garmin, Strava, WHOOP ar Oura neprijungti.",
+  "Could not read sleep and recovery data from Oura.": "Nepavyko nuskaityti miego ir atsigavimo duomenų iš Oura.",
 };

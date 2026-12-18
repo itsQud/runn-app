@@ -23,6 +23,7 @@ import { aiConfigured } from './claude.ts';
 import { startBackups } from './backup.ts';
 import { ensureDemoAccounts } from './seed.ts';
 import { adjustPendingFlags } from './availabilityPlan.ts';
+import { versionLabel } from './version.ts';
 
 try {
   process.loadEnvFile('.env.local');
@@ -120,4 +121,4 @@ startDailyUpdate();
 startNutritionQueue();
 startBackups();
 
-app.listen(PORT, () => console.log(`Runn listening on port ${PORT}${process.env.NODE_ENV === 'production' ? ` (${APP_ORIGIN})` : ''}`));
+app.listen(PORT, () => console.log(`Runn ${versionLabel()} listening on port ${PORT}${process.env.NODE_ENV === 'production' ? ` (${APP_ORIGIN})` : ''}`));

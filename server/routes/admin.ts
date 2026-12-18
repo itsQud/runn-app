@@ -7,6 +7,7 @@ import { getIntensity, resetIntensity, saveIntensity } from '../trainerSettings.
 import { t } from '../i18n.ts';
 import { listRequestLog, requestLogEntry, requestLogSummary, type LogKind } from '../requestLog.ts';
 import { param, route, str } from './util.ts';
+import { versionInfo } from '../version.ts';
 
 export const adminRouter = Router();
 
@@ -21,6 +22,7 @@ adminRouter.post(
 
 adminRouter.use('/admin', requireUser, requireAdmin);
 
+adminRouter.get('/admin/version', route((_req, res) => res.json(versionInfo())));
 adminRouter.get('/admin/stats', route((_req, res) => res.json(adminStats())));
 adminRouter.get('/admin/users', route((_req, res) => res.json({ users: listUsers(), groups: listGroups() })));
 adminRouter.get('/admin/groups', route((_req, res) => res.json({ groups: listGroups() })));

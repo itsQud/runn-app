@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to Runn. Versions follow [Semantic Versioning](https://semver.org/) and the
+format follows [Keep a Changelog](https://keepachangelog.com/). How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
+
+Every pull request adds a line under **Unreleased**, in the section that fits:
+**Added** (new features), **Changed**, **Fixed**, **Removed**, **Security**.
+
+## [Unreleased]
+
+### Added
+- WHOOP: connect in Data sources; imports workouts, sleep, resting HR, HRV, recovery % and strain; red recovery counts towards readiness (#7). Needs `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET` (docs/WHOOP.md).
+
+## [0.1.0] - 2026-12-18
+
+First tagged version: everything built up to now.
+
+### Added
+- Runners and trainers: plans in a calendar next to what was actually run, plan adherence, fitness and goal-race predictions.
+- Garmin and Strava sync; send the next 6 weeks of workouts to Garmin Connect (intervals as steps).
+- Activity details drawer with every recorded data point, splits, laps, zones and the route.
+- Sleep and recovery from Garmin (sleep, resting HR, HRV, Body Battery), retried up to 5 times when last night is missing.
+- Runn trainer subscription (Stripe): daily recommendation and Auto mode, activity insights, calendar insights, plan writing, nutrition on Today. Runners can leave it and come back.
+- New-runner wizard, Google/Apple sign-in, Google Calendar feed, Lithuanian and English.
+- Admin: overview, users and groups, cards per group, Runn trainer, training intensity, translations, sync and Claude request logs.
+- Deployment guides for Hostinger and Oracle Cloud, daily database backups.
+- Versioning: the app version (package.json) and git commit are shown at the bottom of Admin and logged when the server starts.
+- CHANGELOG, release scripts (`npm run release:patch|minor|major`) and GitHub Actions: checks on every pull request, and a GitHub Release for every version tag.
+
+### Changed
+- Welcome wizard: tapping an answer moves on; only a back arrow (#6).
+
+### Security
+- Sign-in rate limiting, equal timing for unknown emails, security headers.
+
+[Unreleased]: https://github.com/itsQud/runn-app/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/itsQud/runn-app/releases/tag/v0.1.0

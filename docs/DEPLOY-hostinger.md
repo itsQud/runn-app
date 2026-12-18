@@ -20,7 +20,7 @@ Duomenų bazė **neturi būti programos aplanke**, nes jį kiekvienas diegimas g
 ## 2. Programos sukūrimas
 
 1. hPanel → **Websites** → **Add website** → **Node.js Apps**.
-2. Pasirinkite **Import Git repository**, prijunkite GitHub, pasirinkite `runn-app` ir šaką `feature-dashboard-ui-10296059230059215463` (arba tą, į kurią sujungsite pakeitimus).
+2. Pasirinkite **Import Git repository**, prijunkite GitHub, pasirinkite `runn-app` ir šaką `main`.
 3. Nustatymai:
 
    | Laukas | Reikšmė |

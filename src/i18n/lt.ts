@@ -1316,6 +1316,9 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "All dishes": "Visi patiekalai",
   "Nutrition": "Mityba",
   "Today’s dish comes about 10 minutes after your morning data arrives.": "Šiandienos patiekalas atsiras maždaug po 10 min., kai ateis rytiniai duomenys.",
+  // ---- Admin: version ----
+  Version: 'Versija',
+  'running since': 'veikia nuo',
   // ---- Admin: request logs ----
   "Sync log": "Sinchronizavimo logai",
   "Claude log": "Claude logai",

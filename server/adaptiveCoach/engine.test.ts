@@ -99,7 +99,8 @@ test('advanced 5k profiles produce distinct safe short repeat templates',()=>{
   const a=fixture({goal:timed('2026-12-02',{date:'2027-02-10',distanceM:5000})});
   const py=generateAdaptive(a);
   const po=generateAdaptive({...a,profile:{...a.profile,method:'polarized'}});
-  assert.equal(py.sessions.filter(x=>x.kind==='tempo').length,1);
+  assert.equal(py.sessions.filter(x=>x.kind==='intervals').length,1);
+  assert.notDeepEqual(py.sessions.find(x=>x.kind==='intervals')?.steps,po.sessions.find(x=>x.kind==='intervals')?.steps);
   assert.equal(po.sessions.filter(x=>x.kind==='intervals').length,1);
   for(const x of [py,po]) for(const s of x.sessions){
     if(s.steps) assert.equal(s.steps.reduce((sum,z)=>sum+z.minutes,0),s.minutes);
@@ -253,5 +254,40 @@ test('experienced athletes with unverified history can preview only short spaced
     const held=generateAdaptive({...base,...change});
     assert.equal(held.status,'hold');
     assert(held.sessions.every(s=>s.minutes===0));
+  }
+});
+
+test('5K, 10K, half and marathon give different controlled blocks at the same observed load',()=>{
+  const results=[5000,10000,21097.5,42195].map(distanceM=>generateAdaptive(fixture({
+    goal:timed('2026-12-01',{date:addDays(today,28),distanceM})})));
+  assert.deepEqual(results.map(r=>r.raceBand),['5k','10k','half','marathon']);
+  const shape=results.map(r=>r.sessions.find(s=>s.qualityMinutes>0));
+  assert.deepEqual(shape.map(s=>s?.kind),['intervals','intervals','tempo','tempo']);
+  assert.equal(new Set(shape.map(s=>JSON.stringify([s?.rpe,s?.steps?.filter(x=>x.kind==='work')]))).size,4);
+  assert(results.flatMap(r=>r.sessions).every(s=>s.minutes<=60));
+});
+test('a goal nine months away does not trigger quality or dictate present training load',()=>{
+  const a=fixture({goal:timed('2026-12-01',{date:addDays(today,270),distanceM:42195})});
+  const p=generateAdaptive(a), none=generateAdaptive({...a,goal:undefined});
+  assert.equal(p.phase,'foundation');
+  assert.deepEqual(p.sessions,none.sessions);
+  assert(p.sessions.every(s=>s.qualityMinutes===0));
+});
+test('speed and endurance can change emphasis without overruling pain, data or availability',()=>{
+  const a=fixture({goal:timed('2026-12-01',{date:addDays(today,28),distanceM:5000}),blockedDays:[addDays(today,2)]});
+  const speed=generateAdaptive({...a,profile:{...a.profile,focus:'speed'}});
+  const endurance=generateAdaptive({...a,profile:{...a.profile,focus:'endurance'}});
+  assert.equal(speed.focus,'speed');
+  assert.equal(endurance.focus,'endurance');
+  assert.notDeepEqual(speed.sessions,endurance.sessions);
+  for(const focus of ['speed','endurance'] as const){
+    const profile={...a.profile,focus};
+    const held=generateAdaptive({...a,profile,checkIns:[timed(today,{fatigue:1,pain:'worsening'})]});
+    assert.equal(held.status,'hold');
+    assert(held.sessions.every(s=>s.minutes===0));
+    const unknown=generateAdaptive({...a,profile,runs:[]});
+    assert(unknown.limitedByHistory);
+    assert(unknown.sessions.every(s=>s.qualityMinutes===0));
+    assert.equal(generateAdaptive({...a,profile}).sessions.find(s=>s.date===addDays(today,2))?.minutes,0);
   }
 });

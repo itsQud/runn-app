@@ -58,7 +58,7 @@ const ranges=(a: number,b: number)=>z.tuple([z.number().min(a).max(b),z.number()
 const dates = z.iso.date();
 const configured = z.object({
   consent: z.literal(true), age: z.number().int().min(18).max(100), experienceMonths: z.number().int().min(0).max(1000),
-  method: z.enum(['pyramidal','polarized','threshold']), pastInjury: z.boolean(),
+  method: z.enum(['pyramidal','polarized','threshold']), focus:z.enum(['balanced','speed','endurance']).optional(), pastInjury: z.boolean(),
   minutesByDay: z.array(z.number().int().min(0).max(180)).length(7).refine(d=>d.some(x=>x>=10)),
   easyPace: ranges(150,900).optional(), easyHr: ranges(55,220).optional(),
   sessionsPerWeekOptions:z.array(z.number().int().min(2).max(7)).max(6).transform(a=>[...new Set(a)]).optional(),

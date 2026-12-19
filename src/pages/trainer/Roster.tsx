@@ -1,3 +1,4 @@
+import { TrainerRequestsCard } from '../../components/runner/PlanSwitch';
 import { useMemo, useState } from 'react';
 import { useMe } from '../../auth/AuthContext';
 import type { RosterRunner } from '../../lib/api';
@@ -92,6 +93,7 @@ export function Roster() {
   return (
     <Page wide>
       <PageHeader eyebrow={t('Trainer workspace')} title={t('Your runners')} subtitle={data ? tn(runners.length, '{n} runner', '{n} runners') : undefined} />
+      <TrainerRequestsCard />
 
       <InviteCard />
       <ErrorNote message={error} onRetry={reload} />

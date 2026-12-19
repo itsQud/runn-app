@@ -62,6 +62,14 @@ The runner asks for a block (2–12 weeks, training days per week, long-run day,
 - The plan is a **draft** until the runner approves it; approving replaces planned workouts in that window. The runner can re-plan any time from their latest runs.
 - Needs an Anthropic API key with billing: `ANTHROPIC_API_KEY` in `.env.local`, or entered once in the app (kept on the server, never sent back to the browser). A plan costs roughly $0.10–0.30 (Opus 5.5 at $4 / $20 per million tokens); the actual cost is shown on each AI plan. With no credit on the account the runner gets a plain explanation, a billing link and a one-click switch to the free program.
 
+### Switching plans (server/planSwitch.ts)
+- The Calendar shows the runner's plan (name, author, "week 3 of 8") and **Explore plans**: every approved catalog plan, those that fit the goal first. Settings → Trainer opens the same flow.
+- **Try it on**: the Runn trainer writes the runner's next weeks (4–8, from the wizard answers) in the chosen plan, starting next Monday or tomorrow. It is a normal draft, shown next to what the calendar holds now. Nothing changes until the switch.
+- **No personal trainer**: Switch plan replaces planned sessions from the start date (never the past) and sends the changed days to Garmin.
+- **With a personal trainer**: the runner asks them, with an optional note. The trainer approves, approves with edits (type, title, distance, removing days) or declines with a required reason. One open request per runner; a new one replaces the old. Both get an email after 48 hours without an answer; after 7 days the runner may **Switch anyway** (the trainer is told). No switch anyway after a decline.
+- **Trainer applies a plan**: from a runner's Calendar tab, same try-on, no approval needed. Open requests are listed at the top of the roster.
+- Every applied plan is kept in `plan_assignments` (who applied it, how, which version); requests live in `plan_requests`. Leaving or changing trainer cancels an open request.
+
 ### Planned workout (one per runner per day)
 `kind`: easy · long · tempo · intervals · recovery · race · rest. Optional target distance, target duration, target pace, and notes for the runner.
 

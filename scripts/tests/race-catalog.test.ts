@@ -73,3 +73,35 @@ test('discovers regional road races, international trail weekends, and published
   assert.ok(searchRaces(catalog, 'langbiang', '2027-01-01').some((r) => r.distancesM?.includes(101000)));
   assert.equal(searchRaces(catalog, '1 6 testing v2', '2027-01-01').length, 0);
 });
+
+test('finds Elche–Alicante by local and international spellings without implying registration is open', async () => {
+  const catalog = await getRaceCatalog();
+  for (const query of ['elche alicante', 'elche alicante marathon', 'Elčės Alikantės maratonas']) {
+    const [race] = searchRaces(catalog, query, '2027-01-01');
+    assert.equal(race.date, '2027-11-28');
+    assert.equal(race.provisionalDate, true);
+    assert.deepEqual(race.distancesM, [42195]);
+    assert.match(race.dateSourceUrl ?? '', /^https:\/\/calendario\.adesp\.es\//);
+    assert.match(race.photoUrl ?? '', /^https:\/\/camontemar\.es\//);
+    assert.equal(race.availability, undefined);
+  }
+});
+
+test('adds federation calendars and excludes fixtures marked as cancelled', async () => {
+  const catalog = await getRaceCatalog();
+  assert.ok(catalog.length > 6400);
+  assert.ok(searchRaces(catalog, 'Valberg Snow Trail', '2027-01-01').some((race) => race.source === 'FFA' && race.date === '2027-01-01'));
+  assert.ok(searchRaces(catalog, 'Cerea Night Run', '2027-01-01').some((race) => race.source === 'FIDAL' && race.distancesM?.includes(5000)));
+  assert.ok(searchRaces(catalog, 'Concienciate Rotary', '2027-01-01').some((race) => race.source === 'RFEA' && race.provisionalDate));
+  assert.equal(catalog.filter((race) => race.source === 'FIDAL' && /^annullat[ao]\b/i.test(race.name)).length, 0);
+});
+
+test('includes organizer records and qualifying marathons beyond the federation countries', async () => {
+  const catalog = await getRaceCatalog();
+  assert.ok(catalog.some((race) => race.source === 'AbbottWMM' && race.place.includes('Peru')));
+  assert.equal(searchRaces(catalog, 'kochi ryoma', '2027-01-01')[0]?.date, '2027-02-21');
+  assert.equal(searchRaces(catalog, 'cape town marathon', '2027-01-01')[0]?.date, '2027-05-23');
+  const paris = searchRaces(catalog, 'asics marathon paris', '2027-01-01').filter((race) => race.date === '2027-04-04');
+  assert.equal(paris.length, 1);
+  assert.deepEqual(paris[0].distancesM, [42195]);
+});

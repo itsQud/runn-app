@@ -36,3 +36,30 @@ Race cover photos are distinct from listing logos. `src/data/race-photos.json` i
 - `race-calendar-official.json`: verified organizer and federation announcements, including the London double, Rimi Riga, Lithuanian road and trail events, Athletics Canada road labels and individual marathon majors. Verify the edition before adding distances or availability.
 
 All sources are public and have independently varying geographic coverage. The app combines the supplements at first use of race search and deduplicates matching names and dates. It does not claim to index every race worldwide.
+
+### Federation coverage (2027)
+
+`python scripts/refresh-federation-calendar.py` imports the French FFA running
+calendar (the season changes in September), the Italian FIDAL national public
+calendar for road, trail and cross (excluding track, walking and canceled
+fixtures), and the Spanish RFEA national road, cross and trail draft. Packages:
+Python `lxml`, `curl` and `pdftotext`. Use a fresh cache when updating. Review
+a diff and rerun catalog tests before shipping. The Spain draft dates are
+explicitly marked provisional and take lower precedence than direct organizer
+entries; the RFEA PDF does not supply structured distance options. FFA/FIDAL
+confirm inclusion in their calendars, not eligibility, registration or remaining
+slots. Only distance values explicitly published by the source are copied.
+
+Elche–Alicante uses the provisional 2027 date listed in the [ADESP calendar
+entry](https://calendario.adesp.es/competicion/3-maraton-internacional-elche-alicante-c27-3029/).
+The cover is a photograph from the organizer's December 2026 edition, and
+the official course is [42.195 km](https://maratonelchealicante.com/en/the-race/).
+No 2027 registration status or headcount is inferred. This is not a worldwide
+registry: additions require published calendar dates and locally published
+races may never appear in a national source.
+
+The [Abbott World Marathon Majors qualifying calendar](https://www.worldmarathonmajors.com/races)
+adds events beyond the federation feeds, including Africa, Asia, Oceania,
+and Latin America. The importer follows its public pagination, excludes
+rows marked canceled, postponed or TBD, and uses the organizer link shown
+on each card. A qualification listing is not a registration listing.

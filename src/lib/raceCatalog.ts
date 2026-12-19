@@ -4,6 +4,8 @@ export interface PublicRace {
   name: string;
   date: string;
   endDate?: string;
+  provisionalDate?: boolean;
+  dateSourceUrl?: string;
   place: string;
   source: string;
   aliases?: string[];
@@ -60,21 +62,27 @@ export function getRaceCatalog() {
     import('../data/race-calendar.json'), import('../data/race-availability.json'),
     import('../data/race-runsignup-open.json'), import('../data/race-photos.json'),
     import('../data/race-calendar-official.json'), import('../data/race-calendar-utmb.json'),
-    import('../data/race-calendar-registration.json'),
+    import('../data/race-calendar-registration.json'), import('../data/race-calendar-federations.json'),
   ])
-    .then(([{ default: items }, { default: details }, { default: rsu }, { default: photos }, { default: official }, { default: trail }, { default: signup }]) => {
+    .then(([{ default: items }, { default: details }, { default: rsu }, { default: photos }, { default: official }, { default: trail }, { default: signup }, { default: federations }]) => {
       const byEdition = new Map((details as Array<Pick<PublicRace, 'name' | 'date' | 'imageUrl' | 'officialUrl' | 'distancesM' | 'availability'>>)
         .map((detail) => [editionKey(detail), detail]));
       const photosByEdition = new Map((photos as Array<Pick<PublicRace, 'name' | 'date' | 'officialUrl' | 'photoUrl'>>)
         .map((photo) => [editionKey(photo), photo]));
       const openRaces = new Map(rsu.races.map((row) => [editionKey(row), row.url]));
       const combined: PublicRace[] = [
-        ...official, ...trail, ...items, ...signup.map((race) => ({ ...race, source: 'RunSignup' })),
+        ...official, ...trail, ...items, ...signup.map((race) => ({ ...race, source: 'RunSignup' })), ...federations,
       ];
+      // Explicit aliases on organizer entries can identify the same-day federation spelling.
+      // Never use fuzzy matching to merge different distances or neighboring editions.
+      const superseded = new Set(official.flatMap((race) =>
+        (race.aliases ?? []).map((name) => editionKey({ name, date: race.date }))));
+      const curatedKeys = new Set(official.map(editionKey));
       const seen = new Set<string>();
       return combined.filter((race) => {
-        if (seen.has(editionKey(race))) return false;
-        seen.add(editionKey(race));
+        const key = editionKey(race);
+        if (seen.has(key) || (!curatedKeys.has(key) && superseded.has(key))) return false;
+        seen.add(key);
         return true;
       }).map((race): PublicRace => {
         const key = editionKey(race);

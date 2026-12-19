@@ -51,6 +51,11 @@ export function RaceCardInfo({ race, links = false }: { race: PublicRace; links?
   const distances = officialDistances(race);
   return <div className="min-w-0 space-y-2 p-3 text-sm text-on-surface">
     <p className="min-w-0 font-semibold leading-tight [overflow-wrap:anywhere]">{race.name}</p>
+    {race.provisionalDate && <p className="text-xs font-semibold text-on-surface-variant">
+      {links && race.dateSourceUrl
+        ? <a href={race.dateSourceUrl} target="_blank" rel="noopener noreferrer" className="underline">{t('Provisional date')}</a>
+        : t('Provisional date')}
+    </p>}
     {race.place && <p className="text-on-surface-variant">{race.place}</p>}
     {!!distances.length && <div className="flex flex-wrap gap-1">{distances.map((m) =>
       <span key={m} className="rounded-full bg-surface-container-high px-2 py-1 text-xs">{formatOfficialDistance(m)}</span>)}</div>}

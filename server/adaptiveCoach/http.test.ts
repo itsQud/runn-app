@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { PILOT_AUTO_HISTORY_STATUS } from './history.ts';
 import assert from 'node:assert/strict';
 import express, { type ErrorRequestHandler } from 'express';
 import { once } from 'node:events';
@@ -57,9 +58,9 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     assert.equal(read.comparison?.[0].delta.avgHr,-4);
     assert.deepEqual(read.comparison?.[0].delta.intervalDurationS,[0,4]);
     const secure=await (await call(path,'GET',undefined,b.cookie)).json();
-    assert.deepEqual(secure,{profile:null});
+    assert.deepEqual(secure,{profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS});
     assert.equal((await call(path,'DELETE',undefined,a.cookie)).status,200);
-    assert.deepEqual(await(await call(path,'GET',undefined,a.cookie)).json(),{profile:null});
+    assert.deepEqual(await(await call(path,'GET',undefined,a.cookie)).json(),{profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS});
     assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_events WHERE runner_id=?',a.id)?.n,0);
     assert.equal(get<{n:number}>('SELECT count(*) AS n FROM workouts WHERE runner_id=?',a.id)?.n,1);
   } finally {server.closeAllConnections();server.close();await once(server,'close');}

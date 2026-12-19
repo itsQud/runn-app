@@ -7,11 +7,12 @@ import { btn } from '../styles';
 
 type Profile={age?:number;experienceMonths?:number;pastInjury:boolean;method:'pyramidal'|'polarized'|'threshold';minutesByDay:number[];easyPace?:[number,number];easyHr?:[number,number]};
 type Data={
-  profile:Profile|null;recorded?:number;goal?:{date:string;distanceM:number}|null;
+  profile:Profile|null;automaticHistory?:{status:'unavailable';required:'authorized-provider';policyVersion:string};recorded?:number;goal?:{date:string;distanceM:number}|null;
   plan?:{version:string;status:string;phase:string;reasons:string[];sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
   comparison?:{status:string;planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
 };
 const lt={
+  automaticTitle:'Automatinė treniruočių istorija', automaticUnavailable:'Adaptyvus treneris dar negali automatiškai gauti istorijos. Reikalinga oficiali integracija, leidžianti RUNN naudoti šiuos duomenis treniruočių rekomendacijoms.',
   title:'Adaptyvus treneris (bandomoji versija)', show:'Atverti', options:'Profilis ir sutikimas', age:'Amžius', xp:'Bėgimo patirtis (mėn.)', method:'Metodika',
   pyramid:'Piramidinė', polarized:'Poliarizuota', threshold:'Slenkstinė (ribota)', day:'Galimos minutės per dieną (0 = poilsis)', injured:'Anksčiau patyriau bėgimo traumą',
   consent:'Sutinku, kad RUNN naudotų čia įvestus duomenis mano asmeniniams pasiūlymams. Duomenis galiu ištrinti.', save:'Išsaugoti',
@@ -30,6 +31,7 @@ const lt={
   paceRange:'Įprastas lengvas tempas (sek./km, neprivaloma)', hrRange:'Įprasta lengvo bėgimo pulso zona (neprivaloma)',
 };
 const en:typeof lt={
+  automaticTitle:'Automatic training history', automaticUnavailable:'The adaptive coach cannot fetch history automatically yet. RUNN needs an authorized integration that permits use of your data for training recommendations.',
   title:'Adaptive coach (beta)',show:'Open',options:'Profile and consent',age:'Age',xp:'Running experience (months)',method:'Method',
   pyramid:'Pyramidal',polarized:'Polarized',threshold:'Threshold (limited)',day:'Minutes available each day (0 = rest)',injured:'I have had a running injury',
   consent:'Allow RUNN to use these entries for my private suggestions. I can delete them.',save:'Save',
@@ -92,6 +94,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
   const workout=read.data?.plan;
   if(!read.data) return <p className="mt-3" role={read.error?'alert':'status'}>{read.error??'…'}</p>;
   return <div className="mt-3 space-y-4 text-sm">
+    {read.data.automaticHistory?.status==='unavailable'&&<section className="rounded-lg border border-outline-variant p-3" aria-label={l.automaticTitle}><h3 className="font-semibold">{l.automaticTitle}</h3><p>{l.automaticUnavailable}</p></section>}
     <p>{l.private}</p>
     {error&&<p role="alert" className="text-error">{error}</p>}
     <details open={!p}>

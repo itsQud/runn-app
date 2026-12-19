@@ -4,6 +4,7 @@ import { HttpError, randomUUID, requireRole, requireUser } from '../auth.ts';
 import { all, db, get, run, tx } from '../db.ts';
 import { addDays, todayLocal } from '../analytics/dates.ts';
 import { comparePlan, generateAdaptive, type CheckIn, type Planned, type Profile, type Run, type Timed, type Wellness } from '../adaptiveCoach/engine.ts';
+import { PILOT_AUTO_HISTORY_STATUS } from '../adaptiveCoach/history.ts';
 import { route } from './util.ts';
 import { t } from '../i18n.ts';
 
@@ -72,7 +73,7 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   const u=req.user!;
   const now=new Date().toISOString();
   const profile=collect<Profile>(u.id,'profile',now).at(-1);
-  if(!profile) return res.json({profile:null});
+  if(!profile) return res.json({profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS});
   const date=todayLocal(new Date(now));
   const training=collect<Run>(u.id,'run',now);
   const wellness=collect<Wellness>(u.id,'wellness',now);
@@ -89,7 +90,7 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   const events=training.filter(r=>r.date>=from&&r.date<date);
   const {happenedAt:_,knownAt:__,...prefs}=profile;
   void _;void __;
-  res.json({profile:prefs,plan,goal:goal?{date:goal.date,distanceM:goal.distanceM}:null,comparison:comparePlan(past,events),
+  res.json({profile:prefs,automaticHistory:PILOT_AUTO_HISTORY_STATUS,plan,goal:goal?{date:goal.date,distanceM:goal.distanceM}:null,comparison:comparePlan(past,events),
     recorded:training.length,checkIn:checkIns.filter(c=>c.happenedAt.slice(0,10)===now.slice(0,10)).at(-1)??null});
 }));
 adaptiveCoachRouter.put('/adaptive-coach/profile',route((req,res)=>{

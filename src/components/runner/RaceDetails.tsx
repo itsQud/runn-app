@@ -1,27 +1,60 @@
 import { useState } from 'react';
 import { t } from '../../i18n/i18n';
-import { type PublicRace } from '../../lib/raceCatalog';
+import { formatOfficialDistance, officialDistances, type PublicRace } from '../../lib/raceCatalog';
 
-function RacePhoto({ url }: { url: string }) {
+const badgeStyles = {
+  open: 'bg-emerald-100 text-emerald-950',
+  sold_out: 'bg-rose-100 text-rose-950',
+  closed: 'bg-surface text-on-surface',
+  not_open: 'bg-surface text-on-surface',
+};
+
+export function RaceCardPhoto({ race }: { race: PublicRace }) {
   const [failed, setFailed] = useState(false);
-  return failed ? null : <img src={url} alt="" width={96} height={72}
-    className="h-[72px] w-24 shrink-0 rounded-lg object-cover" loading="lazy"
-    referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
+  return <div className={`relative overflow-hidden bg-surface-container ${race.imageUrl && !failed ? 'aspect-[2/1]' : 'min-h-11'}`}>
+    {race.imageUrl && !failed && <img src={race.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover"
+      loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />}
+    <time dateTime={race.date} className="absolute right-2 top-2 rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-on-surface">
+      {new Date(`${race.date}T12:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}
+    </time>
+  </div>;
+}
+
+export function RaceCardInfo({ race, links = false }: { race: PublicRace; links?: boolean }) {
+  const labels = {
+    open: t('Registration open'),
+    sold_out: t('General entry sold out'),
+    closed: t('Registration closed'),
+    not_open: t('Registration not yet open'),
+  };
+  const entry = race.availability;
+  const count = race.registrations;
+  const status = entry && <span className={`rounded-full px-2 py-1 font-semibold ${badgeStyles[entry.status]}`}>{labels[entry.status]}</span>;
+  const distances = officialDistances(race);
+  return <div className="min-w-0 space-y-2 p-3 text-sm text-on-surface">
+    <p className="font-semibold leading-tight [overflow-wrap:anywhere]">{race.name}</p>
+    {race.place && <p className="text-on-surface-variant">{race.place}</p>}
+    {!!distances.length && <div className="flex flex-wrap gap-1">{distances.map((m) =>
+      <span key={m} className="rounded-full bg-surface-container-high px-2 py-1 text-xs">{formatOfficialDistance(m)}</span>)}</div>}
+    {entry && <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+      {links ? <a href={entry.url} target="_blank" rel="noopener noreferrer" className="inline-flex underline">{status}</a> : status}
+      <span className="text-on-surface-variant">{t('Checked {date}', { date: entry.checkedOn })}</span>
+    </div>}
+    {!entry && links && <p className="text-xs text-on-surface-variant">{t('Registration status not confirmed.')}</p>}
+    {count && <p className="text-xs">
+      {links ? <a href={count.url} target="_blank" rel="noopener noreferrer" className="underline">{t('Registered: {count} (checked {date})', { count: count.count.toLocaleString(), date: count.checkedOn })}</a>
+        : t('Registered: {count} (checked {date})', { count: count.count.toLocaleString(), date: count.checkedOn })}
+    </p>}
+  </div>;
 }
 
 export function RaceDetails({ race, onManual }: { race: PublicRace; onManual: () => void }) {
-  const registration = race.registrations;
-  return <section className="flex items-start gap-3 rounded-xl border border-outline-variant bg-surface-container p-3 text-sm">
-    {race.imageUrl && <RacePhoto key={race.imageUrl} url={race.imageUrl} />}
-    <div className="min-w-0 space-y-1">
-      <p className="font-semibold [overflow-wrap:anywhere]">{race.name}</p>
-      <p>{registration
-        ? <a href={registration.url} target="_blank" rel="noopener noreferrer" className="underline">{t('Registered: {count} (checked {date})', { count: registration.count.toLocaleString(), date: registration.checkedOn })}</a>
-        : t('Registration count not available.')}</p>
-      <div className="flex flex-wrap gap-x-3 gap-y-1">
-        {race.officialUrl && <a href={race.officialUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">{t('Official event page')}</a>}
-        <button type="button" className="text-primary underline" onClick={onManual}>{t('Enter race details manually')}</button>
-      </div>
+  return <section className="overflow-hidden rounded-xl border border-outline-variant bg-surface-container text-sm">
+    <RaceCardPhoto key={race.imageUrl} race={race} />
+    <RaceCardInfo race={race} links />
+    <div className="flex flex-wrap gap-x-3 gap-y-1 px-3 pb-3">
+      {race.officialUrl && race.officialUrl !== race.availability?.url && <a href={race.officialUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">{t('Official event page')}</a>}
+      <button type="button" className="text-primary underline" onClick={onManual}>{t('Enter race details manually')}</button>
     </div>
   </section>;
 }

@@ -4,7 +4,12 @@
 
 export const LT: Record<string, string | readonly [string, string, string]> = {
   'Registered: {count} (checked {date})': 'Užsiregistravo: {count} (tikrinta {date})',
-  'Registration count not available.': 'Registracijos skaičius nepasiekiamas.',
+  'Registration open': 'Registracija atvira',
+  'General entry sold out': 'Įprastos vietos išparduotos',
+  'Registration closed': 'Registracija baigėsi',
+  'Registration not yet open': 'Registracija dar neprasidėjo',
+  'Registration status not confirmed.': 'Registracijos būsena nepatvirtinta.',
+  'Checked {date}': 'Tikrinta {date}',
   'Official event page': 'Organizatoriaus puslapis',
   'Enter race details manually': 'Įvesti varžybų duomenis ranka',
   'Official distances have not been verified.': 'Oficialūs atstumai dar nepatvirtinti.',

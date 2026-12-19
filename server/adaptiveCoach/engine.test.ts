@@ -1,0 +1,167 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { addDays } from '../analytics/dates.ts';
+import { comparePlan, generateAdaptive, type Input, type Run, type Timed } from './engine.ts';
+
+import { replay } from './replay.ts';
+
+const today='2027-01-11';
+const asOf=today+'T12:00:00.000Z';
+const ts=(date:string)=>date+'T08:00:00.000Z';
+const timed=<T>(d:string,value:T):Timed<T>=>({...value,happenedAt:ts(d),knownAt:ts(d)});
+function fixture(mod:Partial<Input>={}):Input {
+  const runs=Array.from({length:28},(_,i)=>i+1).filter(d=>[1,3,5,6].includes(d%7)).map((d,i)=>{
+    const date=addDays(today,-d);
+    return timed(date,{id:String(i),date,seconds:3600,distanceM:12000});
+  });
+  return {date:today,asOf,profile:timed('2026-07-01',{age:35,experienceMonths:32,method:'pyramidal',minutesByDay:[0,70,0,70,0,0,100],pastInjury:false}),
+    runs,goal:timed('2026-12-01',{date:'2027-03-01',distanceM:42195}),wellness:[],checkIns:[timed(today,{fatigue:1,pain:'none'})],...mod};
+}
+test('beginner with thin history receives feasible, separated easy run–walk only',()=>{
+  const base=fixture({runs:[],checkIns:[]});base.profile.experienceMonths=1;
+  const p=generateAdaptive(base);
+  assert.equal(p.status,'conservative');assert.equal(p.stats.priorWeeklyMinutes,null);
+  assert(p.sessions.some(s=>s.kind==='run_walk'));
+  assert(p.sessions.every(s=>['run_walk','rest'].includes(s.kind)&&s.minutes<=15));
+  assert(p.sessions.reduce((a,s)=>a+s.minutes,0)<=45);
+});
+test('advanced marathon base/build uses completed load and respects unavailable days',()=>{
+  const a=fixture({blockedDays:['2027-01-12']});
+  const p=generateAdaptive(a);
+  assert.equal(p.phase,'build');assert.equal(p.status,'normal');
+  assert.equal(p.sessions.find(x=>x.date==='2027-01-12')?.kind,'rest');
+  assert(p.sessions.every(s=>s.minutes<=60));
+  for(const s of p.sessions){
+    const from=addDays(s.date,-6);
+    const realized=a.runs.filter(r=>r.date>=from&&r.date<=s.date).reduce((sum,r)=>sum+(r.seconds??0)/60,0);
+    const planned=p.sessions.filter(r=>r.date>=from&&r.date<=s.date).reduce((sum,r)=>sum+r.minutes,0);
+    if(s.minutes>0) assert(realized+planned<=(p.stats.priorWeeklyMinutes??0)*1.05);
+  }
+});
+test('advanced 5k profiles produce distinct safe short repeat templates',()=>{
+  const a=fixture({goal:timed('2026-12-02',{date:'2027-02-10',distanceM:5000})});
+  const py=generateAdaptive(a);
+  const po=generateAdaptive({...a,profile:{...a.profile,method:'polarized'}});
+  assert.equal(py.sessions.filter(x=>x.kind==='tempo').length,1);
+  assert.equal(po.sessions.filter(x=>x.kind==='intervals').length,1);
+  for(const x of [py,po]) for(const s of x.sessions){
+    if(s.steps) assert.equal(s.steps.reduce((sum,z)=>sum+z.minutes,0),s.minutes);
+    assert(s.qualityMinutes<=12);
+  }
+});
+test('race phase cuts training and keeps race day a review, not a prescription',()=>{
+  const a=fixture({goal:timed('2026-12-02',{date:'2027-01-17',distanceM:42195})});
+  const p=generateAdaptive(a);
+  assert.equal(p.phase,'taper');
+  const r=p.sessions.find(x=>x.date==='2027-01-17');
+  assert.equal(r?.kind,'race_review');assert.equal(r?.minutes,0);
+  assert(p.sessions.reduce((n,r)=>n+r.minutes,0)<=(p.stats.priorWeeklyMinutes??0)*.55);
+  assert(p.sessions.filter(s=>s.date>'2027-01-14').every(s=>!s.qualityMinutes));
+});
+test('pain risk and missing or adverse metrics never raise load',()=>{
+  const base=fixture();
+  const hold=generateAdaptive({...base,checkIns:[timed(today,{fatigue:1,pain:'gait'})]});
+  assert.equal(hold.status,'hold');assert(hold.sessions.every(s=>s.kind==='rest'));
+  const urgent=generateAdaptive({...base,checkIns:[timed(today,{fatigue:5,pain:'urgent'})]});
+  assert(urgent.reasons.includes('urgent-symptoms'));
+  const observations=Array.from({length:17},(_,i)=>{
+    const date=addDays(today,-i);
+    return timed(date,{date,source:'Watch A/RMSSD',hrvMs:i?60:41,restingHr:i?52:65,sleepS:7*3600});
+  });
+  const reduced=generateAdaptive({...base,wellness:observations});
+  assert.equal(reduced.status,'reduced');assert(reduced.sessions.every(s=>s.qualityMinutes===0));
+  const other=[{...observations[0],source:'Watch B/SDNN'},...observations.slice(1)];
+  assert.equal(generateAdaptive({...base,wellness:other}).status,'normal');
+});
+test('urgent or gait-changing pain holds beyond 36 hours until an explicit symptom-free check-in',()=>{
+  const base=fixture();
+  const flag=timed(addDays(today,-4),{fatigue:3,pain:'urgent'} as const);
+  assert.equal(generateAdaptive({...base,checkIns:[flag]}).status,'hold');
+  const notClear=timed(today,{fatigue:3,pain:'mild'} as const);
+  assert.equal(generateAdaptive({...base,checkIns:[flag,notClear]}).status,'hold');
+  assert.equal(generateAdaptive({...base,checkIns:[flag,...base.checkIns]}).status,'normal');
+});
+test('walk-forward rejects not-yet-known history, changed race target and future physiology',()=>{
+  const base=fixture();
+  const expected=generateAdaptive(base);
+  const day=addDays(today,-2);
+  const newRun:Timed<Run>={id:'late',date:day,seconds:7200,happenedAt:ts(day),knownAt:ts(addDays(today,1))};
+  const recordedFuture={...timed(addDays(today,1),{id:'future',date:addDays(today,1),seconds:9000}),knownAt:ts(today)};
+  const futureCheck=timed(addDays(today,1),{fatigue:5,pain:'urgent'} as const);
+  const newer=generateAdaptive({...base,runs:[...base.runs,newRun,recordedFuture],checkIns:[...base.checkIns,futureCheck]});
+  assert.deepEqual(newer,expected);
+  assert.equal(generateAdaptive({...base,goal:{...base.goal!,knownAt:ts(addDays(today,1))}}).phase,'foundation');
+});
+test('no historical catch-up after abrupt inactivity',()=>{
+  const base=fixture();
+  const p=generateAdaptive({...base,runs:base.runs.filter(r=>r.date<addDays(today,-7))});
+  assert.equal(p.stats.priorWeeklyMinutes,null);
+  assert(p.sessions.every(s=>!s.qualityMinutes&&s.minutes<=15));
+});
+test('matches same day without inventing fields and marks plausible moves as uncertain',()=>{
+  const result=comparePlan([
+    {id:'p1',date:'2027-01-01',kind:'easy',distanceM:5000,pace:360},
+    {id:'p2',date:'2027-01-03',kind:'long',seconds:3600},
+    {id:'p3',date:'2027-01-07',kind:'easy',distanceM:4000},
+  ],[
+    {id:'a',date:'2027-01-01',distanceM:6800,seconds:2340},
+    {id:'b',date:'2027-01-04',seconds:3550},
+    {id:'c',date:'2027-01-09',seconds:900},
+  ]);
+  assert.deepEqual(result.map(r=>r.status),['unplanned','not_found','possible_move','changed']);
+  assert.equal(result.at(-1)?.delta?.distanceM,1800);
+  assert.equal(result.at(-1)?.delta?.avgHr,undefined);
+});
+test('multiple same-day runs are not merged blindly',()=>{
+  const result=comparePlan([{id:'p',date:'2027-01-03',kind:'intervals'}],[
+    {id:'a',date:'2027-01-03',seconds:400},
+    {id:'b',date:'2027-01-03',seconds:800},
+  ]);
+  assert.equal(result[0].status,'ambiguous');
+  assert.equal(result[0].actual,undefined);
+});
+
+
+test('multi-decision replay resolves only profile, goal and availability versions known at each cutoff',()=>{
+  const a=fixture();
+  const tuesday=addDays(today,1);
+  const when=ts(tuesday);
+  const rev={...a.profile,method:'polarized' as const,knownAt:when,happenedAt:when};
+  const ds=[{date:today,asOf},{date:tuesday,asOf:tuesday+'T12:00:00.000Z'}];
+  const result=replay({profiles:[a.profile,rev],goals:[a.goal!],checkIns:a.checkIns,runs:a.runs,wellness:[],
+    availability:[{date:tuesday,happenedAt:when,knownAt:when,status:'unavailable'}]},ds);
+  assert.equal(result[0].plan?.sessions.some(s=>s.kind==='tempo'),true);
+  assert.equal(result[1].plan?.sessions.find(s=>s.date===tuesday)?.kind,'rest');
+});
+
+test('known completed marathon overrides a new target for the protected window without catch-up',()=>{
+  const base=fixture();
+  const raced=addDays(today,-3);
+  const completed=timed(raced,{date:raced,distanceM:42195});
+  const result=generateAdaptive({...base,completedRaces:[completed]});
+  assert.equal(result.phase,'post-race');
+  assert.equal(result.status,'hold');
+  assert(result.sessions.every(r=>r.minutes===0));
+  assert(result.reasons.includes('post-race-protection'));
+  assert.equal(generateAdaptive({...base,completedRaces:[{...completed,knownAt:ts(addDays(today,1))}]}).phase,'build');
+});
+test('a passed race goal does not imply completion; explicit recovery check remains required',()=>{
+  const base=fixture();
+  const missed=addDays(today,-3);
+  const current=generateAdaptive({...base,goal:timed('2026-12-01',{date:missed,distanceM:42195})});
+  assert.equal(current.phase,'foundation');
+  const actual=addDays(today,-9);
+  const race=timed(actual,{date:actual,distanceM:42195});
+  const unchecked=generateAdaptive({...base,completedRaces:[race],checkIns:[]});
+  assert.equal(unchecked.status,'hold');
+  assert(unchecked.reasons.includes('post-race-checkin'));
+  const checked=generateAdaptive({...base,completedRaces:[race]});
+  assert.equal(checked.phase,'post-race');
+  assert.equal(checked.status,'reduced');
+  assert(checked.sessions.every(s=>s.qualityMinutes===0));
+});
+test('incomplete history never infers an experienced athlete is a beginner',()=>{
+  const plan=generateAdaptive(fixture({runs:[],checkIns:[]}));
+  assert.equal(plan.status,'hold');
+  assert(plan.sessions.every(x=>x.kind==='rest'&&x.minutes===0));
+});

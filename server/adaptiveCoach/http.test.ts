@@ -1,0 +1,110 @@
+import test from 'node:test';
+import { PILOT_AUTO_HISTORY_STATUS } from './history.ts';
+import assert from 'node:assert/strict';
+import express, { type ErrorRequestHandler } from 'express';
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
+import { authRouter } from '../routes/auth.ts';
+import { adaptiveCoachRouter } from '../routes/adaptiveCoach.ts';
+import { addDays, todayLocal } from '../analytics/dates.ts';
+import { get, run } from '../db.ts';
+import { HttpError } from '../auth.ts';
+
+type TestResponse = { user?: {id:string;adaptiveCoachPilot?:boolean}; inserted?:number; recorded?:number; profile?:unknown;
+  plan?:{status:string;phase:string;reasons:string[]}; comparison?:{delta:{distanceM:number;avgHr:number;intervalDurationS:number[]}}[] };
+const bodyOf=async(r:Response)=>await r.json() as TestResponse;
+
+test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, unlink and deletion',async()=>{
+  assert.equal(process.env.RUNN_DB,':memory:','test must use only ephemeral synthetic data');
+  const app=express();
+  app.use(express.json(),authRouter,adaptiveCoachRouter);
+  const errors:ErrorRequestHandler=(e,_req,res,_next)=>{void _next;res.status(e instanceof HttpError?e.status:500).json({error:e.message});};
+  app.use(errors);
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const flag='RUNN_ADAPTIVE_COACH_PILOT';
+  const list='RUNN_ADAPTIVE_COACH_OWNER_IDS';
+  const envBefore=[process.env[flag],process.env[list]];
+  delete process.env[flag];
+  delete process.env[list];
+  try {
+    const base='http://127.0.0.1:'+((server.address() as AddressInfo).port);
+    const call=(path:string,method='GET',body?:unknown,cookie?:string)=>fetch(base+path,{method,headers:{'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:body==null?undefined:JSON.stringify(body)});
+    const signup=async (name:string,role='runner')=>{
+      const r=await call('/auth/signup','POST',{name,email:name+'@example.invalid',password:'only synthetic test password',role});
+      assert.equal(r.status,201);const result=await bodyOf(r);return {cookie:r.headers.get('set-cookie')!.split(';')[0],id:result.user!.id};
+    };
+    const anonymous=await call('/adaptive-coach');assert.equal(anonymous.status,401);
+    const a=await signup('coach-test-runner-1'),b=await signup('coach-test-runner-2'),c=await signup('coach-test-trainer','trainer');
+    const path='/adaptive-coach';
+    const cap=async(cookie:string)=>(await bodyOf(await call('/me','GET',undefined,cookie))).user?.adaptiveCoachPilot;
+    assert.equal(await cap(a.cookie),false);
+    assert.equal((await call(path,'GET',undefined,a.cookie)).status,404);
+    assert.equal(get<{n:number}>("SELECT count(*) AS n FROM sqlite_master WHERE name='adaptive_coach_events'")?.n,0,'default-off requests must not initialize pilot storage');
+    process.env[list]=[a.id,c.id].join(', ');
+    assert.equal(await cap(a.cookie),false,'allowlist by itself does not enable pilot');
+    process.env[flag]='1';
+    process.env[list]=a.id+',invalid-config';
+    assert.equal(await cap(a.cookie),false,'malformed configuration fails closed');
+    process.env[list]=[a.id,c.id].join(', ');
+    assert.equal(await cap(a.cookie),true);
+    assert.equal(await cap(b.cookie),false);
+    assert.equal(await cap(c.cookie),false);
+    assert.equal((await call(path,'GET',undefined,c.cookie)).status,404);
+    assert.equal((await call(path,'GET',undefined,b.cookie)).status,404);
+    assert.equal((await call(path+'/profile?runnerId='+a.id,'PUT',{age:40,runnerId:a.id},b.cookie)).status,404);
+    for(const [suffix,method] of [['','DELETE'],['/runs','POST'],['/planned','POST'],['/wellness','POST'],['/check-in','POST'],['/completed-race','POST']]){
+      assert.equal((await call(path+suffix,method,{},b.cookie)).status,404);
+    }
+    run('UPDATE users SET is_demo=1 WHERE id=?',a.id);
+    assert.equal(await cap(a.cookie),false,'demo is excluded even when explicitly allowlisted');
+    run('UPDATE users SET is_demo=0 WHERE id=?',a.id);
+
+    const day=addDays(todayLocal(),-1);
+    // Seed existing legacy provider-derived data to prove this feature does not use it.
+    run("INSERT INTO activities (id,user_id,source,name,type,start_local,date,distance_m,duration_s) VALUES (?,?,?,?,?,?,?,?,?)",'forbidden-fixture',a.id,'strava','Synthetic upstream run','Running',day+'T09:00:00',day,12000,5000);
+    run("INSERT INTO workouts (id,runner_id,date,kind,title,distance_m,updated_at) VALUES (?,?,?,?,?,?,?)",'calendar-fixture',a.id,day,'easy','Legacy calendar synthetic row',9000,new Date().toISOString());
+    assert.equal((await call('/adaptive-coach/runs','POST',{ownData:true,runs:[{date:day,seconds:10}]},a.cookie)).status,409);
+    const preferences={age:35,experienceMonths:24,method:'pyramidal',pastInjury:false,minutesByDay:[30,0,45,0,0,0,80]};
+    assert.equal((await call(path+'/profile','PUT',{...preferences,consent:false},a.cookie)).status,400);
+    assert.equal((await call(path+'/profile','PUT',{...preferences,consent:true},a.cookie)).status,200);
+    const empty=await bodyOf(await call(path,'GET',undefined,a.cookie));
+    assert.equal(empty.recorded,0);
+    assert.deepEqual(empty.comparison,[]);
+    const rows={ownData:true,runs:[{date:day,distanceM:3200,seconds:1080,avgHr:140,intervals:[60,64]}]};
+    const r=await call(path+'/runs','POST',rows,a.cookie);
+    assert.equal(r.status,200);assert.equal((await bodyOf(r)).inserted,1);
+    const dup=await call(path+'/runs','POST',rows,a.cookie);
+    assert.equal((await bodyOf(dup)).inserted,0);
+    assert.equal((await call(path+'/planned','POST',{ownData:true,plans:[{date:day,kind:'intervals',distanceM:3000,avgHr:144,intervals:[60,60]}]},a.cookie)).status,200);
+    assert.equal((await call(path+'/completed-race','POST',{ownData:true,date:addDays(day,2),distanceM:42195},a.cookie)).status,400);
+    assert.equal((await call(path+'/completed-race','POST',{ownData:true,date:day,distanceM:42195},a.cookie)).status,200);
+    const held=await bodyOf(await call(path,'GET',undefined,a.cookie));
+    assert.equal(held.plan?.phase,'post-race');
+    assert(held.plan?.reasons.includes('post-race-protection'));
+    assert.equal((await call(path+'/check-in','POST',{fatigue:1,pain:'gait'},a.cookie)).status,200);
+    const read=await bodyOf(await call(path,'GET',undefined,a.cookie));
+    assert.equal(read.plan?.status,'hold');
+    assert.equal(read.comparison?.length,1);
+    assert.equal(read.comparison?.[0].delta.distanceM,200);
+    assert.equal(read.comparison?.[0].delta.avgHr,-4);
+    assert.deepEqual(read.comparison?.[0].delta.intervalDurationS,[0,4]);
+    assert.equal((await call(path,'GET',undefined,b.cookie)).status,404);
+    // Allowing a different runner still does not share the owner's profile or logs.
+    process.env[list]=[a.id,b.id,c.id].join(',');
+    assert.deepEqual(await(await call(path,'GET',undefined,b.cookie)).json(),{profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS});
+    delete process.env[flag];
+    assert.equal(await cap(a.cookie),false);
+    assert.equal((await call(path,'GET',undefined,a.cookie)).status,404);
+    process.env[flag]='1';
+    assert.equal((await call(path,'DELETE',undefined,a.cookie)).status,200);
+    assert.deepEqual(await(await call(path,'GET',undefined,a.cookie)).json(),{profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS});
+    assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_events WHERE runner_id=?',a.id)?.n,0);
+    assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_completed_races WHERE runner_id=?',a.id)?.n,0);
+    assert.equal(get<{n:number}>('SELECT count(*) AS n FROM workouts WHERE runner_id=?',a.id)?.n,1);
+  } finally {
+    for(const [i,key] of [flag,list].entries())if(envBefore[i]===undefined)delete process.env[key];else process.env[key]=envBefore[i];
+    server.closeAllConnections();server.close();await once(server,'close');
+  }
+});
+

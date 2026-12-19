@@ -5,6 +5,7 @@ import { useApi } from '../../lib/useApi';
 import { href } from '../../router';
 import { ActivityList } from '../../components/runner/ActivityList';
 import { AiCoachCard } from '../../components/runner/AiCoach';
+import { AdaptiveCoachCard } from '../../components/runner/AdaptiveCoach';
 import { CalendarView } from '../../components/runner/CalendarView';
 import { ProgressView } from '../../components/runner/ProgressView';
 import { SyncButton } from '../../components/runner/SyncButton';
@@ -45,6 +46,7 @@ export function RunnerCalendarPage() {
     <Page wide>
       {overview.data && <SevenDays runnerId={me.id} canEditPlan={canEditPlan} version={calendarKey + planEdits} onChanged={() => setCalendarKey((k) => k + 1)} />}
       <AiCoachCard key={planEdits} compact onPlanChanged={() => setCalendarKey((k) => k + 1)} />
+      {me.adaptiveCoachPilot === true && <AdaptiveCoachCard />}
       {showGarmin && overview.data && !overview.data.runner.connections.garmin && <GarminConnectLine />}
       {overview.data && (
         <CalendarView key={calendarKey} runnerId={me.id} canEditPlan={canEditPlan} canEditAvailability goal={insights.data?.goal} onChanged={() => setPlanEdits((n) => n + 1)} />

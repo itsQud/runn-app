@@ -83,8 +83,8 @@
 .ritmas-overview-hint { color: var(--ritmas-muted); font-size: .84rem; }
 .ritmas-text-action { display: inline-flex; align-items: center; justify-self: start; justify-content: center; gap: .4rem; color: #275b3e; font-weight: 800; font-size: .85rem; min-height: 2.75rem; }
 .ritmas-text-action:hover { text-decoration: underline; text-underline-offset: .26em; }
-.ritmas-progress { height: .45rem; border-radius: 100vw; background: #dce6d7; overflow: hidden; margin-block: .25rem; }
-.ritmas-progress > span { height: 100%; display: block; border-radius: inherit; background: #507759; }
+.ritmas-week-meter[role="progressbar"] { height: .45rem; border-radius: 100vw; background: #dce6d7; overflow: hidden; margin-block: .25rem; }
+.ritmas-week-meter[role="progressbar"] > span { height: 100%; display: block; border-radius: inherit; background: #507759; }
 .ritmas-subdetails { border-top: 1px solid var(--ritmas-rule); margin-top: .25rem; }
 .ritmas-subdetails > summary { cursor: pointer; color: var(--ritmas-muted); font-size: .82rem; min-height: 2.75rem; padding-top: .7rem; }
 .ritmas-coach-entry { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: clamp(.7rem, 2vw, 1.1rem); background: #e9eee3; padding: clamp(.9rem, 3vw, 1.4rem); border: 1px solid #d3dfd1; border-radius: 1.3rem; }

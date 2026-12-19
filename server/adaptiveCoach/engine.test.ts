@@ -227,3 +227,31 @@ test('incomplete history never infers an experienced athlete is a beginner',()=>
   assert.equal(plan.status,'hold');
   assert(plan.sessions.every(x=>x.kind==='rest'&&x.minutes===0));
 });
+
+test('experienced athletes with unverified history can preview only short spaced calibration after positive check-in',()=>{
+  const base=fixture({runs:[],blockedDays:[today],reducedDays:[addDays(today,1)]});
+  base.profile.minutesByDay=[60,60,60,60,60,60,60];
+  const p=generateAdaptive(base);
+  assert.equal(p.status,'conservative');
+  assert.equal(p.stats.priorWeeklyMinutes,null);
+  assert.equal(p.stats.runs,0);
+  assert(p.reasons.includes('history-calibration'));
+  const sessions=p.sessions.filter(s=>s.minutes>0);
+  assert.deepEqual(sessions.map(s=>s.date),[addDays(today,2),addDays(today,4)]);
+  assert(sessions.every(s=>s.minutes===10&&s.kind==='easy'&&!s.hr&&!s.pace&&s.qualityMinutes===0));
+  const yesterday=generateAdaptive({...base,checkIns:[timed(addDays(today,-1),{fatigue:1,pain:'none'})]});
+  assert(yesterday.reasons.includes('history-calibration-checkin'));
+  assert.equal(yesterday.status,'hold');
+  for (const change of [
+    {goal:undefined},
+    {goal:timed(today,{date:addDays(today,5),distanceM:5000})},
+    {checkIns:[timed(addDays(today,-3),{fatigue:1,pain:'none' as const})]},
+    {checkIns:[timed(today,{fatigue:3,pain:'none' as const})]},
+    {checkIns:[timed(today,{fatigue:1,pain:'mild' as const})]},
+    {checkIns:[timed(today,{fatigue:1,pain:'gait' as const})]},
+  ]){
+    const held=generateAdaptive({...base,...change});
+    assert.equal(held.status,'hold');
+    assert(held.sessions.every(s=>s.minutes===0));
+  }
+});

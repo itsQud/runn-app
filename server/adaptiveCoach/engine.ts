@@ -1,6 +1,6 @@
-import { addDays, daysBetween, eachDay, weekdayMon0 } from '../analytics/dates.ts';
+import { addDays, daysBetween, eachDay, todayLocal, weekdayMon0 } from '../analytics/dates.ts';
 
-export const VERSION = 'adaptive-0.4.0';
+export const VERSION = 'adaptive-0.4.1';
 export type Method = 'pyramidal' | 'polarized' | 'threshold';
 export type Goal = { date: string; distanceM: number };
 export type CheckIn = { fatigue: number; pain: 'none' | 'mild' | 'worsening' | 'gait' | 'urgent' };
@@ -143,8 +143,18 @@ export function generateAdaptive(input: Input): Plan {
     reasons.push(effort.longerAndHarder?'distance-and-effort':'effort-and-recovery');
   }
   if(status!=='hold'&&effort.reportedHard) reasons.push('session-effort');
-  if(status!=='hold'&&prior===null&&(p.experienceMonths??Infinity)>=6){
+  // A fresh explicit positive check-in permits optional easy calibration,
+  // not inferred low fitness, readiness, or a distance/recovery prescription.
+  const calibrationEligible=status==='normal' && prior===null && (p.experienceMonths??0)>=6
+    && goalDays!==null && goalDays>7 && phase!=='post-race'
+    && hints.bad===0 && !effort.reportedHard && !effort.noteworthyHr;
+  const todayCheck=check&&todayLocal(new Date(check.happenedAt))===date?check:undefined;
+  const historyCalibration=calibrationEligible && todayCheck?.pain==='none' && todayCheck.fatigue<=2;
+  if(historyCalibration){
+    status='conservative';reasons.push('limited-history','history-calibration');
+  } else if(status!=='hold'&&prior===null&&(p.experienceMonths??Infinity)>=6){
     status='hold';reasons.push('limited-history');
+    if(calibrationEligible&&!todayCheck)reasons.push('history-calibration-checkin');
   }
   if (status==='normal' && (!check || prior===null || !familiar || p.pastInjury || hints.bad===1)) {
     status='conservative'; reasons.push(!check?'missing-checkin':prior===null?'limited-history':p.pastInjury?'injury-history':hints.bad===1?'single-recovery-signal':'foundation');
@@ -156,14 +166,14 @@ export function generateAdaptive(input: Input): Plan {
   // scheduling, each day's capacity counts the actual loaded minutes in its preceding 6 days.
   const taperFactor = phase!=='taper' ? 1 : goalDays!<=7 ? .55 : goalDays!<=14 ? .75 : .85;
   const stable = status==='normal' && !effort.reportedHard && !effort.noteworthyHr && phase==='build' && hints.available>=2 && hints.bad===0 && weeks.every(w=>w.length>=2) && Math.max(...totals)<=Math.min(...totals)*1.15;
-  const decisionLimit = prior!=null ? prior*taperFactor*(status==='reduced' ? .65 : stable ? 1.05 : 1) : 45;
+  const decisionLimit = prior!=null ? prior*taperFactor*(status==='reduced' ? .65 : stable ? 1.05 : 1) : historyCalibration?20:45;
   if(stable) reasons.push('small-progression');
   if (prior!=null && rollingRoom<10) reasons.push('recent-load');
   if (hints.available<2) reasons.push('limited-wellness');
   if (p.method==='threshold') reasons.push('threshold-guardrail');
   const start = daily.length ? addDays(date,1) : date;
   const horizon = eachDay(start,addDays(date,6));
-  const eligible=horizon.filter(d=>!input.blockedDays?.includes(d)&&p.minutesByDay[weekdayMon0(d)]>=10 && (!p.runWeekdays||p.runWeekdays.includes(weekdayMon0(d))) && (!g||d<g.date||g.date<date));
+  const eligible=horizon.filter(d=>!input.blockedDays?.includes(d)&&(!historyCalibration||!input.reducedDays?.includes(d)&&(!daily.length||daysBetween(date,d)>=2))&&p.minutesByDay[weekdayMon0(d)]>=10 && (!p.runWeekdays||p.runWeekdays.includes(weekdayMon0(d))) && (!g||d<g.date||g.date<date));
   const selectedCounts=p.sessionsPerWeekOptions?.filter(n=>Number.isInteger(n)&&n>=2&&n<=7)??[];
   const previousFrequency=prior===null?3:Math.max(1,Math.floor(median(weeks.map(w=>new Set(w.map(r=>r.date)).size))));
   const capacity=Math.min(eligible.length,Math.max(0,previousFrequency-Number(daily.length>0)));
@@ -177,6 +187,14 @@ export function generateAdaptive(input: Input): Plan {
     const next=eligible.filter(d=>!scheduled.includes(d)).sort((a,b)=>gap(b)-gap(a)||p.minutesByDay[weekdayMon0(b)]-p.minutesByDay[weekdayMon0(a)])[0];
     if(!next) break;
     scheduled.push(next);
+  }
+  if(historyCalibration){
+    scheduled.length=0;
+    for(const d of eligible){
+      if(scheduled.length>=Math.min(2,Math.max(0,2-Number(daily.length>0)))) break;
+      if(scheduled.length&&daysBetween(scheduled.at(-1)!,d)<2) continue;
+      scheduled.push(d);
+    }
   }
   const available=eligible.filter(d=>scheduled.includes(d));
   const lastHard=filtered.filter(r=>r.hard||(adequate(r.rpe)&&r.rpe>=7&&r.rpe<=10)).sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
@@ -193,7 +211,7 @@ export function generateAdaptive(input: Input): Plan {
     }
     const considered=runs.filter(r=>r.date>=addDays(d,-6)&&r.date<=d).reduce((s,r)=>s+r.seconds!/60,0)+sessions.filter(s=>s.date>=addDays(d,-6)).reduce((s,r)=>s+r.minutes,0);
     const isLong = d===longDay;
-    const perSession = prior===null ? (status==='reduced'?10:15) : (isLong ? .35 : .8/Math.max(1,available.length-Number(!!longDay)))*decisionLimit;
+    const perSession = prior===null ? (status==='reduced'||historyCalibration?10:15) : (isLong ? .35 : .8/Math.max(1,available.length-Number(!!longDay)))*decisionLimit;
     const low = input.reducedDays?.includes(d)||status==='reduced'&&check?.pain==='mild';
     const cap=Math.min(p.minutesByDay[weekdayMon0(d)],maxMinutes,longest??15, low?20:Infinity);
     const mins = Math.max(0,Math.floor(Math.min(cap, perSession, decisionLimit-considered)));
@@ -201,7 +219,7 @@ export function generateAdaptive(input: Input): Plan {
     priorSession=d;
     const q=d===qualityDay&&mins>=34? Math.min(p.method==='polarized'?8:12,Math.floor(decisionLimit*.13),mins-26):0;
     const rpe: [number,number] = q ? p.method==='polarized'?[6,7]:[5,6] : [2,3];
-    const kind = q ? p.method==='polarized'?'intervals':'tempo' : prior===null?'run_walk':isLong?'long':'easy';
+    const kind = q ? p.method==='polarized'?'intervals':'tempo' : prior===null?(historyCalibration?'easy':'run_walk'):isLong?'long':'easy';
     const reps=p.method==='polarized'?4:2;
     const rep=Math.floor(q/reps);
     const steps:Session['steps']=rep?[{kind:'warmup',minutes:12}]:undefined;
@@ -214,7 +232,7 @@ export function generateAdaptive(input: Input): Plan {
     }
     sessions.push({date:d,kind,minutes:mins,qualityMinutes:rep*reps,rpe,
       ...(q===0&&kind!=='run_walk'&&status==='normal'&&p.easyPace?{pace:p.easyPace}:{}),
-      ...(q===0&&kind!=='run_walk'&&p.easyHr?{hr:p.easyHr}:{}),...(steps?{steps}:{})});
+      ...(q===0&&!historyCalibration&&kind!=='run_walk'&&p.easyHr?{hr:p.easyHr}:{}),...(steps?{steps}:{})});
   }
   return {version:VERSION,date,asOf:input.asOf,status,phase,reasons,sessions,stats:{runs:filtered.length,weeksWithRuns:observed,
     priorWeeklyMinutes:prior!==null?Math.round(prior):null,longestPriorMinutes:longest!==null?Math.round(longest):null,wellnessDays:wellness.length,longestPriorMeters:longestM},limitedByHistory:prior===null};

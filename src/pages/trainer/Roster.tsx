@@ -57,10 +57,10 @@ function InviteCard() {
 
 function Alerts({ r }: { r: RosterRunner }) {
   const items: { icon: string; text: string; tone: string }[] = [];
-  if (r.recovery) items.push({ icon: 'bedtime', text: r.recovery.level === 'poor' ? t('Not recovered today') : t('A bit tired today'), tone: 'text-[#8a4b00]' });
+  if (r.recovery) items.push({ icon: 'bedtime', text: r.recovery.level === 'poor' ? t('Not recovered today') : t('A bit tired today'), tone: 'text-warning' });
   if (r.alerts.missedLastWeek) items.push({ icon: 'cancel', text: tn(r.alerts.missedLastWeek, '{n} missed in the last 7 days', '{n} missed in the last 7 days'), tone: 'text-error' });
   if (r.alerts.upcomingUnavailable) items.push({ icon: 'block', text: tn(r.alerts.upcomingUnavailable, '{n} can’t-train day ahead', '{n} can’t-train days ahead'), tone: 'text-on-error-container' });
-  if (r.alerts.upcomingLow) items.push({ icon: 'battery_3_bar', text: tn(r.alerts.upcomingLow, '{n} low day ahead', '{n} low days ahead'), tone: 'text-[#5c3b00]' });
+  if (r.alerts.upcomingLow) items.push({ icon: 'battery_3_bar', text: tn(r.alerts.upcomingLow, '{n} low day ahead', '{n} low days ahead'), tone: 'text-on-warning-container' });
   if (r.alerts.planDaysAhead < 7) items.push({ icon: 'event_note', text: r.alerts.planDaysAhead ? tn(r.alerts.planDaysAhead, 'Plan ends in {n} day', 'Plan ends in {n} days') : t('No plan ahead'), tone: 'text-primary' });
   if (!items.length) return <span className="text-xs font-label text-on-surface-variant">{t('All good')}</span>;
   return (

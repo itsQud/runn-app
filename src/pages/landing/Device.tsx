@@ -8,7 +8,7 @@ const screenSrc = (name: ScreenName) => `/landing/screens/${getLang()}-${name}.j
 
 function StatusBar() {
   return (
-    <div className="absolute inset-x-0 top-0 z-10 flex h-[7.5%] items-end justify-between bg-[#f9f9ff] px-[9%] pb-[1.6%] font-label text-[clamp(5px,4.2cqw,13px)] font-semibold text-ink">
+    <div className="absolute inset-x-0 top-0 z-10 flex h-[7.5%] items-end justify-between bg-surface-container-lowest px-[9%] pb-[1.6%] font-label text-[clamp(5px,4.2cqw,13px)] font-semibold text-ink">
       <span>9:41</span>
       <span className="flex items-center gap-[4%]" aria-hidden>
         {/* signal */}
@@ -75,7 +75,7 @@ export function Device({
         {/* bezel */}
         <div className="rounded-[16%/7.6%] bg-[#0b0b0d] p-[3.6%]">
           {/* screen */}
-          <div className="relative aspect-[750/1624] overflow-hidden rounded-[12.5%/5.8%] bg-[#f9f9ff] [container-type:inline-size]">
+          <div className="relative aspect-[750/1624] overflow-hidden rounded-[12.5%/5.8%] bg-surface-container-lowest [container-type:inline-size]">
             <StatusBar />
             {children && <div className="absolute inset-x-0 bottom-0 top-[7.5%] overflow-hidden">{children}</div>}
             {screens.map((s, i) => (

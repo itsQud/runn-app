@@ -13,12 +13,12 @@
   --rt-lime: #d9ff67;
   --rt-round: 1.15rem;
 }
-.dark :is(.ritmas-feature, .ritmas-race-picker, .ritmas-race-details) {
-  --rt-ink: #ecf1e7;
-  --rt-muted: #a9b8ad;
-  --rt-paper: #18251f;
-  --rt-wash: #22322b;
-  --rt-line: #40564b;
+html[data-theme='dark'] :is(.ritmas-feature, .ritmas-race-picker, .ritmas-race-details) {
+  --rt-ink: var(--color-on-surface);
+  --rt-muted: var(--color-on-surface-variant);
+  --rt-paper: var(--color-surface-container-lowest);
+  --rt-wash: var(--color-surface-container);
+  --rt-line: var(--color-outline-variant);
   --rt-dark: #0e2019;
 }
 .ritmas-feature { display:grid; gap:clamp(.85rem,2vw,1.35rem); min-width:0; color:var(--rt-ink); }
@@ -135,5 +135,5 @@
 }
 
 .ritmas-progress { --color-chart:#27664c; --color-chart-planned:#788d7c; }
-.dark .ritmas-progress { --color-chart:#a6d9bb; --color-chart-planned:#72897d; }
+html[data-theme='dark'] .ritmas-progress { --color-chart:#b9e388; --color-chart-planned:#8bc9c1; }
 .ritmas-progress-panel .material-symbols-outlined { letter-spacing:normal; }

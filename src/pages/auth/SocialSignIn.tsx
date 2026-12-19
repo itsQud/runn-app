@@ -60,7 +60,7 @@ export function SocialButtons({ mode, role }: { mode: 'login' | 'signup'; role: 
   const startUrl = (p: 'google' | 'apple') => `/api/auth/oauth/${p}/start?${new URLSearchParams({ mode, role, lang: getLang() })}`;
   const base = 'flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl px-5 py-3 font-label text-[15px] font-semibold transition-colors';
   const items = [
-    { id: 'google' as const, label: t('Continue with Google'), logo: <GoogleLogo />, cls: 'border border-outline-variant/70 bg-white text-[#1f1f1f] hover:bg-[#f6f6f8]' },
+    { id: 'google' as const, label: t('Continue with Google'), logo: <GoogleLogo />, cls: 'border border-outline-variant/70 bg-surface-container-lowest text-on-surface hover:bg-surface-container-high' },
     { id: 'apple' as const, label: t('Continue with Apple'), logo: <AppleLogo />, cls: 'bg-black text-white hover:bg-[#222]' },
   ];
 

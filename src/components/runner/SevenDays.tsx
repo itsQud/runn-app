@@ -55,7 +55,7 @@ export function SevenDays({ runnerId, canEditPlan, version, onChanged }: { runne
                     : flag === 'unavailable'
                       ? 'bg-error-container/60 text-on-surface'
                       : flag === 'low'
-                        ? 'bg-[#fff3df] text-on-surface'
+                        ? 'bg-warning-container text-on-surface'
                         : isPast
                           ? 'bg-surface-container text-on-surface-variant'
                           : 'bg-surface-container-lowest text-on-surface hover:bg-surface-container-low'

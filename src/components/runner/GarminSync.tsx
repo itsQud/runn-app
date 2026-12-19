@@ -29,7 +29,7 @@ interface PushResult {
 
 const STATUS_META: Record<Status, { label: () => string; icon: string; cls: string }> = {
   new: { label: () => t('New'), icon: 'add_circle', cls: 'bg-primary-fixed text-on-primary-fixed-variant' },
-  changed: { label: () => t('Changed'), icon: 'edit', cls: 'bg-[#ffe7c2] text-[#5c3b00]' },
+  changed: { label: () => t('Changed'), icon: 'edit', cls: 'bg-warning-container text-on-warning-container' },
   removed: { label: () => t('Removed'), icon: 'remove_circle', cls: 'bg-error-container text-on-error-container' },
   synced: { label: () => t('On watch'), icon: 'check_circle', cls: 'bg-secondary-container text-on-secondary-container' },
 };
@@ -83,7 +83,7 @@ export function GarminSyncCard({ planVersion = 0 }: { planVersion?: number }) {
   return (
     <Card className="p-5">
       <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-        <span className={`w-11 h-11 rounded-xl flex items-center justify-center ${pending ? 'bg-[#ffe7c2] text-[#5c3b00]' : 'bg-secondary-container text-on-secondary-container'}`}>
+        <span className={`w-11 h-11 rounded-xl flex items-center justify-center ${pending ? 'bg-warning-container text-on-warning-container' : 'bg-secondary-container text-on-secondary-container'}`}>
           <Icon name={pending ? 'sync_problem' : 'watch'} />
         </span>
         <div className="flex-1 min-w-0">

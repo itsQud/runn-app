@@ -77,7 +77,7 @@ function LatestActivity({ a, prev, onOpen }: { a: LabeledActivity; prev?: Labele
         <dt className="text-[10px] md:text-[11px] font-label uppercase tracking-wide text-on-surface-variant">{label}</dt>
         <dd className="font-headline text-2xl md:text-3xl text-on-surface tabular-nums leading-tight">{value}</dd>
         {delta && (
-          <dd className={`text-[11px] font-label tabular-nums ${delta.better == null ? 'text-on-surface-variant' : delta.better ? 'text-secondary' : 'text-[#8a4b00]'}`}>{delta.text}</dd>
+          <dd className={`text-[11px] font-label tabular-nums ${delta.better == null ? 'text-on-surface-variant' : delta.better ? 'text-secondary' : 'text-warning'}`}>{delta.text}</dd>
         )}
       </div>
     );

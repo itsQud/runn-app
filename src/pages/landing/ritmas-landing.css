@@ -1,12 +1,12 @@
 .ritmas-landing {
-  --ritmas-paper: #f7f6ed;
-  --ritmas-ink: #10251c;
+  --ritmas-paper: var(--color-surface);
+  --ritmas-ink: var(--color-on-surface);
   --ritmas-moss: #daf767;
   font-variant-numeric: tabular-nums;
 }
 .ritmas-landing [id] { scroll-margin-top: 5.5rem; }
 .ritmas-landing :is(a, button, summary):focus-visible {
-  outline: 3px solid #347a63;
+  outline: 3px solid var(--color-primary);
   outline-offset: 4px;
 }
 .ritmas-hero {
@@ -56,20 +56,20 @@
   padding: clamp(3rem,7vw,6.5rem) max(clamp(1.25rem,5vw,4rem),calc((100vw - 76rem)/2));
 }
 .ritmas-start__intro { display: grid; gap: .5rem; margin-bottom: clamp(1.4rem,4vw,3rem); }
-.ritmas-start__intro > p { color: #395c48; }
+.ritmas-start__intro > p { color: var(--color-on-surface-variant); }
 .ritmas-start h2 {
   font-size: clamp(2.15rem, 5vw, 4.5rem); font-family: var(--font-headline);
   line-height: 1.05; letter-spacing: -.06em; text-wrap: balance; max-width: 16ch;
 }
 .ritmas-start__cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .8rem; }
 .ritmas-start__cards > button {
-  text-align: left; background: #fff; border: 1px solid #dfe5da; border-radius: 1.1rem;
+  text-align: left; background: var(--color-surface-container-lowest); border: 1px solid var(--color-outline-variant); border-radius: 1.1rem;
   padding: clamp(1.15rem, 3vw, 1.8rem); cursor: pointer; min-width: 0; transition: background-color 160ms ease;
 }
-.ritmas-start__cards > button:hover { background: #edf2e4; }
-.ritmas-start__number { display: flex; justify-content: space-between; align-items: center; color: #365845; font-size: .78rem; font-weight: 800; }
+.ritmas-start__cards > button:hover { background: var(--color-surface-container-high); }
+.ritmas-start__number { display: flex; justify-content: space-between; align-items: center; color: var(--color-primary); font-size: .78rem; font-weight: 800; }
 .ritmas-start h3 { font-family: var(--font-headline); font-size: clamp(1.2rem, 2.4vw, 1.85rem); line-height: 1.12; letter-spacing: -.04em; margin: 1em 0 .45em; }
-.ritmas-start__cards p { max-width: 30ch; color: #42584a; font-size: .9rem; line-height: 1.55; }
+.ritmas-start__cards p { max-width: 30ch; color: var(--color-on-surface-variant); font-size: .9rem; line-height: 1.55; }
 @media (max-width: 639px) {
   .ritmas-hero { min-height: max(33rem, min(660px, 90svh)); }
   .ritmas-hero__photo { object-position: 71% 34%; }
@@ -87,7 +87,7 @@
 }
 .ritmas-how {
   display: grid; grid-template-columns: minmax(0,1.05fr) minmax(0,1fr); align-items: center;
-  background: #eaf0e2; color: var(--ritmas-ink); gap: clamp(2rem,4vw,4rem);
+  background: var(--color-surface-container-low); color: var(--ritmas-ink); gap: clamp(2rem,4vw,4rem);
   padding: clamp(3rem,7vw,6.5rem) max(clamp(1.25rem,5vw,4rem),calc((100vw - 76rem)/2));
 }
 .ritmas-how h2 {
@@ -95,13 +95,13 @@
   font-size: clamp(2rem,4vw,3.8rem); line-height: 1.08; letter-spacing: -.05em;
 }
 .ritmas-how__steps { display: grid; gap: .55rem; }
-.ritmas-how__steps li { border-radius: .85rem; border: 1px solid #d5dfd1; background: #f8faf5; }
+.ritmas-how__steps li { border-radius: .85rem; border: 1px solid var(--color-outline-variant); background: var(--color-surface-container-lowest); }
 .ritmas-how__steps button {
   min-height: 51px; width: 100%; padding: .75rem; border-radius: .85rem;
   display: grid; grid-template-columns: 2rem auto 1.3rem; text-align: left; align-items: center; gap: .55rem;
-  color: #233e2e; cursor: pointer; font-weight: 750;
+  color: var(--color-on-surface); cursor: pointer; font-weight: 750;
 }
-.ritmas-how__steps p { padding: .15rem 1rem 1rem 3.3rem; font-size: .9rem; color: #3e5548; }
+.ritmas-how__steps p { padding: .15rem 1rem 1rem 3.3rem; font-size: .9rem; color: var(--color-on-surface-variant); }
 .ritmas-how__visual { display: grid; position: relative; align-items: center; justify-items: center; overflow: hidden; min-height: 490px; }
 .ritmas-how__visual > div { position: absolute; top: 0; left: 50%; width: 460px; transform-origin: top center; transform: translateX(-50%) scale(.9); }
 @media (max-width: 1000px) { .ritmas-how__visual {min-height: 395px;} .ritmas-how__visual > div {transform: translateX(-50%) scale(.73);} }

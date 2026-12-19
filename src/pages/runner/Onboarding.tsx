@@ -87,7 +87,7 @@ function Question<T extends string | number | boolean>({
               style={{ ['--d' as string]: `${delay + 0.06 * (i + 1)}s` }}
               className={`wizard-rise ${on ? 'wizard-pop' : ''} flex min-h-12 md:min-h-14 items-center gap-2 rounded-2xl border px-3 py-2.5 disabled:opacity-40 md:px-4 md:py-3 leading-snug transition-colors duration-200 ${
                 o.text ? 'justify-start text-left' : 'justify-center text-center'
-              } ${on ? 'border-primary bg-primary text-on-primary shadow-[0_10px_24px_-12px_rgba(40,78,59,0.45)]' : 'border-outline-variant/70 bg-white text-on-surface hover:border-primary/50 hover:bg-primary-fixed/20'}`}
+              } ${on ? 'border-primary bg-primary text-on-primary shadow-[0_10px_24px_-12px_rgba(40,78,59,0.45)]' : 'border-outline-variant/70 bg-surface-container-lowest text-on-surface hover:border-primary/50 hover:bg-primary-fixed/20'}`}
             >
               {values && on && <Icon aria-hidden name="check" className="shrink-0" />}
               {o.icon && <BigIcon name={o.icon} size="clamp(22px, 2vw, 26px)" className="shrink-0" />}
@@ -536,7 +536,7 @@ function Wizard() {
               { value: 'now', label: t('Yes, it hurts now'), icon: 'personal_injury' },
             ]}
           />
-          {a.injury === 'now' && <p className="wizard-rise text-[#8a4b00]">{t('We’ll start with easy runs only. Please check with a doctor too.')}</p>}
+          {a.injury === 'now' && <p className="wizard-rise text-warning">{t('We’ll start with easy runs only. Please check with a doctor too.')}</p>}
         </>
       );
       break;

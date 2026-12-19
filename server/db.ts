@@ -348,6 +348,40 @@ CREATE TABLE IF NOT EXISTS missed_sessions (
   PRIMARY KEY (runner_id, date)
 );
 `);
+// Switching plans (server/planSwitch.ts): every plan put in a runner's calendar, and requests to the runner's trainer.
+db.exec(`
+CREATE TABLE IF NOT EXISTS plan_assignments (
+  id TEXT PRIMARY KEY,
+  runner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  plan_id TEXT,
+  plan_version INTEGER,
+  ai_plan_id TEXT,
+  start_date TEXT NOT NULL,
+  end_date TEXT NOT NULL,
+  applied_by TEXT NOT NULL,
+  applied_via TEXT NOT NULL CHECK (applied_via IN ('runner', 'trainer', 'request', 'enforced')),
+  created_at TEXT NOT NULL,
+  ended_at TEXT
+);
+CREATE INDEX IF NOT EXISTS plan_assignments_runner ON plan_assignments(runner_id, created_at);
+CREATE TABLE IF NOT EXISTS plan_requests (
+  id TEXT PRIMARY KEY,
+  runner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  coach_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  plan_id TEXT,
+  plan_version INTEGER,
+  ai_plan_id TEXT NOT NULL,
+  start_date TEXT NOT NULL,
+  note TEXT,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'edited', 'declined', 'cancelled', 'enforced')),
+  decline_reason TEXT,
+  created_at TEXT NOT NULL,
+  reminded_at TEXT,
+  resolved_at TEXT
+);
+CREATE INDEX IF NOT EXISTS plan_requests_runner ON plan_requests(runner_id, status);
+CREATE INDEX IF NOT EXISTS plan_requests_coach ON plan_requests(coach_id, status);
+`);
 if (!userCols.has('plan_id')) db.exec('ALTER TABLE users ADD COLUMN plan_id TEXT');
 if (!userCols.has('plan_since')) db.exec('ALTER TABLE users ADD COLUMN plan_since TEXT');
 

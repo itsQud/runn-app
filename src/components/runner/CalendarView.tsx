@@ -11,6 +11,7 @@ import { StatusIcon } from './status';
 import { DAY_STATUS } from './statusMeta';
 import { num, stored, t, tMaybe, tn } from '../../i18n/i18n';
 import { PlanBuildScreen } from '../../pages/runner/PlanBuild';
+import { defaultsToAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
 import { href } from '../../router';
 import { useIntegrationsOptional } from '../../integrations/IntegrationsContext';
 
@@ -50,6 +51,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
   const [generating, setGenerating] = useState(false);
   const [building, setBuilding] = useState(false);
   const { garmin } = useIntegrationsOptional();
+  const adaptiveDefault=me.id===runnerId&&defaultsToAdaptiveCoach(me);
   const ownRunnPlan = me.id === runnerId && me.role === 'runner' && Boolean(me.runnTrainer?.active) && !me.coachId;
   const [toast, setToast] = useState<string>();
   const [actionError, setActionError] = useState<string>();
@@ -115,7 +117,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
               <button type="button" className={btn.secondary} onClick={() => void clearFuture()}>
                 <Icon name="delete_sweep" className="text-base" /> {t('Clear upcoming')}
               </button>
-              <button
+              {!adaptiveDefault && <button
                 type="button"
                 className={btn.primary}
                 onClick={() => {
@@ -127,9 +129,10 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
                 }}
               >
                 <Icon name="auto_awesome" className="text-base" /> {t('Build plan')}
-              </button>
+              </button>}
             </>
           )}
+          {adaptiveDefault && <a className={btn.primary} href={href.adaptiveCoach}><Icon name="auto_awesome" className="text-base" /> {t('Adaptive coach')}</a>}
         </div>
       </div>
 

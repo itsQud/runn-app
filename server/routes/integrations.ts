@@ -1,11 +1,11 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import { Router, type Request } from 'express';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { requireRole, requireUser } from '../auth.ts';
-import { all, deleteIntegration, getIntegration, saveIntegration } from '../db.ts';
+import { all, deleteIntegration, getIntegration } from '../db.ts';
 import { syncActivities } from '../activities.ts';
-import { startLogin, submitMfa, type GarminTokens } from '../garmin/auth.ts';
-import { garminGet, type GarminConnection, type GarminProfile } from '../garmin/api.ts';
+import type { GarminConnection } from '../garmin/api.ts';
+import { garminImportStatus } from '../garmin/status.ts';
 import { createGarminMcpServer } from '../garmin/mcp.ts';
 import {
   authorizeUrl,
@@ -53,15 +53,17 @@ export function integrationsRouter(appOrigin: string) {
       const whoop = getIntegration<WhoopConnection>(id, 'whoop');
       const oura = getIntegration<OuraConnection>(id, 'oura');
       res.json({
-        garmin: garmin
-          ? {
+        garmin: {
+          ...garminImportStatus(id),
+          ...(garmin ? {
               connected: true,
               displayName: garmin.fullName || garmin.displayName,
               connectedAt: garmin.connectedAt,
               mcpUrl: `${appOrigin}/mcp/garmin`,
               mcpToken: garmin.mcpToken,
             }
-          : { connected: false },
+          : { connected: false }),
+        },
         strava: strava
           ? { connected: true, configured: true, athlete: strava.athlete, connectedAt: strava.connectedAt }
           : { connected: false, configured: Boolean(stravaApp()) },
@@ -81,41 +83,11 @@ export function integrationsRouter(appOrigin: string) {
 
   // ---------- Garmin ----------
 
-  async function saveGarmin(userId: string, tokens: GarminTokens) {
-    const profile = await garminGet<GarminProfile>('/userprofile-service/socialProfile', tokens);
-    const existing = getIntegration<GarminConnection>(userId, 'garmin');
-    const data: GarminConnection = {
-      tokens,
-      displayName: profile.displayName,
-      fullName: profile.fullName,
-      mcpToken: existing?.mcpToken ?? randomBytes(24).toString('base64url'),
-    };
-    saveIntegration(userId, 'garmin', data);
-    backgroundSync(userId);
-    return { status: 'connected', displayName: profile.fullName || profile.displayName };
-  }
-
-  r.post(
-    '/garmin/login',
-    ...runnerOnly,
-    route(async (req, res) => {
-      const email = str(req.body?.email, 'Garmin email');
-      const password = str(req.body?.password, 'Garmin password');
-      const result = await startLogin(email, password);
-      if (result.kind === 'mfa') return res.json({ status: 'mfa_required', loginId: result.loginId });
-      res.json(await saveGarmin(req.user!.id, result.tokens));
-    }),
-  );
-
-  r.post(
-    '/garmin/mfa',
-    ...runnerOnly,
-    route(async (req, res) => {
-      const loginId = str(req.body?.loginId, 'Sign-in');
-      const code = str(req.body?.code, 'Code');
-      res.json(await saveGarmin(req.user!.id, await submitMfa(loginId, code)));
-    }),
-  );
+  // The retired native-client flow was not an approved Garmin partner integration.
+  // Keep old cached data and disconnect support; do not collect passwords or MFA codes.
+  r.post(['/garmin/login', '/garmin/mfa'], ...runnerOnly, route(() => {
+    throw new HttpError(503, t('New Garmin connections require the official Garmin integration.'));
+  }));
 
   r.delete(
     '/garmin',

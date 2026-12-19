@@ -122,3 +122,40 @@ export async function sendPlanEmail(user: Pick<User, 'id' | 'email' | 'name'>, m
   });
   return true;
 }
+
+export interface NoticeEmail {
+  subject: string;
+  headline: string;
+  lines: string[];
+  /** App path after the origin, e.g. "/#/calendar". */
+  path: string;
+}
+
+/** A short notice (plan requests between a runner and their trainer). Sent in the current language; false when email isn't set up. */
+export async function sendNotice(user: Pick<User, 'id' | 'email' | 'name'>, mail: NoticeEmail): Promise<boolean> {
+  const tr = mailer();
+  if (!tr || !wantsPlanEmails(user.id)) return false;
+  const open = `${appOrigin()}${mail.path}`;
+  const off = unsubscribeUrl(user.id);
+  const first = user.name.split(' ')[0];
+  const text = [t('Hi {name},', { name: first }), '', mail.headline, '', ...mail.lines, '', `${t('Open Runn')}: ${open}`, '', '—', `${t('Don’t want these emails? Turn them off:')} ${off}`].join('\n');
+  const html = `<!doctype html><html><body style="margin:0;background:#f6f4fb;font-family:Arial,Helvetica,sans-serif;color:#1c1b20">
+<div style="max-width:520px;margin:0 auto;padding:24px">
+  <div style="background:#ffffff;border-radius:16px;padding:24px">
+    <p style="margin:0 0 16px;font-size:14px">${esc(t('Hi {name},', { name: first }))}</p>
+    <p style="margin:0 0 12px;font-size:18px;font-weight:bold;line-height:1.35">${esc(mail.headline)}</p>
+    ${mail.lines.map((l) => `<p style="margin:0 0 12px;font-size:14px;line-height:1.5;color:#48454e">${esc(l)}</p>`).join('')}
+    <a href="${esc(open)}" style="display:inline-block;margin-top:8px;background:#673de6;color:#ffffff;text-decoration:none;font-weight:bold;font-size:14px;padding:12px 22px;border-radius:999px">${esc(t('Open Runn'))}</a>
+  </div>
+  <p style="margin:16px 0 0;font-size:12px;color:#79747e;text-align:center">${esc(t('Don’t want these emails?'))} <a href="${esc(off)}" style="color:#79747e">${esc(t('Turn them off'))}</a></p>
+</div></body></html>`;
+  await tr.sendMail({
+    from: process.env.MAIL_FROM ?? process.env.SMTP_USER,
+    to: user.email,
+    subject: mail.subject,
+    text,
+    html,
+    headers: { 'List-Unsubscribe': `<${off}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+  });
+  return true;
+}

@@ -104,6 +104,7 @@ export function Modal({
   children,
   footer,
   size = 'md',
+  variant = 'center',
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -111,8 +112,11 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   size?: 'md' | 'lg';
+  /** 'drawer' slides in from the right edge at full height instead of sitting in the middle. */
+  variant?: 'center' | 'drawer';
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const drawer = variant === 'drawer';
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -126,14 +130,25 @@ export function Modal({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-inverse-surface/40 backdrop-blur-sm" onMouseDown={onClose}>
+    <div
+      className={
+        drawer
+          ? 'fixed inset-0 z-[120] flex justify-end bg-inverse-surface/40 backdrop-blur-[2px]'
+          : 'fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-inverse-surface/40 backdrop-blur-sm'
+      }
+      onMouseDown={onClose}
+    >
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
         onMouseDown={(e) => e.stopPropagation()}
-        className={`w-full ${size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-lg'} bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col`}
+        className={
+          drawer
+            ? `h-full w-full ${size === 'lg' ? 'sm:max-w-3xl' : 'sm:max-w-lg'} bg-surface-container-lowest shadow-2xl flex flex-col animate-[drawer-in_0.35s_cubic-bezier(0.2,0.7,0.2,1)]`
+            : `w-full ${size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-lg'} bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col`
+        }
       >
         <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4">
           <div className="min-w-0">
@@ -146,8 +161,8 @@ export function Modal({
             <Icon name="close" />
           </button>
         </div>
-        <div className="px-6 pb-6 overflow-y-auto space-y-4">{children}</div>
-        {footer && <div className="px-6 py-4 bg-surface-container-low rounded-b-2xl flex flex-wrap items-center justify-end gap-2">{footer}</div>}
+        <div className={`px-6 pb-6 overflow-y-auto space-y-4 ${drawer ? 'flex-1' : ''}`}>{children}</div>
+        {footer && <div className={`px-6 py-4 bg-surface-container-low ${drawer ? '' : 'rounded-b-2xl'} flex flex-wrap items-center justify-end gap-2`}>{footer}</div>}
       </div>
     </div>
   );

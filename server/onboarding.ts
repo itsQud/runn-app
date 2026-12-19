@@ -1,3 +1,4 @@
+import { adaptiveCoachAllowed } from './adaptiveCoach/access.ts';
 // New-runner wizard: a handful of multiple-choice answers become the runner's profile (level, goal,
 // days, long-run day, time per weekday session, injuries, favourite speed work), and from it the
 // request for the first Runn trainer plan. The answers are kept on users.profile.
@@ -33,6 +34,7 @@ export interface OnboardingAnswers {
   days?: OnboardingCount;
   daysOptions?: OnboardingCount[];
   longRunDay?: 'sat' | 'sun' | 'weekday';
+  runWeekdays?: Weekday[];
   longRunWeekdays?: Weekday[];
   weekdayTime?: '30' | '45' | '60' | '90';
   injury?: 'no' | 'past' | 'now';
@@ -138,6 +140,7 @@ export function saveAnswers(userId: string, answers: OnboardingAnswers, dismisse
 
 /** Numbers from Garmin/Strava to suggest answers (null when there are fewer than 4 weeks of runs). */
 export function suggestions(user: User, today = todayLocal()) {
+  if (adaptiveCoachAllowed(user)) return null; // No reading provider history for adaptive onboarding.
   const ins = buildInsights(user, today);
   const enough = ins.weeks.filter((w) => w.actualDistanceM > 0).length >= 4;
   if (!enough) return null;
@@ -159,14 +162,15 @@ export function suggestions(user: User, today = todayLocal()) {
  * Returns the request for the first plan, or null when a personal trainer writes the plan.
  */
 export function finishOnboarding(user: User, answers: OnboardingAnswers, today = todayLocal()) {
+  const adaptive = adaptiveCoachAllowed(user);
   const p = saveAnswers(user.id, answers);
   const a = p.answers;
   const level = levelFromAnswers(a);
   setLevel(user.id, level);
 
   if (a.race && a.race.date > today) {
-    const ins = buildInsights(user, today);
-    const target = a.race.targetTimeS ?? finishTimeEstimate(a.race.distanceM, a.race.surface, ins.fitness?.vdot ?? null, a.fiveK ? FIVE_K_S[a.fiveK] : LEVEL_FIVE_K_S[level]);
+    const vdot = adaptive || a.race.targetTimeS ? null : buildInsights(user, today).fitness?.vdot ?? null;
+    const target = a.race.targetTimeS ?? finishTimeEstimate(a.race.distanceM, a.race.surface, vdot, a.fiveK ? FIVE_K_S[a.fiveK] : LEVEL_FIVE_K_S[level]);
     run(
       `INSERT INTO goals (runner_id, race_name, race_date, distance_m, target_time_s, surface, finish_only, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(runner_id) DO UPDATE SET race_name = excluded.race_name, race_date = excluded.race_date, distance_m = excluded.distance_m,
@@ -183,7 +187,7 @@ export function finishOnboarding(user: User, answers: OnboardingAnswers, today =
   }
   saveProfile(user.id, { ...p, completedAt: new Date().toISOString() });
   // The Runn trainer writes the first plan only when chosen, and not when a personal trainer owns the plan.
-  const runnWrites = (a.coaching === 'runn' || a.coaching === 'both') && !user.coach_id;
+  const runnWrites = !adaptive && (a.coaching === 'runn' || a.coaching === 'both') && !user.coach_id;
   const warning =
     a.race && a.race.distanceM >= 42000 && level === 'beginner' && daysBetween(today, a.race.date) < 16 * 7 ? 'marathon_too_soon' : null;
   return { level, request: runnWrites ? planRequestFromAnswers(a, level, today) : null, warning };
@@ -211,12 +215,14 @@ export function cleanAnswers(body: unknown): OnboardingAnswers {
     days: oneOf(b.days, ONBOARDING_COUNTS),
     daysOptions:scheduleNumbers(b.daysOptions,ONBOARDING_COUNTS),
     longRunDay: oneOf(b.longRunDay, ['sat', 'sun', 'weekday'] as const),
+    runWeekdays:scheduleNumbers(b.runWeekdays,WEEKDAYS_MON0),
     longRunWeekdays:scheduleNumbers(b.longRunWeekdays,WEEKDAYS_MON0),
     weekdayTime: oneOf(b.weekdayTime, ['30', '45', '60', '90'] as const),
     injury: oneOf(b.injury, ['no', 'past', 'now'] as const),
     speedWork: oneOf(b.speedWork, ['mixed', 'intervals', 'tempo', 'hills', 'sprints'] as const),
     watch: oneOf(b.watch, ['garmin', 'strava', 'none'] as const),
   };
+  if(out.runWeekdays?.length&&out.longRunWeekdays) out.longRunWeekdays=out.longRunWeekdays.filter(d=>out.runWeekdays!.includes(d));
   const r = b.race as Record<string, unknown> | undefined;
   if (r && typeof r.name === 'string' && typeof r.date === 'string' && raceDateOk(r.date)) {
     const distanceM = Number(r.distanceM);

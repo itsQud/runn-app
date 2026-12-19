@@ -24,7 +24,7 @@ test('Garmin paths are grouped without dates and ids', () => {
   assert.equal(operationGroup('DELETE /workout-service/workout/123456'), 'DELETE /workout-service/workout/{id}');
 });
 
-test('a sync request is logged with the runner, the retry it belonged to and the answer', async () => {
+test('a sync request retains attempt metadata without saving Garmin payloads', async () => {
   const real = globalThis.fetch;
   globalThis.fetch = (async () => new Response('{"hrv":55,"accessToken":"secret"}', { status: 200 })) as typeof fetch;
   try {
@@ -54,8 +54,9 @@ test('a sync request is logged with the runner, the retry it belonged to and the
   assert.equal(ok.trigger, 'sleep & HRV retry');
   assert.equal(ok.operation, 'GET /hrv-service/hrv/2026-12-16?token=[redacted]');
   const full = requestLogEntry(ok.id)!;
-  assert.match(full.response!, /"hrv": 55/);
-  assert.doesNotMatch(full.response!, /secret/);
+  assert.equal(full.response, null);
+  assert.equal(requestLogEntry(failed.id)?.response, null);
+
   assert.equal(listRequestLog({ kind: 'sync', userId: 'u-log', errorsOnly: true }).entries.length, 2);
 });
 

@@ -13,6 +13,14 @@ export interface GarminState {
   connectedAt?: string;
   mcpUrl?: string;
   mcpToken?: string;
+  officialApi?: 'not-configured';
+  adaptiveHistory?: 'unavailable';
+  legacySignInAvailable?: boolean;
+  storedRuns?: number;
+  firstRunDate?: string | null;
+  lastRunDate?: string | null;
+  lastAttemptAt?: string | null;
+  lastAttempt?: 'none' | 'responded' | 'not-authorized' | 'rate-limited' | 'failed';
 }
 
 export interface StravaState {

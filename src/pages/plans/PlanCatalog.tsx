@@ -8,6 +8,8 @@ import { t } from '../../i18n/i18n';
 import { ErrorNote, Icon, Loading } from '../../components/ui';
 import { btn } from '../../components/styles';
 import { levelLabel, type Catalog, type CatalogPlan } from '../../lib/plans';
+import { useMe } from '../../auth/AuthContext';
+import { TryOnModal } from '../../components/runner/PlanSwitch';
 
 export const PLAN_MISFIT = () => t('This plan doesn’t fit your goal.');
 
@@ -67,7 +69,7 @@ function PlanCard({
           </span>
         ) : (
           <button type="button" className={btn.secondary} disabled={busy} onClick={onChoose}>
-            {t('Train with this plan')}
+            {t('Try it on')}
           </button>
         )}
       </div>
@@ -98,9 +100,12 @@ function PlanCard({
 }
 
 export function PlanCatalog({ onChanged }: { onChanged?: () => void }) {
+  const me = useMe();
   const { data, error, reload } = useApi<Catalog>('/api/plans');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
+  // Same "try it on, then switch" flow as Explore plans on the calendar.
+  const [trying, setTrying] = useState<{ id: string | null; name: string; fits: boolean } | null>(null);
   if (!data) return error ? <ErrorNote message={error} /> : <Loading />;
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -116,7 +121,10 @@ export function PlanCatalog({ onChanged }: { onChanged?: () => void }) {
       setBusy(false);
     }
   };
-  const choose = (planId: string | null) => run(() => api('/api/me/plan', { method: 'PUT', json: { planId } }));
+  const choose = (planId: string | null) => {
+    const p = data.plans.find((x) => x.id === planId);
+    setTrying({ id: planId, name: p?.style.name ?? t('Balanced (default)'), fits: p?.fitsGoal ?? true });
+  };
 
   return (
     <div className="rounded-2xl border border-outline-variant/40 p-5 space-y-3">
@@ -125,15 +133,17 @@ export function PlanCatalog({ onChanged }: { onChanged?: () => void }) {
           <p className="font-label font-semibold text-on-surface">{t('Training plan')}</p>
           <p className="text-sm font-body text-on-surface-variant">{t('The style the Runn trainer writes your weeks in. Your level and goal set how much.')}</p>
         </div>
-        <a href={href.plans} className={btn.ghost}>
-          <Icon name="edit_note" className="text-base" /> {t('Create a plan')}
-        </a>
+        {(me.role === 'trainer' || me.isAdmin) && (
+          <a href={href.plans} className={btn.ghost}>
+            <Icon name="edit_note" className="text-base" /> {t('Create a plan')}
+          </a>
+        )}
       </div>
       <ul className="space-y-2">
         <li className={`rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 ${data.currentPlanId == null ? 'border-primary bg-primary-fixed/30' : 'border-outline-variant/40'}`}>
           <div className="min-w-0 flex-1">
             <p className="font-label font-semibold text-on-surface">{t('Balanced (default)')}</p>
-            <p className="text-sm font-body text-on-surface-variant">{t('Mostly easy running with one or two harder sessions a week.')}</p>
+            <p className="text-sm font-body text-on-surface-variant">{t('Runn’s own plan: 3–4 runs a week, mostly easy, with one quality session and a long run.')}</p>
           </div>
           {data.currentPlanId == null ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-label font-semibold text-on-primary">
@@ -141,7 +151,7 @@ export function PlanCatalog({ onChanged }: { onChanged?: () => void }) {
             </span>
           ) : (
             <button type="button" className={btn.secondary} disabled={busy} onClick={() => void choose(null)}>
-              {t('Train with this plan')}
+              {t('Try it on')}
             </button>
           )}
         </li>
@@ -158,6 +168,22 @@ export function PlanCatalog({ onChanged }: { onChanged?: () => void }) {
         ))}
       </ul>
       <ErrorNote message={err} />
+      {trying && (
+        <TryOnModal
+          runnerId={me.id}
+          mode={me.coachId ? 'ask' : 'self'}
+          planId={trying.id}
+          planName={trying.name}
+          fitsGoal={trying.fits}
+          onBack={() => setTrying(null)}
+          onClose={() => setTrying(null)}
+          onDone={() => {
+            setTrying(null);
+            reload();
+            onChanged?.();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -173,7 +199,7 @@ export function PlanPickerCompact() {
     setBusy(false);
     reload();
   };
-  const options = [{ id: null as string | null, name: t('Balanced (default)'), pitch: t('Mostly easy running with one or two harder sessions a week.'), fits: true }, ...data.plans.map((p) => ({ id: p.id as string | null, name: p.style.name, pitch: p.style.pitch, fits: p.fitsGoal }))];
+  const options = [{ id: null as string | null, name: t('Balanced (default)'), pitch: t('Runn’s own plan: 3–4 runs a week, mostly easy, with one quality session and a long run.'), fits: true }, ...data.plans.map((p) => ({ id: p.id as string | null, name: p.style.name, pitch: p.style.pitch, fits: p.fitsGoal }))];
   return (
     <div className="wizard-rise space-y-2">
       <p className="font-semibold text-on-surface">{t('Training plan for the Runn trainer')}</p>

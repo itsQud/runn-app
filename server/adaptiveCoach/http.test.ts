@@ -5,6 +5,9 @@ import express, { type ErrorRequestHandler } from 'express';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { authRouter } from '../routes/auth.ts';
+import { onboardingRouter } from '../routes/onboarding.ts';
+import { runnersRouter } from '../routes/runners.ts';
+import { aiCoachRouter } from '../routes/aiCoach.ts';
 import { adaptiveCoachRouter } from '../routes/adaptiveCoach.ts';
 import { addDays, todayLocal } from '../analytics/dates.ts';
 import { get, run } from '../db.ts';
@@ -53,7 +56,7 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     assert.equal((await call(path,'GET',undefined,c.cookie)).status,404);
     assert.equal((await call(path,'GET',undefined,b.cookie)).status,404);
     assert.equal((await call(path+'/profile?runnerId='+a.id,'PUT',{age:40,runnerId:a.id},b.cookie)).status,404);
-    for(const [suffix,method] of [['','DELETE'],['/runs','POST'],['/planned','POST'],['/wellness','POST'],['/check-in','POST'],['/completed-race','POST']]){
+    for(const [suffix,method] of [['/runs','POST'],['/planned','POST'],['/wellness','POST'],['/check-in','POST'],['/completed-race','POST']]){
       assert.equal((await call(path+suffix,method,{},b.cookie)).status,404);
     }
     run('UPDATE users SET is_demo=1 WHERE id=?',a.id);
@@ -96,8 +99,9 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     delete process.env[flag];
     assert.equal(await cap(a.cookie),false);
     assert.equal((await call(path,'GET',undefined,a.cookie)).status,404);
-    process.env[flag]='1';
+    // Withdrawal works even when the experiment was paused and does not change Calendar.
     assert.equal((await call(path,'DELETE',undefined,a.cookie)).status,200);
+    process.env[flag]='1';
     assert.deepEqual(await(await call(path,'GET',undefined,a.cookie)).json(),{profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS});
     assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_events WHERE runner_id=?',a.id)?.n,0);
     assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_completed_races WHERE runner_id=?',a.id)?.n,0);
@@ -108,3 +112,64 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
   }
 });
 
+
+
+test('future runner rollout defaults to consent-first adaptive setup, not legacy plan generation',async()=>{
+  assert.equal(process.env.RUNN_DB,':memory:');
+  const flag='RUNN_ADAPTIVE_COACH_PILOT',cut='RUNN_ADAPTIVE_COACH_DEFAULT_FROM',owners='RUNN_ADAPTIVE_COACH_OWNER_IDS';
+  const env = [flag,cut,owners].map(k=>process.env[k]);
+  process.env[flag]='1';
+  process.env[cut]='2026-01-01T00:00:00.000Z';
+  delete process.env[owners];
+  const app=express();
+  app.use(express.json(),authRouter,onboardingRouter,runnersRouter,aiCoachRouter,adaptiveCoachRouter);
+  const errors:ErrorRequestHandler=(e,_req,res,_next)=>{void _next;res.status(e instanceof HttpError?e.status:500).json({error:e.message});};
+  app.use(errors);
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  try {
+    const base='http://127.0.0.1:'+(server.address() as AddressInfo).port;
+    const call=(path:string,method='GET',body?:unknown,cookie?:string)=>fetch(base+path,{method,headers:{'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:body==null?undefined:JSON.stringify(body)});
+    const signup=async (name:string,role='runner')=>{
+      const r=await call('/auth/signup','POST',{name,email:name+'@example.invalid',password:'only synthetic test password',role});
+      assert.equal(r.status,201);
+      return { cookie:r.headers.get('set-cookie')!.split(';')[0], ...((await bodyOf(r)).user!) };
+    };
+    const recent=await signup('rollout-recent'), older=await signup('rollout-old'), trainer=await signup('rollout-trainer','trainer');
+    assert.equal(recent.adaptiveCoachPilot,true);
+    assert.equal(trainer.adaptiveCoachPilot,false);
+    run("UPDATE users SET created_at='2025-12-31T23:59:59.999Z' WHERE id=?",older.id);
+    assert.equal((await bodyOf(await call('/me','GET',undefined,older.cookie))).user?.adaptiveCoachPilot,false);
+    assert.equal((await call('/adaptive-coach','GET',undefined,older.cookie)).status,404);
+    process.env[cut]='2026-02-31T00:00:00.000Z';
+    assert.equal((await bodyOf(await call('/me','GET',undefined,recent.cookie))).user?.adaptiveCoachPilot,false);
+    process.env[cut]='2026-01-01T00:00:00.000Z';
+    const finish=await call('/me/onboarding/finish','POST',{answers:{coaching:'runn',daysOptions:[2,4,5],runWeekdays:[0,2,5,6],longRunWeekdays:[2,5],injury:'now'}},recent.cookie);
+    assert.equal(finish.status,200,await finish.clone().text());
+    assert.equal((await finish.json() as {request:unknown}).request,null);
+    assert.equal((await call('/me/onboarding/plan-request','GET',undefined,recent.cookie)).status,409);
+    assert.equal((await call('/adaptive-coach/runs','POST',{ownData:true,runs:[]},recent.cookie)).status,409);
+    assert.deepEqual(await((await call('/adaptive-coach','GET',undefined,recent.cookie)).json()),{profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS,scheduleDefaults:{sessionsPerWeekOptions:[2,4,5],longRunDays:[2,5],runWeekdays:[0,2,5,6]}});
+    assert.equal((await call('/runners/'+recent.id+'/plan/generate','POST',{},recent.cookie)).status,409);
+    assert.equal((await call('/runners/'+recent.id+'/ai-coach/plans','POST',{},recent.cookie)).status,409);
+    assert.equal((await call('/runners/'+recent.id+'/garmin/plan-sync','POST',{},recent.cookie)).status,409);
+    assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_events WHERE runner_id=?',recent.id)?.n,0);
+    const prof={age:31,experienceMonths:18,method:'pyramidal',pastInjury:false,minutesByDay:[30,0,45,0,0,80,40],sessionsPerWeekOptions:[2,4,5],longRunDays:[2,5],runWeekdays:[0,2,5,6]};
+    assert.equal((await call('/adaptive-coach/profile','PUT',{...prof,consent:true},recent.cookie)).status,200);
+    assert.deepEqual((await bodyOf(await call('/adaptive-coach','GET',undefined,recent.cookie))).profile,prof);
+    const start=await bodyOf(await call('/adaptive-coach','GET',undefined,recent.cookie));
+    assert(start.plan?.reasons.includes('first-week-calibration'));
+    const completedDay=todayLocal();
+    const bad=await call('/adaptive-coach/runs','POST',{ownData:true,runs:[{date:completedDay,seconds:1200,rpe:11}]},recent.cookie);
+    assert.equal(bad.status,400);
+    const rec=await call('/adaptive-coach/runs','POST',{ownData:true,runs:[{date:completedDay,seconds:1210,rpe:8,avgHr:151}]},recent.cookie);
+    assert.equal(rec.status,200);
+    const update=await bodyOf(await call('/adaptive-coach','GET',undefined,recent.cookie));
+    assert.equal(update.recorded,1);
+    assert(update.plan?.reasons.includes('session-effort'));
+    assert.equal(get<{n:number}>('SELECT count(*) AS n FROM workouts WHERE runner_id=?',recent.id)?.n,0);
+  } finally {
+    [flag,cut,owners].forEach((k,i)=>env[i]===undefined?delete process.env[k]:process.env[k]=env[i]);
+    server.closeAllConnections();server.close();await once(server,'close');
+  }
+});

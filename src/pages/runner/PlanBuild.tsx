@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { api, errorText, type AiPlan } from '../../lib/api';
+import { canOpenAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
 import { href } from '../../router';
 import { t } from '../../i18n/i18n';
 import { PlanWeeks } from './PlanWeeks';
@@ -47,18 +48,27 @@ export function WorkingPhrases({ garminOn }: { garminOn: boolean }) {
  * Full-screen plan building. With `request` it writes the plan right away; without one it asks the
  * server for the request made from the saved wizard answers. `plan` skips straight to the result.
  */
-export function PlanBuildScreen({
-  request,
-  garminOn,
-  onClose,
-  allSetOnly,
-}: {
+type PlanBuildProps={
   request?: Record<string, unknown> | null;
   garminOn: boolean;
   onClose?: () => void;
   /** No plan to write (trainer writes it, or decide later): just the "All set" page. */
   allSetOnly?: boolean;
-}) {
+};
+export function PlanBuildScreen(props:PlanBuildProps) {
+  const me=useMe();
+  // Never mount the legacy builder for an eligible account, even from a stale button.
+  if(canOpenAdaptiveCoach(me)&&!props.allSetOnly)return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-surface p-5">
+      <div className="space-y-4 text-center">
+        <p>{t('Set up your private coaching preview. Nothing is activated until you consent.')}</p>
+        <a className="inline-flex rounded-xl bg-primary px-4 py-3 font-semibold text-on-primary" href={href.adaptiveCoach} onClick={props.onClose}>{t('Adaptive coach')}</a>
+      </div>
+    </div>
+  );
+  return <LegacyPlanBuildScreen {...props} />;
+}
+function LegacyPlanBuildScreen({request,garminOn,onClose,allSetOnly}:PlanBuildProps) {
   const me = useMe();
   const { refreshMe } = useAuth();
   const [draft, setDraft] = useState<AiPlan | null>(null);

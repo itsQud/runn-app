@@ -1,3 +1,4 @@
+import { adaptiveCoachAllowed } from './adaptiveCoach/access.ts';
 // Runn trainer (subscription): Claude as a coach that works next to the plan, whoever writes it.
 //  1. Activity insights: every recorded sample of a run, summarised, read like a coach would.
 //  2. Daily recommendation: last night's sleep and recovery vs today's session. In Auto mode the
@@ -447,6 +448,7 @@ export function dismissRecommendation(runnerId: string, date: string) {
  * per day (or again with force). In Auto mode a change is applied without asking.
  */
 export async function dailyRecommendation(runner: User, opts: { force?: boolean; today?: string } = {}): Promise<DailyRecommendation | null> {
+  if (adaptiveCoachAllowed(runner)) return null;
   const today = opts.today ?? todayLocal();
   const existing = getRecommendation(runner.id, today);
   if (existing && !(opts.force && existing.status === 'suggested')) return existing;

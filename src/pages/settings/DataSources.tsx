@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { timeAgo, useIntegrations } from '../../integrations/IntegrationsContext';
-import { GarminWizard } from '../../components/wizard/GarminWizard';
 import { StravaWizard } from '../../components/wizard/StravaWizard';
 import { OuraWizard } from '../../components/wizard/OuraWizard';
 import { primaryButton, secondaryButton } from '../../components/wizard/Wizard';
@@ -9,7 +8,8 @@ import { SettingsTabs } from './SettingsTabs';
 import { t, tn } from '../../i18n/i18n';
 import { CalendarFeedCard } from '../../components/runner/CalendarFeedCard';
 
-function StatusPill({ connected }: { connected: boolean }) {
+function StatusPill({ connected, legacy }: { connected: boolean; legacy?: boolean }) {
+  if(connected&&legacy) return <span className="px-2.5 py-1 rounded-md text-xs bg-surface-container-high font-semibold">{t('Legacy connection')}</span>;
   return connected ? (
     <span className="px-2.5 py-1 rounded-md text-xs font-label font-semibold bg-secondary-container text-on-secondary-container">{t('Connected')}</span>
   ) : (
@@ -17,7 +17,7 @@ function StatusPill({ connected }: { connected: boolean }) {
   );
 }
 
-function SourceCard(props: { icon: string; name: string; description: string; connected: boolean; children: ReactNode }) {
+function SourceCard(props: { icon: string; name: string; description: string; connected: boolean; legacy?:boolean; children: ReactNode }) {
   return (
     <section className="bg-surface-container-lowest rounded-xl p-6 md:p-8 border border-outline-variant/15 space-y-5">
       <div className="flex items-start justify-between gap-4">
@@ -30,7 +30,7 @@ function SourceCard(props: { icon: string; name: string; description: string; co
             <p className="text-sm font-label text-on-surface-variant">{props.description}</p>
           </div>
         </div>
-        <StatusPill connected={props.connected} />
+        <StatusPill connected={props.connected} legacy={props.legacy} />
       </div>
       {props.children}
     </section>
@@ -54,7 +54,7 @@ function useAsyncAction() {
   return { busy, error, run };
 }
 
-/** Lists the tools our Garmin MCP server offers, proving the MCP connection works end to end. */
+/** Lists the tools our Garmin MCP server offers, not proving the provider returned any records. */
 function GarminMcpDetails({ url, token }: { url: string; token: string }) {
   const [tools, setTools] = useState<string[]>();
   const [error, setError] = useState<string>();
@@ -115,7 +115,7 @@ function GarminMcpDetails({ url, token }: { url: string; token: string }) {
 export const DataSources = () => {
   const { loading, loadError, garmin, strava, suunto, startSuuntoSignIn, disconnectSuunto, suuntoReturn, clearSuuntoReturn, whoop, disconnectGarmin, disconnectStrava, stravaReturn, clearStravaReturn, whoopReturn, clearWhoopReturn, startWhoopSignIn, disconnectWhoop, oura, ouraReturn, clearOuraReturn, disconnectOura } =
     useIntegrations();
-  const [open, setOpen] = useState<'garmin' | 'strava' | 'oura' | null>(stravaReturn ? 'strava' : ouraReturn ? 'oura' : null);
+  const [open, setOpen] = useState<'strava' | 'oura' | null>(stravaReturn ? 'strava' : ouraReturn ? 'oura' : null);
   const garminAction = useAsyncAction();
   const stravaAction = useAsyncAction();
   const suuntoAction = useAsyncAction();
@@ -162,7 +162,18 @@ export const DataSources = () => {
             name="Garmin Connect"
             description={garmin.connected ? `${garmin.displayName} · ${t('connected {ago}', { ago: timeAgo(garmin.connectedAt) })}` : t('Runs, heart rate and recovery')}
             connected={garmin.connected}
+            legacy
           >
+            <div className="space-y-2 rounded-lg bg-surface-container-low p-4 text-sm">
+              <p>{t('New Garmin connections require the official Garmin integration.')}</p>
+              <p>{t('Garmin history is not available in the adaptive coach.')}</p>
+              {Boolean(garmin.storedRuns) && <p>{t('Stored Garmin runs: {count}', {count:garmin.storedRuns??0})} · {garmin.firstRunDate} – {garmin.lastRunDate}</p>}
+              {garmin.lastAttempt === 'responded' && <p>{t('Garmin responded to the last request; that alone does not confirm new runs.')}</p>}
+              {garmin.lastAttempt === 'not-authorized' && <p>{t('Garmin did not authorize the last activity request.')}</p>}
+              {garmin.lastAttempt === 'rate-limited' && <p>{t('Garmin rate-limited the last activity request.')}</p>}
+              {garmin.lastAttempt === 'failed' && <p>{t('The last Garmin activity request failed.')}</p>}
+              {garmin.lastAttemptAt && <p>{t('Last checked {ago}', {ago:timeAgo(garmin.lastAttemptAt)})}</p>}
+            </div>
             {garmin.connected ? (
               <>
                 {garmin.mcpUrl && garmin.mcpToken && <GarminMcpDetails url={garmin.mcpUrl} token={garmin.mcpToken} />}
@@ -170,11 +181,7 @@ export const DataSources = () => {
                   {garminAction.busy ? t('Disconnecting…') : t('Disconnect')}
                 </button>
               </>
-            ) : (
-              <button type="button" className={primaryButton} onClick={() => setOpen('garmin')}>
-                {t('Connect')}
-              </button>
-            )}
+            ) : null}
             {garminAction.error && <p className="text-sm font-label text-error">{garminAction.error}</p>}
           </SourceCard>
 
@@ -283,7 +290,6 @@ export const DataSources = () => {
         </div>
       )}
 
-      {open === 'garmin' && <GarminWizard onClose={closeWizard} />}
       {open === 'strava' && <StravaWizard onClose={closeWizard} returned={stravaReturn} />}
       {open === 'oura' && <OuraWizard onClose={closeWizard} returned={ouraReturn} />}
     </Page>

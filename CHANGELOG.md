@@ -9,10 +9,18 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
+- Switching plans: the Calendar shows your plan (week 3 of 8) and an Explore plans button. Try a plan on to see your own next weeks in it next to what you have now, then switch from tomorrow or next Monday. Settings → Trainer uses the same flow.
+- Plan requests: a runner with a personal trainer asks them before switching. The trainer approves, approves with edits or declines with a reason; both get a reminder after 48 hours, and after 7 days without an answer the runner can switch anyway.
+- Trainers can apply any catalog plan to one of their runners from the runner's Calendar tab; open plan requests show at the top of the roster.
 - Adaptive coach pilot in Calendar: privately entered runs and recovery check-ins produce a seven-day preview without editing calendar workouts or sending them to a device.
 - Draft adaptive-coach history support can request up to one year of completed runs and checks recent coverage before making suggestions; automatic provider import stays unavailable until a permitted integration is configured.
 - The adaptive coach is off by default and limited to explicitly enabled runner accounts. A completed-race entry can pause new training suggestions during the recovery window; an upcoming goal is not treated as a finished race.
 - Privacy policy page (LT/EN) at `/privacy`, linked from the footer, sign-in page and app; needed to open Google sign-in to everyone.
+
+### Changed
+- The Balanced (default) plan now follows Runn's 8-week half-marathon block: 3–4 runs a week with a rest day between, strictly easy recovery runs, one rotating quality session (800 m / 400 m repeats, reps at half-marathon effort, threshold or a long tempo) and a Z2 long run.
+- Explore plans opens as a side drawer instead of a pop-up.
+- Only trainers (and admins) can create plans; runners pick from the catalog.
 
 ## [0.2.0] - 2026-12-19
 

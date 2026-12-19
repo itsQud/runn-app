@@ -1,3 +1,4 @@
+import { cancelRequestsForRunner } from '../planSwitch.ts';
 import { levelInfo, LEVELS, setLevel } from '../runnerLevel.ts';
 import { hiddenSections } from '../admin.ts';
 import { getProfile } from '../onboarding.ts';
@@ -142,6 +143,7 @@ authRouter.post(
     const trainer = get<{ id: string }>("SELECT id FROM users WHERE role = 'trainer' AND invite_code = ?", normalized);
     if (!trainer) throw new HttpError(404, t('No trainer has that invite code. Check it with your trainer.'));
     run('UPDATE users SET coach_id = ? WHERE id = ?', trainer.id, req.user!.id);
+    cancelRequestsForRunner(req.user!.id);
     res.json(meResponse(get<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`, req.user!.id)!));
   }),
 );
@@ -152,6 +154,7 @@ authRouter.delete(
   requireRole('runner'),
   route((req, res) => {
     run('UPDATE users SET coach_id = NULL WHERE id = ?', req.user!.id);
+    cancelRequestsForRunner(req.user!.id);
     res.json(meResponse(get<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`, req.user!.id)!));
   }),
 );

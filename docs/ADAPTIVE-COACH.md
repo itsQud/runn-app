@@ -1,4 +1,4 @@
-# RUNN adaptive coach v0.2.0 — opt-in, local-only pilot
+# RUNN adaptive coach v0.4.0 — opt-in, local-only pilot
 
 Entry point: **Calendar → Adaptive coach (beta)**. Activate explicitly. Set adult age, experience, available minutes by weekday, injury-history flag, method template, and optional observed easy pace/heart-rate range. Uses only this owner's explicit manual training and wellness entries, their selected goal distance/date, and their listed unavailability. Multiple comparable trends influence suggestions; missing values are never treated as values. Injury/symptom flags trigger a hold, not a diagnosis. Severe flags stay held until explicitly cleared by a later symptom-free check-in. Seek qualified care for concerning symptoms.
 
@@ -6,7 +6,7 @@ This is a deterministic pilot, not a validated medical or performance product. N
 
 ## Private release gate
 
-The feature is off by default. A production operator may enable it only after explicit release approval, by setting both `RUNN_ADAPTIVE_COACH_PILOT=1` and `RUNN_ADAPTIVE_COACH_OWNER_IDS=<approved runner account UUID>` in server environment configuration. Never use an e-mail address, an admin role, the frontend, or a request parameter as permission. Absent or malformed configuration fails closed; runners or trainers are not opted in automatically, and demo accounts are excluded. The private routes return 404 outside the allowlist and the Calendar card is hidden. Server-granted access controls pilot availability only: the account holder must still consent before entering their training records. Configure no provider credentials for this pilot. Deactivating the gate pauses access; it does not itself erase existing rows. Resolve deletion before removing access, or handle any later user privacy request through the approved operator data-deletion process. Existing calendar/workouts are not modified.
+Eligibility requires the server master switch (RUNN_ADAPTIVE_COACH_PILOT=1) and either an allowlisted runner UUID (RUNN_ADAPTIVE_COACH_OWNER_IDS) or a self-service runner account created at or after the configured UTC instant (RUNN_ADAPTIVE_COACH_DEFAULT_FROM). Existing unlisted accounts, demo accounts and trainer-only accounts are not switched. Invalid configuration cannot broaden access. The eligibility flag makes the setup the default without granting consent. Data withdrawal is available to authenticated owners even if the rollout is paused. Existing calendar workouts stay untouched; the pilot does not sync to external providers. Legacy scheduled workout recommendations and automatic watch pushes are skipped for the adaptive cohort. Existing independently connected history stays outside the adaptive coach.
 
 ## What is and is not connected
 
@@ -19,7 +19,7 @@ Planned/actual comparison uses manually attested source material, not the existi
 Developer API under `/api/adaptive-coach`:
 - `PUT /profile`: explicit consent, age, experienceMonths, pastInjury, method, 7 minutesByDay values (Monday-Sunday), optional easyPace (s/km), easyHr ([min,max]).
 - `POST /planned`: `{ownData:true,plans:[{date,kind,seconds?,distanceM?,pace?,avgHr?,intervals?:number[]}]}`, max 200. Same-date latest revision wins in comparison; intervals are work seconds, not recoveries.
-- `POST /runs`: `{ownData:true,runs:[{date,seconds,distanceM?,avgHr?,hard?,intervals?:number[]}]}`, max 200. Original records only.
+- `POST /runs`: `{ownData:true,runs:[{date,seconds,distanceM?,avgHr?,hard?,rpe?,intervals?:number[]}]}`, max 200. Original records only.
 - `POST /wellness`: original record attestation, date, one consistent source/context label, optional sleep duration, resting HR, HRV.
 - `POST /completed-race`: original record attestation, local date and distance, explicitly already completed. Receipt time is preserved for walk-forward replay.
 - `POST /check-in`: fatigue 1–5 and pain/symptom severity. A severe flag persists beyond the ordinary freshness window.
@@ -31,3 +31,7 @@ Developer API under `/api/adaptive-coach`:
 
 Replay function accepts explicit time-stamped events with original known/happened timestamps. It excludes later source events and availability, plan/goal/profile revisions unknown at each decision cutoff. With legacy data lacking timestamp/source provenance, leave playback unavailable; never substitute date-of-activity for known-at authorization. Real-world evaluation (user opted-in, license cleared, safety review) remains required. Match tolerances, volume caps, 14-measure minimum and period/quality spacing are product heuristics, not injury guarantees.
 
+
+## First-week and feedback release
+
+v0.4.0 binds the seven-day calibration to the first actual consent date. It holds to verified recent volume and does not add intensity during that window. The full week is re-evaluated after each logged completed activity or check-in, using elapsed training minutes and the latest explicit effort. A known easy activity's mean heart rate is interpreted only against the runner's declared range and with additional corroboration; it is not used to invent a zone. Recent long effort, fatigue, sleep or other recovery measurements can combine to lower the next proposal. Only dated plans already recorded before that day contribute to overrun evidence. Chosen running weekdays and multiple long-run weekday alternatives are respected; insufficient history keeps the existing conservative/hold paths. See [calibration evidence and limits](FIRST-WEEK-CALIBRATION.md).

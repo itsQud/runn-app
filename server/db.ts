@@ -313,6 +313,44 @@ if (!wellnessCols.has('strain')) db.exec('ALTER TABLE wellness ADD COLUMN strain
 if (!wellnessCols.has('readiness_score')) db.exec('ALTER TABLE wellness ADD COLUMN readiness_score REAL');
 if (!wellnessCols.has('temp_deviation')) db.exec('ALTER TABLE wellness ADD COLUMN temp_deviation REAL');
 
+// Training plan catalog (server/plans.ts): plan styles, their approved copy, and runners' star ratings.
+db.exec(`
+CREATE TABLE IF NOT EXISTS plans (
+  id TEXT PRIMARY KEY,
+  author_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL CHECK (status IN ('draft', 'pending', 'approved', 'rejected')),
+  data TEXT NOT NULL,
+  live TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  live_version INTEGER,
+  hidden INTEGER NOT NULL DEFAULT 0,
+  review_note TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  submitted_at TEXT,
+  approved_at TEXT
+);
+CREATE TABLE IF NOT EXISTS plan_ratings (
+  plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+  runner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  level TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (plan_id, runner_id)
+);
+-- Sessions the Runn trainer moved after they were missed (server/missedSessions.ts), so each is handled once.
+CREATE TABLE IF NOT EXISTS missed_sessions (
+  runner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  action TEXT NOT NULL,
+  moved_to TEXT,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (runner_id, date)
+);
+`);
+if (!userCols.has('plan_id')) db.exec('ALTER TABLE users ADD COLUMN plan_id TEXT');
+if (!userCols.has('plan_since')) db.exec('ALTER TABLE users ADD COLUMN plan_since TEXT');
+
 export type Row = Record<string, unknown>;
 
 export function all<T = Row>(sql: string, ...params: (string | number | null)[]): T[] {

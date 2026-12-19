@@ -86,14 +86,30 @@ export function setLevel(userId: string, level: RunnerLevel | 'auto') {
   } else run("UPDATE users SET level = ?, level_source = 'manual' WHERE id = ?", level, userId);
 }
 
-/** What the plan writer is told. */
-export function levelForPlan(userId: string) {
+/** What the plan writer is told. With a catalog plan the level only scales the amount, never the style. */
+export function levelForPlan(userId: string, opts: { withPlan?: boolean } = {}) {
   const info = levelInfo(userId);
+  const limits = intensityForPrompt(info.level);
+  if (opts.withPlan) {
+    return {
+      level: info.level,
+      setBy: info.source === 'manual' ? 'runner' : 'estimated from recent runs',
+      evidence: info.assessment?.reasons ?? [],
+      limits: {
+        maxDaysPerWeek: limits.maxDaysPerWeek,
+        longRunMaxKm: limits.longRunMaxKm,
+        weeklyIncreasePct: limits.weeklyIncreasePct,
+        instruction: `Set by the coaching team; follow these limits strictly: at most ${limits.maxDaysPerWeek} training days a week, long run at most ${limits.longRunMaxKm} km, weekly volume up by at most ${limits.weeklyIncreasePct}% from the previous week.${limits.note ? ` Extra: ${limits.note}` : ''}`,
+      },
+      guidance:
+        'The level scales how much: days, volume, reps, long-run length and weekly increase. The style (kind of sessions, easy share, rhythm) comes from trainingPlan. The estimate is deliberately optimistic, so build up from what the recent runs show.',
+    };
+  }
   return {
     level: info.level,
     setBy: info.source === 'manual' ? 'runner' : 'estimated from recent runs',
     evidence: info.assessment?.reasons ?? [],
-    limits: intensityForPrompt(info.level),
+    limits,
     guidance:
       'Fit volume, long-run length and intensity to this level. beginner: run-walk allowed, 3 days, no intervals at first; recreational: mostly easy with one quality session; intermediate: two quality sessions; advanced: higher volume and structured workouts. The estimate is deliberately optimistic, so build up from what the recent runs show rather than jumping straight to the top of the level.',
   };

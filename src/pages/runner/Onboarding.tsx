@@ -3,6 +3,7 @@
 // several questions, once they are all answered (or when the last one is tapped). Only a back arrow
 // is shown; screens with typed fields have a Continue button. One text size per device.
 // The answers become the profile, and the Runn trainer writes the first plan from it.
+import { PlanPickerCompact } from '../plans/PlanCatalog';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { api, errorText } from '../../lib/api';
@@ -572,6 +573,7 @@ function Wizard() {
     case 'coaching':
       body = (
         <>
+          {!busy && <PlanPickerCompact />}
           <Question
             label={t('Who will plan your training?')}
             value={a.coaching === 'both' ? 'runn' : a.coaching}

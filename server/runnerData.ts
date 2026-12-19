@@ -1,4 +1,5 @@
 import { listActivities, type Activity } from './activities.ts';
+import { planFitsGoal as fitsGoal, runnerPlan } from './plans.ts';
 import { adherence, evaluateRange, weeklySummaries, type Availability, type Workout, type WorkoutKind } from './analytics/compliance.ts';
 import { addDays, startOfWeek, todayLocal } from './analytics/dates.ts';
 import { estimateFitness, fitnessRuns, observedMaxHr, predictGoal, racePredictions, type GoalInput } from './analytics/fitness.ts';
@@ -80,6 +81,9 @@ export function buildInsights(runner: User, today = todayLocal()) {
   const wellness = wellnessDays(runner, today);
   const maxHr = runner.max_hr ?? observedMaxHr(activities, today);
   const goal = getGoal(runner.id);
+  // A catalog plan that can't get the runner to their goal race puts the goal at risk (server/plans.ts).
+  const catalogPlan = runnerPlan(runner.id);
+  const planFitsGoal = catalogPlan ? fitsGoal(catalogPlan.style, goal?.distanceM) : true;
 
   /** Fitness, training load and the goal prediction as they stood on one day (today, or a week ago to compare). */
   const snapshot = (asOf: string) => {
@@ -118,6 +122,7 @@ export function buildInsights(runner: User, today = todayLocal()) {
         plannedLongestKm,
       });
     }
+    if (prediction && !planFitsGoal) prediction = { ...prediction, outlook: 'at_risk' as const };
     return { fitness, avgWeeklyKm, longestRunKm, adherence6w, prediction };
   };
 
@@ -146,6 +151,8 @@ export function buildInsights(runner: User, today = todayLocal()) {
     longestRunKm: now.longestRunKm,
     goal: goal ?? null,
     prediction: now.prediction,
+    /** False when the runner's catalog plan doesn't fit their goal race. */
+    planFitsGoal,
     /** The same prediction a week ago, and what happened since, to show how it moved. */
     predictionWeekAgo:
       before?.prediction && now.prediction

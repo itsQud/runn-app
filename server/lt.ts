@@ -12,6 +12,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   // ---- General errors ----
   'Please sign in.': 'Prisijunkite.',
   'Only trainers can do this.': 'Tai gali atlikti tik treneriai.',
+  'Only trainers can create plans.': 'Planus gali kurti tik treneriai.',
   'Only runners can do this.': 'Tai gali atlikti tik bėgikai.',
   'Runner not found.': 'Bėgikas nerastas.',
   "You don't have access to this runner.": 'Neturite prieigos prie šio bėgiko.',

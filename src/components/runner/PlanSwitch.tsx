@@ -13,6 +13,7 @@ import { Card, ErrorNote, Field, Icon, Loading, Modal } from '../ui';
 import { btn, inputClass } from '../styles';
 import { PlanWeeks } from '../../pages/runner/PlanWeeks';
 import { TrainerMark } from './RunnTrainer';
+import { useMe } from '../../auth/AuthContext';
 
 // ---------- Types (mirror server/planSwitch.ts) ----------
 
@@ -115,6 +116,9 @@ export function Marketplace({ runnerId, mode, onClose, onChanged }: { runnerId: 
   const [fitsOnly, setFitsOnly] = useState(false);
   const [query, setQuery] = useState('');
   const [trying, setTrying] = useState<{ id: string | null; name: string; fits: boolean } | null>(null);
+  const me = useMe();
+  // Only trainers (and admins) write plans; runners pick from the catalog.
+  const canAuthor = me.role === 'trainer' || Boolean(me.isAdmin);
 
   const plans = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -132,6 +136,7 @@ export function Marketplace({ runnerId, mode, onClose, onChanged }: { runnerId: 
         planId={trying.id}
         planName={trying.name}
         fitsGoal={trying.fits}
+        drawer
         onBack={() => setTrying(null)}
         onClose={onClose}
         onDone={() => {
@@ -142,7 +147,7 @@ export function Marketplace({ runnerId, mode, onClose, onChanged }: { runnerId: 
     );
 
   return (
-    <Modal size="lg" title={t('Explore plans')} subtitle={mode === 'trainer' ? t('Pick a plan, see the runner’s next weeks in it, then apply it.') : t('Pick a plan and see your own next weeks in it before you switch.')} onClose={onClose}>
+    <Modal size="lg" variant="drawer" title={t('Explore plans')} subtitle={mode === 'trainer' ? t('Pick a plan, see the runner’s next weeks in it, then apply it.') : t('Pick a plan and see your own next weeks in it before you switch.')} onClose={onClose}>
       {!data ? (
         error ? <ErrorNote message={error} /> : <Loading />
       ) : (
@@ -159,7 +164,7 @@ export function Marketplace({ runnerId, mode, onClose, onChanged }: { runnerId: 
             <li className={`rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 ${data.currentPlanId == null ? 'border-primary bg-primary-fixed/30' : 'border-outline-variant/40'}`}>
               <div className="min-w-0 flex-1">
                 <p className="font-label font-semibold text-on-surface">{t('Balanced (default)')}</p>
-                <p className="text-sm font-body text-on-surface-variant">{t('Mostly easy running with one or two harder sessions a week.')}</p>
+                <p className="text-sm font-body text-on-surface-variant">{t('Runn’s own plan: 3–4 runs a week, mostly easy, with one quality session and a long run.')}</p>
               </div>
               {data.currentPlanId == null ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-label font-semibold text-on-primary">
@@ -176,9 +181,11 @@ export function Marketplace({ runnerId, mode, onClose, onChanged }: { runnerId: 
             ))}
           </ul>
           {plans.length === 0 && data.plans.length > 0 && <p className="text-sm font-body text-on-surface-variant">{t('No plan matches.')}</p>}
-          <a href={href.plans} className={btn.ghost}>
-            <Icon name="edit_note" className="text-base" /> {t('Create a plan')}
-          </a>
+          {canAuthor && (
+            <a href={href.plans} className={btn.ghost}>
+              <Icon name="edit_note" className="text-base" /> {t('Create a plan')}
+            </a>
+          )}
         </div>
       )}
     </Modal>
@@ -225,12 +232,14 @@ export function TryOnModal({
   onBack,
   onClose,
   onDone,
+  drawer = false,
 }: {
   runnerId: string;
   mode: Mode;
   planId: string | null;
   planName: string;
   fitsGoal: boolean;
+  drawer?: boolean;
   onBack: () => void;
   onClose: () => void;
   onDone: () => void;
@@ -286,6 +295,7 @@ export function TryOnModal({
   return (
     <Modal
       size="lg"
+      variant={drawer ? 'drawer' : 'center'}
       title={t('Try on: {name}', { name: planName })}
       subtitle={preview ? `${formatDate(preview.from, { month: 'long', day: 'numeric' })} – ${formatDate(preview.to, { month: 'long', day: 'numeric' })}` : undefined}
       onClose={onClose}

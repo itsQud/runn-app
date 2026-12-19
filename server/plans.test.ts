@@ -73,7 +73,7 @@ test('goal fit comes from the sliders: sprints don’t fit a marathon, long & ea
 });
 
 test('draft → pending → approved; edits stay off the catalog until approved again', () => {
-  const author = account();
+  const author = account('trainer');
   const admin = account();
   run('UPDATE users SET is_admin = 1 WHERE id = ?', admin.id);
   const runner = account();
@@ -99,7 +99,7 @@ test('draft → pending → approved; edits stay off the catalog until approved 
   assert.equal(catalog(runner, null).find((c) => c.id === p.id)?.style.name, 'Short & sharper');
 
   // Someone else can't edit it; an admin can.
-  assert.throws(() => updatePlan(runner, p.id, sprintStyle()), /own plans/);
+  assert.throws(() => updatePlan(account('trainer'), p.id, sprintStyle()), /own plans/);
   assert.doesNotThrow(() => updatePlan({ ...admin, is_admin: 1 }, p.id, { ...sprintStyle(), name: 'Admin edit' }));
 
   setPlanHidden(p.id, true);
@@ -121,7 +121,7 @@ test('runners pick an approved plan; the catalog marks plans that don’t fit th
 });
 
 test('ratings: only after 2 weeks on the plan, one per runner, split by level once there are enough', () => {
-  const author = account();
+  const author = account('trainer');
   const p = createPlan(author, longEasy());
   submitPlan(author, p.id);
   approvePlan(p.id);
@@ -147,13 +147,15 @@ test('ratings: only after 2 weeks on the plan, one per runner, split by level on
 });
 
 test('the plan writer gets the style, and the level only scales the amount', () => {
-  const author = account();
+  const author = account('trainer');
   const runner = account();
   const p = createPlan(author, sprintStyle());
   submitPlan(author, p.id);
   approvePlan(p.id);
   const without = buildCoachContext(runner, { engine: 'ai', weeks: 2, daysPerWeek: 3, longRunDay: null, quality: 'mixed', notes: '' }, '2026-12-01');
-  assert.equal(without.context.trainingPlan, null);
+  // No catalog plan: the trainer writes from Runn's own balanced plan.
+  assert.equal(without.context.trainingPlan.name, 'Balanced (default)');
+  assert.ok(without.context.trainingPlan.signatureWorkouts.some((w) => /800 m/.test(w)));
   assert.match(String(without.context.runnerLevel.guidance), /run-walk/);
 
   choosePlan(runner, p.id);
@@ -196,7 +198,7 @@ test('a missed key session moves to the next free day, never next to another har
 });
 
 test('missed sessions follow the plan’s rules, once each', () => {
-  const author = account();
+  const author = account('trainer');
   const p = createPlan(author, { ...longEasy(), rules: { ...defaultStyle().rules, easy: { priority: 'optional', ifMissed: 'skip' }, long: { priority: 'key', ifMissed: 'move' } } });
   submitPlan(author, p.id);
   approvePlan(p.id);
@@ -216,4 +218,13 @@ test('missed sessions follow the plan’s rules, once each', () => {
   assert.match(moved!.notes, /Moved from/);
   assert.ok(get('SELECT 1 FROM workouts WHERE runner_id = ? AND date = ?', runner.id, '2026-12-15'), 'the missed day stays as missed');
   assert.deepEqual(handleMissedSessions(runner.id, '2026-12-16'), [], 'handled once');
+});
+
+test('runners cannot create or edit plans; trainers can', () => {
+  const runner = account();
+  assert.throws(() => createPlan(runner, sprintStyle()), /Only trainers can create plans/);
+  const trainer = account('trainer');
+  const p = createPlan(trainer, sprintStyle());
+  assert.throws(() => updatePlan(runner, p.id, sprintStyle()), /Only trainers can create plans/);
+  assert.throws(() => submitPlan(runner, p.id), /Only trainers can create plans/);
 });

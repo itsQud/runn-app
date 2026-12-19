@@ -32,7 +32,7 @@ function NotFound() {
   );
 }
 
-function RunnerRoutes({ route }: { route: Route }) {
+function RunnerRoutes({ route, isAdmin }: { route: Route; isAdmin: boolean }) {
   switch (route.name) {
     case 'home':
     case 'login':
@@ -52,10 +52,11 @@ function RunnerRoutes({ route }: { route: Route }) {
       return <CoachPage />;
     case 'profile':
       return <ProfileSettings />;
+    // Runners don't write plans (admins can); old links to "My plans" land on the calendar's plans.
     case 'plans':
-      return <MyPlansPage />;
+      return isAdmin ? <MyPlansPage /> : <RunnerCalendarPage />;
     case 'plan-edit':
-      return <PlanEditor key={route.id ?? 'new'} id={route.id} />;
+      return isAdmin ? <PlanEditor key={route.id ?? 'new'} id={route.id} /> : <NotFound />;
     default:
       return <NotFound />;
   }
@@ -91,7 +92,7 @@ function SignedIn() {
         <AdminPage tab={route.tab} />
       ) : me.role === 'runner' ? (
         <IntegrationsProvider>
-          <RunnerRoutes route={route} />
+          <RunnerRoutes route={route} isAdmin={Boolean(me.isAdmin)} />
         </IntegrationsProvider>
       ) : (
         <TrainerRoutes route={route} />

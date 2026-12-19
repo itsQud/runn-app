@@ -2,7 +2,7 @@
 // never a schedule: goal, distance, race date, days and level come from the runner. The Runn trainer
 // writes the runner's weeks from the plan they picked + their level + their profile.
 //
-// Anyone can create a plan; runners only see it once an admin approves it. Editing an approved plan
+// Trainers (and admins) create plans; runners only see a plan once an admin approves it. Editing an approved plan
 // leaves the approved copy live (`live`) until the new version is approved too.
 
 import { HttpError, isAdmin, randomUUID, type User } from './auth.ts';
@@ -85,6 +85,45 @@ export function defaultStyle(): PlanStyle {
     allowHardBackToBack: false,
     signature: [],
     aiNotes: '',
+  };
+}
+
+/**
+ * Runn's own balanced plan, used when the runner has not picked a catalog plan (plan_id null).
+ * Based on Runn's 8-week half-marathon block (sub-2h): 3–4 runs a week with a rest day between
+ * runs, mostly capped recovery runs, one quality session (800 m / 400 m repeats, 2–3 km reps at
+ * half-marathon effort, threshold or a long tempo), a Z2 long run and strides on easy days.
+ */
+export function balancedStyle(): PlanStyle {
+  return {
+    ...defaultStyle(),
+    name: 'Balanced (default)',
+    pitch: 'Runn’s own plan: easy recovery runs, one quality session and a Z2 long run each week.',
+    description:
+      '3–4 runs a week with a rest day between runs. Most runs are short recovery runs kept strictly easy; each week has one quality session (800 m or 400 m repeats, 2–3 km reps at half-marathon effort, threshold reps or a long tempo) and a long run in Z2. Hard and easy days alternate.',
+    mix: { easy: 45, long: 15, tempo: 15, intervals: 15, sprints: 0, hills: 0, strides: 10 },
+    lengths: { ...structuredClone(DEFAULT_LENGTHS), easy: [30, 50], long: [80, 120], tempo: [60, 110], intervals: [50, 75], strides: [30, 45] },
+    intensity: 3,
+    easySharePct: 75,
+    rhythm: 'polarized',
+    maxHardInRow: 1,
+    restDays: 'flexible',
+    progression: 'steady',
+    recoveryEvery: 4,
+    taperWeeks: 1,
+    allowHardBackToBack: false,
+    signature: [
+      'Recovery run, strictly easy (Z1–Z2, conversational)',
+      'Recovery run with 5–6 × 15 s uphill strides, 60–90 s easy between',
+      'Long run in Z2, built from about 15 to 16 km for a half marathon',
+      '3 km warm-up + 6–7 × 800 m at Z4 (about 10 km effort), 60 s rest + 3 km cool-down',
+      '3 km warm-up + 8 × 400 m at about 5 km pace, 90 s rest + 3 km cool-down',
+      '3–4 km warm-up + 3–4 × 3 km or 4 × 2 km at half-marathon effort, 90 s rest + 3–4 km cool-down',
+      '3 km warm-up + 3 × 2 km at threshold (Z3–Z4), 90 s rest + 3 km cool-down',
+      '2 km warm-up + long tempo (up to about 14 km) at Z3 + 2 km cool-down',
+    ],
+    aiNotes:
+      'This is Runn’s default plan. Keep a rest day between runs: never two runs on consecutive days unless the runner asked for more days than that allows. A typical week is two recovery runs (one of them with strides), one quality session and the long run; a lighter week can drop to three runs. Rotate the quality session through the signature workouts week to week instead of repeating one. Recovery runs stay strictly easy (a hard cap, Z2 at most) and long runs stay in Z2. Progress reps and long-run length gently (e.g. 6 then 7 × 800 m, 3 then 4 × 3 km). Race week: two short recovery runs (one with strides), a short easy shake-out the day before, then the race. Beginners may use run-walk on recovery runs.',
   };
 }
 
@@ -232,11 +271,21 @@ function mustGet(id: string): Plan {
   return p;
 }
 
+/** Only trainers (and admins) write plans; runners pick from the catalog. */
+export function canAuthorPlans(user: Pick<User, 'role' | 'email' | 'is_admin'>) {
+  return user.role === 'trainer' || isAdmin(user);
+}
+
+function mustAuthor(user: User) {
+  if (!canAuthorPlans(user)) throw new HttpError(403, t('Only trainers can create plans.'));
+}
+
 function canEdit(user: User, p: Plan) {
   return p.authorId === user.id || isAdmin(user);
 }
 
 export function createPlan(author: User, input: unknown): Plan {
+  mustAuthor(author);
   const style = cleanStyle(input);
   if (style.name.length < 3) throw new HttpError(400, t('Give the plan a name (at least 3 characters).'));
   const id = randomUUID();
@@ -254,6 +303,7 @@ export function createPlan(author: User, input: unknown): Plan {
 
 /** Saves the working copy. An approved plan becomes a new draft version; the approved copy stays live. */
 export function updatePlan(user: User, id: string, input: unknown): Plan {
+  mustAuthor(user);
   const p = mustGet(id);
   if (!canEdit(user, p)) throw new HttpError(403, t('You can only edit your own plans.'));
   const style = cleanStyle(input);
@@ -272,6 +322,7 @@ export function updatePlan(user: User, id: string, input: unknown): Plan {
 }
 
 export function submitPlan(user: User, id: string): Plan {
+  mustAuthor(user);
   const p = mustGet(id);
   if (!canEdit(user, p)) throw new HttpError(403, t('You can only edit your own plans.'));
   if (p.status === 'approved') return p;

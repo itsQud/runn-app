@@ -182,7 +182,7 @@ test('future runner rollout defaults to consent-first adaptive setup, not legacy
     assert.equal((await call('/runners/'+recent.id+'/ai-coach/plans','POST',{},recent.cookie)).status,409);
     assert.equal((await call('/runners/'+recent.id+'/garmin/plan-sync','POST',{},recent.cookie)).status,409);
     assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_events WHERE runner_id=?',recent.id)?.n,0);
-    const prof={age:31,experienceMonths:18,method:'pyramidal',pastInjury:false,minutesByDay:[30,0,45,0,0,80,40],sessionsPerWeekOptions:[2,4,5],longRunDays:[2,5],runWeekdays:[0,2,5,6]};
+    const prof={age:31,experienceMonths:18,method:'pyramidal',focus:'endurance',pastInjury:false,minutesByDay:[30,0,45,0,0,80,40],sessionsPerWeekOptions:[2,4,5],longRunDays:[2,5],runWeekdays:[0,2,5,6]};
     assert.equal((await call('/adaptive-coach/profile','PUT',{...prof,consent:true},recent.cookie)).status,200);
     assert.deepEqual((await bodyOf(await call('/adaptive-coach','GET',undefined,recent.cookie))).profile,prof);
     const start=await bodyOf(await call('/adaptive-coach','GET',undefined,recent.cookie));

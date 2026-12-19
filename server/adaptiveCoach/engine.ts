@@ -1,13 +1,15 @@
 import { addDays, daysBetween, eachDay, todayLocal, weekdayMon0 } from '../analytics/dates.ts';
 
-export const VERSION = 'adaptive-0.4.1';
+import { eventBlock, raceSpecificity, type TrainingFocus, type RaceBand } from './specificity.ts';
+
+export const VERSION = 'adaptive-0.4.2';
 export type Method = 'pyramidal' | 'polarized' | 'threshold';
 export type Goal = { date: string; distanceM: number };
 export type CheckIn = { fatigue: number; pain: 'none' | 'mild' | 'worsening' | 'gait' | 'urgent' };
 export type Profile = {
   age?: number; experienceMonths?: number; method: Method; minutesByDay: number[];
   sessionsPerWeekOptions?: number[]; runWeekdays?: number[]; longRunDays?: number[];
-  pastInjury: boolean; easyPace?: [number, number]; easyHr?: [number, number];
+  pastInjury: boolean; focus?: TrainingFocus; easyPace?: [number, number]; easyHr?: [number, number];
 };
 export type Timed<T> = T & { happenedAt: string; knownAt: string };
 export type Run = { id: string; date: string; seconds?: number; distanceM?: number; avgHr?: number; sources?: string[]; hard?: boolean; rpe?: number; intervals?: number[] };
@@ -17,6 +19,7 @@ export type Session = { date: string; kind: PlanKind; minutes: number; qualityMi
 export type Plan = {
   version: string; date: string; asOf: string; status: 'hold' | 'reduced' | 'conservative' | 'normal';
   phase: 'foundation' | 'build' | 'taper' | 'post-race';
+  raceBand?: RaceBand; focus: TrainingFocus;
   reasons: string[]; sessions: Session[]; stats: { runs: number; weeksWithRuns: number; priorWeeklyMinutes: number | null; longestPriorMinutes: number | null; wellnessDays: number; longestPriorMeters: number | null }; limitedByHistory: boolean
 };
 export type Input = {
@@ -88,7 +91,9 @@ export function generateAdaptive(input: Input): Plan {
   const date=input.date;
   const g=input.goal && known(input.goal,input.asOf) ? input.goal : undefined;
   const goalDays=g ? daysBetween(date,g.date):null;
-  const TAPER=g && g.distanceM>=30000 ? 21 : g && g.distanceM>=15000 ? 14 : 7;
+  const focus=p.focus??'balanced';
+  const race=raceSpecificity(g?.distanceM);
+  const TAPER=race?.taperDays ?? (g && g.distanceM>=30000 ? 21 : g && g.distanceM>=15000 ? 14 : 7);
   const filtered=distinct(input.runs.filter(r=>known(r,input.asOf) && r.date<=date && r.date>=addDays(date,-30)), r=>r.id);
   const runs=filtered.filter(r=>adequate(r.seconds));
   const weeks=Array.from({length:4},(_,i)=>runs.filter(r=>{const d=daysBetween(r.date,date);return d>=1+7*i&&d<=7+7*i;}));
@@ -123,7 +128,7 @@ export function generateAdaptive(input: Input): Plan {
   // Product heuristics, not medical clearance or claims from a single training study.
   const protectedDays=actualRace ? actualRace.distanceM>=40000 ? 7 : actualRace.distanceM>=15000 ? 4 : 2 : 0;
   const recentRace=daysSinceRace<=protectedDays+7;
-  const phase: Plan['phase']=recentRace?'post-race':goalDays!==null&&goalDays>=0&&goalDays<=TAPER?'taper':!familiar||goalDays===null||goalDays>56||goalDays<0?'foundation':'build';
+  const phase: Plan['phase']=recentRace?'post-race':goalDays!==null&&goalDays>=0&&goalDays<=TAPER?'taper':!familiar||goalDays===null||goalDays>(race?.buildDays??56)||goalDays<0?'foundation':'build';
   const reasons:string[]=[];
   let status:Plan['status']='normal';
   if (!ageOk){status='hold';reasons.push('adult-scope');}
@@ -161,6 +166,7 @@ export function generateAdaptive(input: Input): Plan {
   }
   if (calibrating && status==='normal') status='conservative';
   if (phase==='taper') reasons.push('taper');
+  if (race&&phase==='build') reasons.push('event-specific');
   const rollingRoom = prior!=null ? Math.max(0,prior-latestLoad) : 0;
   // A small progression is permissible only on explicitly stable build weeks. For rolling
   // scheduling, each day's capacity counts the actual loaded minutes in its preceding 6 days.
@@ -201,6 +207,9 @@ export function generateAdaptive(input: Input): Plan {
   const qualityDay=status==='normal' && (phase==='build'||phase==='taper') && available.length>=3 && ((g?.distanceM??0)<30000 || longestM!==null&&longestM>=12000)
     ? available.find(d=>!input.reducedDays?.includes(d)&&p.minutesByDay[weekdayMon0(d)]>=35&&(!longDay||Math.abs(daysBetween(d,longDay))>=2)&&(!lastHard||daysBetween(lastHard.date,d)>=2)&&(g?daysBetween(d,g.date)>=3:true))
     : undefined;
+  const block=eventBlock(race,focus,p.method==='polarized',p.method==='threshold',phase==='taper');
+  const longShare=phase==='build'&&race ? Math.min(.43,Math.max(.28,race.longShare+
+      (focus==='endurance'?.03:focus==='speed'?-.02:0))) : .35;
   const sessions:Session[]=[];
   const maxMinutes = 135;
   let priorSession='';
@@ -211,17 +220,19 @@ export function generateAdaptive(input: Input): Plan {
     }
     const considered=runs.filter(r=>r.date>=addDays(d,-6)&&r.date<=d).reduce((s,r)=>s+r.seconds!/60,0)+sessions.filter(s=>s.date>=addDays(d,-6)).reduce((s,r)=>s+r.minutes,0);
     const isLong = d===longDay;
-    const perSession = prior===null ? (status==='reduced'||historyCalibration?10:15) : (isLong ? .35 : .8/Math.max(1,available.length-Number(!!longDay)))*decisionLimit;
+    const perSession = prior===null ? (status==='reduced'||historyCalibration?10:15) : (isLong ? longShare : (longDay?1-longShare:1)/Math.max(1,available.length-Number(!!longDay)))*decisionLimit;
     const low = input.reducedDays?.includes(d)||status==='reduced'&&check?.pain==='mild';
     const cap=Math.min(p.minutesByDay[weekdayMon0(d)],maxMinutes,longest??15, low?20:Infinity);
     const mins = Math.max(0,Math.floor(Math.min(cap, perSession, decisionLimit-considered)));
     if (mins<10) {sessions.push({date:d,kind:'rest',minutes:0,qualityMinutes:0});continue;}
     priorSession=d;
-    const q=d===qualityDay&&mins>=34? Math.min(p.method==='polarized'?8:12,Math.floor(decisionLimit*.13),mins-26):0;
-    const rpe: [number,number] = q ? p.method==='polarized'?[6,7]:[5,6] : [2,3];
-    const kind = q ? p.method==='polarized'?'intervals':'tempo' : prior===null?(historyCalibration?'easy':'run_walk'):isLong?'long':'easy';
-    const reps=p.method==='polarized'?4:2;
+    const reps=block.reps;
+    const q=d===qualityDay&&mins>=34
+      ? Math.min(reps*block.work,Math.floor(decisionLimit*(phase==='taper'?.09:.13)),mins-22-2*(reps-1))
+      : 0;
     const rep=Math.floor(q/reps);
+    const rpe: [number,number] = rep ? block.rpe : [2,3];
+    const kind = rep ? block.kind : prior===null?(historyCalibration?'easy':'run_walk'):isLong?'long':'easy';
     const steps:Session['steps']=rep?[{kind:'warmup',minutes:12}]:undefined;
     if(steps){
       for(let i=0;i<reps;i++) {
@@ -231,10 +242,10 @@ export function generateAdaptive(input: Input): Plan {
       steps.push({kind:'cooldown',minutes:mins-12-reps*rep-2*(reps-1)});
     }
     sessions.push({date:d,kind,minutes:mins,qualityMinutes:rep*reps,rpe,
-      ...(q===0&&kind!=='run_walk'&&status==='normal'&&p.easyPace?{pace:p.easyPace}:{}),
-      ...(q===0&&!historyCalibration&&kind!=='run_walk'&&p.easyHr?{hr:p.easyHr}:{}),...(steps?{steps}:{})});
+      ...(!rep&&kind!=='run_walk'&&status==='normal'&&p.easyPace?{pace:p.easyPace}:{}),
+      ...(!rep&&!historyCalibration&&kind!=='run_walk'&&p.easyHr?{hr:p.easyHr}:{}),...(steps?{steps}:{})});
   }
-  return {version:VERSION,date,asOf:input.asOf,status,phase,reasons,sessions,stats:{runs:filtered.length,weeksWithRuns:observed,
+  return {version:VERSION,date,asOf:input.asOf,status,phase,raceBand:race?.band,focus,reasons,sessions,stats:{runs:filtered.length,weeksWithRuns:observed,
     priorWeeklyMinutes:prior!==null?Math.round(prior):null,longestPriorMinutes:longest!==null?Math.round(longest):null,wellnessDays:wellness.length,longestPriorMeters:longestM},limitedByHistory:prior===null};
 }
 

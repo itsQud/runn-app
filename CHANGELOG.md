@@ -19,6 +19,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Privacy policy page (LT/EN) at `/privacy`, linked from the footer, sign-in page and app; needed to open Google sign-in to everyone.
 
 ### Changed
+- The adaptive coach distinguishes 5K, 10K, half-marathon and marathon preparation and offers a speed, endurance or balanced priority.
 - Dark is now the default throughout RUNN; existing appearance choices remain available in Settings.
 - A shorter adaptive coach view groups optional inputs under settings and can offer brief easy calibration after a positive same-day check-in when verified training history is sparse.
 - The Balanced (default) plan now follows Runn's 8-week half-marathon block: 3–4 runs a week with a rest day between, strictly easy recovery runs, one rotating quality session (800 m / 400 m repeats, reps at half-marathon effort, threshold or a long tempo) and a Z2 long run.

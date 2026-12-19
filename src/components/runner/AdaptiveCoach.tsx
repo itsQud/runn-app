@@ -8,7 +8,7 @@ import { formatDate } from '../../lib/format';
 import './ritmas-today.css';
 import { btn } from '../styles';
 
-type Profile={age?:number;experienceMonths?:number;pastInjury:boolean;method:'pyramidal'|'polarized'|'threshold';minutesByDay:number[];runWeekdays?:number[];sessionsPerWeekOptions?:number[];longRunDays?:number[];easyPace?:[number,number];easyHr?:[number,number]};
+type Profile={focus?:'balanced'|'speed'|'endurance';age?:number;experienceMonths?:number;pastInjury:boolean;method:'pyramidal'|'polarized'|'threshold';minutesByDay:number[];runWeekdays?:number[];sessionsPerWeekOptions?:number[];longRunDays?:number[];easyPace?:[number,number];easyHr?:[number,number]};
 type Data={
   profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'>;automaticHistory?:{status:'unavailable';required:'authorized-provider';policyVersion:string;targetCompletedRunDays:number;direction:'read-only'};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
   historySources?:{lookbackDays:number;ownerRecordedRuns:number;excludedProviderRunRows:number;excludedUnverifiedRunRows:number;excludedDemoRunRows:number};
@@ -16,6 +16,7 @@ type Data={
   comparison?:{status:string;planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;rpe?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
 };
 const lt={
+  priority:'Treniruočių prioritetas',balanced:'Subalansuotas',speed:'Greitėti',endurance:'Didinti ištvermę',
   settings:'Trenerio nustatymai', update:'Atnaujinti', calibration:'Pradinis kalibravimas', select:'Pasirink',
   checkToStart:'Įvesk šiandienos savijautą, kad treneris galėtų pasiūlyti lengvą pradžią.',
   automaticTitle:'Kokius bėgimus naudoja treneris?', automaticUnavailable:'Naudojami tavo paties čia įrašyti, tikrai atlikti bėgimai. Senos integracijų ar neaiškios kilmės eilutės į pasiūlymą nepatenka.', usedHistory:'Naudojami: {n} tavo įrašų per paskutines {days} d.', providerOnly:'Nenaudojami: {n} integracijų istorijos įrašų (prieš dublikatų patikrą).', otherOnly:'Nenaudojami: {n} bandomųjų ar neaiškios kilmės įrašų.', minimumHistory:'Apimčiai nustatyti reikia atliktų bėgimų datų ir trukmės. Atstumas, pulsas ir pastangos padeda, jei yra.',
@@ -45,6 +46,7 @@ const lt={
   paceRange:'Įprastas lengvas tempas (sek./km, neprivaloma)', hrRange:'Įprasta lengvo bėgimo pulso zona (neprivaloma)',
 };
 const en:typeof lt={
+  priority:'Training priority',balanced:'Balanced',speed:'Improve speed',endurance:'Build endurance',
   settings:'Coach settings', update:'Refresh', calibration:'Initial calibration', select:'Select',
   checkToStart:'Log how you feel today so the coach can suggest a gentle start.',
   automaticTitle:'Which runs does the coach use?', automaticUnavailable:'The coach uses completed runs you enter here. Older integration rows and records of unknown origin do not feed a suggestion.', usedHistory:'Used: {n} runs you logged in the last {days} days.', providerOnly:'Not used: {n} integration history rows (before deduplication).', otherOnly:'Not used: {n} test or unverified rows.', minimumHistory:'Dates and durations of completed runs are needed to set volume. Distance, heart rate and perceived effort help if available.',
@@ -92,6 +94,7 @@ const statusLabels:Record<string,[string,string]>={
   'effort-and-recovery':['Didelės pastangos ir atsistatymo signalai rodo, kad verta lengvinti.','Recent effort and recovery signals support easing off.'],
   'distance-and-effort':['Ilgesnis nei įprasta ir sunkus bėgimas mažina artimiausią krūvį.','A longer-than-usual, difficult run reduces upcoming load.'],
   'missing-comparable-effort':['Kol kas trūksta palyginamų pastangų įverčių.','There are not enough comparable effort ratings yet.'],
+  'event-specific':['Artėjant startui treniruotės pritaikomos varžybų distancijai.','Sessions become specific to the race distance as race day approaches.'],
   'recent-load':['Pastarųjų dienų krūvis riboja naujas treniruotes.','Recent training constrains upcoming load.'],
   'single-recovery-signal':['Vienas rodiklis nėra diagnozė; krūvio nedidiname.','One signal is not a diagnosis; load is not increased.'],
   'recovery-signals':['Keli signalai rodo, kad verta lengvinti.','Multiple signals support easing off.'],
@@ -241,13 +244,14 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
       <form key={p?'saved':'setup'} className="mt-2 space-y-3" onSubmit={submit(f=>{
         const runWeekdays=selectedNumbers(f,'runDay',WEEKDAYS_MON0);
         if(!runWeekdays.length){setError(l.pickAtLeastOneDay);return;}
-        void perform('/profile','PUT',{consent:f.has('consent'),age:field(f,'age'),experienceMonths:field(f,'xp'),pastInjury:f.has('injury'),method:f.get('method'),runWeekdays,minutesByDay:Array.from({length:7},(_,i)=>runWeekdays.includes(i)?field(f,'d'+i):0),sessionsPerWeekOptions:selectedNumbers(f,'weekly',PLAN_COUNTS),longRunDays:selectedNumbers(f,'longDay',WEEKDAYS_MON0).filter(n=>runWeekdays.includes(n)),easyPace:range(f,'pace'),easyHr:range(f,'hr')});
+        void perform('/profile','PUT',{consent:f.has('consent'),age:field(f,'age'),experienceMonths:field(f,'xp'),pastInjury:f.has('injury'),method:f.get('method'),focus:f.get('focus'),runWeekdays,minutesByDay:Array.from({length:7},(_,i)=>runWeekdays.includes(i)?field(f,'d'+i):0),sessionsPerWeekOptions:selectedNumbers(f,'weekly',PLAN_COUNTS),longRunDays:selectedNumbers(f,'longDay',WEEKDAYS_MON0).filter(n=>runWeekdays.includes(n)),easyPace:range(f,'pace'),easyHr:range(f,'hr')});
       })}>
         <div className="grid gap-2 sm:grid-cols-3">
           <label>{l.age}<input required type="number" min={18} max={100} name="age" defaultValue={p?.age} className={inputClass}/></label>
           <label>{l.xp}<input required type="number" min={0} max={1000} name="xp" defaultValue={p?.experienceMonths} className={inputClass}/></label>
           <label>{l.method}<select name="method" defaultValue={p?.method??'pyramidal'} className={inputClass}><option value="pyramidal">{l.pyramid}</option><option value="polarized">{l.polarized}</option><option value="threshold">{l.threshold}</option></select></label>
         </div>
+        <label className="block">{l.priority}<select name="focus" defaultValue={p?.focus??'balanced'} className={inputClass}><option value="balanced">{l.balanced}</option><option value="speed">{l.speed}</option><option value="endurance">{l.endurance}</option></select></label>
         <RunWeekdayFields l={l} profile={p} schedule={read.data.scheduleDefaults} />
         <fieldset><legend>{l.weeklyOptions}</legend><div className="flex flex-wrap gap-2">
           {PLAN_COUNTS.map(n=><label key={n} className="flex items-center gap-1 rounded-lg border border-outline-variant px-3 py-2"><input name="weekly" type="checkbox" value={n} defaultChecked={schedule?.sessionsPerWeekOptions?.includes(n)}/>{n}</label>)}

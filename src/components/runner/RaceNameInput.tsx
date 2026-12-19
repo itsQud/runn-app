@@ -103,7 +103,7 @@ export function RaceNameInput({ className, label, value, minDate, required, onCh
               className={`cursor-pointer p-2 text-on-surface ${active === index ? 'bg-primary-fixed' : 'hover:bg-surface-container'}`}
               onMouseDown={(event) => event.preventDefault()} onClick={() => select(race)}>
               <div className="overflow-hidden rounded-xl border border-outline-variant">
-                <RaceCardPhoto key={race.imageUrl} race={race} />
+                <RaceCardPhoto key={race.photoUrl} race={race} />
                 <RaceCardInfo race={race} />
               </div>
             </li>

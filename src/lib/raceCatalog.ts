@@ -9,6 +9,7 @@ export interface PublicRace {
   distancesM?: number[];
   officialUrl?: string;
   imageUrl?: string;
+  photoUrl?: string;
   availability?: { status: RaceRegistrationStatus; checkedOn: string; url: string };
   registrations?: { count: number; checkedOn: string; url: string };
 }
@@ -54,10 +55,12 @@ export function searchRaces(races: PublicRace[], query: string, minDate: string,
 
 let pending: Promise<PublicRace[]> | undefined;
 export function getRaceCatalog() {
-  pending ??= Promise.all([import('../data/race-calendar.json'), import('../data/race-availability.json'), import('../data/race-runsignup-open.json')])
-    .then(([{ default: items }, { default: details }, { default: rsu }]) => {
+  pending ??= Promise.all([import('../data/race-calendar.json'), import('../data/race-availability.json'), import('../data/race-runsignup-open.json'), import('../data/race-photos.json')])
+    .then(([{ default: items }, { default: details }, { default: rsu }, { default: photos }]) => {
       const byEdition = new Map((details as Array<Pick<PublicRace, 'name' | 'date' | 'imageUrl' | 'officialUrl' | 'distancesM' | 'availability'>>)
         .map((detail) => [editionKey(detail), detail]));
+      const photosByEdition = new Map((photos as Array<Pick<PublicRace, 'name' | 'date' | 'officialUrl' | 'photoUrl'>>)
+        .map((photo) => [editionKey(photo), photo]));
       const openRaces = new Map(rsu.races.map((row) => [editionKey(row), row.url]));
       return items.map((race): PublicRace => {
         const key = editionKey(race);
@@ -65,7 +68,13 @@ export function getRaceCatalog() {
         const availability = race.source === 'RunSignup' && providerUrl && 'officialUrl' in race && race.officialUrl === providerUrl
           ? { status: 'open' as const, checkedOn: rsu.checkedOn, url: providerUrl }
           : undefined;
-        return { ...race, availability, ...byEdition.get(key) };
+        const curated = byEdition.get(key);
+        const photo = photosByEdition.get(key);
+        return {
+          ...race, availability, ...curated,
+          officialUrl: curated?.officialUrl ?? ('officialUrl' in race ? race.officialUrl : undefined) ?? photo?.officialUrl,
+          photoUrl: curated?.imageUrl ?? photo?.photoUrl ?? (race.source === 'RunSignup' ? undefined : 'imageUrl' in race ? race.imageUrl : undefined),
+        };
       });
     })
     .catch((error: unknown) => { pending = undefined; throw error; });

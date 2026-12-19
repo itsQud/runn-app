@@ -415,6 +415,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'Connect Garmin': 'Prijungti Garmin',
   Overview: 'Apžvalga',
   'Sign in': 'Prisijungti',
+  'Privacy policy': 'Privatumo politika',
   Next: 'Toliau',
   Finish: 'Baigti',
   Back: 'Atgal',

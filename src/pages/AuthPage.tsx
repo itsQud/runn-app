@@ -169,6 +169,11 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
               {mode === 'login' ? t('Create an account') : t('Sign in')}
             </button>
           </p>
+          <p className="text-xs font-label text-on-surface-variant text-center">
+            <a href={href.privacy} className="hover:underline">
+              {t('Privacy policy')}
+            </a>
+          </p>
           </>
           )}
         </div>

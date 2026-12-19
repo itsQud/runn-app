@@ -9,6 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
+- Privacy policy page (LT/EN) at `/privacy`, linked from the footer, sign-in page and app; needed to open Google sign-in to everyone.
 - Race goals: search public running events or keep a manually entered race name. Selecting an event also fills its published date.
 - WHOOP: connect in Data sources; imports workouts, sleep, resting HR, HRV, recovery % and strain; red recovery counts towards readiness (#7). Needs `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET` (docs/WHOOP.md).
 - Suunto: connect in Data sources; imports workouts (with recordings), sleep and Resources, and receives Suunto's webhooks (#8). Needs Suunto partner access and `SUUNTO_*` keys (docs/SUUNTO.md).

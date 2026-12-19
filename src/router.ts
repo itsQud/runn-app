@@ -53,6 +53,8 @@ export const href = {
   login: '#/login',
   signup: '#/signup',
   welcome: '#/welcome',
+  // A plain page outside the app (public/privacy.html), so Google and others can link to it.
+  privacy: '/privacy.html',
   admin: '#/admin/overview',
   runner: (id: string, tab: RunnerTab = 'today') => `#/runners/${encodeURIComponent(id)}/${tab}`,
 };

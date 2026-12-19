@@ -8,6 +8,8 @@ import { t, tn } from '../../i18n/i18n';
 import { PredictionWorking, WeekChangeLine } from './PredictionWorking';
 
 /** The headline goal card: target vs predicted, probability, and why. */
+import { ForecastEstimatePair } from './RaceForecastPanel';
+
 export function GoalCard({ insights, canEdit, onEdit, compact, isHero }: { insights: Insights; canEdit: boolean; onEdit?: () => void; compact?: boolean; isHero?: boolean }) {
   const [why, setWhy] = useState(false);
   const { goal, prediction, predictionWeekAgo } = insights;
@@ -33,6 +35,26 @@ export function GoalCard({ insights, canEdit, onEdit, compact, isHero }: { insig
         )}
       </Card>
     );
+  }
+
+  if (insights.raceForecast) {
+    const row=insights.raceForecast.distances.find((d) => Math.abs(d.distanceM-goal.distanceM)/d.distanceM <= .005);
+    return <Card className={isHero ? hero : 'overflow-hidden'}>
+      <div className="space-y-4 p-5 md:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-label uppercase text-on-surface-variant">{t('Goal')}</p>
+            <h2 className="font-headline text-2xl break-words">{goal.raceName}</h2>
+            <p className="text-sm text-on-surface-variant">{t('Target')}: {formatRaceTime(goal.targetTimeS)}</p>
+          </div>
+          {canEdit && onEdit && <button type="button" className={btn.ghost} onClick={onEdit} aria-label={t('Edit goal')}>
+            <Icon name="edit" className="text-base" /> {t('Edit')}
+          </button>}
+        </div>
+        {row ? <ForecastEstimatePair row={row} goalDate={insights.raceForecast.goalDate} compact={compact} /> :
+          <p className="text-sm text-on-surface-variant">{t('This distance does not have a forecast yet.')}</p>}
+      </div>
+    </Card>;
   }
 
   const daysLeft = daysBetween(insights.today, goal.raceDate);

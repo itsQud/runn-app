@@ -181,6 +181,24 @@ export interface PredictionWeekAgo {
   kmLast7Days: number;
 }
 
+export interface RaceForecastEstimate {
+  seconds: number; lowerSeconds: number; upperSeconds: number;
+  confidence: 'low' | 'moderate'; rangeType: 'heuristic'; optimisticSeconds: number | null;
+}
+export interface RaceForecastDistance {
+  distanceM: number; today: RaceForecastEstimate | null; future: RaceForecastEstimate | null;
+  factors: string[]; change7dS: number | null;
+  methods: { method: string; seconds: number; anchorDate: string; weight?: number | null }[];
+}
+export interface RaceForecast {
+  version: string; asOf: string; goalDate: string | null;
+  distances: RaceForecastDistance[];
+  finishes: { id: string; date: string; distanceM: number; seconds: number }[];
+  trainingWindows: { weeks: number; observedRunDays: number; weeksWithRuns: number; distanceM: number | null; longestM: number | null }[];
+  cacheRuns: number;
+  deviceHistoryEnabled: boolean;
+}
+
 export interface Insights {
   today: string;
   maxHr: number | null;
@@ -196,6 +214,7 @@ export interface Insights {
   /** False when the runner's catalog plan doesn't fit their goal race. */
   planFitsGoal?: boolean;
   predictionWeekAgo: PredictionWeekAgo | null;
+  raceForecast?: RaceForecast;
 }
 
 export interface RunnerOverview {

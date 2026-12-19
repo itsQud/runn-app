@@ -425,4 +425,6 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "{trainer} declined “{plan}”.": "{trainer} atmetė „{plan}“.",
   "Your trainer changed your plan": "Treneris pakeitė jūsų planą",
   "{trainer} put “{plan}” in your calendar.": "{trainer} įtraukė „{plan}“ į jūsų kalendorių.",
+  'Enter a valid finish date and official finish time.': 'Įrašyk tinkamą varžybų datą ir oficialų finišo laiką.',
+  'Only the runner can manage their confirmed finishes.': 'Patvirtintus finišus gali tvarkyti tik pats bėgikas.',
 };

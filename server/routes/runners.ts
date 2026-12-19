@@ -17,6 +17,7 @@ import { wellnessOverview, wellnessSources } from '../wellness.ts';
 import { clearAvailability, setAvailability } from '../availabilityPlan.ts';
 import { lastSync, syncEverything } from '../syncAll.ts';
 import { getProfile } from '../onboarding.ts';
+import { ownerRaceForecast, recordOwnerRaceForecast, removeVerifiedRaceFinish, saveVerifiedRaceFinish, validRaceFinish } from '../raceForecastData.ts';
 
 export const runnersRouter = Router();
 runnersRouter.use(requireUser);
@@ -351,7 +352,45 @@ runnersRouter.delete(
 runnersRouter.get(
   '/runners/:id/insights',
   route((req, res) => {
-    res.json(buildInsights(runnerFor(req)));
+    const runner = runnerFor(req);
+    const insights = buildInsights(runner);
+    // Forecast inputs and details always stay with the data owner.
+    res.json(req.user!.id === runner.id ? {...insights, raceForecast: ownerRaceForecast(runner.id, insights.today, insights.goal?.raceDate)} : insights);
+  }),
+);
+
+runnersRouter.post(
+  '/runners/:id/race-forecast/observation',
+  route((req, res) => {
+    const runner = runnerFor(req);
+    if (runner.id !== req.user!.id || runner.role !== 'runner') throw new HttpError(403, t('Only the runner can manage their confirmed finishes.'));
+    recordOwnerRaceForecast(runner.id,todayLocal(),new Date().toISOString());
+    res.status(204).end();
+  }),
+);
+
+runnersRouter.post(
+  '/runners/:id/race-forecast/finishes',
+  route((req, res) => {
+    const runner = runnerFor(req);
+    if (runner.id !== req.user!.id || runner.role !== 'runner') throw new HttpError(403, t('Only the runner can manage their confirmed finishes.'));
+    const { date, distanceM, seconds, confirmed } = req.body ?? {};
+    if (confirmed !== true || typeof date !== 'string' || typeof distanceM !== 'number' || typeof seconds !== 'number'
+      || !validRaceFinish(date, distanceM, seconds, todayLocal())) {
+      throw new HttpError(400, t('Enter a valid finish date and official finish time.'));
+    }
+    saveVerifiedRaceFinish(runner.id,randomUUID(),date,distanceM,seconds,new Date().toISOString());
+    res.status(204).end();
+  }),
+);
+
+runnersRouter.delete(
+  '/runners/:id/race-forecast/finishes/:finishId',
+  route((req, res) => {
+    const runner = runnerFor(req);
+    if (runner.id !== req.user!.id || runner.role !== 'runner') throw new HttpError(403, t('Only the runner can manage their confirmed finishes.'));
+    removeVerifiedRaceFinish(runner.id,param(req,'finishId'));
+    res.status(204).end();
   }),
 );
 

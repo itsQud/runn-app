@@ -63,3 +63,18 @@ adds events beyond the federation feeds, including Africa, Asia, Oceania,
 and Latin America. The importer follows its public pagination, excludes
 rows marked canceled, postponed or TBD, and uses the organizer link shown
 on each card. A qualification listing is not a registration listing.
+
+### Additional organizer covers
+
+Catalog photos can come from the event's dated RunSignup hero, the website
+linked from the AIMS or AbbottWMM calendar, an UTMB event page, or the organizer
+website named in an FFA event's practical information. Every addition is
+attached to a known name and edition date. Review the picture before publishing:
+federation and partner logos, other events, generic templates and banners that
+advertise a conflicting date are not event covers. A linked photo of an earlier
+edition can illustrate the same event, but does not confirm this year's details.
+
+`photoSourceUrl` distinguishes the page that published the cover from the
+catalog or event link, and is displayed when different in selected-race details.
+Covers are linked rather than copied. A missing or blocked image still uses the
+standard same-size Runn fallback without relabeling a sponsor logo as a photo.

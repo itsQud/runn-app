@@ -9,6 +9,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'Registration closed': 'Registracija baigėsi',
   'Registration not yet open': 'Registracija dar neprasidėjo',
   'Registration status not confirmed.': 'Registracijos būsena nepatvirtinta.',
+  'Cover source': 'Viršelio šaltinis',
   'Provisional date': 'Preliminari data',
   'Checked {date}': 'Tikrinta {date}',
   'Official event page': 'Organizatoriaus puslapis',

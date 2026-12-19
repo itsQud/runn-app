@@ -77,6 +77,8 @@ export function RaceDetails({ race, onManual }: { race: PublicRace; onManual: ()
     <RaceCardInfo race={race} links />
     <div className="flex flex-wrap gap-x-3 gap-y-1 px-3 pb-3">
       {race.officialUrl && race.officialUrl !== race.availability?.url && <a href={race.officialUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">{t('Official event page')}</a>}
+      {race.photoUrl && race.photoSourceUrl && race.photoSourceUrl !== race.officialUrl &&
+        <a href={race.photoSourceUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">{t('Cover source')}</a>}
       <button type="button" className="text-primary underline" onClick={onManual}>{t('Enter race details manually')}</button>
     </div>
   </section>;

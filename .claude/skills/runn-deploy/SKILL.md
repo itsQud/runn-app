@@ -25,21 +25,29 @@ undoing each other's work.
    Read the last lines of `/var/lib/runn/deploy.log`, and ask the person whose work it is (or your
    user) whether they're done. Only with that answer, run with `FORCE=1`; it backs up the drop-in,
    removes only its `ExecStart` lines and logs it.
-4. **Test unmerged work on the side, never on the live service.** For a staged copy use its own
-   folder, its own copy of the database and its own port, as a separate unit:
+4. **Test unmerged work on the side, never on the live service.** A stage gets its own folder, its
+   own copy of the database, its own port and **its own env file without outbound keys**, so it can't
+   email runners, charge cards or push to watches:
    ```bash
    # once per stage, e.g. name=garmin-audit, port 8091
+   # env: copy the live one, then drop everything that reaches the outside world
+   sudo sh -c "grep -vE '^(SMTP_|MAIL_FROM|STRIPE_|STRAVA_|OURA_|WHOOP_|SUUNTO_|GOOGLE_CLIENT_|GEMINI_)' /etc/runn.env > /etc/runn-stage-<name>.env"
    sudo cp /var/lib/runn/runn.db /var/lib/runn/stage-<name>.db
+   # the DB copy still holds runners' Garmin/Strava/... tokens: remove them unless you're testing that sync
+   sudo sqlite3 /var/lib/runn/stage-<name>.db 'DELETE FROM integrations;'
+   sudo chown runn:runn /var/lib/runn/stage-<name>.db
    sudo systemd-run --unit=runn-stage-<name> --uid=runn --gid=runn \
-     -p WorkingDirectory=/opt/runn-stage-<name> -p EnvironmentFile=/etc/runn.env \
+     -p WorkingDirectory=/opt/runn-stage-<name> -p EnvironmentFile=/etc/runn-stage-<name>.env \
      /usr/bin/env NODE_ENV=production PORT=<port> RUNN_DB=/var/lib/runn/stage-<name>.db \
      /opt/runn-stage-<name>/node_modules/.bin/tsx server/index.ts
    ssh -L <port>:127.0.0.1:<port> runn-vps   # then open http://localhost:<port>
    ```
-   `env` sets `PORT` and `RUNN_DB` on the command itself, because values in `/etc/runn.env` would
-   override `-E` ones and the stage would grab the live port and database. Stop it with `sudo systemctl stop runn-stage-<name>` and remove the folder when done.
-   A stage never writes to `/var/lib/runn/runn.db`, sends no real emails or Garmin pushes unless that
-   is what you are testing, and you log it: `echo "$(date -u +%FT%TZ) <person> staged <name> on :<port>" | sudo tee -a /var/lib/runn/deploy.log`.
+   `env` sets `PORT` and `RUNN_DB` on the command itself, because values in the env file would
+   override `-E` ones and the stage would grab the live port and database. Keep `ANTHROPIC_API_KEY`
+   only if you're testing the trainer (it costs money). If you really need one outbound integration,
+   add back just that key and say so in the log. Stop the stage with
+   `sudo systemctl stop runn-stage-<name>`, then delete its folder, DB copy and env file.
+   Log every stage: `echo "$(date -u +%FT%TZ) <person> staged <name> on :<port>" | sudo tee -a /var/lib/runn/deploy.log`.
 5. **Settings that aren't code** (environment files, `/etc/runn.env`, drop-ins with `Environment=`
    or `EnvironmentFile=`) are shared. Add to them; don't remove someone else's lines. Write what you
    changed to the deploy log.

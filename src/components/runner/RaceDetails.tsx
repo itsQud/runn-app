@@ -4,8 +4,8 @@ import './ritmas-features.css';
 import { formatOfficialDistance, officialDistances, type PublicRace } from '../../lib/raceCatalog';
 
 const badgeStyles = {
-  open: 'bg-emerald-100 text-emerald-950',
-  sold_out: 'bg-rose-100 text-rose-950',
+  open: 'bg-success-container text-on-success-container',
+  sold_out: 'bg-error-container text-on-error-container',
   closed: 'bg-surface text-on-surface',
   not_open: 'bg-surface text-on-surface',
 };

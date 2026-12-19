@@ -357,7 +357,7 @@ export function TryOnModal({
           )}
           <SideBySide preview={preview} newLabel={planName} />
           {preview.adjustments.length > 0 && (
-            <ul className="rounded-xl bg-[#fff3df] p-4 space-y-1 text-xs font-body text-[#5c3a00]">
+            <ul className="rounded-xl bg-warning-container p-4 space-y-1 text-xs font-body text-on-warning-container">
               {preview.adjustments.map((a) => (
                 <li key={a} className="flex gap-2">
                   <Icon name="rule" className="text-sm" /> {a}

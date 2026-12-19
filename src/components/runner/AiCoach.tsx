@@ -292,7 +292,7 @@ export function AiPlanPreviewModal({ plan, onClose, onChanged, onRetry }: { plan
         </div>
       </div>
       {plan.adjustments.length > 0 && (
-        <ul className="rounded-xl bg-[#fff3df] p-4 space-y-1 text-xs font-body text-[#5c3a00]">
+        <ul className="rounded-xl bg-warning-container p-4 space-y-1 text-xs font-body text-on-warning-container">
           {plan.adjustments.map((a) => (
             <li key={a} className="flex gap-2">
               <Icon name="rule" className="text-sm" /> {a}
@@ -364,7 +364,7 @@ export function AiCoachCard({ onPlanChanged, compact }: { onPlanChanged?: () => 
         </p>
         <p className={`mt-1 font-body text-on-surface leading-relaxed ${compact ? 'line-clamp-3' : ''}`}>{s.current.message}</p>
         {daysLeft != null && daysLeft <= 7 && (
-          <p className="mt-2 text-sm font-label text-[#7a4b00] flex items-center gap-1.5">
+          <p className="mt-2 text-sm font-label text-warning flex items-center gap-1.5">
             <Icon name="schedule" className="text-base" /> {daysLeft <= 0 ? t('Your plan has ended.') : tn(daysLeft, 'Your plan ends in {n} day.', 'Your plan ends in {n} days.')} {t('Ask for the next block.')}
           </p>
         )}

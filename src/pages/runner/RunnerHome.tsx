@@ -233,7 +233,7 @@ export function RunnerHome() {
                 onClick={() => d && setOpenDate(date)}
                 className={`ritmas-agenda-card relative rounded-xl md:rounded-2xl p-2.5 md:p-3 text-left border transition-colors flex flex-col gap-1 min-h-24 md:min-h-28 ${
                   isToday ? 'border-on-surface/30 bg-surface-container-lowest ring-1 ring-on-surface/20' : i === 0 ? 'border-outline-variant/20 bg-surface-container' : 'border-outline-variant/20 bg-surface-container-lowest hover:bg-surface-container-low'
-                } ${d?.availability?.status === 'unavailable' ? 'bg-error-container/50' : d?.availability?.status === 'low' ? 'bg-[#fff3df]' : ''}`}
+                } ${d?.availability?.status === 'unavailable' ? 'bg-error-container/50' : d?.availability?.status === 'low' ? 'bg-warning-container' : ''}`}
               >
                 <span className={`text-[10px] md:text-[11px] font-label uppercase ${isToday ? 'text-on-surface font-bold' : 'text-on-surface-variant'}`}>
                   {[t('Yesterday'), t('Today'), t('Tomorrow')][i]}

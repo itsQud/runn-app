@@ -6,8 +6,8 @@ import { Card, CardTitle, Icon } from './ui';
 
 /** Preview colours: background, card, accent, text. */
 const OPTIONS: { id: Theme; name: () => string; note: () => string; bg: string; card: string; accent: string; ink: string }[] = [
-  { id: 'runn', name: () => 'Runn', note: () => t('Violet, like the Runn home page'), bg: '#fbf9ff', card: '#ffffff', accent: '#673de6', ink: '#1c1a23' },
-  { id: 'dark', name: () => t('Dark'), note: () => t('Easy on the eyes at night'), bg: '#14121b', card: '#25222f', accent: '#c4b2ff', ink: '#e8e3f1' },
+  { id: 'runn', name: () => 'Runn', note: () => t('Light Runn colours'), bg: '#f8f8f1', card: '#ffffff', accent: '#284e3b', ink: '#14251b' },
+  { id: 'dark', name: () => t('Dark'), note: () => t('Easy on the eyes at night'), bg: '#101712', card: '#213027', accent: '#d3ef75', ink: '#eff5e9' },
   { id: 'christmas', name: () => t('Christmas'), note: () => t('Red, green and gentle snow'), bg: '#fffaf3', card: '#f5ecdf', accent: '#c8202c', ink: '#231a14' },
   { id: 'minimal', name: () => t('Minimalist'), note: () => t('Black and white, no shadows'), bg: '#ffffff', card: '#f1f1f1', accent: '#111111', ink: '#111111' },
   { id: 'ocean', name: () => t('Ocean'), note: () => t('Calm blues'), bg: '#f6fbfe', card: '#e7f0f5', accent: '#0083b8', ink: '#141c20' },

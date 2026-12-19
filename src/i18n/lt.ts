@@ -1039,6 +1039,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Choose a colour theme. It is saved on this device.": "Pasirinkite spalvų temą. Ji išsaugoma šiame įrenginyje.",
   "Colour theme": "Spalvų tema",
   "Violet, like the Runn home page": "Violetinė, kaip Runn pradžios puslapis",
+  "Light Runn colours": "Šviesios RUNN spalvos",
   "Dark": "Tamsi",
   "Easy on the eyes at night": "Akims maloni vakare",
   "Christmas": "Kalėdinė",

@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Use the app preference, not the operating system, for dark utilities. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
 /* Short windows (laptops, browser with toolbars): pinned landing sections must still fit. */
 @custom-variant short (@media (max-height: 860px));
 @custom-variant tiny (@media (max-height: 660px));
@@ -52,6 +55,15 @@
   --color-error-container: #ffdad6;
   --color-surface-container: #edf0e7;
   --color-background: #f8f8f1;
+  --color-warning: #855000;
+  --color-warning-container: #fff1d9;
+  --color-on-warning-container: #5c3600;
+  --color-success: #196b42;
+  --color-success-container: #e0efde;
+  --color-on-success-container: #204b35;
+  --color-info: #25578a;
+  --color-info-container: #e4effb;
+  --color-on-info-container: #24496b;
 
   --radius-DEFAULT: 0.125rem;
   --radius-lg: 0.25rem;
@@ -151,49 +163,83 @@
   .float-y, .glow-pan { animation: none; }
 }
 
-/* ---------- Themes (Settings → Appearance) ----------
-   The default "Runn" theme is the Ritmas palette above.
-   Each theme only swaps colour tokens, so every screen follows. The landing page and sign-in
-   always use the default theme. */
-
+/* ---------- Themes (Settings → Appearance) ---------- */
 html[data-theme='dark'] {
   color-scheme: dark;
-  --color-primary: #c4b2ff;
-  --color-on-primary: #2a0f78;
-  --color-primary-container: #5b34d6;
-  --color-on-primary-container: #ece6ff;
-  --color-primary-fixed: #392b72;
-  --color-primary-fixed-dim: #6d58c9;
-  --color-on-primary-fixed: #ebe4ff;
-  --color-on-primary-fixed-variant: #d9ceff;
-  --color-surface-tint: #c4b2ff;
-  --color-inverse-primary: #5b34d6;
-  --color-secondary: #8fdc8a;
-  --color-secondary-container: #1f5323;
-  --color-on-secondary-container: #b8f5b2;
-  --color-error: #ffb4ab;
-  --color-error-container: #7a1016;
-  --color-on-error-container: #ffdad6;
-  --color-surface: #14121b;
-  --color-background: #14121b;
-  --color-surface-dim: #14121b;
-  --color-surface-bright: #3a3646;
-  --color-surface-container-lowest: #1b1924;
-  --color-surface-container-low: #201d2a;
-  --color-surface-container: #25222f;
-  --color-surface-container-high: #2e2a39;
-  --color-surface-container-highest: #383444;
-  --color-surface-variant: #383444;
-  --color-on-surface: #e8e3f1;
-  --color-on-background: #e8e3f1;
-  --color-on-surface-variant: #c9c3d8;
-  --color-outline: #938da4;
-  --color-outline-variant: #4a4558;
-  --color-inverse-surface: #e8e3f1;
-  --color-inverse-on-surface: #312e3a;
-  --color-chart: #a48cff;
-  --color-chart-planned: #4fd1e6;
+  --color-primary: #d3ef75;
+  --color-on-primary: #202c0d;
+  --color-primary-container: #394a20;
+  --color-on-primary-container: #e7f6bd;
+  --color-primary-fixed: #263822;
+  --color-primary-fixed-dim: #b7cf7e;
+  --color-on-primary-fixed: #e4f2c4;
+  --color-on-primary-fixed-variant: #d5e7ad;
+  --color-surface-tint: #d3ef75;
+  --color-inverse-primary: #466228;
+  --color-secondary: #a7d7a8;
+  --color-on-secondary: #163321;
+  --color-secondary-fixed: #274c37;
+  --color-secondary-fixed-dim: #b2d8aa;
+  --color-on-secondary-fixed: #e3f4dc;
+  --color-on-secondary-fixed-variant: #c8e6bf;
+  --color-secondary-container: #263f2d;
+  --color-on-secondary-container: #d0e9ca;
+  --color-tertiary: #a2dcd2;
+  --color-on-tertiary: #0c362f;
+  --color-tertiary-container: #214841;
+  --color-on-tertiary-container: #d5f3ed;
+  --color-tertiary-fixed: #224840;
+  --color-tertiary-fixed-dim: #a8d7ce;
+  --color-on-tertiary-fixed: #e2f5ee;
+  --color-on-tertiary-fixed-variant: #c5eae0;
+  --color-error: #ffb6a8;
+  --color-on-error: #460f0b;
+  --color-error-container: #522622;
+  --color-on-error-container: #ffd9d1;
+  --color-warning: #ffd08a;
+  --color-warning-container: #3d2c17;
+  --color-on-warning-container: #ffe0ad;
+  --color-success: #a7e4b7;
+  --color-success-container: #233f2c;
+  --color-on-success-container: #d2f3d9;
+  --color-info: #a9d2fa;
+  --color-info-container: #243d52;
+  --color-on-info-container: #d8ebff;
+  --color-surface: #101712;
+  --color-background: #101712;
+  --color-surface-dim: #101712;
+  --color-surface-bright: #293a30;
+  --color-surface-container-lowest: #17211b;
+  --color-surface-container-low: #1b2820;
+  --color-surface-container: #213027;
+  --color-surface-container-high: #29392e;
+  --color-surface-container-highest: #324437;
+  --color-surface-variant: #324437;
+  --color-on-surface: #eff5e9;
+  --color-on-background: #eff5e9;
+  --color-on-surface-variant: #b9c9b8;
+  --color-outline: #91a28e;
+  --color-outline-variant: #45594a;
+  --color-inverse-surface: #eaf1e4;
+  --color-inverse-on-surface: #24332a;
+  --color-chart: #b9e388;
+  --color-chart-planned: #8bc9c1;
+  --color-brand-mist: #1b2820;
+  --color-ink: #eff5e9;
+  --color-ritmas-canvas: #101712;
 }
+html[data-theme='dark'] .leaflet-container {
+  background: var(--color-surface-container);
+}
+html[data-theme='dark'] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) saturate(.72) brightness(.84) contrast(.9);
+}
+html[data-theme='dark'] .leaflet-container :is(.leaflet-tooltip, .leaflet-control-attribution, .leaflet-bar a) {
+  background: var(--color-surface-container-high);
+  color: var(--color-on-surface);
+  border-color: var(--color-outline-variant);
+}
+html[data-theme='dark'] .leaflet-control-attribution a { color: var(--color-info); }
 
 html[data-theme='christmas'] {
   --color-primary: #b3141f;

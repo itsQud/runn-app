@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useBrandTheme } from '../../theme';
 import { PromoBanner } from '../../components/PromoBanner';
 import { getLang, locale, num, t } from '../../i18n/i18n';
 import { LanguageSwitch } from '../../i18n/LanguageSwitch';
@@ -15,7 +14,7 @@ const cta = {
   primary:
     'inline-flex items-center justify-center gap-2 rounded-full bg-brand px-7 py-3.5 font-label text-[15px] font-semibold text-white shadow-[0_10px_30px_-10px_rgba(49,92,70,0.8)] transition-all hover:bg-brand-bright hover:-translate-y-0.5',
   light:
-    'inline-flex items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 font-label text-[15px] font-semibold text-brand-deep transition-all hover:-translate-y-0.5 hover:shadow-lg',
+    'inline-flex items-center justify-center gap-2 rounded-full bg-inverse-surface px-7 py-3.5 font-label text-[15px] font-semibold text-inverse-on-surface transition-all hover:-translate-y-0.5 hover:shadow-lg',
   ghostDark:
     'inline-flex items-center justify-center gap-2 rounded-full border border-white/25 px-7 py-3.5 font-label text-[15px] font-semibold text-white transition-colors hover:bg-white/10',
 };
@@ -31,7 +30,7 @@ function Reveal({ children, delay = 0, className = '' }: { children: ReactNode; 
 
 function Eyebrow({ children, dark }: { children: ReactNode; dark?: boolean }) {
   return (
-    <p className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-label font-semibold uppercase tracking-[0.14em] ${dark ? 'bg-white/10 text-brand-soft' : 'bg-brand-soft text-brand'}`}>
+    <p className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-label font-semibold uppercase tracking-[0.14em] ${dark ? 'bg-white/10 text-brand-soft' : 'bg-secondary-container text-on-secondary-container'}`}>
       {children}
     </p>
   );
@@ -56,7 +55,7 @@ function Nav() {
     ['faq', t('FAQ')],
   ];
   return (
-    <header className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${solid ? 'bg-white/80 backdrop-blur-xl shadow-[0_1px_0_rgba(29,30,32,0.06)]' : 'bg-transparent'}`}>
+    <header className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${solid ? 'bg-surface/95 backdrop-blur-xl shadow-[0_1px_0_rgba(29,30,32,0.06)]' : 'bg-transparent'}`}>
       <nav className="mx-auto flex h-16 md:h-20 max-w-7xl items-center justify-between gap-4 px-5 md:px-8" aria-label={t('Main')}>
         <a href={href.home} className="flex items-center gap-2.5" aria-label={t('Runn home')}>
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand to-brand-bright text-white">
@@ -67,15 +66,15 @@ function Nav() {
         <ul className="hidden lg:flex items-center gap-8">
           {links.map(([id, label]) => (
             <li key={id}>
-              <button type="button" onClick={() => scrollToId(id)} className={`font-label text-sm font-medium transition-colors ${solid ? 'text-[#3e4c47] hover:text-brand' : 'text-white/80 hover:text-white'}`}>
+              <button type="button" onClick={() => scrollToId(id)} className={`font-label text-sm font-medium transition-colors ${solid ? 'text-on-surface-variant hover:text-primary' : 'text-white/80 hover:text-white'}`}>
                 {label}
               </button>
             </li>
           ))}
         </ul>
         <div className="flex items-center gap-2 sm:gap-3">
-          <LanguageSwitch className={solid ? '' : 'bg-white/15 [&_button]:text-white/80 [&_button[aria-pressed=true]]:text-ink'} />
-          <a href={href.login} className={`hidden sm:inline font-label text-sm font-semibold transition-colors ${solid ? 'text-ink hover:text-brand' : 'text-white hover:text-brand-soft'}`}>
+          <LanguageSwitch className={solid ? '' : 'bg-white/15 [&_button[aria-pressed=false]]:text-white/80'} />
+          <a href={href.login} className={`hidden sm:inline font-label text-sm font-semibold transition-colors ${solid ? 'text-ink hover:text-primary' : 'text-white hover:text-brand-soft'}`}>
             {t('Sign in')}
           </a>
           <a href={href.signup} className="whitespace-nowrap rounded-full bg-brand px-4 sm:px-5 py-2.5 font-label text-sm font-semibold text-white transition-colors hover:bg-brand-bright">
@@ -143,13 +142,13 @@ function WorksWith() {
     { icon: 'smartphone', name: t('Phone & desktop') },
   ];
   return (
-    <section className="border-b border-[#e5e9e0] bg-white py-8">
+    <section className="border-b border-outline-variant bg-surface py-8">
       <div className="mx-auto flex max-w-7xl flex-col items-center gap-5 px-5 md:flex-row md:justify-between md:px-8">
-        <p className="font-label text-sm font-semibold text-[#53635b]">{t('Works with what you already use')}</p>
+        <p className="font-label text-sm font-semibold text-on-surface-variant">{t('Works with what you already use')}</p>
         <ul className="flex flex-wrap justify-center gap-x-8 gap-y-3">
           {items.map((i) => (
-            <li key={i.name} className="flex items-center gap-2 font-headline text-[15px] text-[#3e4c47]">
-              <Icon name={i.icon} className="text-xl text-brand" /> {i.name}
+            <li key={i.name} className="flex items-center gap-2 font-headline text-[15px] text-on-surface-variant">
+              <Icon name={i.icon} className="text-xl text-primary" /> {i.name}
             </li>
           ))}
         </ul>
@@ -190,7 +189,7 @@ function HowItWorks() {
 
 function Features() {
   return (
-    <section id="features" className="bg-white py-24 md:py-32">
+    <section id="features" className="bg-surface py-24 md:py-32">
       <div className="mx-auto max-w-7xl px-5 md:px-8">
         <Reveal className="max-w-3xl">
           <Eyebrow>{t('Features')}</Eyebrow>
@@ -246,19 +245,19 @@ function Features() {
 function FeatureCard({ icon, title, text, children }: { icon: string; title: string; text: string; children: ReactNode }) {
   return (
     <div className="group flex h-full flex-col rounded-[32px] bg-brand-mist p-7 transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_30px_60px_-30px_rgba(47,28,106,0.35)]">
-      <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-brand shadow-sm">
+      <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-surface-container-lowest text-primary shadow-sm">
         <Icon name={icon} />
       </span>
       <h3 className="mt-5 font-headline text-xl font-semibold text-ink">{title}</h3>
-      <p className="mt-2 font-body text-[15px] leading-relaxed text-[#3e4c47]">{text}</p>
+      <p className="mt-2 font-body text-[15px] leading-relaxed text-on-surface-variant">{text}</p>
       <div className="mt-auto pt-6">
-        <div className="rounded-2xl bg-white p-4 shadow-[0_12px_30px_-20px_rgba(47,28,106,0.4)]">{children}</div>
+        <div className="rounded-2xl bg-surface-container-lowest p-4 shadow-[0_12px_30px_-20px_rgba(47,28,106,0.4)]">{children}</div>
       </div>
     </div>
   );
 }
 
-const miniLabel = 'font-label text-[11px] text-[#53635b]';
+const miniLabel = 'font-label text-[11px] text-on-surface-variant';
 
 /** A week of the generated plan. */
 function MiniWeek() {
@@ -296,16 +295,16 @@ function MiniGoal() {
   return (
     <div className="flex items-center gap-4">
       <svg viewBox="0 0 64 64" className="h-16 w-16 flex-shrink-0 -rotate-90" role="img" aria-label={t('{p} chance of reaching the goal', { p: '72 %' })}>
-        <circle cx="32" cy="32" r={r} fill="none" stroke="#e2edcd" strokeWidth="7" />
-        <circle cx="32" cy="32" r={r} fill="none" stroke="#315c46" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} />
+        <circle cx="32" cy="32" r={r} fill="none" stroke="var(--color-surface-container-highest)" strokeWidth="7" />
+        <circle cx="32" cy="32" r={r} fill="none" stroke="var(--color-chart)" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} />
         <text x="32" y="37" textAnchor="middle" transform="rotate(90 32 32)" className="fill-ink font-headline text-[15px] font-semibold">72%</text>
       </svg>
       <dl className="grid flex-1 grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-label text-xs">
-        <dt className="text-[#53635b]">{t('Predicted')}</dt>
+        <dt className="text-on-surface-variant">{t('Predicted')}</dt>
         <dd className="text-right font-semibold tabular-nums text-ink">1:43:20</dd>
-        <dt className="text-[#53635b]">{t('Your goal')}</dt>
+        <dt className="text-on-surface-variant">{t('Your goal')}</dt>
         <dd className="text-right font-semibold tabular-nums text-ink">1:45:00</dd>
-        <dd className="col-span-2 mt-1 text-[11px] text-[#007a57]">{t('72% chance to finish under your goal')}</dd>
+        <dd className="col-span-2 mt-1 text-[11px] text-success">{t('72% chance to finish under your goal')}</dd>
       </dl>
     </div>
   );
@@ -359,14 +358,14 @@ function MiniFitness() {
     <div>
       <div className="flex items-baseline justify-between">
         <p className="font-headline text-2xl font-semibold text-ink">
-          {num(45.2, 1)} <span className="text-sm text-[#007a57]">▲ {num(4, 1)}</span>
+          {num(45.2, 1)} <span className="text-sm text-success">▲ {num(4, 1)}</span>
         </p>
         <p className={miniLabel}>{t('fitness score, 12 weeks')}</p>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full" role="img" aria-label={t('Fitness score rose from 41.2 to 45.2 in 12 weeks')}>
-        <path d={`${d}L${last[0]},${H}L4,${H}Z`} fill="#315c46" opacity="0.08" />
-        <path d={d} fill="none" stroke="#315c46" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx={last[0]} cy={last[1]} r="4" fill="#315c46" stroke="#fff" strokeWidth="2" />
+        <path d={`${d}L${last[0]},${H}L4,${H}Z`} fill="var(--color-chart)" opacity="0.08" />
+        <path d={d} fill="none" stroke="var(--color-chart)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx={last[0]} cy={last[1]} r="4" fill="var(--color-chart)" stroke="var(--color-surface-container-lowest)" strokeWidth="2" />
       </svg>
       <p className={`mt-1 ${miniLabel}`}>{t('Easy pace now 5:38/km instead of 6:05/km')}</p>
     </div>
@@ -379,12 +378,12 @@ function MiniBadDay() {
     <div>
       <p className={miniLabel}>{t('Thursday')}</p>
       <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-brand-mist p-1 font-label text-[11px] font-semibold">
-        <span className="rounded-lg px-1 py-1.5 text-center text-[#53635b]">{t('Normal')}</span>
-        <span className="rounded-lg bg-white px-1 py-1.5 text-center text-brand shadow-sm">{t('Easy')}</span>
-        <span className="rounded-lg px-1 py-1.5 text-center text-[#53635b]">{t('Can’t train')}</span>
+        <span className="rounded-lg px-1 py-1.5 text-center text-on-surface-variant">{t('Normal')}</span>
+        <span className="rounded-lg bg-surface-container-lowest px-1 py-1.5 text-center text-primary shadow-sm">{t('Easy')}</span>
+        <span className="rounded-lg px-1 py-1.5 text-center text-on-surface-variant">{t('Can’t train')}</span>
       </div>
       <p className="mt-3 font-label text-[13px] font-semibold text-ink">
-        <span className="text-[#9b97ad] line-through">{t('Intervals')}</span> → {t('Easy 5 km')}
+        <span className="text-on-surface-variant line-through">{t('Intervals')}</span> → {t('Easy 5 km')}
       </p>
       <p className={`mt-1 ${miniLabel}`}>{t('Intervals moved to Saturday')}</p>
     </div>
@@ -395,17 +394,17 @@ function ForWho() {
   const runner = [t('Plan and calendar in one place'), t('Activity history and source status'), t('Low days and days off in two taps'), t('Honest goal-race prediction')];
   const trainer = [t('All your runners on one screen'), t('Sorted by who needs attention'), t('Build and edit plans in minutes'), t('See adherence, fitness and alerts')];
   return (
-    <section className="bg-white pb-24 md:pb-32">
+    <section className="bg-surface pb-24 md:pb-32">
       <div className="mx-auto grid max-w-7xl gap-5 px-5 md:grid-cols-2 md:px-8">
         <Reveal>
-          <div className="h-full rounded-[32px] border border-[#e5e9e0] p-8 md:p-10">
-            <span className="inline-flex items-center gap-2 rounded-full bg-brand-soft px-3 py-1 font-label text-xs font-semibold text-brand">
+          <div className="h-full rounded-[32px] border border-outline-variant p-8 md:p-10">
+            <span className="inline-flex items-center gap-2 rounded-full bg-secondary-container px-3 py-1 font-label text-xs font-semibold text-on-secondary-container">
               <Icon name="directions_run" className="text-sm" /> {t('For runners')}
             </span>
             <h3 className="mt-5 font-headline text-3xl font-semibold text-ink">{t('Run your plan, not your spreadsheet.')}</h3>
             <ul className="mt-6 space-y-3">
               {runner.map((x) => (
-                <li key={x} className="flex items-center gap-3 font-body text-[15px] text-[#3e4c47]">
+                <li key={x} className="flex items-center gap-3 font-body text-[15px] text-on-surface-variant">
                   <Icon name="check_circle" filled className="text-mint" /> {x}
                 </li>
               ))}
@@ -416,7 +415,7 @@ function ForWho() {
           </div>
         </Reveal>
         <Reveal delay={0.1}>
-          <div className="h-full rounded-[32px] bg-ink p-8 md:p-10 text-white">
+          <div className="h-full rounded-[32px] bg-brand-night p-8 md:p-10 text-white">
             <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 font-label text-xs font-semibold text-brand-soft">
               <Icon name="sports" className="text-sm" /> {t('For trainers')}
             </span>
@@ -424,7 +423,7 @@ function ForWho() {
             <ul className="mt-6 space-y-3">
               {trainer.map((x) => (
                 <li key={x} className="flex items-center gap-3 font-body text-[15px] text-white/75">
-                  <Icon name="check_circle" filled className="text-brand-bright" /> {x}
+                  <Icon name="check_circle" filled className="text-brand-soft" /> {x}
                 </li>
               ))}
             </ul>
@@ -498,23 +497,23 @@ function Pricing() {
         <Reveal className="text-center">
           <Eyebrow>{t('Pricing')}</Eyebrow>
           <h2 className="mt-4 font-headline text-4xl md:text-6xl font-semibold tracking-[-0.03em] text-ink">{t('Free to start. Fair to grow.')}</h2>
-          <p className="mx-auto mt-4 max-w-xl font-body text-lg text-[#3e4c47]">{t('Runn is free for runners and trainers. The Runn trainer is the only paid extra: the first 30 days are free, then 8,90 € a month, cancel any time.')}</p>
+          <p className="mx-auto mt-4 max-w-xl font-body text-lg text-on-surface-variant">{t('Runn is free for runners and trainers. The Runn trainer is the only paid extra: the first 30 days are free, then 8,90 € a month, cancel any time.')}</p>
         </Reveal>
         <div className="mt-14 grid gap-5 lg:grid-cols-3 lg:items-stretch">
           {plans.map((pl, i) => (
             <Reveal key={pl.name} delay={i * 0.08}>
-              <div className={`relative flex h-full flex-col rounded-[32px] p-8 transition-transform duration-500 hover:-translate-y-1 ${pl.highlight ? 'bg-brand text-white shadow-[0_30px_60px_-20px_rgba(49,92,70,0.6)] lg:scale-[1.03]' : 'bg-white text-ink'}`}>
+              <div className={`relative flex h-full flex-col rounded-[32px] p-8 transition-transform duration-500 hover:-translate-y-1 ${pl.highlight ? 'bg-brand text-white shadow-[0_30px_60px_-20px_rgba(49,92,70,0.6)] lg:scale-[1.03]' : 'bg-surface-container-lowest text-on-surface'}`}>
                 {pl.highlight && (
-                  <span className="absolute -top-3 left-8 rounded-full bg-mint px-3 py-1 font-label text-xs font-bold text-white">{t('Most personal')}</span>
+                  <span className="absolute -top-3 left-8 rounded-full bg-secondary-container px-3 py-1 font-label text-xs font-bold text-on-secondary-container">{t('Most personal')}</span>
                 )}
-                <p className={`font-label text-sm font-semibold ${pl.highlight ? 'text-brand-soft' : 'text-brand'}`}>{pl.name}</p>
+                <p className={`font-label text-sm font-semibold ${pl.highlight ? 'text-brand-soft' : 'text-primary'}`}>{pl.name}</p>
                 <p className="mt-4 font-headline text-4xl font-semibold tracking-tight">{pl.price}</p>
-                <p className={`font-label text-sm ${pl.highlight ? 'text-white/70' : 'text-[#53635b]'}`}>{pl.note}</p>
-                <p className={`mt-4 font-body text-[15px] ${pl.highlight ? 'text-white/85' : 'text-[#3e4c47]'}`}>{pl.text}</p>
+                <p className={`font-label text-sm ${pl.highlight ? 'text-white/70' : 'text-on-surface-variant'}`}>{pl.note}</p>
+                <p className={`mt-4 font-body text-[15px] ${pl.highlight ? 'text-white/85' : 'text-on-surface-variant'}`}>{pl.text}</p>
                 <ul className="mt-6 space-y-3">
                   {pl.items.map((x) => (
                     <li key={x} className="flex items-center gap-2.5 font-body text-[15px]">
-                      <Icon name="check" className={pl.highlight ? 'text-white' : 'text-brand'} /> {x}
+                      <Icon name="check" className={pl.highlight ? 'text-white' : 'text-primary'} /> {x}
                     </li>
                   ))}
                 </ul>
@@ -539,7 +538,7 @@ function Faq() {
     [t('Is my Garmin password stored?'), t('Runn no longer asks for a Garmin password. You can disconnect an earlier Garmin link at any time.')],
   ];
   return (
-    <section id="faq" className="bg-white py-24 md:py-32">
+    <section id="faq" className="bg-surface py-24 md:py-32">
       <div className="mx-auto grid max-w-7xl gap-12 px-5 md:px-8 lg:grid-cols-[1fr_1.4fr]">
         <Reveal>
           <Eyebrow>{t('FAQ')}</Eyebrow>
@@ -548,14 +547,14 @@ function Faq() {
         <div className="space-y-3">
           {qs.map(([q, a], i) => (
             <Reveal key={q} delay={i * 0.05}>
-              <details className="group rounded-3xl bg-brand-mist p-6 open:bg-brand-soft transition-colors">
+              <details className="group rounded-3xl bg-brand-mist p-6 open:bg-surface-container-high transition-colors">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-headline text-lg text-ink">
                   {q}
-                  <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-white text-brand transition-transform duration-300 group-open:rotate-45">
+                  <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-surface-container-lowest text-primary transition-transform duration-300 group-open:rotate-45">
                     <Icon name="add" />
                   </span>
                 </summary>
-                <p className="mt-3 font-body text-[15px] leading-relaxed text-[#3e4c47]">{a}</p>
+                <p className="mt-3 font-body text-[15px] leading-relaxed text-on-surface-variant">{a}</p>
               </details>
             </Reveal>
           ))}
@@ -567,7 +566,7 @@ function Faq() {
 
 function FinalCta() {
   return (
-    <section className="bg-white px-5 pb-24 md:px-8">
+    <section className="bg-surface px-5 pb-24 md:px-8">
       <Reveal>
         <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[40px] bg-gradient-to-br from-brand-deep via-brand to-brand-bright px-8 py-16 md:px-16 md:py-24 text-center text-white">
           <div aria-hidden className="glow-pan absolute inset-0 bg-[linear-gradient(110deg,transparent_30%,rgba(255,255,255,0.12)_50%,transparent_70%)]" />
@@ -589,7 +588,7 @@ function FinalCta() {
 
 function Footer() {
   return (
-    <footer className="border-t border-[#e5e9e0] bg-white py-10">
+    <footer className="border-t border-outline-variant bg-surface py-10">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 md:flex-row md:px-8">
         <div className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand to-brand-bright text-white">
@@ -597,8 +596,8 @@ function Footer() {
           </span>
           <span className="font-headline text-lg font-bold text-ink">RUNN</span>
         </div>
-        <p className="font-label text-sm text-[#53635b] text-center">{t('Predictions are estimates based on your training data.')}</p>
-        <p className="font-label text-sm text-[#53635b]">
+        <p className="font-label text-sm text-on-surface-variant text-center">{t('Predictions are estimates based on your training data.')}</p>
+        <p className="font-label text-sm text-on-surface-variant">
           <a href={href.privacy} className="hover:text-ink hover:underline">
             {t('Privacy policy')}
           </a>
@@ -610,9 +609,8 @@ function Footer() {
 }
 
 export function Landing() {
-  useBrandTheme();
   return (
-    <div className="ritmas-landing bg-white text-ink selection:bg-brand-soft selection:text-brand-deep">
+    <div className="ritmas-landing bg-surface-container-lowest text-on-surface selection:bg-primary selection:text-on-primary">
       <Nav />
       <main>
         <Hero />
@@ -622,7 +620,7 @@ export function Landing() {
         <Features />
         <ForWho />
         <Numbers />
-        <section className="bg-white px-5 pb-6 pt-2 md:px-8 md:pb-10">
+        <section className="bg-surface px-5 pb-6 pt-2 md:px-8 md:pb-10">
           <div className="mx-auto max-w-7xl">
             <PromoBanner cta={{ href: href.signup, label: t('Start free') }} />
           </div>

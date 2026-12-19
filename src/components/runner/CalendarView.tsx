@@ -270,7 +270,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
 
 function availabilityStyle(day: CalendarDay) {
   if (day.availability?.status === 'unavailable') return 'bg-error-container/60';
-  if (day.availability?.status === 'low') return 'bg-[#fff3df]';
+  if (day.availability?.status === 'low') return 'bg-warning-container';
   return '';
 }
 
@@ -310,7 +310,7 @@ function DayCell({ day, today, onOpen }: { day: CalendarDay; today: string; onOp
         )}
       </div>
       {day.availability && (
-        <p className={`text-[10px] font-label font-semibold mb-1 flex items-center gap-0.5 ${!isToday ? 'text-on-surface-variant' : day.availability.status === 'unavailable' ? 'text-on-error-container' : 'text-[#5c3b00]'}`}>
+        <p className={`text-[10px] font-label font-semibold mb-1 flex items-center gap-0.5 ${!isToday ? 'text-on-surface-variant' : day.availability.status === 'unavailable' ? 'text-on-error-container' : 'text-on-warning-container'}`}>
           <Icon name={day.availability.status === 'unavailable' ? 'block' : 'battery_3_bar'} className="text-[12px]" />
           {day.availability.status === 'unavailable' ? t('Can’t train') : t('Low')}
         </p>
@@ -385,7 +385,7 @@ function CalendarLegend() {
         <span className="w-3 h-3 rounded-sm bg-error-container" /> {t('Can’t train')}
       </li>
       <li className="flex items-center gap-1.5">
-        <span className="w-3 h-3 rounded-sm bg-[#ffe7c2]" /> {t('Low intensity')}
+        <span className="w-3 h-3 rounded-sm bg-warning-container" /> {t('Low intensity')}
       </li>
     </ul>
   );

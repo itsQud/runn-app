@@ -404,13 +404,13 @@ const VERDICT: Record<ActivityInsight['verdict'], { label: () => string; tone: s
   great: { label: () => t('Great session'), tone: 'bg-secondary-container text-on-secondary-container', icon: 'emoji_events' },
   good: { label: () => t('Good session'), tone: 'bg-secondary-container text-on-secondary-container', icon: 'thumb_up' },
   ok: { label: () => t('OK session'), tone: 'bg-surface-container-high text-on-surface', icon: 'radio_button_checked' },
-  tough: { label: () => t('Tough day'), tone: 'bg-[#ffefd1] text-[#6b3d00]', icon: 'trending_down' },
+  tough: { label: () => t('Tough day'), tone: 'bg-warning-container text-on-warning-container', icon: 'trending_down' },
   concern: { label: () => t('Worth a look'), tone: 'bg-error-container text-on-error-container', icon: 'warning' },
 };
 const TONE: Record<ActivityInsight['insights'][number]['tone'], { icon: string; color: string }> = {
   positive: { icon: 'arrow_upward', color: 'text-secondary' },
   neutral: { icon: 'info', color: 'text-primary' },
-  watch: { icon: 'visibility', color: 'text-[#8a4b00]' },
+  watch: { icon: 'visibility', color: 'text-warning' },
 };
 const effortLabel = (e: ActivityInsight['effort']) => ({ easy: t('Easy effort'), moderate: t('Moderate effort'), hard: t('Hard effort'), very_hard: t('Very hard effort') })[e];
 

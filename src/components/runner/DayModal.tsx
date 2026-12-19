@@ -252,7 +252,7 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
                       ? o.v === 'unavailable'
                         ? 'border-error bg-error-container text-on-error-container'
                         : o.v === 'low'
-                          ? 'border-[#8a5a00] bg-[#ffe7c2] text-[#5c3b00]'
+                          ? 'border-warning bg-warning-container text-on-warning-container'
                           : 'border-secondary bg-secondary-container text-on-secondary-container'
                       : 'border-outline-variant/50 text-on-surface-variant hover:bg-surface-container-low'
                   }`}
@@ -283,7 +283,7 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
         ) : day.availability ? (
           <p
             className={`text-sm font-label rounded-xl p-3 flex items-start gap-2 ${
-              day.availability.status === 'unavailable' ? 'bg-error-container text-on-error-container' : 'bg-[#ffe7c2] text-[#5c3b00]'
+              day.availability.status === 'unavailable' ? 'bg-error-container text-on-error-container' : 'bg-warning-container text-on-warning-container'
             }`}
           >
             <Icon name={day.availability.status === 'unavailable' ? 'block' : 'battery_3_bar'} className="text-base" />

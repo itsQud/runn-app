@@ -12,7 +12,7 @@ These links are first-party product material; not a claim that we tested authent
 - [Peloton Outdoor](https://www.onepeloton.com/classes/outdoor-workout/music-run): sport photography sets the emotional tone; retain a simple textual next action and avoid copying classes or imagery.
 
 ## Visual language
-- Ink/pine, warm canvas, bright lime for one main action at a time; accent never the only status cue. Default palette via the semantic color tokens in src/index.css; keep other themes selectable.
+- Dark pine surfaces, clear warm-white text, and lime for the main action. Dark is the first-visit default across public and signed-in pages; a deliberate light or alternate theme choice is kept on the device. Cards, inputs, charts, and status badges use semantic color tokens in src/index.css. Photographs retain their original colors, and only the map tile layer is darkened; route markers and attribution stay intact. Accent is never the only status cue.
 - Dense support labels use the existing legible Manrope; large Lexend headlines and strong line spacing for action hierarchy. Tabular figures for week/progress. Focus outlines and min-height on primary interactive elements.
 - Original generated pine-forest editorial photo; use atmospheric crops and a quiet solid fallback. Race-specific images remain the event data's official or supported assets; a decorative fallback must not be presented as an official race photo.
 - Motion should communicate a state transition, not delay the next step. Public explanatory sections are on demand instead of trapping long mobile scrolls; honor reduced motion.

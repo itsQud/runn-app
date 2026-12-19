@@ -95,7 +95,7 @@ export function CalendarFeedCard() {
             </div>
           </div>
           {!f.publiclyReachable && (
-            <p className="text-xs font-body text-[#5c3b00] bg-[#fff3df] rounded-lg p-3 flex gap-2">
+            <p className="text-xs font-body text-on-warning-container bg-warning-container rounded-lg p-3 flex gap-2">
               <Icon name="info" className="text-sm" />
               {t('Google Calendar fetches the link from Google’s servers, so it works once Runn is online. On this computer you can already add it to Apple Calendar.')}
             </p>

@@ -116,7 +116,7 @@ function LegacyPlanBuildScreen({request,garminOn,onClose,allSetOnly}:PlanBuildPr
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-white font-body text-base md:text-lg text-on-surface">
+    <div className="fixed inset-0 z-50 flex flex-col bg-surface-container-lowest font-body text-base md:text-lg text-on-surface">
       {onClose && phase === 'done' && (
         <div className="flex items-center justify-end px-3 pt-3 md:px-6 md:pt-5">
           <button type="button" onClick={onClose} aria-label={t('Close')} className="flex h-12 w-12 md:h-14 md:w-14 items-center justify-center rounded-full text-on-surface transition-transform hover:rotate-90 hover:bg-surface-container">

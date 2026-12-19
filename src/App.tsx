@@ -84,7 +84,7 @@ function TrainerRoutes({ route }: { route: Route }) {
 function SignedIn() {
   const me = useMe();
   const route = useRoute();
-  // The new-runner wizard is a full white screen of its own, without the app's menus.
+  // The new-runner wizard is a full screen of its own, without the app's menus.
   if (route.name === 'welcome' && me.role === 'runner') return <Onboarding />;
   return (
     <AppShell route={route}>

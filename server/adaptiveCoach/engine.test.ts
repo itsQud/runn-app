@@ -112,6 +112,11 @@ test('matches same day without inventing fields and marks plausible moves as unc
   assert.equal(result.at(-1)?.delta?.distanceM,1800);
   assert.equal(result.at(-1)?.delta?.avgHr,undefined);
 });
+test('private comparison does not call baseline runs unplanned', () => {
+  const earlier = {id:'baseline',date:'2027-01-02',seconds:3600};
+  assert.deepEqual(comparePlan([], [earlier]), []);
+  assert.deepEqual(comparePlan([{id:'first',date:'2027-01-03',kind:'easy',seconds:3600}], [earlier]).map(r=>r.status), ['not_found']);
+});
 test('multiple same-day runs are not merged blindly',()=>{
   const result=comparePlan([{id:'p',date:'2027-01-03',kind:'intervals'}],[
     {id:'a',date:'2027-01-03',seconds:400},

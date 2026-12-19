@@ -66,3 +66,37 @@ test('trainer path: no Runn trainer plan request; bad answers are dropped', () =
   assert.deepEqual(cleanAnswers({ days: 9, race: { name: 'x', date: '2000-01-01', distanceM: 5000 } }), {});
   assert.ok(finishTimeEstimate(5000, 'road', null, 25 * 60) > 25 * 60);
 });
+
+test('schedule checkbox answers round-trip and retain all alternatives across resume', () => {
+  const u = createAccount({name:'Multi-answer Runner',email:'multi-answer-runner@example.invalid',role:'runner',password:'password1'});
+  const selected=cleanAnswers({
+    coaching:'runn',daysOptions:[5,2,4,3,5,45,'4'],longRunWeekdays:[6,5,0,2,0,7,'1'],weekdayTime:'45',
+  });
+  assert.deepEqual(selected.daysOptions,[2,3,4,5]);
+  assert.deepEqual(selected.longRunWeekdays,[0,2,5,6]);
+  saveAnswers(u.id,selected);
+  // A later step that doesn't send schedule fields must not overwrite these choices.
+  saveAnswers(u.id,cleanAnswers({injury:'no'}));
+  const resumed=getProfile(u.id)!.answers;
+  assert.deepEqual(resumed.daysOptions,[2,3,4,5]);
+  assert.deepEqual(resumed.longRunWeekdays,[0,2,5,6]);
+  const draft=finishOnboarding(u,resumed).request!;
+  assert.equal(draft.daysPerWeek,3,'all options are alternatives, not five assigned days');
+  assert.deepEqual(draft.daysPerWeekOptions,[2,3,4,5]);
+  assert.deepEqual(draft.longRunDays,[0,2,5,6]);
+  assert.equal(draft.longRunDay,null,'multiple suitable weekdays are not collapsed to Saturday');
+});
+
+test('legacy single answers, weekday grouping, and deliberately cleared selections remain compatible', () => {
+  const u = createAccount({name:'Legacy Schedule Runner',email:'legacy-schedule-runner@example.invalid',role:'runner',password:'password1'});
+  const legacy=saveAnswers(u.id,cleanAnswers({days:4,longRunDay:'weekday',weekdayTime:'60'}));
+  assert.deepEqual(legacy.answers.daysOptions,[4]);
+  assert.deepEqual(legacy.answers.longRunWeekdays,[0,1,2,3,4]);
+  const cleared=saveAnswers(u.id,cleanAnswers({daysOptions:[],longRunWeekdays:[]}));
+  assert.deepEqual(cleared.answers.daysOptions,[]);
+  assert.deepEqual(cleared.answers.longRunWeekdays,[]);
+  assert.equal(planRequestFromAnswers({daysOptions:[5]},'beginner').daysPerWeek,3,'runner level cap still takes priority');
+  const weekend=planRequestFromAnswers({days:3,longRunDay:'sat'},'recreational');
+  assert.deepEqual(weekend.longRunDays,[5]);
+  assert.equal(weekend.longRunDay,5);
+});

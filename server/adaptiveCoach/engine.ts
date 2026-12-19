@@ -167,7 +167,11 @@ export type Comparison = {
 const relative=(a?:number,b?:number)=>adequate(a)&&adequate(b)?Math.abs(a-b)/a:null;
 const pace=(r:Run)=>adequate(r.seconds)&&adequate(r.distanceM)?r.seconds/r.distanceM*1000:undefined;
 const delta=(a?:number,b?:number)=>adequate(a)&&adequate(b)?b-a:undefined;
-export function comparePlan(events: Planned[], activities: Run[]): Comparison[] {
+export function comparePlan(events: Planned[], history: Run[]): Comparison[] {
+  const starts = events.map((p) => p.date).sort()[0];
+  if (!starts) return [];
+  // Historical baseline runs remain useful to training load, not adherence.
+  const activities = history.filter((r) => r.date >= starts);
   const plans=events.filter(x=>x.kind!=='rest');
   const used=new Set<string>();
   const output:Comparison[]=[];

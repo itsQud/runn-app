@@ -3,10 +3,12 @@ import { HttpError, randomUUID, requireRole, requireUser, type User } from '../a
 import { all, get, run, tx } from '../db.ts';
 import { existingPlanCount, QUALITIES, requestAiPlan, SIMPLE_MODEL, type AiPlan, type AiPlanRequest } from '../aiCoach.ts';
 import { hasRunnTrainer } from '../subscription.ts';
+import { chooseScheduleCount, PLAN_COUNTS, scheduleNumbers, WEEKDAYS_MON0 } from '../../src/lib/schedulePreferences.ts';
 import { aiConfigured } from '../claude.ts';
 import { getGoal } from '../runnerData.ts';
 import { num, param, route, str } from './util.ts';
 import { t } from '../i18n.ts';
+import { todayLocal } from '../analytics/dates.ts';
 
 export const aiCoachRouter = Router();
 aiCoachRouter.use('/ai-coach', requireUser, requireRole('runner'));
@@ -80,11 +82,17 @@ aiCoachRouter.post(
       quality: QUALITIES.includes(req.body?.quality) ? req.body.quality : 'mixed',
       weeks: num(req.body?.weeks, 'Weeks', { min: 1, max: 12 })!,
       daysPerWeek: num(req.body?.daysPerWeek, 'Training days', { min: 2, max: 7 })!,
+      daysPerWeekOptions: scheduleNumbers(req.body?.daysPerWeekOptions,PLAN_COUNTS),
       longRunDay: num(req.body?.longRunDay, 'Long run day', { min: 0, max: 6, optional: true }),
+      longRunDays: scheduleNumbers(req.body?.longRunDays,WEEKDAYS_MON0),
       notes: str(req.body?.notes, 'Note', { max: 500, optional: true }),
     };
     request.weeks = Math.round(request.weeks);
     request.daysPerWeek = Math.round(request.daysPerWeek);
+    if(request.daysPerWeekOptions?.length&&request.daysPerWeek>=Math.min(...request.daysPerWeekOptions)){
+      request.daysPerWeek=chooseScheduleCount(request.daysPerWeekOptions,request.daysPerWeek,request.daysPerWeek);
+    }
+    if(request.longRunDays!==undefined)request.longRunDay=request.longRunDays.length===1?request.longRunDays[0]:null;
     if (generating.has(runner.id)) throw new HttpError(409, t('The Runn trainer is already writing your plan.'));
     generating.add(runner.id);
     try {
@@ -124,10 +132,15 @@ aiCoachRouter.post(
     const runner = aiRunner(req);
     const row = draftFor(req, runner);
     const plan = JSON.parse(row.result) as AiPlan;
-    const now = new Date().toISOString();
+    const timestamp = new Date();
+    const now = timestamp.toISOString();
+    const today = todayLocal(timestamp);
+    const from = row.from_date > today ? row.from_date : today;
+    const workouts = plan.workouts.filter((w) => w.date >= from && w.date <= row.to_date);
+    if (!workouts.length) throw new HttpError(409, t('This draft has expired. Generate a new plan.'));
     tx(() => {
-      run('DELETE FROM workouts WHERE runner_id = ? AND date >= ? AND date <= ?', runner.id, row.from_date, row.to_date);
-      for (const w of plan.workouts) {
+      run('DELETE FROM workouts WHERE runner_id = ? AND date >= ? AND date <= ?', runner.id, from, row.to_date);
+      for (const w of workouts) {
         run(
           `INSERT INTO workouts (id, runner_id, date, kind, title, distance_m, duration_s, pace_s_per_km, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           randomUUID(),
@@ -143,9 +156,9 @@ aiCoachRouter.post(
         );
       }
       run(`UPDATE ai_plans SET status = 'discarded' WHERE runner_id = ? AND status = 'applied'`, runner.id);
-      run(`UPDATE ai_plans SET status = 'applied', applied_at = ? WHERE id = ?`, now, row.id);
+      run(`UPDATE ai_plans SET status = 'applied', applied_at = ?, from_date = ?, result = ? WHERE id = ?`, now, from, JSON.stringify({ ...plan, workouts }), row.id);
     });
-    res.json({ applied: plan.workouts.length, from: row.from_date, to: row.to_date });
+    res.json({ applied: workouts.length, from, to: row.to_date });
   }),
 );
 

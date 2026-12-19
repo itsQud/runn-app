@@ -2,6 +2,8 @@
 // Check for gaps with: npm run i18n:check
 
 export const LT: Record<string, string | readonly [string, string, string]> = {
+  'Removed the extra {day} long run: selected weekdays are alternatives.': 'Pašalinome papildomą {day} ilgąjį bėgimą: pasirinktos dienos yra alternatyvos.',
+  'Removed the {day} long run: that weekday was not selected.': 'Pašalinome {day} ilgąjį bėgimą: ši savaitės diena nebuvo pasirinkta.',
   'Check the adaptive coach fields.': 'Patikrink adaptyvaus trenerio laukus.',
   'Enable adaptive coach first.': 'Pirmiausia įjunk adaptyvų trenerį.',
   'Use a date within the past year.': 'Nurodyk datą per pastaruosius metus.',
@@ -128,6 +130,8 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   '{pct}% short of target': '{pct}% trūko iki tikslo',
   'Marked as can’t train': 'Pažymėta „negaliu treniruotis“',
   'Run on a rest day': 'Bėgta poilsio dieną',
+  'No active plan on this date': 'Tą dieną nebuvo galiojančio plano',
+  'This draft has expired. Generate a new plan.': 'Šis juodraštis nebegalioja. Sukurkite naują planą.',
   'No run planned': 'Bėgimas nebuvo suplanuotas',
   'Cross-training': 'Kita veikla',
   'Matches the planned workout': 'Atitinka suplanuotą treniruotę',

@@ -87,7 +87,8 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
   const facts = [
     runner.isDemo ? t('Demo data') : connected ? t('Data from {sources}', { sources: connected }) : t('No data source connected'),
     insights.data?.goal && pred ? `${insights.data.goal.raceName} · ${OUTLOOK[pred.outlook].label}${pred.probability != null ? ` ${Math.round(pred.probability * 100)}%` : ''}` : null,
-    runner.profile?.days ? t('{n} days a week', { n: runner.profile.days === 5 ? '5+' : runner.profile.days }) : null,
+    runner.profile?.daysOptions?.length ? t('{n} days a week',{n:runner.profile.daysOptions.map(n=>n===5?'5+':n).join(' / ')})
+      : runner.profile?.days ? t('{n} days a week', { n: runner.profile.days === 5 ? '5+' : runner.profile.days }) : null,
     runner.profile?.weekdayTime ? t('weekdays up to {n} min', { n: runner.profile.weekdayTime }) : null,
     runner.profile?.race?.surface === 'trail' ? t('Trail') : null,
     runner.profile?.injury && runner.profile.injury !== 'no' ? (runner.profile.injury === 'now' ? t('Hurts now') : t('Recent injury')) : null,

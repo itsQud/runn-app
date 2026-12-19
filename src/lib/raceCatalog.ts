@@ -3,6 +3,7 @@ export type RaceRegistrationStatus = 'open' | 'sold_out' | 'closed' | 'not_open'
 export interface PublicRace {
   name: string;
   date: string;
+  endDate?: string;
   place: string;
   source: string;
   aliases?: string[];
@@ -40,7 +41,7 @@ function score(race: PublicRace, words: string[]) {
   return (words.length && names.includes(phrase) ? 100 : 0)
     + (words.length && names.some((name) => name.startsWith(phrase)) ? 20 : 0)
     + words.filter((word) => match(word, title)).length * 5
-    + (race.source === 'LBMA' || race.source === 'Organizer' ? 2 : 0);
+    + (['LBMA', 'Organizer', 'UTMB'].includes(race.source) ? 2 : 0);
 }
 
 export function searchRaces(races: PublicRace[], query: string, minDate: string, limit = 8): PublicRace[] {
@@ -55,14 +56,27 @@ export function searchRaces(races: PublicRace[], query: string, minDate: string,
 
 let pending: Promise<PublicRace[]> | undefined;
 export function getRaceCatalog() {
-  pending ??= Promise.all([import('../data/race-calendar.json'), import('../data/race-availability.json'), import('../data/race-runsignup-open.json'), import('../data/race-photos.json')])
-    .then(([{ default: items }, { default: details }, { default: rsu }, { default: photos }]) => {
+  pending ??= Promise.all([
+    import('../data/race-calendar.json'), import('../data/race-availability.json'),
+    import('../data/race-runsignup-open.json'), import('../data/race-photos.json'),
+    import('../data/race-calendar-official.json'), import('../data/race-calendar-utmb.json'),
+    import('../data/race-calendar-registration.json'),
+  ])
+    .then(([{ default: items }, { default: details }, { default: rsu }, { default: photos }, { default: official }, { default: trail }, { default: signup }]) => {
       const byEdition = new Map((details as Array<Pick<PublicRace, 'name' | 'date' | 'imageUrl' | 'officialUrl' | 'distancesM' | 'availability'>>)
         .map((detail) => [editionKey(detail), detail]));
       const photosByEdition = new Map((photos as Array<Pick<PublicRace, 'name' | 'date' | 'officialUrl' | 'photoUrl'>>)
         .map((photo) => [editionKey(photo), photo]));
       const openRaces = new Map(rsu.races.map((row) => [editionKey(row), row.url]));
-      return items.map((race): PublicRace => {
+      const combined: PublicRace[] = [
+        ...official, ...trail, ...items, ...signup.map((race) => ({ ...race, source: 'RunSignup' })),
+      ];
+      const seen = new Set<string>();
+      return combined.filter((race) => {
+        if (seen.has(editionKey(race))) return false;
+        seen.add(editionKey(race));
+        return true;
+      }).map((race): PublicRace => {
         const key = editionKey(race);
         const providerUrl = openRaces.get(key);
         const availability = race.source === 'RunSignup' && providerUrl && 'officialUrl' in race && race.officialUrl === providerUrl
@@ -72,8 +86,8 @@ export function getRaceCatalog() {
         const photo = photosByEdition.get(key);
         return {
           ...race, availability, ...curated,
-          officialUrl: curated?.officialUrl ?? ('officialUrl' in race ? race.officialUrl : undefined) ?? photo?.officialUrl,
-          photoUrl: curated?.imageUrl ?? photo?.photoUrl ?? (race.source === 'RunSignup' ? undefined : 'imageUrl' in race ? race.imageUrl : undefined),
+          officialUrl: curated?.officialUrl ?? race.officialUrl ?? photo?.officialUrl,
+          photoUrl: curated?.imageUrl ?? photo?.photoUrl ?? race.photoUrl ?? (race.source === 'RunSignup' ? undefined : race.imageUrl),
         };
       });
     })

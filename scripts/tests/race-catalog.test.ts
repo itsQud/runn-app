@@ -59,3 +59,17 @@ test('reviewed photos match a catalog edition and listing logos do not become co
   assert.ok(logoOnly.imageUrl);
   assert.equal(logoOnly.photoUrl, undefined);
 });
+
+test('discovers regional road races, international trail weekends, and published individual races', async () => {
+  const catalog = await getRaceCatalog();
+  assert.ok(catalog.length > 2800);
+  const vilnius = searchRaces(catalog, 'If Vilnius Half Marathon', '2027-01-01')[0];
+  assert.equal(vilnius.date, '2027-05-22');
+  assert.deepEqual(vilnius.distancesM, [200, 5000, 10000, 21098]);
+  assert.deepEqual(searchRaces(catalog, 'londono maratonas', '2027-01-01').map((r) => r.date), ['2027-04-24', '2027-04-25']);
+  const [trail] = searchRaces(catalog, 'Vietnam Highlands Trail', '2027-01-01');
+  assert.equal(trail.source, 'UTMB');
+  assert.equal(trail.endDate, '2027-01-10');
+  assert.ok(searchRaces(catalog, 'langbiang', '2027-01-01').some((r) => r.distancesM?.includes(101000)));
+  assert.equal(searchRaces(catalog, '1 6 testing v2', '2027-01-01').length, 0);
+});

@@ -384,6 +384,7 @@ html[data-theme='forest'] {
 .wizard-success { animation: wizard-success 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .wizard-success { animation: none; } }
 @layer base {
+  .ritmas-inline-icon { width: 1em; height: 1em; flex-shrink: 0; }
   .material-symbols-outlined {
     font-family: 'Material Symbols Outlined';
     font-weight: normal;

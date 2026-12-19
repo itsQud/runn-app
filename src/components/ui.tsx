@@ -5,7 +5,19 @@ import { t } from '../i18n/i18n';
 
 // Small shared building blocks so every page looks the same.
 
+const RITMAS_LEGACY_ICONS: Record<string, string> = {
+  auto_awesome: 'M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2L12 2Z M20 15v6m-3-3h6',
+  expand_more: 'm6 9 6 6 6-6',
+  smartphone: 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 15h2',
+  send_to_mobile: 'M7 3h7a2 2 0 0 1 2 2v4M16 15v4a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm6 9h9m-3-3 3 3-3 3',
+};
+
 export function Icon({ name, className = '', filled }: { name: string; className?: string; filled?: boolean }) {
+  const path = RITMAS_LEGACY_ICONS[name];
+  if (path) return <svg aria-hidden="true" focusable="false" className={`material-symbols-outlined ritmas-inline-icon ${className}`}
+    viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d={path} />
+  </svg>;
   return (
     <span aria-hidden="true" className={`material-symbols-outlined ${className}`} style={filled ? { fontVariationSettings: "'FILL' 1" } : undefined}>
       {name}

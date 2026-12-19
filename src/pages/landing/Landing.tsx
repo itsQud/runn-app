@@ -62,7 +62,7 @@ function Nav() {
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand to-brand-bright text-white">
             <Icon name="sprint" className="text-xl" />
           </span>
-          <span className={`font-headline text-xl font-bold tracking-tight transition-colors ${solid ? 'text-ink' : 'text-white'}`}>Runn</span>
+          <span className={`font-headline text-xl font-bold tracking-tight transition-colors ${solid ? 'text-ink' : 'text-white'}`}>RUNN</span>
         </a>
         <ul className="hidden lg:flex items-center gap-8">
           {links.map(([id, label]) => (
@@ -595,7 +595,7 @@ function Footer() {
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand to-brand-bright text-white">
             <Icon name="sprint" className="text-lg" />
           </span>
-          <span className="font-headline text-lg font-bold text-ink">Runn</span>
+          <span className="font-headline text-lg font-bold text-ink">RUNN</span>
         </div>
         <p className="font-label text-sm text-[#53635b] text-center">{t('Predictions are estimates based on your training data.')}</p>
         <p className="font-label text-sm text-[#53635b]">

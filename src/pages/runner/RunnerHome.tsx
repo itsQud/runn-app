@@ -191,7 +191,7 @@ export function RunnerHome() {
             <div className="ritmas-overview-top"><p className="ritmas-kicker">{t('This week')}</p><Icon name="timeline" /></div>
             <h2 className="ritmas-distance">{done!=null?formatDistance(done,u):'–'}</h2>
             {planned!=null&&planned>0&&<p className="ritmas-overview-hint">{t('of {planned} {unit} planned',{planned:num(metresToUnit(planned,u),0),unit:unitLabel(u)})}</p>}
-            {weekRatio!=null&&<div className="ritmas-progress" role="progressbar" aria-label={t('Weekly distance progress')} aria-valuenow={Math.round(weekRatio*100)}><span style={{width:weekRatio*100+'%'}} /></div>}
+            {weekRatio!=null&&<div className="ritmas-week-meter" role="progressbar" aria-label={t('Weekly distance progress')} aria-valuenow={Math.round(weekRatio*100)}><span style={{width:weekRatio*100+'%'}} /></div>}
             <a className="ritmas-text-action" href={href.progress}>{t('Progress')} <Icon name="arrow_outward" className="!text-base" /></a>
             {thisWeek&&<details className="ritmas-subdetails">
               <summary>{t('Week details')}</summary>

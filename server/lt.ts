@@ -2,6 +2,11 @@
 // Check for gaps with: npm run i18n:check
 
 export const LT: Record<string, string | readonly [string, string, string]> = {
+  'Check the adaptive coach fields.': 'Patikrink adaptyvaus trenerio laukus.',
+  'Enable adaptive coach first.': 'Pirmiausia įjunk adaptyvų trenerį.',
+  'Use a date within the past year.': 'Nurodyk datą per pastaruosius metus.',
+  'Use a date within one year.': 'Nurodyk datą vienų metų ribose.',
+
   // ---- General errors ----
   'Please sign in.': 'Prisijunkite.',
   'Only trainers can do this.': 'Tai gali atlikti tik treneriai.',

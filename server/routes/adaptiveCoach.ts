@@ -1,0 +1,151 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { HttpError, randomUUID, requireRole, requireUser } from '../auth.ts';
+import { all, db, get, run, tx } from '../db.ts';
+import { addDays, todayLocal } from '../analytics/dates.ts';
+import { comparePlan, generateAdaptive, type CheckIn, type Planned, type Profile, type Run, type Timed, type Wellness } from '../adaptiveCoach/engine.ts';
+import { route } from './util.ts';
+import { t } from '../i18n.ts';
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS adaptive_coach_events (
+  runner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('profile','check-in','run','planned','wellness')),
+  happened_at TEXT NOT NULL,
+  known_at TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  PRIMARY KEY(runner_id,id)
+);
+CREATE INDEX IF NOT EXISTS adaptive_coach_known ON adaptive_coach_events(runner_id,kind,known_at);
+`);
+
+export const adaptiveCoachRouter = Router();
+adaptiveCoachRouter.use('/adaptive-coach', requireUser, requireRole('runner'));
+const ranges=(a: number,b: number)=>z.tuple([z.number().min(a).max(b),z.number().min(a).max(b)]).refine(([lo,hi])=>lo<=hi);
+const dates = z.iso.date();
+const configured = z.object({
+  consent: z.literal(true), age: z.number().int().min(18).max(100), experienceMonths: z.number().int().min(0).max(1000),
+  method: z.enum(['pyramidal','polarized','threshold']), pastInjury: z.boolean(),
+  minutesByDay: z.array(z.number().int().min(0).max(180)).length(7).refine(d=>d.some(x=>x>=10)),
+  easyPace: ranges(150,900).optional(), easyHr: ranges(55,220).optional(),
+}).strict();
+const check = z.object({fatigue:z.number().int().min(1).max(5),pain:z.enum(['none','mild','worsening','gait','urgent'])}).strict();
+const intervals = z.array(z.number().int().min(1).max(3600)).max(35);
+const record = z.object({date:dates, seconds:z.number().int().positive().max(18*3600),distanceM:z.number().positive().max(200000).optional(),
+  avgHr:z.number().min(40).max(240).optional(),hard:z.boolean().optional(),intervals:intervals.optional()}).strict();
+const planned = z.object({date:dates,kind:z.enum(['easy','long','tempo','intervals','recovery','race','rest']),
+  seconds:z.number().int().positive().max(18*3600).optional(),distanceM:z.number().positive().max(200000).optional(),
+  avgHr:z.number().min(40).max(240).optional(),pace:z.number().min(130).max(1200).optional(),intervals:intervals.optional()}).strict();
+const recovery = z.object({ownData:z.literal(true),date:dates,source:z.string().trim().min(1).max(40),sleepS:z.number().int().min(3600).max(20*3600).optional(),
+  hrvMs:z.number().min(1).max(300).optional(),restingHr:z.number().min(25).max(130).optional()}).strict().refine(x=>x.sleepS!=null||x.hrvMs!=null||x.restingHr!=null);
+type Kind='profile'|'check-in'|'run'|'planned'|'wellness';
+type Row = {id:string;happened_at:string;known_at:string;payload:string;kind:Kind};
+function valid<T>(schema:z.ZodType<T>, input: unknown): T {
+  const d=schema.safeParse(input);
+  if (!d.success) throw new HttpError(400,t('Check the adaptive coach fields.'));
+  return d.data;
+}
+function collect<T>(id:string, kind:Kind, cutoff:string):Timed<T>[]{
+  return all<Row>(`SELECT id,happened_at,known_at,payload,kind FROM adaptive_coach_events
+    WHERE runner_id=? AND kind=? AND happened_at<=? AND known_at<=? ORDER BY known_at, rowid`,id,kind,cutoff,cutoff)
+    .map(r=>({...JSON.parse(r.payload),happenedAt:r.happened_at,knownAt:r.known_at}));
+}
+function save<T extends object>(runner:string,kind:Kind,data:T,happenedAt:string,now:string,id=randomUUID()){
+  run('INSERT INTO adaptive_coach_events (runner_id,id,kind,payload,happened_at,known_at) VALUES (?,?,?,?,?,?)',
+      runner,id,kind,JSON.stringify(data),happenedAt,now);
+}
+function optIn(id:string,now:string){
+  const profile=collect<Profile>(id,'profile',now).at(-1);
+  if(!profile) throw new HttpError(409,t('Enable adaptive coach first.'));
+  return profile;
+}
+function stamp(day:string,now:string){
+  const today=todayLocal(new Date(now));
+  if(day>today||day<addDays(today,-365))throw new HttpError(400,t('Use a date within the past year.'));
+  // Day resolution for user-entered history. The known-at clock remains the
+  // actual server time, so entering an older run never leaks into prior decisions.
+  return day===today?now:day+'T23:59:59.999Z'<now?day+'T23:59:59.999Z':now;
+}
+
+adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
+  const u=req.user!;
+  const now=new Date().toISOString();
+  const profile=collect<Profile>(u.id,'profile',now).at(-1);
+  if(!profile) return res.json({profile:null});
+  const date=todayLocal(new Date(now));
+  const training=collect<Run>(u.id,'run',now);
+  const wellness=collect<Wellness>(u.id,'wellness',now);
+  const checkIns=collect<CheckIn>(u.id,'check-in',now);
+  const goalRow=get<{race_date:string;distance_m:number;updated_at:string}>('SELECT race_date,distance_m,updated_at FROM goals WHERE runner_id=?',u.id);
+  const goal=goalRow?{date:goalRow.race_date,distanceM:goalRow.distance_m,happenedAt:goalRow.updated_at,knownAt:goalRow.updated_at}:undefined;
+  const avail=all<{date:string;status:string}>('SELECT date,status FROM availability WHERE runner_id=? AND date BETWEEN ? AND ?',u.id,date,addDays(date,6));
+  const plan=generateAdaptive({asOf:now,date,profile,goal,checkIns,runs:training,wellness,
+    blockedDays:avail.filter(a=>a.status==='unavailable').map(a=>a.date),reducedDays:avail.filter(a=>a.status==='low').map(a=>a.date)});
+  const from=addDays(date,-30);
+  // Existing calendar workouts may contain downstream vendor-derived coaching.
+  // Never read that table from this feature; compare owner-authored records only.
+  const past=[...new Map(collect<Planned>(u.id,'planned',now).filter(r=>r.date>=from&&r.date<date).map(r=>[r.date,r])).values()];
+  const events=training.filter(r=>r.date>=from&&r.date<date);
+  const {happenedAt:_,knownAt:__,...prefs}=profile;
+  void _;void __;
+  res.json({profile:prefs,plan,goal:goal?{date:goal.date,distanceM:goal.distanceM}:null,comparison:comparePlan(past,events),
+    recorded:training.length,checkIn:checkIns.filter(c=>c.happenedAt.slice(0,10)===now.slice(0,10)).at(-1)??null});
+}));
+adaptiveCoachRouter.put('/adaptive-coach/profile',route((req,res)=>{
+  const {consent,...profile}=valid(configured,req.body);void consent;
+  const now=new Date().toISOString();
+  save(req.user!.id,'profile',profile,now,now);
+  res.json({ok:true});
+}));
+adaptiveCoachRouter.post('/adaptive-coach/check-in',route((req,res)=>{
+  const now=new Date().toISOString(),u=req.user!.id;
+  optIn(u,now);
+  save(u,'check-in',valid(check,req.body),now,now);
+  res.json({ok:true});
+}));
+adaptiveCoachRouter.post('/adaptive-coach/runs',route((req,res)=>{
+  const now=new Date().toISOString(),u=req.user!.id;
+  optIn(u,now);
+  const body=valid(z.object({ownData:z.literal(true),runs:z.array(record).min(1).max(200)}).strict(),req.body);
+  const records=collect<Run>(u,'run',now);
+  const key=(r:{date:string;seconds?:number;distanceM?:number})=>[r.date,r.seconds,r.distanceM??''].join(':');
+  const seen=new Set(records.map(key));
+  const staged=body.runs.map(r=>({r,at:stamp(r.date,now)}));
+  let inserted=0;
+  tx(()=> {
+    for(const {r,at} of staged){
+      if(seen.has(key(r))) continue;
+      seen.add(key(r));
+      const id=randomUUID();
+      save(u,'run',{...r,id},at,now,id);
+      inserted++;
+    }
+  });
+  res.json({inserted});
+}));
+adaptiveCoachRouter.post('/adaptive-coach/planned',route((req,res)=>{
+  const now=new Date().toISOString(),u=req.user!.id;
+  optIn(u,now);
+  const body=valid(z.object({ownData:z.literal(true),plans:z.array(planned).min(1).max(200)}).strict(),req.body);
+  const today=todayLocal(new Date(now));
+  if(body.plans.some(r=>r.date<addDays(today,-365)||r.date>addDays(today,365))) throw new HttpError(400,t('Use a date within one year.'));
+  // A plan may target a future date; happened_at is when that plan record was entered.
+  tx(()=>{for(const r of body.plans){
+    const id=randomUUID();
+    save(u,'planned',{...r,id},now,now,id);
+  }});
+  res.json({inserted:body.plans.length});
+}));
+adaptiveCoachRouter.post('/adaptive-coach/wellness',route((req,res)=>{
+  const now=new Date().toISOString(),u=req.user!.id;
+  optIn(u,now);
+  const {ownData,...data}=valid(recovery,req.body);void ownData;
+  save(u,'wellness',data,stamp(data.date,now),now);
+  res.json({ok:true});
+}));
+adaptiveCoachRouter.delete('/adaptive-coach',route((req,res)=>{
+  run('DELETE FROM adaptive_coach_events WHERE runner_id=?',req.user!.id);
+  res.json({ok:true});
+}));
+

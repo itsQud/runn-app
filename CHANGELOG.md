@@ -9,6 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
+- Adaptive coach pilot in Calendar: privately entered runs and recovery check-ins produce a seven-day preview without editing calendar workouts or sending them to a device.
 - Privacy policy page (LT/EN) at `/privacy`, linked from the footer, sign-in page and app; needed to open Google sign-in to everyone.
 
 ## [0.2.0] - 2026-12-19

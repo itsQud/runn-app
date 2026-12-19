@@ -1,0 +1,166 @@
+import { useState, type FormEvent } from 'react';
+import { useApi } from '../../lib/useApi';
+import { api, errorText } from '../../lib/api';
+import { useMe } from '../../auth/AuthContext';
+import { Card } from '../ui';
+import { btn } from '../styles';
+
+type Profile={age?:number;experienceMonths?:number;pastInjury:boolean;method:'pyramidal'|'polarized'|'threshold';minutesByDay:number[];easyPace?:[number,number];easyHr?:[number,number]};
+type Data={
+  profile:Profile|null;recorded?:number;goal?:{date:string;distanceM:number}|null;
+  plan?:{version:string;status:string;phase:string;reasons:string[];sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
+  comparison?:{status:string;planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
+};
+const lt={
+  title:'Adaptyvus treneris (bandomoji versija)', show:'Atverti', options:'Profilis ir sutikimas', age:'Amžius', xp:'Bėgimo patirtis (mėn.)', method:'Metodika',
+  pyramid:'Piramidinė', polarized:'Poliarizuota', threshold:'Slenkstinė (ribota)', day:'Galimos minutės per dieną (0 = poilsis)', injured:'Anksčiau patyriau bėgimo traumą',
+  consent:'Sutinku, kad RUNN naudotų čia įvestus duomenis mano asmeniniams pasiūlymams. Duomenis galiu ištrinti.', save:'Išsaugoti',
+  private:'Pasiūlymai nekeičia kalendoriaus ir nesiunčiami į laikrodį. Garmin ir Strava duomenys šiai funkcijai automatiškai nenaudojami.',
+  planned:'Įrašyti savo suplanuotą treniruotę', plannedKind:'Treniruotės tipas', steps:'Darbo intervalai (sek., per kablelį)', plannedPace:'Planuotas tempas (sek./km)', check:'Šiandienos savijauta', fatigue:'Nuovargis (1–5)', pain:'Skausmas ar simptomai', none:'Nėra', mild:'Jaučiamas nedidelis skausmas',
+  worsening:'Stiprėjantis skausmas', gait:'Skausmas keičia žingsnį', urgent:'Krūtinės skausmas, alpimas ar neįprastai stiprus dusulys',
+  add:'Įrašyti savo atliktą treniruotę', date:'Data', time:'Trukmė (min.)', dist:'Atstumas (km)', hr:'Vidutinis pulsas',
+  hard:'Buvo intensyvi', owned:'Tai mano paties įrašas, ne iš Garmin ar Strava API.', delete:'Išjungti ir ištrinti mano įrašus',
+  confirm:'Ištrinti adaptyvaus trenerio profilį ir įrašus? RUNN kalendorius išliks.',
+  sleep:'Miegas (val.)', rhr:'Ramybės pulsas', recovery:'Atsistatymo rodikliai', hrv:'HRV (ms)', source:'Matavimo šaltinis ir kontekstas (visada tas pats)',
+  sourceHint:'Pvz., laikrodis A / nakties RMSSD', past:'Planas ir faktas: paskutinės 30 dienų', goal:'Tikslas iš RUNN kalendoriaus',
+  empty:'Treniruotėms palyginti dar trūksta įrašų.', plan:'Artimiausių 7 dienų pasiūlymas', wellness:'Fizinė savijauta svarbiau už laikrodžio įvertį.',
+  concern:'Treniruotės dabar nesiūlomos. Jei skausmas stiprėja arba keičia žingsnį, nesitreniruok ir pasitark su sveikatos specialistu.',
+  urgentHint:'Nesitreniruok. Jei dabar jaučiamas krūtinės skausmas, alpimas ar neįprastai stiprus dusulys, kreipkis skubios pagalbos.',
+  noAge:'Automatiniai pasiūlymai skirti tik suaugusiesiems.', dayLabels:['Pr','An','Tr','Kt','Pn','Št','Sk'],
+  paceRange:'Įprastas lengvas tempas (sek./km, neprivaloma)', hrRange:'Įprasta lengvo bėgimo pulso zona (neprivaloma)',
+};
+const en:typeof lt={
+  title:'Adaptive coach (beta)',show:'Open',options:'Profile and consent',age:'Age',xp:'Running experience (months)',method:'Method',
+  pyramid:'Pyramidal',polarized:'Polarized',threshold:'Threshold (limited)',day:'Minutes available each day (0 = rest)',injured:'I have had a running injury',
+  consent:'Allow RUNN to use these entries for my private suggestions. I can delete them.',save:'Save',
+  private:'Suggestions do not edit the calendar or go to your watch. This feature does not automatically use Garmin or Strava data.',
+  planned:'Log your original planned workout', plannedKind:'Session type', steps:'Work intervals (seconds, comma separated)', plannedPace:'Planned pace (seconds/km)', check:'How you feel today',fatigue:'Fatigue (1–5)',pain:'Pain or symptoms',none:'None',mild:'Mild pain',worsening:'Worsening pain',gait:'Pain changes my gait',
+  urgent:'Chest pain, fainting or unusual severe breathlessness',add:'Log your completed run',date:'Date',time:'Duration (minutes)',dist:'Distance (km)',hr:'Average heart rate',
+  hard:'Hard effort',owned:'This is my original entry, not data from a Garmin or Strava API.',delete:'Disable and delete my entries',
+  confirm:'Delete your adaptive coach profile and entries? Your RUNN calendar will not be changed.',
+  sleep:'Sleep (hours)',rhr:'Resting heart rate',recovery:'Recovery signals',hrv:'HRV (ms)',source:'Measurement source and context (keep consistent)',
+  sourceHint:'Example: Watch A / overnight RMSSD',past:'Plan vs. actual: past 30 days',goal:'Goal from RUNN calendar',
+  empty:'Not enough entries to compare workouts.', plan:'Suggested next 7 days',wellness:'How you feel matters more than a watch score.',
+  concern:'Running suggestions are paused. Do not train if injury pain worsens or changes how you run; seek professional advice.',
+  urgentHint:'Do not train. If you have chest pain, fainting, or unusual severe breathlessness now, seek emergency care.',
+  noAge:'Automated suggestions are for adults only.',dayLabels:['Mo','Tu','We','Th','Fr','Sa','Su'],
+  paceRange:'Usual easy pace (seconds/km, optional)',hrRange:'Usual easy heart-rate range (optional)',
+};
+const statusLabels:Record<string,[string,string]>={
+  matched:['Susieta pagal datą','Matched by date'],changed:['Nukrypo nuo plano','Differs from plan'],possible_move:['Galimai perkelta','Possibly moved'],
+  not_found:['Atlikto įrašo nėra','No matching log'],ambiguous:['Neaišku, kuri treniruotė','Ambiguous match'],unplanned:['Neplanuota','Unplanned'],
+  rest:['Poilsis','Rest'],run_walk:['Lengvas bėgimas su ėjimu','Easy run–walk'],easy:['Lengvas bėgimas','Easy run'],race:['Varžybos','Race'],long:['Ilgasis lengvas bėgimas','Easy long run'],
+  tempo:['Kontroliuojamas tempas','Controlled tempo'],intervals:['Trumpi intervalai','Short intervals'],race_review:['Varžybų diena. Įvertink pasirengimą.','Race day. Review readiness.'],
+  hold:['Pasiūlymai pristabdyti','Suggestions paused'],reduced:['Mažesnis krūvis','Reduced load'],conservative:['Atsargesnis krūvis','Conservative load'],normal:['Įprastas krūvis','Normal load'],
+  foundation:['Bazė','Foundation'],build:['Pasiruošimas','Build'],taper:['Krūvio mažinimas','Taper'], 'post-race':['Atsistatymas po varžybų','Post-race recovery'],
+  'missing-checkin':['Pateik šiandienos savijautą.','Add today’s check-in.'],'limited-history':['Per mažai patvirtintos treniruočių istorijos.','Not enough verified training history.'],
+  'limited-wellness':['Nėra pakankamai palyginamų atsistatymo matavimų.','Not enough comparable recovery readings.'],
+  'small-progression':['Nuoseklus pastarųjų savaičių krūvis leidžia nedidelį didinimą.','Stable completed weeks allow a small progression.'],
+  'recent-load':['Pastarųjų dienų krūvis riboja naujas treniruotes.','Recent training constrains upcoming load.'],
+  'single-recovery-signal':['Vienas rodiklis nėra diagnozė; krūvio nedidiname.','One signal is not a diagnosis; load is not increased.'],
+  'recovery-signals':['Keli signalai rodo, kad verta lengvinti.','Multiple signals support easing off.'],
+  'injury-history':['Atsargiau dėl ankstesnės traumos.','More caution after a past injury.'],
+  'threshold-guardrail':['Slenkstinė metodika ribojama saugos sumetimais.','Threshold work is constrained by safety limits.'],
+  warmup:['Apšilimas','Warm-up'],work:['Darbas','Work'],recovery:['Lengvai','Easy recovery'],cooldown:['Atvėsimas','Cool-down'],
+};
+const localDay=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+const inputClass='min-w-0 w-full rounded-lg border border-outline-variant bg-surface px-2 py-1';
+function field(f:FormData,n:string){const s=f.get(n);return typeof s==='string'&&s.trim()?Number(s):undefined;}
+function range(f:FormData,name:string){const lo=field(f,name+'lo'),hi=field(f,name+'hi');return lo!=null&&hi!=null?[lo,hi]:undefined;}
+function split(f:FormData){const s=f.get('steps');return typeof s==='string'&&s.trim()?s.split(',').map(p=>Number(p.trim())):undefined;}
+function diff(v:number|undefined,f:number,unit:string){return typeof v==='number'?(`${v>0?'+':''}${Number((v/f).toFixed(2))} ${unit}`):'—';}
+export function AdaptiveCoachCard(){
+  const me=useMe();
+  const isLt=me.language==='lt';
+  const l=isLt?lt:en;
+  const item=(k:string)=>statusLabels[k]?.[isLt?0:1]??null;
+  const [open,setOpen]=useState(false);
+  return <Card className="p-4"><div className="flex items-center justify-between gap-3"><h2 className="font-semibold">{l.title}</h2><button className={btn.secondary} type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?(isLt?'Suskleisti':'Collapse'):l.show}</button></div>{open&&<AdaptiveCoachBody l={l} item={item}/>}</Card>;
+}
+function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
+  const read=useApi<Data>('/api/adaptive-coach');
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState<string>();
+  const perform=async(path:string,method:string,json?:unknown)=>{
+    setBusy(true);setError(undefined);
+    try {await api('/api/adaptive-coach'+path,{method,json});read.reload();}
+    catch(e){setError(errorText(e))}
+    finally{setBusy(false)}
+  };
+  const submit=(fn:(f:FormData)=>void)=>(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();fn(new FormData(e.currentTarget));};
+  const p=read.data?.profile;
+  const workout=read.data?.plan;
+  if(!read.data) return <p className="mt-3" role={read.error?'alert':'status'}>{read.error??'…'}</p>;
+  return <div className="mt-3 space-y-4 text-sm">
+    <p>{l.private}</p>
+    {error&&<p role="alert" className="text-error">{error}</p>}
+    <details open={!p}>
+      <summary className="font-semibold">{l.options}</summary>
+      <form className="mt-2 space-y-3" onSubmit={submit(f=>{void perform('/profile','PUT',{consent:f.has('consent'),age:field(f,'age'),experienceMonths:field(f,'xp'),pastInjury:f.has('injury'),method:f.get('method'),minutesByDay:Array.from({length:7},(_,i)=>field(f,'d'+i)??0),easyPace:range(f,'pace'),easyHr:range(f,'hr')});})}>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <label>{l.age}<input required type="number" min={18} max={100} name="age" defaultValue={p?.age} className={inputClass}/></label>
+          <label>{l.xp}<input required type="number" min={0} max={1000} name="xp" defaultValue={p?.experienceMonths} className={inputClass}/></label>
+          <label>{l.method}<select name="method" defaultValue={p?.method??'pyramidal'} className={inputClass}><option value="pyramidal">{l.pyramid}</option><option value="polarized">{l.polarized}</option><option value="threshold">{l.threshold}</option></select></label>
+        </div>
+        <fieldset><legend>{l.day}</legend><div className="grid grid-cols-4 gap-2 sm:grid-cols-7">{l.dayLabels.map((s,i)=><label key={s}>{s}<input required type="number" min={0} max={180} name={'d'+i} defaultValue={p?.minutesByDay[i]??(i===1||i===3||i===6?25:0)} className={inputClass}/></label>)}</div></fieldset>
+        <div className="grid gap-2 sm:grid-cols-2">{([['pace',l.paceRange,p?.easyPace,150,900],['hr',l.hrRange,p?.easyHr,55,220]] as const).map(([k,title,val,min,max])=>
+          <fieldset key={k}><legend>{title}</legend><div className="grid grid-cols-2 gap-2"><input aria-label={title+' min'} type="number" min={min} max={max} name={k+'lo'} defaultValue={val?.[0]} className={inputClass}/><input aria-label={title+' max'} type="number" min={min} max={max} name={k+'hi'} defaultValue={val?.[1]} className={inputClass}/></div></fieldset>)}</div>
+        <label className="flex items-start gap-2"><input name="injury" type="checkbox" defaultChecked={p?.pastInjury}/>{l.injured}</label>
+        <label className="flex items-start gap-2"><input required name="consent" type="checkbox"/>{l.consent}</label>
+        <button className={btn.primary} disabled={busy}>{l.save}</button>
+      </form>
+    </details>
+    {p&&<>
+      <details><summary className="font-semibold">{l.check}</summary><form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={submit(f=>{void perform('/check-in','POST',{fatigue:field(f,'fatigue'),pain:f.get('pain')});})}>
+        <label>{l.fatigue}<input name="fatigue" required type="number" min={1} max={5} className={inputClass}/></label>
+        <label>{l.pain}<select name="pain" defaultValue="none" className={inputClass}>{(['none','mild','worsening','gait','urgent'] as const).map(k=><option key={k} value={k}>{l[k]}</option>)}</select></label>
+        <button className={btn.secondary} disabled={busy}>{l.save}</button>
+      </form></details>
+      <details><summary className="font-semibold">{l.add} · {read.data.recorded??0}</summary><form className="mt-2 grid gap-2 sm:grid-cols-4" onSubmit={submit(f=>{const km=field(f,'km');void perform('/runs','POST',{ownData:f.has('owned'),runs:[{date:f.get('date'),seconds:Math.round((field(f,'time')??0)*60),distanceM:km==null?undefined:km*1000,avgHr:field(f,'hr'),hard:f.has('hard'),intervals:split(f)}]});})}>
+        <label>{l.date}<input name="date" type="date" required max={localDay()} defaultValue={localDay()} className={inputClass}/></label>
+        <label>{l.time}<input name="time" type="number" required min={1} max={1080} step={0.1} className={inputClass}/></label>
+        <label>{l.dist}<input name="km" type="number" min={0.01} max={200} step={0.01} className={inputClass}/></label>
+        <label>{l.hr}<input name="hr" type="number" min={40} max={240} className={inputClass}/></label>
+        <label className="sm:col-span-3">{l.steps}<input name="steps" maxLength={150} className={inputClass}/></label><label><input name="hard" type="checkbox"/> {l.hard}</label>
+        <label className="sm:col-span-3"><input name="owned" type="checkbox" required/> {l.owned}</label>
+        <button className={btn.secondary} disabled={busy}>{l.save}</button>
+      </form></details>
+      <details><summary className="font-semibold">{l.planned}</summary><form className="mt-2 grid gap-2 sm:grid-cols-3" onSubmit={submit(f=>{const km=field(f,'km'),mins=field(f,'time');void perform('/planned','POST',{ownData:f.has('owned'),plans:[{date:f.get('date'),kind:f.get('kind'),seconds:mins==null?undefined:Math.round(mins*60),distanceM:km==null?undefined:km*1000,avgHr:field(f,'hr'),pace:field(f,'pace'),intervals:split(f)}]});})}>
+        <label>{l.date}<input name="date" type="date" required defaultValue={localDay()} className={inputClass}/></label>
+        <label>{l.plannedKind}<select name="kind" className={inputClass}>{['easy','long','tempo','intervals','recovery','race','rest'].map(k=><option key={k} value={k}>{item(k)}</option>)}</select></label>
+        <label>{l.time}<input name="time" type="number" min={1} max={1080} step={0.1} className={inputClass}/></label>
+        <label>{l.dist}<input name="km" type="number" min={0.01} max={200} step={0.01} className={inputClass}/></label>
+        <label>{l.plannedPace}<input name="pace" type="number" min={130} max={1200} className={inputClass}/></label>
+        <label>{l.hr}<input name="hr" type="number" min={40} max={240} className={inputClass}/></label>
+        <label className="sm:col-span-3">{l.steps}<input name="steps" maxLength={150} className={inputClass}/></label>
+        <label className="sm:col-span-3"><input name="owned" type="checkbox" required/> {l.owned}</label>
+        <button className={btn.secondary} disabled={busy}>{l.save}</button>
+      </form></details>
+      <details><summary className="font-semibold">{l.recovery}</summary><form className="mt-2 grid gap-2 sm:grid-cols-3" onSubmit={submit(f=>{const hr=field(f,'sleep');void perform('/wellness','POST',{ownData:f.has('owned'),date:f.get('date'),source:f.get('source'),hrvMs:field(f,'hrv'),restingHr:field(f,'rhr'),sleepS:hr==null?undefined:Math.round(hr*3600)});})}>
+        <label>{l.date}<input name="date" type="date" required max={localDay()} defaultValue={localDay()} className={inputClass}/></label>
+        <label className="sm:col-span-2">{l.source}<input name="source" placeholder={l.sourceHint} required maxLength={40} className={inputClass}/></label>
+        <label>{l.sleep}<input name="sleep" type="number" min={1} max={20} step={0.1} className={inputClass}/></label>
+        <label>{l.rhr}<input name="rhr" type="number" min={25} max={130} className={inputClass}/></label>
+        <label>{l.hrv}<input name="hrv" type="number" min={1} max={300} step={0.1} className={inputClass}/></label>
+        <label className="sm:col-span-3"><input name="owned" type="checkbox" required/> {l.owned}</label>
+        <button className={btn.secondary} disabled={busy}>{l.save}</button>
+      </form></details>
+      {workout&&<section aria-live="polite">
+        <h3 className="font-semibold">{l.plan}</h3>
+        <p>{item(workout.status)} · {item(workout.phase)} · {workout.version}</p>
+        {read.data.goal&&<p>{l.goal}: {read.data.goal.distanceM/1000} km · {read.data.goal.date}</p>}
+        {workout.reasons.includes('urgent-symptoms')?<p className="text-error font-semibold">{l.urgentHint}</p>:workout.reasons.includes('pain-hold')?<p className="text-error">{l.concern}</p>:workout.reasons.includes('adult-scope')&&<p>{l.noAge}</p>}
+        <ul className="mt-1 list-disc pl-5">{workout.reasons.map(k=>item(k)&&<li key={k}>{item(k)}</li>)}</ul>
+        <ol className="mt-2 space-y-2">{workout.sessions.map(s=><li key={s.date} className="rounded-lg bg-surface-container p-2"><span className="font-semibold">{s.date}</span> · {item(s.kind)} {s.minutes>0?' · '+s.minutes+' min.':''}
+        {s.pace&&<span> · {s.pace.join('–')} s/km</span>}{s.hr&&<span> · {s.hr.join('–')} bpm</span>}
+        {s.steps&&<p className="mt-1">{s.steps.map(x=>item(x.kind)+' '+x.minutes+' min.').join(' · ')}</p>}</li>)}</ol>
+      </section>}
+      <details><summary className="font-semibold">{l.past}</summary>{!read.data.comparison?.length?<p>{l.empty}</p>:<ul className="space-y-2 pt-2">{read.data.comparison.map(c=><li key={(c.planned?.id??'')+':'+(c.actual?.id??'')} className="rounded-lg border border-outline-variant p-2">
+        <p>{c.planned?.date??c.actual?.date} · {item(c.status)}{c.status==='possible_move'&&c.actual?' → '+c.actual.date:''}</p>
+        {c.delta&&<p>Δ {diff(c.delta.distanceM,1000,'km')} · {diff(c.delta.durationS,60,'min.')} · {diff(c.delta.paceSPerKm,1,'s/km')} · {diff(c.delta.avgHr,1,'bpm')}{c.delta.intervalCount!=null&&<> · Δ {c.delta.intervalCount} × {c.delta.intervalDurationS?.join(', ')} s</>}</p>}
+      </li>)}</ul>}</details>
+      <button className={btn.secondary} type="button" disabled={busy} onClick={()=>{if(window.confirm(l.confirm))void perform('','DELETE')}}>{l.delete}</button>
+    </>}
+  </div>;
+}
+

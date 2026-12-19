@@ -305,6 +305,9 @@ const wellnessCols = new Set((db.prepare('PRAGMA table_info(wellness)').all() as
 // WHOOP: recovery score (0–100 %) and day strain (0–21).
 if (!wellnessCols.has('recovery_score')) db.exec('ALTER TABLE wellness ADD COLUMN recovery_score REAL');
 if (!wellnessCols.has('strain')) db.exec('ALTER TABLE wellness ADD COLUMN strain REAL');
+// Oura: readiness score (0–100) and body temperature against the runner's normal (°C).
+if (!wellnessCols.has('readiness_score')) db.exec('ALTER TABLE wellness ADD COLUMN readiness_score REAL');
+if (!wellnessCols.has('temp_deviation')) db.exec('ALTER TABLE wellness ADD COLUMN temp_deviation REAL');
 
 export type Row = Record<string, unknown>;
 
@@ -339,7 +342,7 @@ export function setSetting(key: string, value: unknown) {
 
 // ---- Integrations ----
 
-export type IntegrationProvider = 'garmin' | 'strava' | 'suunto' | 'whoop';
+export type IntegrationProvider = 'garmin' | 'strava' | 'suunto' | 'whoop' | 'oura';
 
 export function getIntegration<T>(userId: string, provider: IntegrationProvider): (T & { connectedAt: string }) | undefined {
   const row = get<{ data: string; connected_at: string }>(

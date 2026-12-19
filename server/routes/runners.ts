@@ -75,6 +75,7 @@ runnersRouter.get(
           strava: Boolean(getIntegration(runner.id, 'strava')),
           suunto: Boolean(getIntegration(runner.id, 'suunto')),
           whoop: Boolean(getIntegration(runner.id, 'whoop')),
+          oura: Boolean(getIntegration(runner.id, 'oura')),
         },
         // Answers from the new-runner wizard, for the trainer's summary.
         profile: getProfile(runner.id)?.completedAt ? getProfile(runner.id)!.answers : null,

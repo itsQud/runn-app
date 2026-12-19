@@ -348,10 +348,18 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "You can turn them back on in Settings.": "Vėl įjungti galite nustatymuose.",
   "Too many attempts. Try again in {min} min.": "Per daug bandymų. Bandykite po {min} min.",
   // Suunto
-  "Garmin, Suunto, Strava or WHOOP is not connected.": "Garmin, Suunto, Strava ar WHOOP neprijungti.",
+  "Garmin, Suunto, Strava, WHOOP or Oura is not connected.": "Garmin, Suunto, Strava, WHOOP ar Oura neprijungti.",
   "Could not read sleep and recovery data from Suunto.": "Nepavyko nuskaityti miego ir atsigavimo duomenų iš Suunto.",
   "Suunto is not set up yet.": "Suunto dar nenustatytas.",
   "Suunto is not connected.": "Suunto neprijungtas.",
   "Suunto is busy or the app reached its request limit. Try again later.": "Suunto užimtas arba programa pasiekė užklausų ribą. Bandykite vėliau.",
   "Suunto sign-in expired. Connect Suunto again in Settings → Data sources.": "Suunto prisijungimas baigėsi. Vėl prijunkite Suunto: Nustatymai → Duomenų šaltiniai.",
+  // ---- Oura Ring ----
+  "Copy the Client ID and Client Secret from your application on developer.ouraring.com.": "Nukopijuokite Client ID ir Client Secret iš savo programėlės developer.ouraring.com.",
+  "Oura did not recognise that Client ID and Client Secret.": "Oura neatpažino šių Client ID ir Client Secret.",
+  "Garmin, Strava or Oura is not connected.": "Garmin, Strava ar Oura neprijungti.",
+  "Oura readiness only {v}.": "Oura pasirengimas tik {v}.",
+  "Body temperature {v} °C above your normal.": "Kūno temperatūra {v} °C aukštesnė nei įprastai.",
+  "Garmin, Strava, WHOOP or Oura is not connected.": "Garmin, Strava, WHOOP ar Oura neprijungti.",
+  "Could not read sleep and recovery data from Oura.": "Nepavyko nuskaityti miego ir atsigavimo duomenų iš Oura.",
 };

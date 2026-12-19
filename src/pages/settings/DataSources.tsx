@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { timeAgo, useIntegrations } from '../../integrations/IntegrationsContext';
 import { GarminWizard } from '../../components/wizard/GarminWizard';
 import { StravaWizard } from '../../components/wizard/StravaWizard';
+import { OuraWizard } from '../../components/wizard/OuraWizard';
 import { primaryButton, secondaryButton } from '../../components/wizard/Wizard';
 import { Page, PageHeader } from '../../components/ui';
 import { SettingsTabs } from './SettingsTabs';
@@ -112,9 +113,9 @@ function GarminMcpDetails({ url, token }: { url: string; token: string }) {
 }
 
 export const DataSources = () => {
-  const { loading, loadError, garmin, strava, suunto, startSuuntoSignIn, disconnectSuunto, suuntoReturn, clearSuuntoReturn, whoop, disconnectGarmin, disconnectStrava, stravaReturn, clearStravaReturn, whoopReturn, clearWhoopReturn, startWhoopSignIn, disconnectWhoop } =
+  const { loading, loadError, garmin, strava, suunto, startSuuntoSignIn, disconnectSuunto, suuntoReturn, clearSuuntoReturn, whoop, disconnectGarmin, disconnectStrava, stravaReturn, clearStravaReturn, whoopReturn, clearWhoopReturn, startWhoopSignIn, disconnectWhoop, oura, ouraReturn, clearOuraReturn, disconnectOura } =
     useIntegrations();
-  const [open, setOpen] = useState<'garmin' | 'strava' | null>(stravaReturn ? 'strava' : null);
+  const [open, setOpen] = useState<'garmin' | 'strava' | 'oura' | null>(stravaReturn ? 'strava' : ouraReturn ? 'oura' : null);
   const garminAction = useAsyncAction();
   const stravaAction = useAsyncAction();
   const suuntoAction = useAsyncAction();
@@ -129,6 +130,7 @@ export const DataSources = () => {
             ? t('Suunto could not be connected. Please try again.')
             : undefined;
   const whoopAction = useAsyncAction();
+  const ouraAction = useAsyncAction();
   const whoopNote: Record<NonNullable<typeof whoopReturn>, string> = {
     connected: t('WHOOP is connected. Your workouts, sleep and recovery are being imported.'),
     denied: t('WHOOP access was not allowed, so nothing was connected.'),
@@ -139,6 +141,7 @@ export const DataSources = () => {
   const closeWizard = () => {
     setOpen(null);
     clearStravaReturn();
+    clearOuraReturn();
   };
 
   return (
@@ -222,6 +225,28 @@ export const DataSources = () => {
           </SourceCard>
 
           <SourceCard
+            icon="radio_button_unchecked"
+            name="Oura Ring"
+            description={
+              oura.connected
+                ? `${oura.email ? `${oura.email} · ` : ''}${t('connected {ago}', { ago: timeAgo(oura.connectedAt) })}`
+                : t('Sleep, HRV, readiness and workouts')
+            }
+            connected={oura.connected}
+          >
+            {oura.connected ? (
+              <button type="button" className={secondaryButton} disabled={ouraAction.busy} onClick={() => void ouraAction.run(disconnectOura)}>
+                {ouraAction.busy ? t('Disconnecting…') : t('Disconnect')}
+              </button>
+            ) : (
+              <button type="button" className={primaryButton} onClick={() => setOpen('oura')}>
+                {t('Connect')}
+              </button>
+            )}
+            {ouraAction.error && <p className="text-sm font-label text-error">{ouraAction.error}</p>}
+          </SourceCard>
+
+          <SourceCard
             icon="watch"
             name="Suunto"
             description={
@@ -260,6 +285,7 @@ export const DataSources = () => {
 
       {open === 'garmin' && <GarminWizard onClose={closeWizard} />}
       {open === 'strava' && <StravaWizard onClose={closeWizard} returned={stravaReturn} />}
+      {open === 'oura' && <OuraWizard onClose={closeWizard} returned={ouraReturn} />}
     </Page>
   );
 };

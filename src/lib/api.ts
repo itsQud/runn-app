@@ -61,7 +61,7 @@ export interface Me {
   lastSyncAt: string | null;
 }
 
-export type Source = 'garmin' | 'strava' | 'suunto' | 'whoop';
+export type Source = 'garmin' | 'strava' | 'suunto' | 'whoop' | 'oura';
 export type WorkoutKind = 'easy' | 'long' | 'tempo' | 'intervals' | 'recovery' | 'race' | 'rest';
 export type DayStatus = 'completed' | 'partial' | 'missed' | 'excused' | 'unplanned' | 'rest' | 'pending' | 'upcoming';
 export type ActivityLabel = 'on_plan' | 'partial' | 'off_plan' | 'cross_training';
@@ -209,6 +209,9 @@ export interface WellnessDay {
   recoveryScore?: number | null;
   /** WHOOP day strain, 0–21. */
   strain?: number | null;
+  /** Oura readiness, 0–100, and body temperature against the runner's normal (°C). */
+  readinessScore?: number | null;
+  tempDeviation?: number | null;
 }
 
 export type ReadinessLevel = 'good' | 'fair' | 'poor';
@@ -226,13 +229,15 @@ export interface Readiness {
   bodyBattery: number | null;
   recoveryScore?: number | null;
   strain?: number | null;
+  readinessScore?: number | null;
+  tempDeviation?: number | null;
 }
 
 export interface WellnessOverview {
   readiness: Readiness | null;
   days: WellnessDay[];
   garminConnected: boolean;
-  /** Connected sources of sleep and recovery data: "Garmin", "WHOOP". */
+  /** Connected sources of sleep and recovery data: "Garmin", "WHOOP", "Oura". */
   sources?: string[];
 }
 

@@ -213,7 +213,7 @@ export function pruneRecipes(userId: string) {
 export function queueAfterMorningData(runner: Pick<User, 'id' | 'role' | 'is_demo'>, today = todayLocal(), now = Date.now()) {
   if (!hasRunnTrainer(runner)) return false;
   if (todaysRecipe(runner.id, today)) return false;
-  const wearable = getIntegration(runner.id, 'garmin') || getIntegration(runner.id, 'whoop');
+  const wearable = getIntegration(runner.id, 'garmin') || getIntegration(runner.id, 'whoop') || getIntegration(runner.id, 'oura');
   const night = get('SELECT 1 FROM wellness WHERE user_id = ? AND date = ?', runner.id, today);
   if (wearable && !night) return false;
   run('INSERT OR IGNORE INTO nutrition_queue (user_id, day, due_at) VALUES (?, ?, ?)', runner.id, today, new Date(now + DELAY_MS).toISOString());

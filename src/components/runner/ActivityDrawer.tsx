@@ -413,7 +413,7 @@ export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: st
           <div className="min-w-0">
             {a && (
               <p className="text-xs font-label text-on-surface-variant">
-                {formatDate(a.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · {a.start.slice(11, 16)} · {tMaybe(a.type)} · {a.sources.map((x) => ({ garmin: 'Garmin', strava: 'Strava', suunto: 'Suunto', whoop: 'WHOOP' })[x]).join(' + ')}
+                {formatDate(a.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · {a.start.slice(11, 16)} · {tMaybe(a.type)} · {a.sources.map((x) => ({ garmin: 'Garmin', strava: 'Strava', suunto: 'Suunto', whoop: 'WHOOP', oura: 'Oura' })[x]).join(' + ')}
               </p>
             )}
             <h2 id="activity-title" className="font-headline text-2xl md:text-3xl text-on-surface truncate">

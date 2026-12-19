@@ -41,6 +41,16 @@ export interface WhoopState {
 export type GarminLoginResult = { status: 'connected' } | { status: 'mfa_required'; loginId: string };
 export type StravaReturn = 'connected' | 'denied' | 'expired' | 'error';
 export type WhoopReturn = StravaReturn;
+export type OuraReturn = StravaReturn;
+
+export interface OuraState {
+  connected: boolean;
+  configured: boolean;
+  email?: string | null;
+  connectedAt?: string;
+  /** The Redirect URI to register on developer.ouraring.com (shown in the one-time setup). */
+  redirectUri?: string;
+}
 
 interface IntegrationsValue {
   loading: boolean;
@@ -54,6 +64,13 @@ interface IntegrationsValue {
   startSuuntoSignIn: () => Promise<void>;
   disconnectSuunto: () => Promise<void>;
   whoop: WhoopState;
+  oura: OuraState;
+  /** Set once when the page is opened by Oura's redirect back to the app. */
+  ouraReturn?: OuraReturn;
+  clearOuraReturn: () => void;
+  saveOuraApp: (clientId: string, clientSecret: string) => Promise<void>;
+  startOuraSignIn: () => Promise<void>;
+  disconnectOura: () => Promise<void>;
   /** Set once when the page is opened by Strava's redirect back to the app. */
   stravaReturn?: StravaReturn;
   clearStravaReturn: () => void;
@@ -86,7 +103,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return body;
 }
 
-function readReturn(key: 'strava' | 'suunto' | 'whoop'): StravaReturn | undefined {
+function readReturn(key: 'strava' | 'suunto' | 'whoop' | 'oura'): StravaReturn | undefined {
   const [path, query] = window.location.hash.split('?');
   const value = new URLSearchParams(query).get(key);
   if (!value) return undefined;
@@ -106,14 +123,17 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
   const [whoop, setWhoop] = useState<WhoopState>({ connected: false, configured: false });
   const [stravaReturn, setStravaReturn] = useState<StravaReturn | undefined>(() => readReturn('strava'));
   const [whoopReturn, setWhoopReturn] = useState<WhoopReturn | undefined>(() => readReturn('whoop'));
+  const [oura, setOura] = useState<OuraState>({ connected: false, configured: false });
+  const [ouraReturn, setOuraReturn] = useState<OuraReturn | undefined>(() => readReturn('oura'));
 
   const refresh = useCallback(async () => {
     try {
-      const data = await api<{ garmin: GarminState; strava: StravaState; suunto?: SuuntoState; whoop?: WhoopState }>('/api/integrations');
+      const data = await api<{ garmin: GarminState; strava: StravaState; suunto?: SuuntoState; whoop?: WhoopState; oura?: OuraState }>('/api/integrations');
       setGarmin(data.garmin);
       setStrava(data.strava);
       if (data.suunto) setSuunto(data.suunto);
       if (data.whoop) setWhoop(data.whoop);
+      if (data.oura) setOura(data.oura);
       setLoadError(undefined);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : String(err));
@@ -125,13 +145,14 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
   // Initial load: state is only set in the promise callbacks, after the fetch.
   useEffect(() => {
     let cancelled = false;
-    api<{ garmin: GarminState; strava: StravaState; suunto?: SuuntoState; whoop?: WhoopState }>('/api/integrations')
+    api<{ garmin: GarminState; strava: StravaState; suunto?: SuuntoState; whoop?: WhoopState; oura?: OuraState }>('/api/integrations')
       .then((data) => {
         if (cancelled) return;
         setGarmin(data.garmin);
         setStrava(data.strava);
         if (data.suunto) setSuunto(data.suunto);
-      if (data.whoop) setWhoop(data.whoop);
+        if (data.whoop) setWhoop(data.whoop);
+        if (data.oura) setOura(data.oura);
       })
       .catch((err: unknown) => !cancelled && setLoadError(err instanceof Error ? err.message : String(err)))
       .finally(() => !cancelled && setLoading(false));
@@ -206,6 +227,26 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
 
   const clearWhoopReturn = useCallback(() => setWhoopReturn(undefined), []);
 
+  const saveOuraApp = useCallback(
+    async (clientId: string, clientSecret: string) => {
+      await api('/api/oura/app', { method: 'POST', body: JSON.stringify({ clientId, clientSecret }) });
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const startOuraSignIn = useCallback(async () => {
+    const { url } = await api<{ url: string }>('/api/oura/authorize');
+    window.location.assign(url);
+  }, []);
+
+  const disconnectOura = useCallback(async () => {
+    await api('/api/oura', { method: 'DELETE' });
+    await refresh();
+  }, [refresh]);
+
+  const clearOuraReturn = useCallback(() => setOuraReturn(undefined), []);
+
   return (
     <IntegrationsContext.Provider
       value={{
@@ -225,6 +266,12 @@ export function IntegrationsProvider({ children }: { children: ReactNode }) {
         clearWhoopReturn,
         startWhoopSignIn,
         disconnectWhoop,
+        oura,
+        ouraReturn,
+        clearOuraReturn,
+        saveOuraApp,
+        startOuraSignIn,
+        disconnectOura,
         refresh,
         garminLogin,
         garminMfa,

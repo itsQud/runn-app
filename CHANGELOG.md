@@ -8,6 +8,8 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19
+
 ### Added
 - Training plan catalog: pick a training style (sprints, long & easy, mixed…) for the Runn trainer in Settings → Trainer or in the welcome wizard. Your level and goal still set how much you run; a plan that can't get you to your goal race says so in one line and puts the goal at risk.
 - Anyone can create a plan (Plans page): session mix, lengths, intensity, rhythm, progression, signature workouts and a 4-week sample preview for a test runner. Admins approve plans before runners see them (Admin → Training plans); edits to an approved plan stay off the catalog until approved again.
@@ -41,5 +43,6 @@ First tagged version: everything built up to now.
 ### Security
 - Sign-in rate limiting, equal timing for unknown emails, security headers.
 
-[Unreleased]: https://github.com/itsQud/runn-app/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/itsQud/runn-app/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/itsQud/runn-app/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/itsQud/runn-app/releases/tag/v0.1.0

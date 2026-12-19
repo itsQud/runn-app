@@ -3,12 +3,14 @@
 //
 // Garmin: /activity-service/activity/{id}/details (all metric streams) + /splits + the summary.
 // Strava: /activities/{id}/streams + /laps.
+// Suunto: /v3/workouts/{key} with the stream extensions (shapes only partly documented by Suunto).
 // Demo activities get a realistic generated recording so the screen can be tried without a watch.
 // Fetched once and cached (recordings don't change).
 
 import { get, run } from './db.ts';
 import { userGarminGet } from './garmin/api.ts';
 import { stravaGet } from './strava.ts';
+import { suuntoGet } from './suunto.ts';
 
 const CACHE_VERSION = 2; // 2: demo accounts with a real watch get their real recordings
 
@@ -23,7 +25,7 @@ export interface Lap {
 }
 
 export interface ActivityDetails {
-  source: 'garmin' | 'strava' | 'demo';
+  source: 'garmin' | 'strava' | 'suunto' | 'demo';
   /** Seconds since the start, one per sample. */
   time: number[];
   /** Metres since the start, one per sample (null where unknown). */
@@ -195,6 +197,94 @@ async function fromStrava(userId: string, stravaId: string): Promise<Omit<Activi
   };
 }
 
+// ---------- Suunto ----------
+
+interface SuuntoPoint {
+  timestamp?: number;
+  value?: number | null;
+}
+export interface SuuntoWorkoutDetail {
+  startTime?: number;
+  totalAscent?: number;
+  energyConsumption?: number;
+  avgSpeed?: number;
+  maxSpeed?: number;
+  hrdata?: { workoutAvgHR?: number; workoutMaxHR?: number };
+  extensions?: { type?: string; points?: SuuntoPoint[]; locationPoints?: { timestamp?: number; latitude?: number; longitude?: number }[]; [k: string]: unknown }[];
+}
+
+const SUUNTO_EXTENSIONS = 'SummaryExtension,HeartrateStreamExtension,SpeedStreamExtension,AltitudeStreamExtension,CadenceStreamExtension,PowerStreamExtension,TemperatureStreamExtension,LocationStreamExtension';
+
+/**
+ * Suunto streams come as separate lists of {timestamp (epoch ms), value}. They are lined up on the
+ * longest one. Heart rate and cadence may be in Hz (per second): those become bpm and steps/min.
+ */
+export function parseSuuntoWorkout(w: SuuntoWorkoutDetail): Pick<ActivityDetails, 'time' | 'distance' | 'series' | 'route' | 'summary'> {
+  const ext = (type: string) => w.extensions?.find((e) => e.type === type);
+  const stream = (type: string) => (ext(type)?.points ?? []).filter((p): p is { timestamp: number; value: number | null } => isNum(p.timestamp)).sort((a, b) => a.timestamp - b.timestamp);
+  const streams: Record<string, ReturnType<typeof stream>> = {
+    heartRate: stream('HeartrateStreamExtension'),
+    speed: stream('SpeedStreamExtension'),
+    elevation: stream('AltitudeStreamExtension'),
+    cadence: stream('CadenceStreamExtension'),
+    power: stream('PowerStreamExtension'),
+    temperature: stream('TemperatureStreamExtension'),
+  };
+  const base = Object.values(streams).reduce((a, b) => (b.length > a.length ? b : a), [] as ReturnType<typeof stream>);
+  const t0 = w.startTime ?? base[0]?.timestamp ?? 0;
+  const stamps = base.map((p) => p.timestamp);
+  // Value at or just before each base timestamp.
+  const align = (pts: ReturnType<typeof stream>) => {
+    let j = 0;
+    return stamps.map((ts) => {
+      while (j + 1 < pts.length && pts[j + 1].timestamp <= ts) j++;
+      const p = pts[j];
+      return p && p.timestamp <= ts + 1500 && isNum(p.value) ? p.value : null;
+    });
+  };
+  const median = (xs: (number | null)[]) => {
+    const v = xs.filter(isNum).sort((a, b) => a - b);
+    return v.length ? v[v.length >> 1] : null;
+  };
+  const series: Record<string, (number | null)[]> = {};
+  for (const [key, pts] of Object.entries(streams)) {
+    if (!pts.length) continue;
+    let values = align(pts);
+    const m = median(values);
+    if (key === 'heartRate' && m != null && m < 5) values = values.map((v) => (v == null ? null : Math.round(v * 60)));
+    if (key === 'cadence' && m != null && m < 5) values = values.map((v) => (v == null ? null : Math.round(v * 120)));
+    if (key === 'temperature' && m != null && m > 200) values = values.map((v) => (v == null ? null : +(v - 273.15).toFixed(1)));
+    if (values.some(isNum)) series[key] = values;
+  }
+  const time = stamps.map((ts) => Math.max(0, Math.round((ts - t0) / 1000)));
+  // Distance from speed (m/s) between samples.
+  let d = 0;
+  const distance = series.speed
+    ? time.map((ts, i) => {
+        if (i > 0) d += (series.speed[i - 1] ?? 0) * (ts - time[i - 1]);
+        return +d.toFixed(1);
+      })
+    : time.map(() => null);
+  const loc = (ext('LocationStreamExtension')?.locationPoints ?? []).filter((p) => isNum(p.latitude) && isNum(p.longitude));
+  const summary: Record<string, number> = {};
+  if (isNum(w.hrdata?.workoutAvgHR) && w.hrdata!.workoutAvgHR! > 0) summary.avgHr = w.hrdata!.workoutAvgHR!;
+  if (isNum(w.hrdata?.workoutMaxHR) && w.hrdata!.workoutMaxHR! > 0) summary.maxHr = w.hrdata!.workoutMaxHR!;
+  if (isNum(w.totalAscent)) summary.elevationGain = w.totalAscent;
+  if (isNum(w.energyConsumption)) summary.calories = w.energyConsumption;
+  if (isNum(w.avgSpeed)) summary.avgSpeed = w.avgSpeed;
+  if (isNum(w.maxSpeed)) summary.maxSpeed = w.maxSpeed;
+  const sx = ext('SummaryExtension') as Record<string, unknown> | undefined;
+  if (isNum(sx?.avgPower)) summary.avgPower = sx!.avgPower as number;
+  if (isNum(sx?.maxPower)) summary.maxPower = sx!.maxPower as number;
+  if (isNum(sx?.pte)) summary.aerobicTrainingEffect = sx!.pte as number;
+  return { time, distance, series, route: loc.length ? loc.map((p) => [p.latitude!, p.longitude!]) : null, summary };
+}
+
+async function fromSuunto(userId: string, workoutKey: string): Promise<Omit<ActivityDetails, 'splits'>> {
+  const w = await suuntoGet<{ payload?: SuuntoWorkoutDetail }>(userId, `/v3/workouts/${encodeURIComponent(workoutKey)}?extensions=${SUUNTO_EXTENSIONS}`);
+  return { source: 'suunto', ...parseSuuntoWorkout(w?.payload ?? {}), laps: [] };
+}
+
 // ---------- Demo: a realistic generated recording ----------
 
 function rng(seed: number) {
@@ -351,7 +441,7 @@ function fillSummary(d: Omit<ActivityDetails, 'splits'>) {
 
 interface ActivityRowLite {
   id: string;
-  source: 'garmin' | 'strava' | 'whoop' | 'oura';
+  source: 'garmin' | 'strava' | 'suunto' | 'whoop' | 'oura';
   name: string;
   distance_m: number | null;
   duration_s: number | null;
@@ -371,10 +461,12 @@ export async function getActivityDetails(userId: string, activityId: string, isD
   let base: Omit<ActivityDetails, 'splits'>;
   // Only seeded demo activities get a generated recording; a demo account connected to a real watch
   // shows what the watch recorded.
-  if (row.id.startsWith('demo-') || (isDemo && !row.id.startsWith('garmin-') && !row.id.startsWith('strava-'))) {
+  if (row.id.startsWith('demo-') || (isDemo && !/^(garmin|strava|suunto)-/.test(row.id))) {
     base = demoRecording({ id: row.id, name: row.name, distanceM: row.distance_m ?? 5000, durationS: row.duration_s ?? 1800, avgHr: row.avg_hr ?? undefined, maxHr: row.max_hr ?? undefined });
   } else if (row.source === 'garmin') {
     base = await fromGarmin(userId, row.id.replace(/^garmin-/, ''));
+  } else if (row.source === 'suunto') {
+    base = await fromSuunto(userId, row.id.replace(/^suunto-/, ''));
   } else {
     base = await fromStrava(userId, row.id.replace(/^strava-/, ''));
   }

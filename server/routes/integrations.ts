@@ -17,6 +17,7 @@ import {
   verifyAppCredentials,
   type StravaConnection,
 } from '../strava.ts';
+import { consumeSuuntoState, disconnectSuunto, exchangeSuuntoCode, suuntoApp, suuntoAuthorizeUrl, type SuuntoConnection } from '../suunto.ts';
 import {
   consumeOuraState,
   disconnectOura,
@@ -48,6 +49,7 @@ export function integrationsRouter(appOrigin: string) {
       const id = req.user!.id;
       const garmin = getIntegration<GarminConnection>(id, 'garmin');
       const strava = getIntegration<StravaConnection>(id, 'strava');
+      const suunto = getIntegration<SuuntoConnection>(id, 'suunto');
       const whoop = getIntegration<WhoopConnection>(id, 'whoop');
       const oura = getIntegration<OuraConnection>(id, 'oura');
       res.json({
@@ -63,6 +65,9 @@ export function integrationsRouter(appOrigin: string) {
         strava: strava
           ? { connected: true, configured: true, athlete: strava.athlete, connectedAt: strava.connectedAt }
           : { connected: false, configured: Boolean(stravaApp()) },
+        suunto: suunto
+          ? { connected: true, configured: true, username: suunto.username, connectedAt: suunto.connectedAt }
+          : { connected: false, configured: Boolean(suuntoApp()) },
         whoop: whoop
           ? { connected: true, configured: true, user: whoop.user, connectedAt: whoop.connectedAt }
           : { connected: false, configured: Boolean(whoopApp()) },
@@ -174,6 +179,49 @@ export function integrationsRouter(appOrigin: string) {
     ...runnerOnly,
     route(async (req, res) => {
       await disconnectStrava(req.user!.id);
+      res.json({ ok: true });
+    }),
+  );
+
+  // ---------- Suunto ----------
+  // The app's Suunto keys come from the server environment (Suunto partner program), so runners
+  // only sign in. Suunto needs the same redirect URI on the authorize and the token request.
+
+  const suuntoRedirect = `${appOrigin}/api/suunto/callback`;
+
+  r.get(
+    '/suunto/authorize',
+    ...runnerOnly,
+    route((req, res) => {
+      res.json({ url: suuntoAuthorizeUrl(req.user!.id, suuntoRedirect) });
+    }),
+  );
+
+  r.get(
+    '/suunto/callback',
+    route(async (req, res) => {
+      const back = (result: string) => res.redirect(`${appOrigin}/#/settings/data-sources?suunto=${encodeURIComponent(result)}`);
+      const { code, state, error } = req.query as Record<string, string | undefined>;
+      const userId = consumeSuuntoState(state);
+      if (!userId) return back('expired');
+      if (error) return back(error === 'access_denied' ? 'denied' : 'error');
+      if (!code) return back('error');
+      try {
+        await exchangeSuuntoCode(userId, code, suuntoRedirect);
+        backgroundSync(userId);
+        back('connected');
+      } catch (err) {
+        console.error('[suunto] token exchange failed', err);
+        back('error');
+      }
+    }),
+  );
+
+  r.delete(
+    '/suunto',
+    ...runnerOnly,
+    route(async (req, res) => {
+      await disconnectSuunto(req.user!.id);
       res.json({ ok: true });
     }),
   );

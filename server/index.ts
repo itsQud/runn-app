@@ -11,6 +11,7 @@ import { onboardingRouter } from './routes/onboarding.ts';
 import { translationsRouter } from './routes/translations.ts';
 import { applyServerOverrides } from './translations.ts';
 import { integrationsRouter, mcpRouter } from './routes/integrations.ts';
+import { suuntoWebhookRouter } from './suuntoWebhook.ts';
 import { runnersRouter } from './routes/runners.ts';
 import { aiCoachRouter } from './routes/aiCoach.ts';
 import { oauthRouter } from './routes/oauth.ts';
@@ -55,6 +56,8 @@ app.use((req, res, next) => {
 });
 // Stripe needs the raw body to check its signature, so it comes before the JSON parser.
 app.use('/api', stripeWebhookRouter());
+// Suunto signs its notifications over the raw body too.
+app.use('/api', suuntoWebhookRouter());
 app.use(express.json({ limit: '200kb' }));
 app.use(langMiddleware);
 
@@ -92,6 +95,8 @@ const USER_ERRORS = [
   'Strava is not connected.',
   'Garmin is not connected.',
   'Strava rejected the app credentials or the sign-in code.',
+  'Suunto is not set up yet.',
+  'Suunto is not connected.',
   'The race needs to be at least two weeks away to build a plan.',
 ];
 

@@ -68,7 +68,7 @@ export function RunnerHome() {
   const todayDay = days.find((d) => d.date === today);
   const openDay = days.find((d) => d.date === openDate);
   const connected = overview.data?.runner.connections;
-  const noConnections = connected && !connected.garmin && !connected.strava && !overview.data?.runner.isDemo;
+  const noConnections = connected && !connected.garmin && !connected.strava && !connected.suunto && !overview.data?.runner.isDemo;
   const thisWeek = insights.data?.weeks.at(-1);
 
   return (

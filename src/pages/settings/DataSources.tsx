@@ -113,11 +113,22 @@ function GarminMcpDetails({ url, token }: { url: string; token: string }) {
 }
 
 export const DataSources = () => {
-  const { loading, loadError, garmin, strava, whoop, disconnectGarmin, disconnectStrava, stravaReturn, clearStravaReturn, whoopReturn, clearWhoopReturn, startWhoopSignIn, disconnectWhoop, oura, ouraReturn, clearOuraReturn, disconnectOura } =
+  const { loading, loadError, garmin, strava, suunto, startSuuntoSignIn, disconnectSuunto, suuntoReturn, clearSuuntoReturn, whoop, disconnectGarmin, disconnectStrava, stravaReturn, clearStravaReturn, whoopReturn, clearWhoopReturn, startWhoopSignIn, disconnectWhoop, oura, ouraReturn, clearOuraReturn, disconnectOura } =
     useIntegrations();
   const [open, setOpen] = useState<'garmin' | 'strava' | 'oura' | null>(stravaReturn ? 'strava' : ouraReturn ? 'oura' : null);
   const garminAction = useAsyncAction();
   const stravaAction = useAsyncAction();
+  const suuntoAction = useAsyncAction();
+  const suuntoNotice =
+    suuntoReturn === 'connected'
+      ? t('Suunto is connected. Your workouts, sleep and recovery are being imported.')
+      : suuntoReturn === 'denied'
+        ? t('Suunto access was not allowed.')
+        : suuntoReturn === 'expired'
+          ? t('The Suunto sign-in took too long. Please try again.')
+          : suuntoReturn === 'error'
+            ? t('Suunto could not be connected. Please try again.')
+            : undefined;
   const whoopAction = useAsyncAction();
   const ouraAction = useAsyncAction();
   const whoopNote: Record<NonNullable<typeof whoopReturn>, string> = {
@@ -233,6 +244,39 @@ export const DataSources = () => {
               </button>
             )}
             {ouraAction.error && <p className="text-sm font-label text-error">{ouraAction.error}</p>}
+          </SourceCard>
+
+          <SourceCard
+            icon="watch"
+            name="Suunto"
+            description={
+              suunto.connected ? `${suunto.username} · ${t('connected {ago}', { ago: timeAgo(suunto.connectedAt) })}` : t('Runs, heart rate, sleep and recovery')
+            }
+            connected={suunto.connected}
+          >
+            {suuntoNotice && (
+              <p role="status" className={`text-sm font-label ${suuntoReturn === 'connected' ? 'text-on-surface' : 'text-error'}`}>
+                {suuntoNotice}{' '}
+                <button type="button" className="text-primary font-semibold hover:underline" onClick={clearSuuntoReturn}>
+                  {t('OK')}
+                </button>
+              </p>
+            )}
+            {suunto.connected ? (
+              <button type="button" className={secondaryButton} disabled={suuntoAction.busy} onClick={() => void suuntoAction.run(disconnectSuunto)}>
+                {suuntoAction.busy ? t('Disconnecting…') : t('Disconnect')}
+              </button>
+            ) : suunto.configured ? (
+              <>
+                <p className="text-sm font-body text-on-surface-variant">{t('You sign in on Suunto’s site and allow Runn to read your workouts and sleep. Your password never reaches Runn.')}</p>
+                <button type="button" className={primaryButton} disabled={suuntoAction.busy} onClick={() => void suuntoAction.run(startSuuntoSignIn)}>
+                  {suuntoAction.busy ? t('Opening Suunto…') : t('Connect')}
+                </button>
+              </>
+            ) : (
+              <p className="text-sm font-body text-on-surface-variant">{t('Suunto is coming soon: the app is waiting for its Suunto partner access.')}</p>
+            )}
+            {suuntoAction.error && <p className="text-sm font-label text-error">{suuntoAction.error}</p>}
           </SourceCard>
 
           <CalendarFeedCard />

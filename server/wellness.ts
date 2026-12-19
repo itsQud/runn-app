@@ -2,11 +2,13 @@
 // Imported from Garmin Connect, WHOOP and/or the Oura Ring (Strava has no such data). With Garmin
 // connected too, Garmin's sleep, resting heart rate and HRV are kept (devices measure HRV differently)
 // and WHOOP adds its recovery score and strain, Oura its readiness score and temperature.
-// With WHOOP and Oura both (no Garmin), WHOOP's night is kept the same way. The plan coaches and the trainer use the
+// With WHOOP and Oura both (no Garmin), WHOOP's night is kept the same way. Suunto's sleep and
+// Resources are used only without Garmin. The plan coaches and the trainer use the
 // "readiness" summary: how today compares with the runner's own normal over the last four weeks.
 
 import { all, get, getIntegration, run, tx } from './db.ts';
 import { userGarminGet, type GarminConnection } from './garmin/api.ts';
+import { suuntoGet } from './suunto.ts';
 import { whoopCollection, whoopLocal } from './whoop.ts';
 import { ouraList, parseOuraWellness, type OuraDailySleepRaw, type OuraReadinessRaw, type OuraSleepRaw } from './oura.ts';
 import { addDays, todayLocal } from './analytics/dates.ts';
@@ -454,6 +456,113 @@ export async function syncGarminWellness(userId: string, today = todayLocal()): 
   return out.filter(hasData).length;
 }
 
+// ---------- Suunto (247 sleep and recovery samples) ----------
+
+export interface SuuntoSample<T> {
+  timestamp: string; // ISO 8601, "Z" or the runner's offset
+  entryData?: T;
+}
+export interface SuuntoSleepEntry {
+  Duration?: number; // s, includes time awake
+  DeepSleepDuration?: number;
+  LightSleepDuration?: number;
+  REMSleepDuration?: number;
+  SleepOnsetLatencyDuration?: number;
+  WakeAfterSleepOnsetDuration?: number;
+  WakeBeforeOffBedDuration?: number;
+  SleepQualityScore?: number;
+  HRMin?: number;
+  AvgHRV?: number;
+  IsNap?: boolean;
+  SleepId?: number | null;
+  BedtimeEnd?: string;
+}
+export interface SuuntoRecoveryEntry {
+  Balance?: number; // 0..1, "Resources" in the Suunto app
+}
+
+/** Local calendar date of an ISO time: the offset it carries, or this server's zone for "Z". */
+export function localDateOf(iso: string, plusS = 0): string | null {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return null;
+  const off = /([+-])(\d{2}):?(\d{2})$/.exec(iso);
+  if (!off) return todayLocal(new Date(ms + plusS * 1000));
+  const minutes = (off[1] === '-' ? -1 : 1) * (Number(off[2]) * 60 + Number(off[3]));
+  return new Date(ms + plusS * 1000 + minutes * 60000).toISOString().slice(0, 10);
+}
+
+/**
+ * One morning per date the sleep ended on. Suunto sends the same night several times while it
+ * grows (same SleepId, each longer), and sometimes a first part marked as a nap: the longest
+ * entry of the date wins, nights before naps. Resting heart rate is the lowest heart rate asleep,
+ * and "Body Battery" is Suunto's highest Resources value of the day.
+ */
+export function parseSuuntoWellness(sleep: SuuntoSample<SuuntoSleepEntry>[], recovery: SuuntoSample<SuuntoRecoveryEntry>[]): WellnessDay[] {
+  const nights = new Map<string, SuuntoSleepEntry>();
+  for (const { timestamp, entryData: e } of sleep) {
+    if (!e?.Duration) continue;
+    const date = e.BedtimeEnd ? localDateOf(e.BedtimeEnd) : localDateOf(timestamp, e.Duration);
+    if (!date) continue;
+    const had = nights.get(date);
+    const better = !had || (had.IsNap && !e.IsNap) || (Boolean(had.IsNap) === Boolean(e.IsNap) && (e.Duration ?? 0) > (had.Duration ?? 0));
+    if (better) nights.set(date, e);
+  }
+  const resources = new Map<string, number>();
+  for (const { timestamp, entryData: e } of recovery) {
+    const date = localDateOf(timestamp);
+    if (!date || typeof e?.Balance !== 'number') continue;
+    resources.set(date, Math.max(resources.get(date) ?? 0, Math.round(e.Balance * 100)));
+  }
+  const dates = [...new Set([...nights.keys(), ...resources.keys()])].sort();
+  return dates.map((date) => {
+    const e = nights.get(date);
+    const staged = (e?.DeepSleepDuration ?? 0) + (e?.LightSleepDuration ?? 0) + (e?.REMSleepDuration ?? 0);
+    const awake = (e?.SleepOnsetLatencyDuration ?? 0) + (e?.WakeAfterSleepOnsetDuration ?? 0) + (e?.WakeBeforeOffBedDuration ?? 0);
+    return {
+      ...EMPTY,
+      date,
+      sleepS: e ? n(staged) ?? n((e.Duration ?? 0) - awake) : null,
+      deepS: n(e?.DeepSleepDuration),
+      remS: n(e?.REMSleepDuration),
+      lightS: n(e?.LightSleepDuration),
+      awakeS: e ? n(awake) : null,
+      sleepScore: n(e?.SleepQualityScore),
+      restingHr: n(e?.HRMin),
+      hrvMs: n(e?.AvgHRV),
+      bodyBattery: n(resources.get(date)),
+    };
+  });
+}
+
+/** Saves Suunto mornings, unless Garmin is connected (then Garmin's numbers are used). */
+export function saveSuuntoWellness(userId: string, days: WellnessDay[]) {
+  if (getIntegration(userId, 'garmin')) return 0;
+  // A webhook may bring only the sleep or only the resources: keep what is already known.
+  const known = new Map(getWellness(userId, days[0]?.date ?? '9999', days.at(-1)?.date ?? '0000').map((d) => [d.date, d]));
+  const merged = days.map((d) => {
+    const old = known.get(d.date);
+    if (!old) return d;
+    const out = { ...d };
+    for (const k of Object.keys(out) as (keyof WellnessDay)[]) if (out[k] == null && old[k] != null) Object.assign(out, { [k]: old[k] });
+    return out;
+  });
+  saveWellness(userId, merged);
+  return merged.filter(hasData).length;
+}
+
+/** Sleep and Resources from Suunto: four weeks the first time, then the last three days. */
+export async function syncSuuntoWellness(userId: string, first: boolean): Promise<number> {
+  if (getIntegration(userId, 'garmin')) return 0;
+  const to = Date.now();
+  const from = to - (first ? 28 : 3) * 86400000; // Suunto answers at most 28 days per call
+  const [sleep, recovery] = await Promise.all([
+    soft(suuntoGet<SuuntoSample<SuuntoSleepEntry>[]>(userId, `/247samples/sleep?from=${from}&to=${to}`)),
+    soft(suuntoGet<SuuntoSample<SuuntoRecoveryEntry>[]>(userId, `/247samples/recovery?from=${from}&to=${to}`)),
+  ]);
+  if (!sleep && !recovery) throw new Error(t('Could not read sleep and recovery data from Suunto.'));
+  return saveSuuntoWellness(userId, parseSuuntoWellness(sleep ?? [], recovery ?? []));
+}
+
 // ---------- Readiness ----------
 
 export type ReadinessLevel = 'good' | 'fair' | 'poor';
@@ -564,7 +673,7 @@ export function readiness(days: WellnessDay[], today = todayLocal()): Readiness 
 
 /** Sources of sleep and recovery data this runner has connected, by name ("Garmin", "WHOOP", "Oura"). */
 export function wellnessSources(userId: string): string[] {
-  return [getIntegration(userId, 'garmin') && 'Garmin', getIntegration(userId, 'whoop') && 'WHOOP', getIntegration(userId, 'oura') && 'Oura'].filter(Boolean) as string[];
+  return [getIntegration(userId, 'garmin') && 'Garmin', getIntegration(userId, 'suunto') && 'Suunto', getIntegration(userId, 'whoop') && 'WHOOP', getIntegration(userId, 'oura') && 'Oura'].filter(Boolean) as string[];
 }
 
 // ---------- Sleep: need, shortfall and regularity ----------
@@ -674,7 +783,7 @@ export function sleepSummary(days: WellnessDay[], end: string): SleepSummary | n
 }
 
 /**
- * The last five weeks of mornings. Only runners with Garmin, WHOOP or Oura connected have any: without one
+ * The last five weeks of mornings. Only runners with Garmin, Suunto, WHOOP or Oura connected have any: without one
  * (demo accounts included) nothing is shown or used, and data from an earlier connection is ignored.
  */
 export function wellnessDays(runner: Pick<User, 'id' | 'email' | 'is_demo'>, today = todayLocal()): WellnessDay[] {

@@ -73,6 +73,7 @@ runnersRouter.get(
         connections: {
           garmin: Boolean(getIntegration(runner.id, 'garmin')),
           strava: Boolean(getIntegration(runner.id, 'strava')),
+          suunto: Boolean(getIntegration(runner.id, 'suunto')),
           whoop: Boolean(getIntegration(runner.id, 'whoop')),
           oura: Boolean(getIntegration(runner.id, 'oura')),
         },

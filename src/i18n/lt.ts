@@ -1362,6 +1362,16 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Retries": "Pakartojimai",
   "Time taken": "Truko",
   "Show older": "Rodyti senesnes",
+  // Suunto
+  "Suunto is connected. Your workouts, sleep and recovery are being imported.": "Suunto prijungtas. Jūsų treniruotės, miegas ir atsigavimas importuojami.",
+  "Suunto access was not allowed.": "Suunto prieiga nebuvo leista.",
+  "The Suunto sign-in took too long. Please try again.": "Prisijungimas prie Suunto užtruko per ilgai. Bandykite dar kartą.",
+  "Suunto could not be connected. Please try again.": "Nepavyko prijungti Suunto. Bandykite dar kartą.",
+  "Runs, heart rate, sleep and recovery": "Bėgimai, pulsas, miegas ir atsigavimas",
+  "OK": "Gerai",
+  "You sign in on Suunto’s site and allow Runn to read your workouts and sleep. Your password never reaches Runn.": "Prisijungsite Suunto svetainėje ir leisite Runn skaityti jūsų treniruotes ir miegą. Jūsų slaptažodis Runn nepasiekia.",
+  "Opening Suunto…": "Atidaromas Suunto…",
+  "Suunto is coming soon: the app is waiting for its Suunto partner access.": "Suunto netrukus: programa laukia Suunto partnerio prieigos.",
   // ---- WHOOP ----
   "Dashed line: 34 %, below it WHOOP shows red": "Brūkšninė linija: 34 %, žemiau WHOOP rodo raudoną",
   "Strain": "Krūvis",

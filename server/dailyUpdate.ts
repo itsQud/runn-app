@@ -68,7 +68,7 @@ export function dailyQueue(day: string): User[] {
   return runners
     .filter((u) => !done.has(u.id))
     .filter((u) => {
-      const connected = Boolean(getIntegration(u.id, 'garmin') || getIntegration(u.id, 'strava') || getIntegration(u.id, 'whoop') || getIntegration(u.id, 'oura'));
+      const connected = Boolean(getIntegration(u.id, 'garmin') || getIntegration(u.id, 'strava') || getIntegration(u.id, 'suunto') || getIntegration(u.id, 'whoop') || getIntegration(u.id, 'oura'));
       // A demo account joins only once someone connected a real watch to it.
       return u.is_demo ? connected : connected || hasRunnTrainer(u);
     })

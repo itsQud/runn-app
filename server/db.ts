@@ -346,7 +346,7 @@ export function setSetting(key: string, value: unknown) {
 
 // ---- Integrations ----
 
-export type IntegrationProvider = 'garmin' | 'strava' | 'whoop' | 'oura';
+export type IntegrationProvider = 'garmin' | 'strava' | 'suunto' | 'whoop' | 'oura';
 
 export function getIntegration<T>(userId: string, provider: IntegrationProvider): (T & { connectedAt: string }) | undefined {
   const row = get<{ data: string; connected_at: string }>(

@@ -11,6 +11,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ### Added
 - Race goals: search public running events or keep a manually entered race name. Selecting an event also fills its published date.
 - WHOOP: connect in Data sources; imports workouts, sleep, resting HR, HRV, recovery % and strain; red recovery counts towards readiness (#7). Needs `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET` (docs/WHOOP.md).
+- Suunto: connect in Data sources; imports workouts (with recordings), sleep and Resources, and receives Suunto's webhooks (#8). Needs Suunto partner access and `SUUNTO_*` keys (docs/SUUNTO.md).
 - Oura Ring: connect in Data sources; imports sleep, HRV, resting HR, readiness, body temperature and workouts; low readiness or a raised temperature counts towards readiness (#9). Needs `OURA_CLIENT_ID` / `OURA_CLIENT_SECRET` (README).
 - Sleep: bedtime, wake-up, the watch's sleep need and sleep stages from Garmin; tap Sleep for the last 7 nights by the hour, sleep debt and tonight's bedtime. Goal card explains how the prediction is worked out. (Work that ran on the server but was never committed.)
 

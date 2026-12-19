@@ -62,10 +62,10 @@ async function syncSteps(runner: User): Promise<SyncRun> {
     imp = r.errors.length
       ? { state: 'error', detail: r.errors.map((e) => e.message).join('; '), imported: r.imported, sources }
       : {
-          state: 'ok',
-          detail: garminOn || suuntoOn || whoopOn || ouraOn
-            ? t('Runs, sleep and recovery imported from {sources}.', { sources: sources.join(' + ') })
-            : t('Runs imported from {sources}.', { sources: sources.join(' + ') }),
+          state: r.imported > 0 ? 'ok' : 'skipped',
+          detail: r.imported > 0
+            ? t('Activity records processed: {count}. This may include records already saved.', { count: r.imported })
+            : t('No activity records were imported.'),
           imported: r.imported,
           sources,
         };

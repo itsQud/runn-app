@@ -20,3 +20,6 @@ test('adaptive preview has its own link without replacing Calendar or onboarding
   assert.equal(parseHash(href.welcome).name,'welcome');
   assert.equal(parseHash('#/adaptive-coach/another-account').name,'not-found');
 });
+
+// Include the calendar overlay in the normal RUNN regression suite.
+import "./adaptive-calendar.test.ts";

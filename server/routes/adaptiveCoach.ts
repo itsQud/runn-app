@@ -9,6 +9,7 @@ import { PILOT_AUTO_HISTORY_STATUS } from '../adaptiveCoach/history.ts';
 import { route } from './util.ts';
 import { t } from '../i18n.ts';
 import { getProfile } from '../onboarding.ts';
+import { isRunType, type Source } from '../activities.ts';
 import { legacyLongRunDays } from '../../src/lib/schedulePreferences.ts';
 
 let storageReady=false;
@@ -104,8 +105,39 @@ function stamp(day:string,now:string){
   return day===today?now:day+'T23:59:59.999Z'<now?day+'T23:59:59.999Z':now;
 }
 
+const sourceLookbackDays = 365;
+const excludedProviders = new Set<string>(['garmin','strava','suunto','whoop','oura'] satisfies Source[]);
+
+/** Diagnostics only. No activity IDs, payloads, measurements or day-level details leave the query. */
+function historySources(runnerId: string, today: string, training: Timed<Run>[]) {
+  const from = addDays(today,1-sourceLookbackDays);
+  const counts = {
+    lookbackDays:sourceLookbackDays,
+    ownerRecordedRuns:training.filter(r=>r.date>=from&&r.date<=today).length,
+    excludedProviderRunRows:0,
+    excludedUnverifiedRunRows:0,
+    excludedDemoRunRows:0,
+  };
+  // Activity source strings in this table are not proof of owner authorship, including
+  // a hypothetical "manual" source. The demo generator uses a reserved demo- ID
+  // prefix (also excluded from training when its source is garmin or strava).
+  const groups = all<{source:string;type:string;demo:number;n:number}>(`
+    SELECT source,type,id GLOB 'demo-*' AS demo,count(*) AS n
+    FROM activities
+    WHERE user_id=? AND date BETWEEN ? AND ?
+    GROUP BY source,type,demo`,runnerId,from,today);
+  for (const group of groups) {
+    if (!isRunType(group.type)) continue;
+    if (group.demo) counts.excludedDemoRunRows+=group.n;
+    else if (excludedProviders.has(group.source)) counts.excludedProviderRunRows+=group.n;
+    else counts.excludedUnverifiedRunRows+=group.n;
+  }
+  return counts;
+}
+
 adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   const u=req.user!;
+  res.set('Cache-Control','private, no-store');
   const now=new Date().toISOString();
   const profiles=collect<Profile>(u.id,'profile',now);
   const profile=profiles.at(-1);
@@ -140,7 +172,7 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   const {happenedAt:_,knownAt:__,...prefs}=profile;
   void _;void __;
   res.json({profile:prefs,automaticHistory:PILOT_AUTO_HISTORY_STATUS,plan,goal:goal?{date:goal.date,distanceM:goal.distanceM}:null,comparison:comparePlan(past,events),
-    recorded:training.length,completedRaces:completedRaces.map(({date,distanceM})=>({date,distanceM})),checkIn:checkIns.filter(c=>c.happenedAt.slice(0,10)===now.slice(0,10)).at(-1)??null});
+    recorded:training.length,historySources:historySources(u.id,date,training),completedRaces:completedRaces.map(({date,distanceM})=>({date,distanceM})),checkIn:checkIns.filter(c=>c.happenedAt.slice(0,10)===now.slice(0,10)).at(-1)??null});
 }));
 adaptiveCoachRouter.put('/adaptive-coach/profile',route((req,res)=>{
   const {consent,...profile}=valid(configured,req.body);void consent;

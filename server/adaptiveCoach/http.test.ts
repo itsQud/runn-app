@@ -14,7 +14,8 @@ import { get, run } from '../db.ts';
 import { HttpError } from '../auth.ts';
 
 type TestResponse = { user?: {id:string;adaptiveCoachPilot?:boolean}; inserted?:number; recorded?:number; profile?:unknown;
-  plan?:{status:string;phase:string;reasons:string[]}; comparison?:{delta:{distanceM:number;avgHr:number;intervalDurationS:number[]}}[] };
+  historySources?:{lookbackDays:number;ownerRecordedRuns:number;excludedProviderRunRows:number;excludedUnverifiedRunRows:number;excludedDemoRunRows:number};
+  plan?:{status:string;phase:string;reasons:string[];stats:{runs:number}}; comparison?:{delta:{distanceM:number;avgHr:number;intervalDurationS:number[]}}[] };
 const bodyOf=async(r:Response)=>await r.json() as TestResponse;
 
 test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, unlink and deletion',async()=>{
@@ -66,6 +67,18 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     const day=addDays(todayLocal(),-1);
     // Seed existing legacy provider-derived data to prove this feature does not use it.
     run("INSERT INTO activities (id,user_id,source,name,type,start_local,date,distance_m,duration_s) VALUES (?,?,?,?,?,?,?,?,?)",'forbidden-fixture',a.id,'strava','Synthetic upstream run','Running',day+'T09:00:00',day,12000,5000);
+    const legacyRow=(id:string,userId:string,source:string,type:string,date=day)=>run(
+      "INSERT INTO activities (id,user_id,source,name,type,start_local,date,distance_m,duration_s) VALUES (?,?,?,?,?,?,?,?,?)",
+      id,userId,source,'Synthetic cache row',type,date+'T09:00:00',date,18000,6000);
+    legacyRow('demo-provider-fixture',a.id,'garmin','Trail Running');
+    legacyRow('unverified-fixture',a.id,'manual','Running');
+    legacyRow('cross-account-fixture',b.id,'garmin','Running');
+    legacyRow('not-running-fixture',a.id,'garmin','Cycling');
+    legacyRow('old-provider-fixture',a.id,'garmin','Running',addDays(todayLocal(),-365));
+    legacyRow('future-provider-fixture',a.id,'garmin','Running',addDays(todayLocal(),1));
+    const beforeConsent=await call(path+'?runnerId='+b.id,'GET',undefined,a.cookie);
+    assert.equal(beforeConsent.headers.get('cache-control'),'private, no-store');
+    assert.equal((await bodyOf(beforeConsent)).historySources,undefined);
     run("INSERT INTO workouts (id,runner_id,date,kind,title,distance_m,updated_at) VALUES (?,?,?,?,?,?,?)",'calendar-fixture',a.id,day,'easy','Legacy calendar synthetic row',9000,new Date().toISOString());
     assert.equal((await call('/adaptive-coach/runs','POST',{ownData:true,runs:[{date:day,seconds:10}]},a.cookie)).status,409);
     const preferences={age:35,experienceMonths:24,method:'pyramidal',pastInjury:false,minutesByDay:[30,0,45,0,0,0,80]};
@@ -73,6 +86,12 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     assert.equal((await call(path+'/profile','PUT',{...preferences,consent:true},a.cookie)).status,200);
     const empty=await bodyOf(await call(path,'GET',undefined,a.cookie));
     assert.equal(empty.recorded,0);
+    assert.equal(empty.plan?.stats.runs,0);
+    assert.deepEqual(empty.historySources,{
+      lookbackDays:365,ownerRecordedRuns:0,excludedProviderRunRows:1,excludedUnverifiedRunRows:1,excludedDemoRunRows:1,
+    });
+    const attemptedRebrand=await call(path+'/runs','POST',{ownData:true,runs:[{date:day,seconds:900,source:'garmin'}]},a.cookie);
+    assert.equal(attemptedRebrand.status,400);
     assert.deepEqual(empty.comparison,[]);
     const rows={ownData:true,runs:[{date:day,distanceM:3200,seconds:1080,avgHr:140,intervals:[60,64]}]};
     const r=await call(path+'/runs','POST',rows,a.cookie);
@@ -88,6 +107,9 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     assert.equal((await call(path+'/check-in','POST',{fatigue:1,pain:'gait'},a.cookie)).status,200);
     const read=await bodyOf(await call(path,'GET',undefined,a.cookie));
     assert.equal(read.plan?.status,'hold');
+    assert.equal(read.historySources?.ownerRecordedRuns,1);
+    assert.equal(read.historySources?.excludedProviderRunRows,1);
+    assert.equal(read.plan?.stats.runs,1);
     assert.equal(read.comparison?.length,1);
     assert.equal(read.comparison?.[0].delta.distanceM,200);
     assert.equal(read.comparison?.[0].delta.avgHr,-4);
@@ -96,6 +118,12 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     // Allowing a different runner still does not share the owner's profile or logs.
     process.env[list]=[a.id,b.id,c.id].join(',');
     assert.deepEqual(await(await call(path,'GET',undefined,b.cookie)).json(),{profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS});
+    assert.equal((await call(path+'/profile','PUT',{...preferences,consent:true},b.cookie)).status,200);
+    const ownOnly=await bodyOf(await call(path+'?runnerId='+a.id,'GET',undefined,b.cookie));
+    assert.deepEqual(ownOnly.historySources,{
+      lookbackDays:365,ownerRecordedRuns:0,excludedProviderRunRows:1,excludedUnverifiedRunRows:0,excludedDemoRunRows:0,
+    });
+    assert.equal(ownOnly.plan?.stats.runs,0);
     delete process.env[flag];
     assert.equal(await cap(a.cookie),false);
     assert.equal((await call(path,'GET',undefined,a.cookie)).status,404);

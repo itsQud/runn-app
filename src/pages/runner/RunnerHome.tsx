@@ -24,6 +24,48 @@ import { RecoveryCard } from '../../components/runner/RecoveryCard';
 import { TodayCard } from '../../components/runner/TodayCard';
 import { NutritionCard } from '../../components/runner/NutritionCard';
 
+type AdaptivePreview = {
+  profile: object | null;
+  plan?: { status: string; sessions: Array<{ date: string; kind: string; minutes: number }> };
+};
+const adaptiveKinds: Record<string, [string, string]> = {
+  easy: ['Lengvas bėgimas', 'Easy run'],
+  long: ['Ilgasis bėgimas', 'Long run'],
+  tempo: ['Bėgimas tempu', 'Tempo run'],
+  intervals: ['Intervalai', 'Intervals'],
+  run_walk: ['Bėgimas ir ėjimas', 'Run and walk'],
+};
+
+function AdaptiveToday({ data, loading, error, today, retry }: {
+  data?: AdaptivePreview; loading: boolean; error?: string; today: string; retry: () => void;
+}) {
+  const lt=getLang()==='lt';
+  const next = data?.profile && data.plan && data.plan.status!=='hold' ? data.plan.sessions.find(
+    s=>s.date>=today&&Number.isFinite(s.minutes)&&s.minutes>0&&Object.hasOwn(adaptiveKinds,s.kind),
+  ) : undefined;
+  return <section className="ritmas-today-hero">
+    <p className="ritmas-today-hero-label">{lt?'Adaptyvaus trenerio pasiūlymas':'Adaptive coach suggestion'}</p>
+    <div className="ritmas-today-hero-body">
+      <span className="ritmas-today-hero-icon"><Icon name="auto_awesome" /></span>
+      <div className="min-w-0">
+        {error ? <ErrorNote message={error} onRetry={retry} /> : loading&&!data ? <Loading /> : <>
+          <h2 className="ritmas-today-hero-title">{next
+            ? adaptiveKinds[next.kind][lt?0:1]
+            : !data?.profile ? (lt?'Nustatyk trenerį':'Set up your coach')
+            : (lt?'Naujas bėgimas kol kas nesiūlomas':'No new run suggested yet')}</h2>
+          {next && <div className="ritmas-today-hero-facts"><span>{formatDate(next.date,{weekday:'short',month:'short',day:'numeric'})}</span><span>{next.minutes} min.</span></div>}
+          <p className="ritmas-today-hero-notes">{next
+            ? (lt?'Tai pasiūlymas, ne į kalendorių įrašyta treniruotė.':'This is a suggestion, not a saved calendar workout.')
+            : (lt?'Atverk trenerį ir pamatyk, kokių duomenų trūksta arba kodėl pasiūlymas pristabdytas.':'Open the coach to see what is missing or why it has paused suggestions.')}</p>
+        </>}
+        <a className="ritmas-today-hero-action mt-3" href={href.adaptiveCoach}>
+          {lt?'Atverti adaptyvų trenerį':'Open adaptive coach'} <Icon name="arrow_outward" className="text-base" />
+        </a>
+      </div>
+    </div>
+  </section>;
+}
+
 function greeting() {
   const h = new Date().getHours();
   return h < 12 ? t('Good morning') : h < 18 ? t('Good afternoon') : t('Good evening');
@@ -32,6 +74,8 @@ function greeting() {
 export function RunnerHome() {
   const me = useMe();
   const { coach } = useAuth();
+  const adaptiveMode=defaultsToAdaptiveCoach(me);
+  const adaptive=useApi<AdaptivePreview>(adaptiveMode?'/api/adaptive-coach':null);
   const u = me.units;
   const today = todayIso();
   const weekStart = startOfWeek(today);
@@ -55,7 +99,7 @@ export function RunnerHome() {
     goal: useSection('today.goal'),
   };
   // The main card on top is today's session; the Runn trainer's change (if any) is shown inside it.
-  const daily = useApi<{ active: boolean; recommendation: DailyRecommendation | null }>(me.runnTrainer?.active ? `/api/runners/${me.id}/daily` : null);
+  const daily = useApi<{ active: boolean; recommendation: DailyRecommendation | null }>(!adaptiveMode && me.runnTrainer?.active ? `/api/runners/${me.id}/daily` : null);
   const [openDate, setOpenDate] = useState<string | null>(null);
   const [openActivity, setOpenActivity] = useState<string | null>(null);
 
@@ -64,6 +108,7 @@ export function RunnerHome() {
     week.reload();
     insights.reload();
     recent.reload();
+    if(adaptiveMode)adaptive.reload();
   };
 
   const days = week.data?.days ?? [];
@@ -91,7 +136,8 @@ export function RunnerHome() {
         {overview.data && !noConnections && <SyncButton runnerId={me.id} lastSyncAt={overview.data.runner.lastSyncAt} onSynced={reloadAll} />}
       </header>
 
-      {show.today && (
+      {show.today && adaptiveMode && <AdaptiveToday data={adaptive.data} loading={adaptive.loading} error={adaptive.error} today={today} retry={adaptive.reload} />}
+      {show.today && !adaptiveMode && (
         <TodayCard
           runnerId={me.id}
           day={todayDay}
@@ -109,7 +155,7 @@ export function RunnerHome() {
         />
       )}
 
-      {show.today && (!todayDay?.workout || todayDay.workout.kind === 'rest') && nextDay && nextWorkout && (
+      {show.today && !adaptiveMode && (!todayDay?.workout || todayDay.workout.kind === 'rest') && nextDay && nextWorkout && (
         <section className="ritmas-next-session">
           <div className="min-w-0">
             <p className="ritmas-kicker">{getLang() === 'lt' ? 'Artimiausia treniruotė' : 'Next workout'}</p>
@@ -158,24 +204,17 @@ export function RunnerHome() {
         )}
       </div>}
 
-      {show.aiPlan && (defaultsToAdaptiveCoach(me)
-        ? <section className="ritmas-coach-entry">
-            <span className="ritmas-coach-emblem"><Icon name="auto_awesome" /></span>
-            <div><p className="ritmas-kicker">{t('Adaptive coach')}</p><h2>{t('A plan that moves with you')}</h2>
-              <p>{t('Set up your private coaching preview. Nothing is activated until you consent.')}</p></div>
-            <a className="ritmas-text-action" href={href.adaptiveCoach}>{t('Open coach')} <Icon name="arrow_outward" className="!text-base" /></a>
-          </section>
-        : <AiCoachCard onPlanChanged={reloadAll} />)}
+      {show.aiPlan && !adaptiveMode && <AiCoachCard onPlanChanged={reloadAll} />}
 
       {me.profile && !me.profile.completed && (
         <NoticeCard icon="person_check" title={t('Finish your profile')} text={t('Answer a few questions and get a plan made for you.')} action={{ href: href.welcome, label: t('Continue') }} />
       )}
 
-      {/* Coming up: yesterday, today, tomorrow */}
+      {/* Saved calendar is distinct from adaptive suggestions. */}
       {show.weekStrip && (
       <section aria-label={t('Coming up')} className="ritmas-agenda space-y-3">
         <div className="flex items-center justify-between">
-          <h2>{t('Coming up')}</h2>
+          <h2>{adaptiveMode?(getLang()==='lt'?'Išsaugotas RUNN kalendorius':'Saved RUNN calendar'):t('Coming up')}</h2>
           <a href={href.calendar} className={`${btn.ghost} !text-on-surface-variant`} aria-label={t('Full calendar')}>
             <Icon name="calendar_month" className="text-base" /> <Icon name="arrow_forward" className="text-base" />
           </a>
@@ -216,7 +255,7 @@ export function RunnerHome() {
       </section>
       )}
 
-      {(show.recovery || show.nutrition || show.recent || (show.connect && noConnections) || (me.runnTrainer?.trialAvailable && !coach)) && (
+      {(show.recovery || show.nutrition || show.recent || (show.connect && noConnections) || (!adaptiveMode && me.runnTrainer?.trialAvailable && !coach)) && (
         <details className="ritmas-extra">
           <summary><span>{t('More from your training')}</span><Icon name="expand_more" /></summary>
           <div className="ritmas-extra-grid">
@@ -233,7 +272,7 @@ export function RunnerHome() {
                 :recent.loading?<Loading/>:<p className="text-sm text-on-surface-variant">{t('No activities yet.')}</p>}
             </section>}
             {show.connect&&noConnections&&<NoticeCard icon="link" title={t('Connect Garmin or Strava')} text={t('Your runs will appear here automatically and be matched to your plan.')} action={{href:href.dataSources,label:t('Connect')}}/>}
-            {me.runnTrainer?.trialAvailable&&!coach&&<PromoBanner compact cta={{href:href.coach,label:t('Try 30 days free')}}/>}
+            {!adaptiveMode&&me.runnTrainer?.trialAvailable&&!coach&&<PromoBanner compact cta={{href:href.coach,label:t('Try 30 days free')}}/>}
           </div>
         </details>
       )}

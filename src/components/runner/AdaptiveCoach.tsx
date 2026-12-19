@@ -11,11 +11,12 @@ import { btn } from '../styles';
 type Profile={age?:number;experienceMonths?:number;pastInjury:boolean;method:'pyramidal'|'polarized'|'threshold';minutesByDay:number[];runWeekdays?:number[];sessionsPerWeekOptions?:number[];longRunDays?:number[];easyPace?:[number,number];easyHr?:[number,number]};
 type Data={
   profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'>;automaticHistory?:{status:'unavailable';required:'authorized-provider';policyVersion:string;targetCompletedRunDays:number;direction:'read-only'};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
-  plan?:{version:string;status:string;phase:string;reasons:string[];sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
+  historySources?:{lookbackDays:number;ownerRecordedRuns:number;excludedProviderRunRows:number;excludedUnverifiedRunRows:number;excludedDemoRunRows:number};
+  plan?:{version:string;status:string;phase:string;reasons:string[];stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
   comparison?:{status:string;planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;rpe?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
 };
 const lt={
-  automaticTitle:'Automatinė treniruočių istorija', automaticTarget:'Gavus leidimą, RUNN galėtų nuskaityti iki {days} dienų jau atliktų bėgimų. Į Garmin treniruočių ar planų nesiųs.', automaticUnavailable:'Adaptyvus treneris dar negali automatiškai gauti istorijos. Reikalinga oficiali integracija, leidžianti RUNN naudoti šiuos duomenis treniruočių rekomendacijoms.',
+  automaticTitle:'Kokius bėgimus naudoja treneris?', automaticUnavailable:'Naudojami tavo paties čia įrašyti, tikrai atlikti bėgimai. Senos integracijų ar neaiškios kilmės eilutės į pasiūlymą nepatenka.', usedHistory:'Naudojami: {n} tavo įrašų per paskutines {days} d.', providerOnly:'Nenaudojami: {n} integracijų istorijos įrašų (prieš dublikatų patikrą).', otherOnly:'Nenaudojami: {n} bandomųjų ar neaiškios kilmės įrašų.', minimumHistory:'Apimčiai nustatyti reikia atliktų bėgimų datų ir trukmės. Atstumas, pulsas ir pastangos padeda, jei yra.',
   availableDays:'Kuriomis savaitės dienomis gali bėgti?', availableHint:'Pažymėk tinkančias dienas ir įrašyk, kiek minučių turi kiekvieną iš jų (bent 10).',
   minutes:'Minutės', pickAtLeastOneDay:'Pažymėk bent vieną savaitės dieną, kurią gali bėgti.',
   refreshPlan:'Perskaičiuoti pasiūlymą', pendingPlan:'Perskaičiuojamas pasiūlymas…', updatedPlan:'Pasiūlymas atnaujintas.',
@@ -27,7 +28,7 @@ const lt={
   title:'Adaptyvus treneris (bandomoji versija)', show:'Atverti', options:'Profilis ir sutikimas', age:'Amžius', xp:'Bėgimo patirtis (mėn.)', method:'Metodika',
   pyramid:'Piramidinė', polarized:'Poliarizuota', threshold:'Slenkstinė (ribota)', injured:'Anksčiau patyriau bėgimo traumą',
   consent:'Sutinku, kad RUNN naudotų čia įvestus duomenis mano asmeniniams pasiūlymams. Duomenis galiu ištrinti.', save:'Išsaugoti',
-  private:'Pasiūlymai nekeičia kalendoriaus ir nesiunčiami į laikrodį. Garmin ir Strava duomenys šiai funkcijai automatiškai nenaudojami.',
+  private:'Pasiūlymai kalendoriuje pažymėti atskirai. Jie nekeičia išsaugotų treniruočių ir nesiunčiami į laikrodį.',
   completedRace:'Pridėti įvykusias varžybas', completedNote:'Įrašyk tik varžybas, kurias iš tikrųjų bėgai. Tai nekeičia būsimo tikslo.', planned:'Įrašyti savo suplanuotą treniruotę', plannedKind:'Treniruotės tipas', steps:'Darbo intervalai (sek., per kablelį)', plannedPace:'Planuotas tempas (sek./km)', check:'Šiandienos savijauta', fatigue:'Nuovargis (1–5)', pain:'Skausmas ar simptomai', none:'Nėra', mild:'Jaučiamas nedidelis skausmas',
   worsening:'Stiprėjantis skausmas', gait:'Skausmas keičia žingsnį', urgent:'Krūtinės skausmas, alpimas ar neįprastai stiprus dusulys',
   add:'Įrašyti savo atliktą treniruotę', date:'Data', time:'Trukmė (min.)', dist:'Atstumas (km)', hr:'Vidutinis pulsas',
@@ -42,7 +43,7 @@ const lt={
   paceRange:'Įprastas lengvas tempas (sek./km, neprivaloma)', hrRange:'Įprasta lengvo bėgimo pulso zona (neprivaloma)',
 };
 const en:typeof lt={
-  automaticTitle:'Automatic training history', automaticTarget:'Once authorized, RUNN can request up to {days} days of completed runs. It will not send workouts or plans to Garmin.', automaticUnavailable:'The adaptive coach cannot fetch history automatically yet. RUNN needs an authorized integration that permits use of your data for training recommendations.',
+  automaticTitle:'Which runs does the coach use?', automaticUnavailable:'The coach uses completed runs you enter here. Older integration rows and records of unknown origin do not feed a suggestion.', usedHistory:'Used: {n} runs you logged in the last {days} days.', providerOnly:'Not used: {n} integration history rows (before deduplication).', otherOnly:'Not used: {n} test or unverified rows.', minimumHistory:'Dates and durations of completed runs are needed to set volume. Distance, heart rate and perceived effort help if available.',
   availableDays:'Which weekdays can you run?', availableHint:'Check your available days and enter how many minutes you have on each (at least 10).',
   minutes:'Minutes', pickAtLeastOneDay:'Select at least one weekday you can run.',
   refreshPlan:'Recalculate suggestion', pendingPlan:'Updating the suggestion…', updatedPlan:'Suggestion updated.',
@@ -54,7 +55,7 @@ const en:typeof lt={
   title:'Adaptive coach (beta)',show:'Open',options:'Profile and consent',age:'Age',xp:'Running experience (months)',method:'Method',
   pyramid:'Pyramidal',polarized:'Polarized',threshold:'Threshold (limited)',injured:'I have had a running injury',
   consent:'Allow RUNN to use these entries for my private suggestions. I can delete them.',save:'Save',
-  private:'Suggestions do not edit the calendar or go to your watch. This feature does not automatically use Garmin or Strava data.',
+  private:'Suggestions are labeled separately in the calendar. They do not edit saved workouts or go to your watch.',
   completedRace:'Log a completed race', completedNote:'Only log races you actually ran. This does not change your next goal.', planned:'Log your original planned workout', plannedKind:'Session type', steps:'Work intervals (seconds, comma separated)', plannedPace:'Planned pace (seconds/km)', check:'How you feel today',fatigue:'Fatigue (1–5)',pain:'Pain or symptoms',none:'None',mild:'Mild pain',worsening:'Worsening pain',gait:'Pain changes my gait',
   urgent:'Chest pain, fainting or unusual severe breathlessness',add:'Log your completed run',date:'Date',time:'Duration (minutes)',dist:'Distance (km)',hr:'Average heart rate',
   owned:'This is my original entry, not data from a Garmin or Strava API.',delete:'Disable and delete my entries',
@@ -196,7 +197,20 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         </details>}
       </li>)}</ol>
     </section>}
-    {read.data.automaticHistory?.status==='unavailable'&&<details className="ritmas-editor" open={!p}><summary><Icon name="sensors_off" className="!text-base" /> {l.automaticTitle}</summary><p>{l.automaticUnavailable}</p>{read.data.automaticHistory.direction==='read-only'&&<p className="mt-1">{l.automaticTarget.replace('{days}',String(read.data.automaticHistory.targetCompletedRunDays))}</p>}</details>}
+    <details className="ritmas-editor" open={!p || read.data.historySources?.ownerRecordedRuns===0}>
+      <summary><Icon name="sensors_off" className="!text-base" /> {l.automaticTitle}</summary>
+      <p>{l.automaticUnavailable}</p>
+      {read.data.historySources && <ul className="mt-2 space-y-1">
+        <li>{l.usedHistory.replace('{n}',String(read.data.historySources.ownerRecordedRuns)).replace('{days}',String(read.data.historySources.lookbackDays))}</li>
+        {read.data.historySources.excludedProviderRunRows>0 && <li>{l.providerOnly.replace('{n}',String(read.data.historySources.excludedProviderRunRows))}</li>}
+        {read.data.historySources.excludedUnverifiedRunRows+read.data.historySources.excludedDemoRunRows>0 && <li>{l.otherOnly.replace('{n}',String(read.data.historySources.excludedUnverifiedRunRows+read.data.historySources.excludedDemoRunRows))}</li>}
+      </ul>}
+      <p className="mt-2">{l.minimumHistory}</p>
+      {p && (p.experienceMonths??0)>=6 && read.data.plan?.stats?.priorWeeklyMinutes===null &&
+        <p className="mt-2">{l===lt
+          ? `Dabartinei bazei reikia bent 6 atliktų bėgimų per pastarąsias 30 d., bent 3 savaitėse iš paskutinių 4 ir bent vieno per pastarąsias 7 dienas iki šiandien. Dabar: ${read.data.plan.stats.runs} bėgimų, ${read.data.plan.stats.weeksWithRuns} savaitės su bėgimų įrašais.`
+          : `The current baseline needs at least 6 completed runs in the last 30 days, runs in at least 3 of the last 4 weeks, and one in the preceding 7 days. Right now: ${read.data.plan.stats.runs} runs, ${read.data.plan.stats.weeksWithRuns} weeks with runs.`}</p>}
+    </details>
     <p>{l.private}</p>
     {error&&<p role="alert" className="text-error">{error}</p>}
     <details className="ritmas-editor" open={!p}>

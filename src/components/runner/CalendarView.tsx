@@ -12,7 +12,8 @@ import { StatusIcon } from './status';
 import { DAY_STATUS } from './statusMeta';
 import { num, stored, t, tMaybe, tn, useLang } from '../../i18n/i18n';
 import { PlanBuildScreen } from '../../pages/runner/PlanBuild';
-import { defaultsToAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
+import { canOpenAdaptiveCoach, defaultsToAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
+import { adaptiveCalendarLabel, visibleAdaptiveCalendarSessions, type AdaptiveCalendarPreview } from '../../lib/adaptiveCalendar';
 import { href } from '../../router';
 import { useIntegrationsOptional } from '../../integrations/IntegrationsContext';
 
@@ -40,6 +41,7 @@ interface Props {
 export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal, onChanged }: Props) {
   const changed = () => {
     reload();
+    if (adaptiveEligible && view === 'week') adaptive.reload();
     onChanged?.();
   };
   const me = useMe();
@@ -64,6 +66,8 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
   const [building, setBuilding] = useState(false);
   const { garmin } = useIntegrationsOptional();
   const adaptiveDefault=me.id===runnerId&&defaultsToAdaptiveCoach(me);
+  const adaptiveEligible=me.id===runnerId&&canOpenAdaptiveCoach(me);
+  const adaptive=useApi<AdaptiveCalendarPreview>(adaptiveEligible && view === 'week' ? '/api/adaptive-coach' : null);
   const ownRunnPlan = me.id === runnerId && me.role === 'runner' && Boolean(me.runnTrainer?.active) && !me.coachId;
   const [toast, setToast] = useState<string>();
   const [actionError, setActionError] = useState<string>();
@@ -73,6 +77,15 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
   const today = data?.today ?? todayIso();
   const openDay = days.find((d) => d.date === openDate);
   const monthKey = month.slice(0, 7);
+  const weekDays=days.filter((d) => d.date >= weekStart && d.date <= weekEnd);
+  const suggestions=visibleAdaptiveCalendarSessions(
+    adaptiveEligible && view === 'week' && !adaptive.loading && !adaptive.error ? adaptive.data : undefined,
+    today,
+    weekDays,
+  );
+  const proposalLabel=lithuanian ? 'Adaptyvaus trenerio pasiūlymas' : 'Adaptive coach suggestion';
+  const savedWorkoutLabel=lithuanian ? 'Kalendoriuje išsaugota treniruotė' : 'Saved calendar workout';
+
 
   const periodStats = useMemo(() => {
     const inMonth = days.filter((d) => d.date >= periodStart && d.date <= periodEnd);
@@ -148,7 +161,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
               </button>}
             </>
           )}
-          {adaptiveDefault && <a className={btn.primary} href={href.adaptiveCoach}><Icon name="auto_awesome" className="text-base" /> {t('Adaptive coach')}</a>}
+          {adaptiveEligible && <a className={btn.primary} href={href.adaptiveCoach}><Icon name="auto_awesome" className="text-base" /> {t('Adaptive coach')}</a>}
         </div>
       </div>
 
@@ -169,9 +182,22 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
         <>
           {view === 'week' ? (
             <ol className="ritmas-week-agenda" aria-label={t('Week')}>
-              {days.filter((d) => d.date >= weekStart && d.date <= weekEnd).map((d) => (
-                <li key={d.date}><AgendaRow day={d} today={today} onOpen={() => setOpenDate(d.date)} /></li>
-              ))}
+              {weekDays.map((d) => {
+                const suggestion=suggestions.get(d.date);
+                return (
+                  <li key={d.date}>
+                    <AgendaRow day={d} today={today} onOpen={() => setOpenDate(d.date)}
+                      savedWorkoutLabel={suggestion && d.workout ? savedWorkoutLabel : undefined} />
+                    {suggestion && (
+                      <div className="ritmas-adaptive-calendar-note ml-4 mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-xl border border-dashed border-outline-variant bg-surface-container-low px-3 py-2 text-sm sm:ml-12"
+                        data-adaptive-suggestion={d.date}>
+                        <span className="text-xs font-semibold text-on-surface-variant">{proposalLabel}</span>
+                        <span className="font-semibold">{adaptiveCalendarLabel(suggestion.kind, lithuanian)} · {suggestion.minutes} min{lithuanian ? '.' : ''}</span>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           ) : (<>
           {/* Desktop month grid */}
@@ -305,7 +331,7 @@ function DayCell({ day, today, onOpen }: { day: CalendarDay; today: string; onOp
   );
 }
 
-function AgendaRow({ day, today, onOpen }: { day: CalendarDay; today: string; onOpen: () => void }) {
+function AgendaRow({ day, today, onOpen, savedWorkoutLabel }: { day: CalendarDay; today: string; onOpen: () => void; savedWorkoutLabel?: string }) {
   const me = useMe();
   const w = day.workout;
   const ran = day.activities.filter((a) => a.isRun).reduce((s, a) => s + (a.distanceM ?? 0), 0);
@@ -326,6 +352,7 @@ function AgendaRow({ day, today, onOpen }: { day: CalendarDay; today: string; on
         <p className={`font-headline text-lg ${isToday ? 'text-primary' : 'text-on-surface'}`}>{Number(day.date.slice(8))}</p>
       </div>
       <div className="flex-1 min-w-0">
+        {savedWorkoutLabel && <p className="mb-0.5 text-xs text-on-surface-variant">{savedWorkoutLabel}</p>}
         {w ? (
           <p className={`text-sm font-label font-semibold flex flex-wrap items-center gap-x-1.5 gap-y-0.5 ${isPast ? 'text-on-surface-variant' : 'text-on-surface'}`}>
             <span className={`w-2 h-2 rounded-full ${isPast ? 'bg-outline-variant' : KIND_META[w.kind].dot}`} />

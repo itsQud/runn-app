@@ -9,6 +9,12 @@ const badgeStyles = {
   not_open: 'bg-surface text-on-surface',
 };
 
+function raceDateLabel(date: string, endDate?: string) {
+  const format = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const start = new Date(`${date}T12:00:00Z`);
+  return endDate && endDate > date ? format.formatRange(start, new Date(`${endDate}T12:00:00Z`)) : format.format(start);
+}
+
 export function RaceCardPhoto({ race }: { race: PublicRace }) {
   const [failed, setFailed] = useState(false);
   const photo = race.photoUrl;
@@ -27,7 +33,7 @@ export function RaceCardPhoto({ race }: { race: PublicRace }) {
           <span className="relative text-sm font-bold uppercase tracking-[0.3em] text-white/75">Runn</span>
         </div>}
     <time dateTime={race.date} className="absolute right-2 top-2 rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-on-surface">
-      {new Date(`${race.date}T12:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}
+      {raceDateLabel(race.date, race.endDate)}
     </time>
   </div>;
 }

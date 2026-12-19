@@ -163,10 +163,10 @@ function Wizard() {
     if(!adaptiveEligible)s.push('injury');
     if (watchAsked) s.push('watch');
     // Chose Garmin: sign in right here (or skip it for later).
-    if (watchAsked && a.watch === 'garmin') s.push('garmin');
+    if (watchAsked && garmin.legacySignInAvailable === true && a.watch === 'garmin') s.push('garmin');
     s.push('coaching');
     return s;
-  }, [a.hasRace, a.watch, adaptiveEligible, watchAsked]);
+  }, [a.hasRace, a.watch, adaptiveEligible, watchAsked, garmin.legacySignInAvailable]);
   const screen = screens[Math.min(step, screens.length - 1)];
   const isLast = screen === 'coaching';
 
@@ -550,7 +550,7 @@ function Wizard() {
             cols={1}
             onChange={(v) => pick({ watch: v })}
             options={[
-              { value: 'garmin', label: 'Garmin', icon: 'watch' },
+              ...(garmin.legacySignInAvailable === true ? [{ value: 'garmin', label: 'Garmin', icon: 'watch' } as const] : []),
               { value: 'strava', label: t('Other, with Strava'), icon: 'sync_alt' },
               { value: 'none', label: t('No watch'), icon: 'block' },
             ]}

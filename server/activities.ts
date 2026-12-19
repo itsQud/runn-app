@@ -45,8 +45,9 @@ interface ActivityRow {
   calories: number | null;
 }
 
-const RUN_RE = /run|trail|treadmill|track/i;
-export const isRunType = (type: string) => RUN_RE.test(type);
+const NON_RUN_RE = /cycl|bik|ride|ski|swim|skating|elliptical/i;
+const RUN_RE = /(?:^|\W)(?:run|running|jog|jogging|trail|treadmill|track)(?:$|\W)/i;
+export const isRunType = (type: string) => !NON_RUN_RE.test(type) && RUN_RE.test(type);
 
 const prettyType = (raw: string) =>
   raw
@@ -54,9 +55,17 @@ const prettyType = (raw: string) =>
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .toLowerCase()
     .replace(/^\w/, (c) => c.toUpperCase());
-// Both APIs give local times; normalise to "YYYY-MM-DDTHH:mm:ss".
-const localIso = (s: string) => s.replace(' ', 'T').replace(/Z$/, '').slice(0, 19);
-const pos = (n?: number | null) => (n != null && n > 0 ? n : null);
+const finite = (n: unknown) => typeof n === 'number' && Number.isFinite(n) ? n : null;
+const pos = (n?: number | null) => typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : null;
+function validLocalStart(value:unknown):string|null {
+  if(typeof value!=='string')return null;
+  const bits=/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::(\d{2}))?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$/.exec(value);
+  if(!bits)return null;
+  const local=bits[1]+'T'+bits[2]+':'+(bits[3]??'00');
+  const ms=Date.parse(local+'Z');
+  return Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,19)===local?local:null;
+}
+const providerActivityId=(id:unknown):id is number=>typeof id==='number'&&Number.isSafeInteger(id)&&id>0;
 
 // ---------- Import from providers ----------
 
@@ -75,19 +84,19 @@ export interface GarminRaw {
 }
 
 export function fromGarmin(a: GarminRaw): ActivityRow {
-  const start = localIso(a.startTimeLocal);
+  const start = validLocalStart(a.startTimeLocal) ?? '';
   return {
     id: `garmin-${a.activityId}`,
     source: 'garmin',
-    name: a.activityName || 'Activity',
-    type: prettyType(a.activityType?.typeKey ?? 'activity'),
+    name: typeof a.activityName==='string' && a.activityName ? a.activityName : 'Activity',
+    type: prettyType(typeof a.activityType?.typeKey==='string' ? a.activityType.typeKey : 'activity'),
     start_local: start,
     date: start.slice(0, 10),
     distance_m: pos(a.distance),
-    duration_s: pos(a.movingDuration ?? a.duration),
+    duration_s: pos(a.movingDuration) ?? pos(a.duration),
     avg_hr: pos(a.averageHR),
     max_hr: pos(a.maxHR),
-    elevation_m: a.elevationGain ?? null,
+    elevation_m: finite(a.elevationGain),
     calories: pos(a.calories),
   };
 }
@@ -107,21 +116,41 @@ export interface StravaRaw {
 }
 
 export function fromStrava(a: StravaRaw): ActivityRow {
-  const start = localIso(a.start_date_local);
+  const start = validLocalStart(a.start_date_local) ?? '';
   return {
     id: `strava-${a.id}`,
     source: 'strava',
-    name: a.name || 'Activity',
-    type: prettyType(a.sport_type ?? a.type ?? 'activity'),
+    name: typeof a.name==='string' && a.name ? a.name : 'Activity',
+    type: prettyType(typeof a.sport_type==='string' ? a.sport_type : typeof a.type==='string' ? a.type : 'activity'),
     start_local: start,
     date: start.slice(0, 10),
     distance_m: pos(a.distance),
     duration_s: pos(a.moving_time),
     avg_hr: pos(a.average_heartrate),
     max_hr: pos(a.max_heartrate),
-    elevation_m: a.total_elevation_gain ?? null,
+    elevation_m: finite(a.total_elevation_gain),
     calories: pos(a.calories),
   };
+}
+
+export function parseActivityImport(source:'garmin'|'strava',payload:unknown) {
+  if(!Array.isArray(payload))throw new Error(source==='garmin'?'Invalid Garmin activity list.':'Invalid Strava activity list.');
+  const rows:ActivityRow[]=[];
+  const seen=new Set<number>();
+  for(const entry of payload){
+    if(!entry||typeof entry!=='object'||Array.isArray(entry))continue;
+    const raw=entry as Record<string,unknown>;
+    const id=source==='garmin'?raw.activityId:raw.id;
+    const local=source==='garmin'?raw.startTimeLocal:raw.start_date_local;
+    if(!providerActivityId(id)||!validLocalStart(local)||seen.has(id))continue;
+    seen.add(id);
+    rows.push(source==='garmin'?fromGarmin(entry as GarminRaw):fromStrava(entry as StravaRaw));
+  }
+  return {rows,received:payload.length,discarded:payload.length-rows.length};
+}
+export function activitySourceLimit(userId:string,source:'garmin'|'strava',requested?:number):number {
+  if(typeof requested==='number'&&Number.isFinite(requested)&&requested>=1)return Math.min(100,Math.trunc(requested));
+  return get('SELECT 1 FROM activities WHERE user_id = ? AND source = ? LIMIT 1',userId,source)?40:100;
 }
 
 // Suunto App activity ids (apizone.suunto.com, "Activities" document). Unknown ids show as "Activity".
@@ -234,14 +263,20 @@ export function fromOura(a: OuraWorkoutRaw): ActivityRow {
 }
 
 export function saveActivities(userId: string, rows: ActivityRow[]) {
-  tx(() => {
+  return tx(() => {
+    let stored=0,discarded=0,conflicts=0;
     for (const r of rows) {
-      run(
+      // Invalid input is not an activity and should not mark the source successfully imported.
+      if(!r.id.startsWith(r.source+'-')||validLocalStart(r.start_local)!==r.start_local||r.date!==r.start_local.slice(0,10)){
+        discarded++;continue;
+      }
+      const result=run(
         `INSERT INTO activities (id, user_id, source, name, type, start_local, date, distance_m, duration_s, avg_hr, max_hr, elevation_m, calories)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET name = excluded.name, type = excluded.type, distance_m = excluded.distance_m,
-           duration_s = excluded.duration_s, avg_hr = excluded.avg_hr, max_hr = excluded.max_hr,
-           elevation_m = excluded.elevation_m, calories = excluded.calories`,
+         ON CONFLICT(id) DO UPDATE SET name = excluded.name, type = excluded.type, start_local = excluded.start_local,
+           date = excluded.date, distance_m = excluded.distance_m, duration_s = excluded.duration_s,
+           avg_hr = excluded.avg_hr, max_hr = excluded.max_hr, elevation_m = excluded.elevation_m, calories = excluded.calories
+         WHERE activities.user_id = excluded.user_id AND activities.source = excluded.source`,
         r.id,
         userId,
         r.source,
@@ -256,8 +291,11 @@ export function saveActivities(userId: string, rows: ActivityRow[]) {
         r.elevation_m,
         r.calories,
       );
+      if(result.changes)stored++;
+      else conflicts++;
     }
-    run(`UPDATE users SET last_sync_at = ? WHERE id = ?`, new Date().toISOString(), userId);
+    if(stored)run(`UPDATE users SET last_sync_at = ? WHERE id = ?`, new Date().toISOString(), userId);
+    return {stored,discarded,conflicts};
   });
 }
 
@@ -271,16 +309,23 @@ function markSuuntoSynced(userId: string) {
 /** Pulls recent activities from every connected service into the database. */
 export async function syncActivities(userId: string, count?: number) {
   // First import goes further back so trends and fitness have history to work with.
+  const requested=count;
   count ??= get<{ last_sync_at: string | null }>('SELECT last_sync_at FROM users WHERE id = ?', userId)?.last_sync_at ? 40 : 100;
   const errors: { source: Source; message: string }[] = [];
   let imported = 0;
+  const activityImports:{source:'garmin'|'strava';received:number;stored:number;discarded:number;conflicts:number}[]=[];
+  const saveResult=(source:'garmin'|'strava',payload:unknown)=>{
+    const parsed=parseActivityImport(source,payload);
+    const saved=saveActivities(userId,parsed.rows);
+    imported+=saved.stored;
+    activityImports.push({source,received:parsed.received,...saved,discarded:parsed.discarded+saved.discarded});
+  };
   const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
   if (getIntegration(userId, 'garmin')) {
     try {
-      const list = await userGarminGet<GarminRaw[]>(userId, `/activitylist-service/activities/search/activities?start=0&limit=${count}`);
-      saveActivities(userId, list.map(fromGarmin));
-      imported += list.length;
+      const list = await userGarminGet<unknown>(userId, `/activitylist-service/activities/search/activities?start=0&limit=${activitySourceLimit(userId,'garmin',requested)}`);
+      saveResult('garmin',list);
     } catch (err) {
       errors.push({ source: 'garmin', message: message(err) });
     }
@@ -293,9 +338,8 @@ export async function syncActivities(userId: string, count?: number) {
   }
   if (getIntegration(userId, 'strava')) {
     try {
-      const list = await stravaGet<StravaRaw[]>(userId, `/athlete/activities?per_page=${Math.min(count, 100)}`);
-      saveActivities(userId, list.map(fromStrava));
-      imported += list.length;
+      const list = await stravaGet<unknown>(userId, `/athlete/activities?per_page=${activitySourceLimit(userId,'strava',requested)}`);
+      saveResult('strava',list);
     } catch (err) {
       errors.push({ source: 'strava', message: message(err) });
     }
@@ -307,8 +351,7 @@ export async function syncActivities(userId: string, count?: number) {
       const since = Date.now() - (first ? 120 : 14) * 86400000;
       const list = await suuntoGet<{ payload?: SuuntoRaw[] }>(userId, `/v3/workouts?since=${since}&limit=${Math.min(count, 100)}&filter-by-modification-time=false`);
       const rows = (list?.payload ?? []).filter((w) => w.workoutKey && w.startTime).map(fromSuunto);
-      saveActivities(userId, rows);
-      imported += rows.length;
+      imported += saveActivities(userId, rows).stored;
       await syncSuuntoWellness(userId, first);
       markSuuntoSynced(userId);
     } catch (err) {
@@ -321,8 +364,7 @@ export async function syncActivities(userId: string, count?: number) {
       const first = !get("SELECT 1 FROM activities WHERE user_id = ? AND source = 'whoop' LIMIT 1", userId);
       const since = new Date(Date.now() - (first ? 120 : 14) * 86400000);
       const list = await whoopCollection<WhoopWorkoutRaw>(userId, '/v2/activity/workout', since, first ? 12 : 4);
-      saveActivities(userId, list.map(fromWhoop));
-      imported += list.length;
+      imported += saveActivities(userId, list.map(fromWhoop)).stored;
     } catch (err) {
       errors.push({ source: 'whoop', message: message(err) });
     }
@@ -339,8 +381,7 @@ export async function syncActivities(userId: string, count?: number) {
       const first = !get("SELECT 1 FROM activities WHERE user_id = ? AND source = 'oura' LIMIT 1", userId);
       const today = todayLocal();
       const list = await ouraList<OuraWorkoutRaw>(userId, 'workout', addDays(today, first ? -120 : -21), today);
-      saveActivities(userId, list.map(fromOura));
-      imported += list.length;
+      imported += saveActivities(userId, list.map(fromOura)).stored;
     } catch (err) {
       errors.push({ source: 'oura', message: message(err) });
     }
@@ -352,31 +393,64 @@ export async function syncActivities(userId: string, count?: number) {
     }
   }
   if (imported > 0 || !get<{ l: string | null }>('SELECT level_assessment AS l FROM users WHERE id = ?', userId)?.l) refreshLevel(userId);
-  return { imported, errors };
+  return { imported, errors, activityImports };
 }
 
 // ---------- Read (merging the same workout recorded by both services) ----------
 
+function activityFamily(type:string):string|null {
+  if(isRunType(type))return 'run';
+  const compact=type.toLowerCase().replace(/[^a-z0-9]/g,'');
+  if(!compact||['activity','workout','unknown','other'].includes(compact))return null;
+  if(/cycl|bik|ride/.test(compact))return 'ride';
+  if(/walk/.test(compact))return 'walk';
+  if(/hike|hiking/.test(compact))return 'hike';
+  if(/swim/.test(compact))return 'swim';
+  return compact;
+}
 function isSameWorkout(a: ActivityRow, b: ActivityRow): boolean {
-  const minutesApart = Math.abs(Date.parse(a.start_local) - Date.parse(b.start_local)) / 60000;
-  if (minutesApart > 3) return false;
-  if (a.distance_m && b.distance_m) return Math.abs(a.distance_m - b.distance_m) / Math.max(a.distance_m, b.distance_m) < 0.05;
-  return true;
+  if(a.source===b.source||a.date!==b.date)return false;
+  const af=activityFamily(a.type),bf=activityFamily(b.type);
+  if(!af||!bf||af!==bf)return false;
+  const at=validLocalStart(a.start_local),bt=validLocalStart(b.start_local);
+  if(!at||!bt||at.slice(0,10)!==a.date||bt.slice(0,10)!==b.date)return false;
+  // Compare provider local wall times directly, independent of server timezone/DST.
+  const sec=Math.abs(Date.parse(at+'Z')-Date.parse(bt+'Z'))/1000;
+  if(sec>180)return false;
+  const ad=pos(a.distance_m),bd=pos(b.distance_m),as=pos(a.duration_s),bs=pos(b.duration_s);
+  if(ad!=null&&bd!=null) {
+    if(Math.abs(ad-bd)/Math.max(ad,bd)>=.05)return false;
+    return as==null||bs==null||Math.abs(as-bs)<=Math.max(90,Math.max(as,bs)*.25);
+  }
+  // With no comparable distance, require close starts and agreeing recorded durations.
+  return as!=null&&bs!=null&&sec<=90&&Math.abs(as-bs)<=Math.max(60,Math.max(as,bs)*.10);
 }
 
 export function mergeRows(rows: ActivityRow[]): Activity[] {
-  // Garmin first so the device's numbers win, then Suunto; gaps are filled from Strava, then WHOOP, then Oura.
-  const sorted = [...rows].sort((a, b) => SOURCE_RANK[a.source] - SOURCE_RANK[b.source]);
-  const merged: { row: ActivityRow; sources: Source[] }[] = [];
-  for (const row of sorted) {
-    const twin = merged.find((m) => !m.sources.includes(row.source) && isSameWorkout(m.row, row));
-    if (twin) {
+  // Garmin first so device metrics win. Use raw anchors and one-to-one evidence;
+  // uncertainty must not hide a second actual workout or borrow its heart-rate data.
+  const sorted=[...rows].sort((a,b)=>SOURCE_RANK[a.source]-SOURCE_RANK[b.source]||a.start_local.localeCompare(b.start_local)||a.id.localeCompare(b.id));
+  const merged:{anchor:ActivityRow;row:ActivityRow;sources:Source[]}[]=[];
+  const byDay=new Map<string,typeof merged>();
+  const byProviderDay=new Map<string,ActivityRow[]>();
+  for(const row of sorted){
+    const key=row.source+':'+row.date;
+    const bucket=byProviderDay.get(key)??[];
+    bucket.push(row);byProviderDay.set(key,bucket);
+  }
+  const metrics=['distance_m','duration_s','avg_hr','max_hr','elevation_m','calories'] as const;
+  for(const row of sorted) {
+    const day=byDay.get(row.date)??[];
+    const possible=day.filter(m=>!m.sources.includes(row.source)&&isSameWorkout(m.anchor,row));
+    const twin=possible.length===1 ? possible[0] : undefined;
+    const competing=twin?(byProviderDay.get(row.source+':'+row.date)??[]).some(candidate=>candidate!==row&&isSameWorkout(twin.anchor,candidate)):false;
+    if(twin&&!competing) {
       twin.sources.push(row.source);
-      for (const key of Object.keys(row) as (keyof ActivityRow)[]) {
-        if (twin.row[key] == null) Object.assign(twin.row, { [key]: row[key] });
-      }
-    } else {
-      merged.push({ row: { ...row }, sources: [row.source] });
+      for(const metric of metrics)if(twin.row[metric]==null)twin.row[metric]=row[metric];
+    }else{
+      const group={anchor:row,row:{...row},sources:[row.source]};
+      day.push(group);byDay.set(row.date,day);
+      merged.push(group);
     }
   }
   return merged

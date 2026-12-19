@@ -1,0 +1,13 @@
+# Garmin integration audit and release boundaries
+
+## Present implementation
+- The historical connection was made via the native Garmin Connect client flow, not a RUNN-specific Connect Developer Program OAuth 2.0 registration. The legacy token metadata and past HTTP request results do not prove partner entitlement or current renewability.
+- The legacy importer requests a single recent activity list page. The limits of 100 on first import and 40 later are local policy, not evidence of provider limits or full calendar coverage. Independent per-provider counts and guarded dedup are for the existing activity view only. Scheduled legacy checks are once per day; there is no verified official Activity webhook in this release.
+- The adaptive coach is not fed from the legacy stream; that stream is not consent- and purpose-verified for partner coaching and may include merged sources. No data has been connected to the prototype by this audit.
+- New legacy credential entry is blocked; existing links can be disconnected and saved records remain. The service does not initiate a network check just to render Diagnostics. It reports verified locally cached run dates and the last request status separately. HTTP success and a listed MCP tool are not evidence of new records. Garmin request logs now retain diagnostics without body contents.
+
+## Approved connection acceptance checklist
+- Verify the official business-project enrollment, registered OAuth callback, renewal/revocation paths, Activity scopes, granted history window and quotas, and documented use/retention approval for individual coaching before enabling a read-only adapter.
+- In the approved environment, test isolated OAuth and signed provider delivery, per-runner proof of consent, one actually logged activity and replay/retry deduplication, and a bounded dated lookback. No background watch writes through this adapter. On a partial read do not advance a full-coverage cursor. Health scopes are separate. A real payload from a controlled run, durable normalized storage, and adaptive input acceptance with verified provenance are required before marking complete.
+- [Official Garmin program and access tiers](https://developer.garmin.com/gc-developer-program/): Starter does not include historical access; Enterprise lists one month or more, not an automatic year. [Activity API](https://developer.garmin.com/gc-developer-program/enterprise/activity-api/). Review Garmin's program agreement for permission by purpose.
+- Keep Strava data out of adaptive calculations absent separate explicit authorization. [Strava API Policy §§5.3–5.5](https://www.strava.com/legal/api_policy).

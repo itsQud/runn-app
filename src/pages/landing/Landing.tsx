@@ -125,7 +125,7 @@ function Hero() {
             <WordsIn text={t('Know if it’s working.')} start={0.45} wordClassName="bg-gradient-to-r from-brand-soft to-[#b9a6ff] bg-clip-text text-transparent pb-[0.08em]" />
           </h1>
           <p className="word-in mt-6 max-w-lg font-body text-lg md:text-xl text-white/75 leading-relaxed" style={{ ['--delay' as string]: '0.9s' }}>
-            {t('Runn turns your Garmin and Strava runs into a plan that adapts to you, and tells you honestly whether you’ll hit your goal time.')}
+            {t('Run with a plan that adapts to your logged training and goals.')}
           </p>
           <div className="word-in mt-9" style={{ ['--delay' as string]: '1.05s' }}>
             <a href={href.signup} className={cta.primary}>
@@ -220,7 +220,7 @@ function Statement() {
  */
 function HowItWorks() {
   const steps = [
-    { icon: 'sync', title: t('Connect Garmin or Strava'), text: t('A couple of steps and you’re done. Every run is imported automatically and matched to your plan.'), Scene: ConnectScene },
+    { icon: 'sync', title: t('Add a data source'), text: t('Available integrations import activities into History. The adaptive coach currently uses the runs you log there yourself.'), Scene: ConnectScene },
     { icon: 'calendar_month', title: t('Get a plan from Runn or your own trainer'), text: t('Runn writes the weeks ahead in seconds, anonymously. Or a personal trainer builds an individual plan just for you.'), Scene: PlanScene },
     { icon: 'monitor_heart', title: t('Everything from your watch counts'), text: t('Heart rate, resting pulse, HRV and recovery are taken into account for your next plan. Slept badly? Runn and your trainer will see it.'), Scene: MetricsScene },
     { icon: 'trending_up', title: t('Run more, and faster'), text: t('Within a few months the results show: longer weeks, faster times and a new personal best.'), Scene: ProgressScene },
@@ -487,7 +487,7 @@ function MiniBadDay() {
 }
 
 function ForWho() {
-  const runner = [t('Plan and calendar in one place'), t('Runs imported from Garmin & Strava'), t('Low days and days off in two taps'), t('Honest goal-race prediction')];
+  const runner = [t('Plan and calendar in one place'), t('Activity history and source status'), t('Low days and days off in two taps'), t('Honest goal-race prediction')];
   const trainer = [t('All your runners on one screen'), t('Sorted by who needs attention'), t('Build and edit plans in minutes'), t('See adherence, fitness and alerts')];
   return (
     <section className="bg-white pb-24 md:pb-32">
@@ -555,7 +555,6 @@ function Numbers() {
       <div ref={ref} className="relative mx-auto grid max-w-6xl gap-12 px-5 sm:grid-cols-3 md:px-8">
         <Stat to={0} prefix={getLang() === 'lt' ? '' : '€'} suffix={getLang() === 'lt' ? ' €' : ''} label={t('for runners and trainers')} start={shown} />
         <Stat to={12} label={t('weeks planned ahead in one go')} start={shown} />
-        <Stat to={2} label={t('minutes to connect Garmin')} start={shown} />
       </div>
     </section>
   );
@@ -568,7 +567,7 @@ function Pricing() {
       price: t('€0'),
       note: t('forever'),
       text: t('Everything you need to train with a plan.'),
-      items: [t('Garmin & Strava sync'), t('Plan calendar and availability'), t('Join your personal trainer'), t('Goal prediction')],
+      items: [t('Activity history'), t('Plan calendar and availability'), t('Join your personal trainer'), t('Goal prediction')],
       highlight: false,
     },
     {
@@ -629,10 +628,10 @@ function Pricing() {
 function Faq() {
   const qs: [string, string][] = [
     [t('Is Runn really free?'), t('Yes. Runners and trainers use Runn for free. The Runn trainer is an optional extra: the first 30 days are free for every new runner, then 8,90 € a month. It gives daily recommendations from your sleep, Auto mode, insights on every run and plans from your past performance.')],
-    [t('Which watches and apps work?'), t('Anything that syncs to Garmin Connect or Strava. Connect one or both; duplicate runs are merged automatically.')],
+    [t('Which watches and apps work?'), t('See Settings → Data sources for current availability. New Garmin links are paused until the official integration is available.')],
     [t('How does the goal prediction work?'), t('It estimates your fitness (VDOT) from recent runs and heart rate, adds the expected gain until race day based on how well you follow the plan, and adjusts for weekly volume and long runs. It is an estimate, and it explains its reasons.')],
     [t('Do I need a trainer?'), t('No. Choose a personal trainer (enter their invite code), the Runn trainer, or both. The Runn trainer works next to a personal trainer: your trainer writes the plan, the Runn trainer reads every run and night.')],
-    [t('Is my Garmin password stored?'), t('No. It is sent to Garmin once to sign in; Runn keeps only a sign-in token, which you can remove at any time by disconnecting.')],
+    [t('Is my Garmin password stored?'), t('Runn no longer asks for a Garmin password. You can disconnect an earlier Garmin link at any time.')],
   ];
   return (
     <section id="faq" className="bg-white py-24 md:py-32">

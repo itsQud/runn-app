@@ -10,7 +10,7 @@ import { useBrandTheme } from '../theme';
 import { FinishSocialSignup, OAuthErrorNote, SocialButtons } from './auth/SocialSignIn';
 
 const ROLES: { role: Role; title: () => string; text: () => string; icon: string }[] = [
-  { role: 'runner', title: () => t("I'm a runner"), text: () => t('Connect Garmin or Strava, follow your plan, track your goal.'), icon: 'directions_run' },
+  { role: 'runner', title: () => t("I'm a runner"), text: () => t('Follow your plan and track progress towards your goal.'), icon: 'directions_run' },
   { role: 'trainer', title: () => t("I'm a trainer"), text: () => t('Manage runners, build plans, see who is on track.'), icon: 'sports' },
 ];
 
@@ -85,7 +85,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
           </h1>
           <ul className="space-y-3 text-on-primary/85 font-body">
             <li className="flex gap-3">
-              <Icon name="sync" /> {t('Runs flow in from Garmin and Strava automatically')}
+              <Icon name="sync" /> {t('See available integrations in Data sources')}
             </li>
             <li className="flex gap-3">
               <Icon name="calendar_month" /> {t('Your plan, day by day, next to what you actually ran')}

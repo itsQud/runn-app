@@ -2,6 +2,9 @@
 // Check for gaps with: npm run i18n:check
 
 export const LT: Record<string, string | readonly [string, string, string]> = {
+  "New Garmin connections require the official Garmin integration.": "Naujiems „Garmin“ susiejimams reikalinga oficiali integracija.",
+  "Activity records processed: {count}. This may include records already saved.": "Apdorota veiklų įrašų: {count}. Tarp jų gali būti jau išsaugotų įrašų.",
+  "No activity records were imported.": "Veiklų įrašų neimportuota.",
   'Removed the extra {day} long run: selected weekdays are alternatives.': 'Pašalinome papildomą {day} ilgąjį bėgimą: pasirinktos dienos yra alternatyvos.',
   'Removed the {day} long run: that weekday was not selected.': 'Pašalinome {day} ilgąjį bėgimą: ši savaitės diena nebuvo pasirinkta.',
   'Check the adaptive coach fields.': 'Patikrink adaptyvaus trenerio laukus.',

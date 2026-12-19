@@ -178,24 +178,26 @@ export async function loggedFetch(
   const started = performance.now();
   const u = new URL(url);
   let method = 'GET';
-  const base = { kind: 'sync' as const, service, request: opts.logBody };
+  const base = { kind: 'sync' as const, service, request: service === 'garmin' ? undefined : opts.logBody };
   try {
     const options = typeof init === 'function' ? await init() : init;
     method = options.method ?? 'GET';
     const res = await fetch(url, options);
     const text = await res.text();
+    // Garmin responses can contain private health/workout details. Keep status only.
+    const keepResponse = service !== 'garmin';
     logRequest({
       ...base,
       operation: `${method} ${u.pathname}${u.search}`,
       ok: res.ok,
       status: res.status,
       durationMs: performance.now() - started,
-      response: opts.logResponse === false ? (res.ok ? null : text) : text,
+      response: !keepResponse ? null : opts.logResponse === false ? (res.ok ? null : text) : text,
       error: res.ok ? null : `HTTP ${res.status}`,
     });
     return { res, text };
   } catch (err) {
-    logRequest({ ...base, operation: `${method} ${u.pathname}${u.search}`, ok: false, durationMs: performance.now() - started, error: errorMessage(err) });
+    logRequest({ ...base, operation: `${method} ${u.pathname}${u.search}`, ok: false, durationMs: performance.now() - started, error: service === 'garmin' ? 'Garmin request or legacy token refresh failed before a status was received' : errorMessage(err) });
     throw err;
   }
 }

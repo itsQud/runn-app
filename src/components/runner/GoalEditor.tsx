@@ -5,11 +5,15 @@ import { addDays, formatRaceTime, metresToUnit, parseTime, RACE_PRESETS, todayIs
 import { ErrorNote, Field, Modal } from '../ui';
 import { btn, inputClass } from '../styles';
 import { t } from '../../i18n/i18n';
+import { RaceNameInput } from './RaceNameInput';
+import { RaceDetails } from './RaceDetails';
+import { acceptsRaceDistance, formatOfficialDistance, officialDistances, type PublicRace } from '../../lib/raceCatalog';
 
 export function GoalEditor({ runnerId, goal, onClose, onSaved }: { runnerId: string; goal: Goal | null; onClose: () => void; onSaved: () => void }) {
   const me = useMe();
   const u = me.units;
   const presetMatch = goal ? RACE_PRESETS.find((p) => Math.abs(p.distanceM - goal.distanceM) < 50) : RACE_PRESETS[3];
+  const [selectedRace, setSelectedRace] = useState<PublicRace>();
   const [raceName, setRaceName] = useState(goal?.raceName ?? '');
   const [raceDate, setRaceDate] = useState(goal?.raceDate ?? addDays(todayIso(), 16 * 7));
   const [preset, setPreset] = useState<number | 'custom'>(presetMatch ? presetMatch.distanceM : 'custom');
@@ -18,12 +22,15 @@ export function GoalEditor({ runnerId, goal, onClose, onSaved }: { runnerId: str
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
+  const distances = selectedRace ? officialDistances(selectedRace) : [];
+  const manual = () => { setSelectedRace(undefined); setPreset('custom'); setCustomDistance(''); };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const targetTimeS = parseTime(target);
     if (!targetTimeS) return setError(t('Write the target time as h:mm:ss (e.g. 3:30:00) or mm:ss.'));
     const distanceM = preset === 'custom' ? unitToMetres(Number(customDistance), u) : preset;
-    if (!distanceM || distanceM < 1000) return setError(t('Enter the race distance.'));
+    if (!acceptsRaceDistance(selectedRace, distanceM)) return setError(t('Enter the race distance.'));
     setBusy(true);
     setError(undefined);
     try {
@@ -71,13 +78,37 @@ export function GoalEditor({ runnerId, goal, onClose, onSaved }: { runnerId: str
       }
     >
       <form id="goal-form" onSubmit={submit} className="space-y-4">
-        <Field label={t('Race')}>
-          <input className={inputClass} required maxLength={100} value={raceName} onChange={(e) => setRaceName(e.target.value)} placeholder={t('e.g. Vilnius Marathon')} />
-        </Field>
+        <RaceNameInput
+          className={inputClass}
+          label={t('Race name')}
+          value={raceName}
+          minDate={addDays(todayIso(), 1)}
+          required
+          onChange={(name) => { if (selectedRace) manual(); setRaceName(name); }}
+          onSelect={(event) => {
+            const choices = officialDistances(event).filter((m) => m >= 1000);
+            setSelectedRace(event);
+            setRaceName(event.name);
+            setRaceDate(event.date);
+            setPreset(choices.length === 1 ? choices[0] : 'custom');
+            setCustomDistance('');
+          }}
+        />
+        {selectedRace && <RaceDetails race={selectedRace} onManual={manual} />}
         <Field label={t('Race date')}>
-          <input type="date" className={inputClass} required min={addDays(todayIso(), 1)} value={raceDate} onChange={(e) => setRaceDate(e.target.value)} />
+          <input type="date" className={inputClass} readOnly={Boolean(selectedRace)} required min={addDays(todayIso(), 1)} value={raceDate} onChange={(e) => setRaceDate(e.target.value)} />
         </Field>
-        <fieldset>
+        {selectedRace ? <fieldset>
+          <legend className="mb-2 text-sm font-semibold">{t('Distance')}</legend>
+          {distances.length ? <div className="flex flex-wrap gap-2">
+            {distances.map((m) => <button key={m} type="button" disabled={m < 1000}
+              aria-pressed={preset === m} onClick={() => setPreset(m)}
+              className={`${preset === m ? btn.primary : btn.secondary} disabled:opacity-50`}>
+              {formatOfficialDistance(m)}
+            </button>)}
+          </div> : <p>{t('Official distances have not been verified.')}</p>}
+          {distances.some((m) => m < 1000) && <p className="mt-2 text-sm">{t('Training goals require at least 1 km.')}</p>}
+        </fieldset> : <fieldset>
           <legend className="text-sm font-label font-semibold text-on-surface mb-2">{t('Distance')}</legend>
           <div className="flex flex-wrap gap-2">
             {RACE_PRESETS.map((p) => (
@@ -114,7 +145,7 @@ export function GoalEditor({ runnerId, goal, onClose, onSaved }: { runnerId: str
               onChange={(e) => setCustomDistance(e.target.value.replace(',', '.'))}
             />
           )}
-        </fieldset>
+        </fieldset>}
         <Field label={t('Target time')} hint={t('(h:mm:ss)')}>
           <input className={inputClass} required value={target} onChange={(e) => setTarget(e.target.value)} placeholder="3:30:00" />
         </Field>

@@ -3,6 +3,12 @@
 // Check for gaps with: npm run i18n:check
 
 export const LT: Record<string, string | readonly [string, string, string]> = {
+  'Registered: {count} (checked {date})': 'Užsiregistravo: {count} (tikrinta {date})',
+  'Registration count not available.': 'Registracijos skaičius nepasiekiamas.',
+  'Official event page': 'Organizatoriaus puslapis',
+  'Enter race details manually': 'Įvesti varžybų duomenis ranka',
+  'Official distances have not been verified.': 'Oficialūs atstumai dar nepatvirtinti.',
+  'Training goals require at least 1 km.': 'Treniruočių tikslams galima rinktis nuo 1 km.',
   // ---- App shell & navigation ----
   'Runn · training plans that know if they work': 'Runn · treniruočių planai, kurie parodo, ar veikia',
   'This page doesn’t exist': 'Tokio puslapio nėra',
@@ -266,6 +272,11 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'Remove goal': 'Pašalinti tikslą',
   'Save goal': 'Išsaugoti tikslą',
   'e.g. Vilnius Marathon': 'pvz., Vilniaus maratonas',
+  'Loading races…': 'Kraunamos varžybos…',
+  'Race catalog is unavailable. You can type the name yourself.': 'Varžybų sąrašas nepasiekiamas. Pavadinimą gali įvesti ranka.',
+  'No matching races. You can type the name yourself.': 'Tokių varžybų neradome. Pavadinimą gali įvesti ranka.',
+  'Choose a listed race or type your own name.': 'Pasirink iš sąrašo arba įvesk varžybų pavadinimą ranka.',
+  'Race suggestions': 'Siūlomos varžybos',
   'Race date': 'Varžybų data',
   Other: 'Kitas',
   'Distance in {unit}': 'Atstumas, {unit}',

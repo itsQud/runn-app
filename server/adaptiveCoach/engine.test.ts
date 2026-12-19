@@ -133,3 +133,35 @@ test('multi-decision replay resolves only profile, goal and availability version
   assert.equal(result[0].plan?.sessions.some(s=>s.kind==='tempo'),true);
   assert.equal(result[1].plan?.sessions.find(s=>s.date===tuesday)?.kind,'rest');
 });
+
+test('known completed marathon overrides a new target for the protected window without catch-up',()=>{
+  const base=fixture();
+  const raced=addDays(today,-3);
+  const completed=timed(raced,{date:raced,distanceM:42195});
+  const result=generateAdaptive({...base,completedRaces:[completed]});
+  assert.equal(result.phase,'post-race');
+  assert.equal(result.status,'hold');
+  assert(result.sessions.every(r=>r.minutes===0));
+  assert(result.reasons.includes('post-race-protection'));
+  assert.equal(generateAdaptive({...base,completedRaces:[{...completed,knownAt:ts(addDays(today,1))}]}).phase,'build');
+});
+test('a passed race goal does not imply completion; explicit recovery check remains required',()=>{
+  const base=fixture();
+  const missed=addDays(today,-3);
+  const current=generateAdaptive({...base,goal:timed('2026-12-01',{date:missed,distanceM:42195})});
+  assert.equal(current.phase,'foundation');
+  const actual=addDays(today,-9);
+  const race=timed(actual,{date:actual,distanceM:42195});
+  const unchecked=generateAdaptive({...base,completedRaces:[race],checkIns:[]});
+  assert.equal(unchecked.status,'hold');
+  assert(unchecked.reasons.includes('post-race-checkin'));
+  const checked=generateAdaptive({...base,completedRaces:[race]});
+  assert.equal(checked.phase,'post-race');
+  assert.equal(checked.status,'reduced');
+  assert(checked.sessions.every(s=>s.qualityMinutes===0));
+});
+test('incomplete history never infers an experienced athlete is a beginner',()=>{
+  const plan=generateAdaptive(fixture({runs:[],checkIns:[]}));
+  assert.equal(plan.status,'hold');
+  assert(plan.sessions.every(x=>x.kind==='rest'&&x.minutes===0));
+});

@@ -1,14 +1,18 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { HttpError, randomUUID, requireRole, requireUser } from '../auth.ts';
+import { HttpError, randomUUID, requireUser } from '../auth.ts';
 import { all, db, get, run, tx } from '../db.ts';
 import { addDays, todayLocal } from '../analytics/dates.ts';
-import { comparePlan, generateAdaptive, type CheckIn, type Planned, type Profile, type Run, type Timed, type Wellness } from '../adaptiveCoach/engine.ts';
+import { comparePlan, generateAdaptive, type CheckIn, type Goal, type Planned, type Profile, type Run, type Timed, type Wellness } from '../adaptiveCoach/engine.ts';
+import { adaptiveCoachAllowed } from '../adaptiveCoach/access.ts';
 import { PILOT_AUTO_HISTORY_STATUS } from '../adaptiveCoach/history.ts';
 import { route } from './util.ts';
 import { t } from '../i18n.ts';
 
-db.exec(`
+let storageReady=false;
+function ensurePilotStorage(){
+  if(storageReady)return;
+  db.exec(`
 CREATE TABLE IF NOT EXISTS adaptive_coach_events (
   runner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   id TEXT NOT NULL,
@@ -19,10 +23,24 @@ CREATE TABLE IF NOT EXISTS adaptive_coach_events (
   PRIMARY KEY(runner_id,id)
 );
 CREATE INDEX IF NOT EXISTS adaptive_coach_known ON adaptive_coach_events(runner_id,kind,known_at);
+CREATE TABLE IF NOT EXISTS adaptive_coach_completed_races (
+  runner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  distance_m REAL NOT NULL,
+  happened_at TEXT NOT NULL,
+  known_at TEXT NOT NULL,
+  PRIMARY KEY(runner_id,date,distance_m)
+);
 `);
+  storageReady=true;
+}
 
 export const adaptiveCoachRouter = Router();
-adaptiveCoachRouter.use('/adaptive-coach', requireUser, requireRole('runner'));
+adaptiveCoachRouter.use('/adaptive-coach',requireUser,(req,res,next)=>{
+  if(!adaptiveCoachAllowed(req.user!))return res.status(404).json({error:t('Not found.')});
+  ensurePilotStorage();
+  next();
+});
 const ranges=(a: number,b: number)=>z.tuple([z.number().min(a).max(b),z.number().min(a).max(b)]).refine(([lo,hi])=>lo<=hi);
 const dates = z.iso.date();
 const configured = z.object({
@@ -31,6 +49,7 @@ const configured = z.object({
   minutesByDay: z.array(z.number().int().min(0).max(180)).length(7).refine(d=>d.some(x=>x>=10)),
   easyPace: ranges(150,900).optional(), easyHr: ranges(55,220).optional(),
 }).strict();
+const completedRace=z.object({ownData:z.literal(true),date:dates,distanceM:z.number().min(800).max(200000)}).strict();
 const check = z.object({fatigue:z.number().int().min(1).max(5),pain:z.enum(['none','mild','worsening','gait','urgent'])}).strict();
 const intervals = z.array(z.number().int().min(1).max(3600)).max(35);
 const record = z.object({date:dates, seconds:z.number().int().positive().max(18*3600),distanceM:z.number().positive().max(200000).optional(),
@@ -78,10 +97,13 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   const training=collect<Run>(u.id,'run',now);
   const wellness=collect<Wellness>(u.id,'wellness',now);
   const checkIns=collect<CheckIn>(u.id,'check-in',now);
+  const completedRaces=all<Timed<Goal>>(`SELECT date,distance_m AS distanceM,happened_at AS happenedAt,known_at AS knownAt
+    FROM adaptive_coach_completed_races WHERE runner_id=? AND date>=? AND date<=? AND known_at<=?`,
+    u.id,addDays(date,-30),date,now);
   const goalRow=get<{race_date:string;distance_m:number;updated_at:string}>('SELECT race_date,distance_m,updated_at FROM goals WHERE runner_id=?',u.id);
   const goal=goalRow?{date:goalRow.race_date,distanceM:goalRow.distance_m,happenedAt:goalRow.updated_at,knownAt:goalRow.updated_at}:undefined;
   const avail=all<{date:string;status:string}>('SELECT date,status FROM availability WHERE runner_id=? AND date BETWEEN ? AND ?',u.id,date,addDays(date,6));
-  const plan=generateAdaptive({asOf:now,date,profile,goal,checkIns,runs:training,wellness,
+  const plan=generateAdaptive({asOf:now,date,profile,goal,checkIns,completedRaces,runs:training,wellness,
     blockedDays:avail.filter(a=>a.status==='unavailable').map(a=>a.date),reducedDays:avail.filter(a=>a.status==='low').map(a=>a.date)});
   const from=addDays(date,-30);
   // Existing calendar workouts may contain downstream vendor-derived coaching.
@@ -91,12 +113,21 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   const {happenedAt:_,knownAt:__,...prefs}=profile;
   void _;void __;
   res.json({profile:prefs,automaticHistory:PILOT_AUTO_HISTORY_STATUS,plan,goal:goal?{date:goal.date,distanceM:goal.distanceM}:null,comparison:comparePlan(past,events),
-    recorded:training.length,checkIn:checkIns.filter(c=>c.happenedAt.slice(0,10)===now.slice(0,10)).at(-1)??null});
+    recorded:training.length,completedRaces:completedRaces.map(({date,distanceM})=>({date,distanceM})),checkIn:checkIns.filter(c=>c.happenedAt.slice(0,10)===now.slice(0,10)).at(-1)??null});
 }));
 adaptiveCoachRouter.put('/adaptive-coach/profile',route((req,res)=>{
   const {consent,...profile}=valid(configured,req.body);void consent;
   const now=new Date().toISOString();
   save(req.user!.id,'profile',profile,now,now);
+  res.json({ok:true});
+}));
+adaptiveCoachRouter.post('/adaptive-coach/completed-race',route((req,res)=>{
+  const now=new Date().toISOString(),u=req.user!.id;
+  optIn(u,now);
+  const result=valid(completedRace,req.body);
+  const observed=stamp(result.date,now);
+  run(`INSERT OR IGNORE INTO adaptive_coach_completed_races (runner_id,date,distance_m,happened_at,known_at)
+       VALUES (?,?,?,?,?)`,u,result.date,result.distanceM,observed,now);
   res.json({ok:true});
 }));
 adaptiveCoachRouter.post('/adaptive-coach/check-in',route((req,res)=>{
@@ -146,7 +177,10 @@ adaptiveCoachRouter.post('/adaptive-coach/wellness',route((req,res)=>{
   res.json({ok:true});
 }));
 adaptiveCoachRouter.delete('/adaptive-coach',route((req,res)=>{
-  run('DELETE FROM adaptive_coach_events WHERE runner_id=?',req.user!.id);
+  tx(()=>{
+    run('DELETE FROM adaptive_coach_events WHERE runner_id=?',req.user!.id);
+    run('DELETE FROM adaptive_coach_completed_races WHERE runner_id=?',req.user!.id);
+  });
   res.json({ok:true});
 }));
 

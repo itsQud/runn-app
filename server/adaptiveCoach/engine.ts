@@ -1,6 +1,6 @@
 import { addDays, daysBetween, eachDay, weekdayMon0 } from '../analytics/dates.ts';
 
-export const VERSION = 'adaptive-0.1.0';
+export const VERSION = 'adaptive-0.2.0';
 export type Method = 'pyramidal' | 'polarized' | 'threshold';
 export type Goal = { date: string; distanceM: number };
 export type CheckIn = { fatigue: number; pain: 'none' | 'mild' | 'worsening' | 'gait' | 'urgent' };
@@ -21,6 +21,7 @@ export type Plan = {
 export type Input = {
   asOf: string; date: string; profile: Timed<Profile>; goal?: Timed<Goal>;
   checkIns: Timed<CheckIn>[]; runs: Timed<Run>[]; wellness: Timed<Wellness>[];
+  completedRaces?:Timed<Goal>[];
   blockedDays?: string[]; reducedDays?: string[];
 };
 
@@ -74,15 +75,30 @@ export function generateAdaptive(input: Input): Plan {
   const sustained=availableCheckIns.slice(lastClear+1).findLast(c=>['gait','worsening','urgent'].includes(c.pain));
   const ageOk=(p.age??0)>=18;
   const familiar=(p.experienceMonths??0)>=12 && prior!==null && prior>=90;
-  const phase: Plan['phase']=goalDays!==null && goalDays<0 && goalDays>=-7?'post-race':goalDays!==null&&goalDays>=0&&goalDays<=TAPER?'taper':!familiar||goalDays===null||goalDays>56?'foundation':'build';
+  // A past target date is not evidence that the athlete actually raced. Only an explicit,
+  // timestamped completed race influences this protected return period.
+  const actualRace=input.completedRaces?.filter(e=>known(e,input.asOf)&&e.date<=date)
+    .sort((a,b)=>a.date.localeCompare(b.date)||a.knownAt.localeCompare(b.knownAt)).at(-1);
+  const daysSinceRace=actualRace?daysBetween(actualRace.date,date):Infinity;
+  // Product heuristics, not medical clearance or claims from a single training study.
+  const protectedDays=actualRace ? actualRace.distanceM>=40000 ? 7 : actualRace.distanceM>=15000 ? 4 : 2 : 0;
+  const recentRace=daysSinceRace<=protectedDays+7;
+  const phase: Plan['phase']=recentRace?'post-race':goalDays!==null&&goalDays>=0&&goalDays<=TAPER?'taper':!familiar||goalDays===null||goalDays>56||goalDays<0?'foundation':'build';
   const reasons:string[]=[];
   let status:Plan['status']='normal';
   if (!ageOk){status='hold';reasons.push('adult-scope');}
   if (sustained) {
     status='hold';reasons.push(sustained.pain==='urgent'?'urgent-symptoms':'pain-hold');
   }
+  if(status!=='hold'&&recentRace&&(daysSinceRace<=protectedDays||!check)){
+    status='hold';
+    reasons.push(daysSinceRace<=protectedDays?'post-race-protection':'post-race-checkin');
+  }
   if (status!=='hold' && (check?.pain==='mild'||(check?.fatigue??0)>=4||hints.bad>=2||(hints.bad>=1&&(check?.fatigue??0)>=3)||phase==='post-race')) {
     status='reduced'; reasons.push(phase==='post-race'?'post-race-rest':check?.pain==='mild'?'pain-reduce':(check?.fatigue??0)>=4?'fatigue-reduce':'recovery-signals');
+  }
+  if(status!=='hold'&&prior===null&&(p.experienceMonths??Infinity)>=6){
+    status='hold';reasons.push('limited-history');
   }
   if (status==='normal' && (!check || prior===null || !familiar || p.pastInjury || hints.bad===1)) {
     status='conservative'; reasons.push(!check?'missing-checkin':prior===null?'limited-history':p.pastInjury?'injury-history':hints.bad===1?'single-recovery-signal':'foundation');
@@ -100,7 +116,7 @@ export function generateAdaptive(input: Input): Plan {
   if (p.method==='threshold') reasons.push('threshold-guardrail');
   const start = daily.length ? addDays(date,1) : date;
   const horizon = eachDay(start,addDays(date,6));
-  const available=horizon.filter(d=>!input.blockedDays?.includes(d)&&p.minutesByDay[weekdayMon0(d)]>=10 && (!g||d<g.date||phase==='post-race'||phase==='foundation'&&g.date<date));
+  const available=horizon.filter(d=>!input.blockedDays?.includes(d)&&p.minutesByDay[weekdayMon0(d)]>=10 && (!g||d<g.date||g.date<date));
   const longDay=prior!=null&&phase!=='post-race'&&status!=='reduced'&&available.length>=3 ? [...available].reverse().sort((a,b)=>p.minutesByDay[weekdayMon0(b)]-p.minutesByDay[weekdayMon0(a)])[0] : undefined;
   const lastHard=filtered.filter(r=>r.hard).sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
   const qualityDay=status==='normal' && (phase==='build'||phase==='taper') && available.length>=3 && ((g?.distanceM??0)<30000 || longestM!==null&&longestM>=12000)
@@ -111,7 +127,7 @@ export function generateAdaptive(input: Input): Plan {
   let priorSession='';
   for (const d of horizon) {
     if (g?.date===d) { sessions.push({date:d,kind:status==='hold'?'rest':'race_review',minutes:0,qualityMinutes:0}); continue; }
-    if (!available.includes(d)||status==='hold'||phase==='post-race'||(prior===null&&priorSession&&daysBetween(priorSession,d)<2)) {
+    if (!available.includes(d)||status==='hold'||(prior===null&&priorSession&&daysBetween(priorSession,d)<2)) {
       sessions.push({date:d,kind:'rest',minutes:0,qualityMinutes:0});continue;
     }
     const considered=runs.filter(r=>r.date>=addDays(d,-6)&&r.date<=d).reduce((s,r)=>s+r.seconds!/60,0)+sessions.filter(s=>s.date>=addDays(d,-6)).reduce((s,r)=>s+r.minutes,0);

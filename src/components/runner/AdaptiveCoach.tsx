@@ -7,7 +7,7 @@ import { btn } from '../styles';
 
 type Profile={age?:number;experienceMonths?:number;pastInjury:boolean;method:'pyramidal'|'polarized'|'threshold';minutesByDay:number[];easyPace?:[number,number];easyHr?:[number,number]};
 type Data={
-  profile:Profile|null;automaticHistory?:{status:'unavailable';required:'authorized-provider';policyVersion:string;targetCompletedRunDays:number;direction:'read-only'};recorded?:number;goal?:{date:string;distanceM:number}|null;
+  profile:Profile|null;automaticHistory?:{status:'unavailable';required:'authorized-provider';policyVersion:string;targetCompletedRunDays:number;direction:'read-only'};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
   plan?:{version:string;status:string;phase:string;reasons:string[];sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
   comparison?:{status:string;planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
 };
@@ -17,7 +17,7 @@ const lt={
   pyramid:'Piramidinė', polarized:'Poliarizuota', threshold:'Slenkstinė (ribota)', day:'Galimos minutės per dieną (0 = poilsis)', injured:'Anksčiau patyriau bėgimo traumą',
   consent:'Sutinku, kad RUNN naudotų čia įvestus duomenis mano asmeniniams pasiūlymams. Duomenis galiu ištrinti.', save:'Išsaugoti',
   private:'Pasiūlymai nekeičia kalendoriaus ir nesiunčiami į laikrodį. Garmin ir Strava duomenys šiai funkcijai automatiškai nenaudojami.',
-  planned:'Įrašyti savo suplanuotą treniruotę', plannedKind:'Treniruotės tipas', steps:'Darbo intervalai (sek., per kablelį)', plannedPace:'Planuotas tempas (sek./km)', check:'Šiandienos savijauta', fatigue:'Nuovargis (1–5)', pain:'Skausmas ar simptomai', none:'Nėra', mild:'Jaučiamas nedidelis skausmas',
+  completedRace:'Pridėti įvykusias varžybas', completedNote:'Įrašyk tik varžybas, kurias iš tikrųjų bėgai. Tai nekeičia būsimo tikslo.', planned:'Įrašyti savo suplanuotą treniruotę', plannedKind:'Treniruotės tipas', steps:'Darbo intervalai (sek., per kablelį)', plannedPace:'Planuotas tempas (sek./km)', check:'Šiandienos savijauta', fatigue:'Nuovargis (1–5)', pain:'Skausmas ar simptomai', none:'Nėra', mild:'Jaučiamas nedidelis skausmas',
   worsening:'Stiprėjantis skausmas', gait:'Skausmas keičia žingsnį', urgent:'Krūtinės skausmas, alpimas ar neįprastai stiprus dusulys',
   add:'Įrašyti savo atliktą treniruotę', date:'Data', time:'Trukmė (min.)', dist:'Atstumas (km)', hr:'Vidutinis pulsas',
   hard:'Buvo intensyvi', owned:'Tai mano paties įrašas, ne iš Garmin ar Strava API.', delete:'Išjungti ir ištrinti mano įrašus',
@@ -36,7 +36,7 @@ const en:typeof lt={
   pyramid:'Pyramidal',polarized:'Polarized',threshold:'Threshold (limited)',day:'Minutes available each day (0 = rest)',injured:'I have had a running injury',
   consent:'Allow RUNN to use these entries for my private suggestions. I can delete them.',save:'Save',
   private:'Suggestions do not edit the calendar or go to your watch. This feature does not automatically use Garmin or Strava data.',
-  planned:'Log your original planned workout', plannedKind:'Session type', steps:'Work intervals (seconds, comma separated)', plannedPace:'Planned pace (seconds/km)', check:'How you feel today',fatigue:'Fatigue (1–5)',pain:'Pain or symptoms',none:'None',mild:'Mild pain',worsening:'Worsening pain',gait:'Pain changes my gait',
+  completedRace:'Log a completed race', completedNote:'Only log races you actually ran. This does not change your next goal.', planned:'Log your original planned workout', plannedKind:'Session type', steps:'Work intervals (seconds, comma separated)', plannedPace:'Planned pace (seconds/km)', check:'How you feel today',fatigue:'Fatigue (1–5)',pain:'Pain or symptoms',none:'None',mild:'Mild pain',worsening:'Worsening pain',gait:'Pain changes my gait',
   urgent:'Chest pain, fainting or unusual severe breathlessness',add:'Log your completed run',date:'Date',time:'Duration (minutes)',dist:'Distance (km)',hr:'Average heart rate',
   hard:'Hard effort',owned:'This is my original entry, not data from a Garmin or Strava API.',delete:'Disable and delete my entries',
   confirm:'Delete your adaptive coach profile and entries? Your RUNN calendar will not be changed.',
@@ -58,6 +58,9 @@ const statusLabels:Record<string,[string,string]>={
   'missing-checkin':['Pateik šiandienos savijautą.','Add today’s check-in.'],'limited-history':['Per mažai patvirtintos treniruočių istorijos.','Not enough verified training history.'],
   'limited-wellness':['Nėra pakankamai palyginamų atsistatymo matavimų.','Not enough comparable recovery readings.'],
   'small-progression':['Nuoseklus pastarųjų savaičių krūvis leidžia nedidelį didinimą.','Stable completed weeks allow a small progression.'],
+  'post-race-protection':['Po įvykusių varžybų treniruotės laikinai nesiūlomos.','Running suggestions are temporarily paused after a recorded race.'],
+  'post-race-checkin':['Prieš grįžtant prie krūvio trūksta dabartinės savijautos.','Add a current check-in before resuming training.'],
+  'post-race-rest':['Po varžybų siūlomas mažesnis krūvis.','Lower load after the recorded race.'],
   'recent-load':['Pastarųjų dienų krūvis riboja naujas treniruotes.','Recent training constrains upcoming load.'],
   'single-recovery-signal':['Vienas rodiklis nėra diagnozė; krūvio nedidiname.','One signal is not a diagnosis; load is not increased.'],
   'recovery-signals':['Keli signalai rodo, kad verta lengvinti.','Multiple signals support easing off.'],
@@ -114,6 +117,16 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
       </form>
     </details>
     {p&&<>
+      <details><summary className="font-semibold">{l.completedRace}</summary>
+        <p className="mt-1">{l.completedNote}</p>
+        <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={submit(f=>{void perform('/completed-race','POST',{ownData:f.has('owned'),date:f.get('date'),distanceM:Math.round((field(f,'raceKm')??0)*1000)});})}>
+          <label>{l.date}<input name="date" type="date" required max={localDay()} defaultValue={localDay()} className={inputClass}/></label>
+          <label>{l.dist}<input name="raceKm" type="number" required min={0.8} max={200} step={0.001} className={inputClass}/></label>
+          <label className="sm:col-span-2"><input name="owned" type="checkbox" required/> {l.owned}</label>
+          <button className={btn.secondary} disabled={busy}>{l.save}</button>
+        </form>
+        {read.data.completedRaces?.length? <ul className="mt-2">{read.data.completedRaces.map(r=><li key={r.date+':'+r.distanceM}>{r.date} · {r.distanceM/1000} km</li>)}</ul>:null}
+      </details>
       <details><summary className="font-semibold">{l.check}</summary><form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={submit(f=>{void perform('/check-in','POST',{fatigue:field(f,'fatigue'),pain:f.get('pain')});})}>
         <label>{l.fatigue}<input name="fatigue" required type="number" min={1} max={5} className={inputClass}/></label>
         <label>{l.pain}<select name="pain" defaultValue="none" className={inputClass}>{(['none','mild','worsening','gait','urgent'] as const).map(k=><option key={k} value={k}>{l[k]}</option>)}</select></label>

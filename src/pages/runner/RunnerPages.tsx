@@ -46,7 +46,7 @@ export function RunnerCalendarPage() {
     <Page wide>
       {overview.data && <SevenDays runnerId={me.id} canEditPlan={canEditPlan} version={calendarKey + planEdits} onChanged={() => setCalendarKey((k) => k + 1)} />}
       <AiCoachCard key={planEdits} compact onPlanChanged={() => setCalendarKey((k) => k + 1)} />
-      <AdaptiveCoachCard />
+      {me.adaptiveCoachPilot === true && <AdaptiveCoachCard />}
       {showGarmin && overview.data && !overview.data.runner.connections.garmin && <GarminConnectLine />}
       {overview.data && (
         <CalendarView key={calendarKey} runnerId={me.id} canEditPlan={canEditPlan} canEditAvailability goal={insights.data?.goal} onChanged={() => setPlanEdits((n) => n + 1)} />

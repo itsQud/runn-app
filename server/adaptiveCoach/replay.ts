@@ -3,6 +3,7 @@ import { generateAdaptive, known, type Input } from './engine.ts';
 export type ReplayData = Pick<Input, 'runs'|'wellness'|'checkIns'> & {
   profiles: Input['profile'][];
   goals: NonNullable<Input['goal']>[];
+  completedRaces?:NonNullable<Input['completedRaces']>;
   // Availability requires event provenance too; never take today's calendar as known in the past.
   availability: {happenedAt:string;knownAt:string;date:string;status:'unavailable'|'low'}[];
 };
@@ -19,7 +20,7 @@ export function replay(data:ReplayData, decisions:Decision[]){
     for(const a of [...data.availability].sort((x,y)=>x.knownAt.localeCompare(y.knownAt))) if(known(a,d.asOf))availability.set(a.date,a);
     const flags=[...availability.values()];
     return {decision:d,status:'generated' as const,plan:generateAdaptive({...d,profile:p,goal:latest(data.goals,d.asOf),
-      runs:data.runs,wellness:data.wellness,checkIns:data.checkIns,
+      runs:data.runs,wellness:data.wellness,checkIns:data.checkIns,completedRaces:data.completedRaces,
       blockedDays:flags.filter(a=>a.status==='unavailable').map(a=>a.date),reducedDays:flags.filter(a=>a.status==='low').map(a=>a.date)})};
   });
 }

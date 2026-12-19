@@ -18,7 +18,7 @@ import { useSection } from '../../lib/sections';
 import { PromoBanner } from '../../components/PromoBanner';
 import { NoticeCard } from '../../components/NoticeCard';
 import { btn } from '../../components/styles';
-import { num, stored, t, tn } from '../../i18n/i18n';
+import { getLang, num, stored, t, tn } from '../../i18n/i18n';
 import { ActivityDrawer } from '../../components/runner/ActivityDrawer';
 import { RecoveryCard } from '../../components/runner/RecoveryCard';
 import { TodayCard } from '../../components/runner/TodayCard';
@@ -36,9 +36,9 @@ export function RunnerHome() {
   const today = todayIso();
   const weekStart = startOfWeek(today);
   const overview = useApi<RunnerOverview>(`/api/runners/${me.id}`);
-  // This week, stretched to cover yesterday and tomorrow for "Coming up".
+  // Keep yesterday for the agenda and enough future days to find the next real session.
   const from = addDays(today, -1) < weekStart ? addDays(today, -1) : weekStart;
-  const to = addDays(today, 1) > addDays(weekStart, 6) ? addDays(today, 1) : addDays(weekStart, 6);
+  const to = addDays(today, 14);
   const week = useApi<{ today: string; days: CalendarDay[] }>(`/api/runners/${me.id}/calendar?from=${from}&to=${to}`);
   const insights = useApi<Insights>(`/api/runners/${me.id}/insights`);
   const recent = useApi<{ activities: LabeledActivity[] }>(`/api/runners/${me.id}/activities?limit=1`);
@@ -69,6 +69,8 @@ export function RunnerHome() {
   const days = week.data?.days ?? [];
   const todayDay = days.find((d) => d.date === today);
   const openDay = days.find((d) => d.date === openDate);
+  const nextDay = days.find((d) => d.date > today && d.workout && d.workout.kind !== 'rest' && d.availability?.status !== 'unavailable');
+  const nextWorkout = nextDay?.workout;
   const connected = overview.data?.runner.connections;
   const noConnections = connected && !connected.garmin && !connected.strava && !connected.suunto && !overview.data?.runner.isDemo;
   const thisWeek = insights.data?.weeks.at(-1);
@@ -105,6 +107,17 @@ export function RunnerHome() {
             reloadAll();
           }}
         />
+      )}
+
+      {show.today && (!todayDay?.workout || todayDay.workout.kind === 'rest') && nextDay && nextWorkout && (
+        <section className="ritmas-next-session">
+          <div className="min-w-0">
+            <p className="ritmas-kicker">{getLang() === 'lt' ? 'Artimiausia treniruotė' : 'Next workout'}</p>
+            <h2>{stored(nextWorkout.title)}</h2>
+            <p>{formatDate(nextDay.date, {month:'short', day:'numeric', weekday:'short'})}{nextWorkout.distanceM != null && ` · ${formatDistance(nextWorkout.distanceM,u)}`}</p>
+          </div>
+          <button type="button" className="ritmas-text-action" onClick={() => setOpenDate(nextDay.date)}>{t('View workout')} <Icon name="arrow_outward" /></button>
+        </section>
       )}
 
       {(show.goal || show.week) && <div className="ritmas-overview">

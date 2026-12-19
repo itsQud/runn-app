@@ -141,3 +141,10 @@
   .ritmas-plan-row { grid-template-columns: minmax(3.35rem, .75fr) minmax(0, 1.5fr) auto; gap: .32rem; }
   .ritmas-plan-row strong { font-size: .82rem; }
 }
+.ritmas-next-session {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.3rem 1rem;
+  padding:clamp(.85rem,2.4vw,1.3rem); background:var(--ritmas-paper); border:1px solid var(--ritmas-rule);
+  border-radius:1.2rem;
+}
+.ritmas-next-session h2 { overflow-wrap:anywhere; font:650 clamp(1.15rem,3vw,1.7rem)/1.2 var(--ritmas-heading); letter-spacing:-.04em; }
+.ritmas-next-session h2 + p { color:var(--ritmas-muted); font-size:.84rem; margin-top:.15rem; }

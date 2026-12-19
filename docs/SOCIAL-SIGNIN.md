@@ -79,3 +79,9 @@ Apple priima tik `https` domenus, todėl išbandyti galima tik tada, kai Runn ve
    Dažniausia priežastis yra `redirect_uri_mismatch`: adresas Google ar Apple nustatymuose turi sutapti su `DOMENAS/api/auth/oauth/…/callback` simbolis į simbolį.
 
 Raktų nekelkite į GitHub ir nesiųskite pokalbiuose.
+
+---
+
+## Production name TODO
+
+When Runn moves to its production name/domain: ask Paulius for the new privacy contact email (now `info@runn.holymoly.tech` in `public/privacy.html`), and update the Google Cloud project "Runn" (Branding: home page, privacy policy link, authorized domain; Clients: origins and redirect URIs).

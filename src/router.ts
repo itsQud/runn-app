@@ -58,6 +58,8 @@ export const href = {
   login: '#/login',
   signup: '#/signup',
   welcome: '#/welcome',
+  // A plain page outside the app (public/privacy.html), so Google and others can link to it.
+  privacy: '/privacy.html',
   admin: '#/admin/overview',
   plans: '#/plans',
   newPlan: '#/plans/new',

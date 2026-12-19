@@ -84,7 +84,7 @@ app.use('/api', (_req, res) => res.status(404).json({ error: t('Not found.') }))
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 if (existsSync(join(DIST, 'index.html'))) {
   app.use('/assets', express.static(join(DIST, 'assets'), { immutable: true, maxAge: '1y' }));
-  app.use(express.static(DIST, { index: false, maxAge: '1h' }));
+  app.use(express.static(DIST, { index: false, maxAge: '1h', extensions: ['html'] })); // /privacy → privacy.html
   app.get(/^\/(?!api\/|mcp).*/, (_req, res) => {
     res.set('Cache-Control', 'no-cache');
     res.sendFile(join(DIST, 'index.html'));

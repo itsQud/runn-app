@@ -161,6 +161,11 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
         </header>
 
         <main className="flex-1 flex flex-col">{children}</main>
+        <footer className="px-6 pt-2 pb-4 md:pb-6 text-center text-xs font-label text-on-surface-variant">
+          <a href={href.privacy} className="hover:underline">
+            {t('Privacy policy')}
+          </a>
+        </footer>
       </div>
 
       {/* Mobile tab bar: lifted off the bottom edge and in from the sides, so the outer tabs aren't

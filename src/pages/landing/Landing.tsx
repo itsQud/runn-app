@@ -694,7 +694,12 @@ function Footer() {
           <span className="font-headline text-lg font-bold text-ink">Runn</span>
         </div>
         <p className="font-label text-sm text-[#6b6880] text-center">{t('Predictions are estimates based on your training data.')}</p>
-        <p className="font-label text-sm text-[#6b6880]">© {new Date().getFullYear()} Runn</p>
+        <p className="font-label text-sm text-[#6b6880]">
+          <a href={href.privacy} className="hover:text-ink hover:underline">
+            {t('Privacy policy')}
+          </a>
+          <span className="mx-2">·</span>© {new Date().getFullYear()} Runn
+        </p>
       </div>
     </footer>
   );

@@ -1,7 +1,7 @@
-// Runn trainer (first 30 days free, then 8.90 € a month): subscription settings, daily recommendation, activity and calendar insights.
+// Runn trainer (first 30 days free, then 8.90 € a month): subscription settings, daily recommendation, and activity insights.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
-import { api, errorText, type ActivityInsight, type CalendarInsight, type DailyRecommendation } from '../../lib/api';
+import { api, errorText, type ActivityInsight, type DailyRecommendation } from '../../lib/api';
 import { formatDate, formatDistance, formatPace, metresToUnit, timeAgo } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { href } from '../../router';
@@ -508,99 +508,5 @@ export function ActivityInsightPanel({ runnerId, activityId }: { runnerId: strin
         </div>
       )}
     </section>
-  );
-}
-
-// ---------- Calendar insights ----------
-
-export function CalendarInsightPanel({ runnerId }: { runnerId: string }) {
-  const me = useMe();
-  const self = me.id === runnerId;
-  const { data, reload } = useApi<{ active: boolean; insight: CalendarInsight | null; error?: string | null }>(`/api/runners/${runnerId}/calendar-insight`);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const [open, setOpen] = useState(false); // collapsed: only the headline until the runner opens it
-
-  if (!data) return <Card className="p-5"><Working text={t('The Runn trainer is reading your calendar…')} /></Card>;
-  if (!data.active) return self ? <RunnTrainerTeaser text={t('A coach’s read of your calendar: past months, last week, recent days, sleep and what’s coming up.')} /> : null;
-  const ins = data.insight;
-  const refresh = async () => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await api(`/api/runners/${runnerId}/calendar-insight`, { method: 'POST' });
-      reload();
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-  if (!ins) return <ErrorNote message={data.error ?? undefined} onRetry={reload} />;
-  const sections: [string, string, string][] = [
-    ['date_range', t('Past three months'), ins.months],
-    ['view_week', t('Last week'), ins.lastWeek],
-    ['bedtime', t('Recent days'), ins.recentDays],
-    ['event_upcoming', t('Next two weeks'), ins.ahead],
-  ];
-  return (
-    <Card className="p-5 md:p-6 bg-gradient-to-br from-primary-fixed/30 to-surface-container-lowest border-primary/15">
-      <div className="flex items-start gap-3">
-        <TrainerMark size="sm" />
-        <div className="flex-1 min-w-0">
-          <Eyebrow>{t('Runn trainer · calendar insights')}</Eyebrow>
-          <p className="mt-1 font-headline text-lg md:text-xl text-on-surface">{ins.headline}</p>
-        </div>
-        <button type="button" className={btn.ghost} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          <Icon name={open ? 'expand_less' : 'expand_more'} className="text-base" /> {open ? t('Less') : t('More')}
-        </button>
-      </div>
-      {open && (
-        <>
-          <div className="mt-4 grid sm:grid-cols-2 xl:grid-cols-4 gap-3">
-            {sections.map(([icon, title, text]) => (
-              <div key={title} className="rounded-xl bg-surface-container-lowest p-4 border border-outline-variant/20">
-                <p className="flex items-center gap-1.5 text-xs font-label font-semibold uppercase tracking-wide text-on-surface-variant">
-                  <Icon name={icon} className="text-sm text-primary" /> {title}
-                </p>
-                <p className="mt-1.5 text-sm font-body text-on-surface leading-snug">{text}</p>
-              </div>
-            ))}
-          </div>
-          <div className="mt-3 grid md:grid-cols-2 gap-3">
-            <div>
-              <p className="text-xs font-label font-semibold text-on-surface-variant">{t('Focus')}</p>
-              <ul className="mt-1.5 flex flex-wrap gap-2">
-                {ins.focus.map((f) => (
-                  <li key={f} className="rounded-full bg-primary-fixed px-3 py-1 text-sm font-label text-on-primary-fixed">
-                    {f}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            {ins.watch.length > 0 && (
-              <div>
-                <p className="text-xs font-label font-semibold text-on-surface-variant">{t('Days to watch')}</p>
-                <ul className="mt-1.5 space-y-1">
-                  {ins.watch.map((w) => (
-                    <li key={w.date} className="text-sm font-body text-on-surface">
-                      <span className="font-label font-semibold">{formatDate(w.date, { weekday: 'short', month: 'short', day: 'numeric' })}:</span> {w.note}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        </>
-      )}
-      <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] font-label text-on-surface-variant">
-        <span>{t('Written {ago}', { ago: timeAgo(ins.createdAt) })}</span>
-        {ins.stale && <span className="text-[#8a4b00]">{t('Your calendar changed since then.')}</span>}
-        <button type="button" className="text-primary font-semibold" disabled={busy} onClick={() => void refresh()}>
-          {busy ? t('Updating…') : t('Update')}
-        </button>
-      </div>
-      <ErrorNote message={error} />
-    </Card>
   );
 }

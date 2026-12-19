@@ -24,7 +24,6 @@ export const SECTION_PAGES = (): { page: string; icon: string; sections: { key: 
     page: t('Calendar'),
     icon: 'calendar_month',
     sections: [
-      { key: 'calendar.insights', label: t('Runn trainer · calendar insights') },
       { key: 'calendar.garmin', label: t('Send plan to Garmin') },
     ],
   },

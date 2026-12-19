@@ -5,7 +5,7 @@ import type { Activity } from '../activities.ts';
 import { mergeRows } from '../activities.ts';
 import { adherence, evaluateDay, type Workout } from './compliance.ts';
 import { addDays, weekdayMon0 } from './dates.ts';
-import { estimateFitness, paceAtFraction, predictGoal, timeForVdot, vdotFromRace } from './fitness.ts';
+import { estimateFitness, observedMaxHr, paceAtFraction, predictGoal, timeForVdot, vdotFromRace } from './fitness.ts';
 import { generatePlan } from './planGenerator.ts';
 
 const run = (date: string, distanceM: number, durationS: number, extra: Partial<Activity> = {}): Activity => ({
@@ -69,17 +69,71 @@ test('same workout from Garmin and Strava is merged', () => {
 test('fitness from heart rate is close to the true VDOT', () => {
   const trueVdot = 48;
   const maxHr = 190;
-  const acts: Activity[] = [];
+  const restingHr = 50;
+  const withRest: Activity[] = [];
+  const withoutRest: Activity[] = [];
   for (let i = 1; i <= 12; i++) {
     const effort = i % 3 === 0 ? 0.87 : 0.68;
     const pace = paceAtFraction(trueVdot, effort);
-    const hr = (0.37 + 0.64 * effort) * maxHr;
-    acts.push(run(addDays('2026-11-20', -i * 3), 10000, 10 * pace, { avgHr: hr, maxHr: hr + 12 }));
+    const date = addDays('2026-11-20', -i * 3);
+    // Heart-rate reserve, and Daniels' %HRmax line, each matching the effort.
+    const hrReserve = restingHr + effort * (maxHr - restingHr);
+    const hrDaniels = ((effort + 0.09) / 1.04) * maxHr;
+    withRest.push(run(date, 10000, 10 * pace, { avgHr: hrReserve, maxHr: hrReserve + 12 }));
+    withoutRest.push(run(date, 10000, 10 * pace, { avgHr: hrDaniels, maxHr: hrDaniels + 12 }));
   }
-  const est = estimateFitness(acts, '2026-11-20', maxHr);
-  assert.ok(est);
-  assert.equal(est.method, 'heart_rate');
-  assert.ok(Math.abs(est.vdot - trueVdot) < 2, `estimated ${est.vdot}`);
+  for (const [acts, rest] of [[withRest, restingHr], [withoutRest, undefined]] as const) {
+    const est = estimateFitness(acts, '2026-11-20', maxHr, rest);
+    assert.ok(est);
+    assert.equal(est.method, 'heart_rate');
+    assert.ok(Math.abs(est.vdot - trueVdot) < 1.5, `estimated ${est.vdot} (resting ${rest})`);
+  }
+});
+
+test('one easy run is not enough for a fitness estimate', () => {
+  // The case that predicted a 1:34 half: one 8 km run at 5:46/km, HR 139 of max 185.
+  const acts = [run('2026-11-16', 8020, 46.3 * 60, { avgHr: 139, maxHr: 151 })];
+  assert.equal(estimateFitness(acts, '2026-12-15', 185, 44), null);
+  const p = predictGoal(
+    { raceDate: '2027-09-12', distanceM: 21097.5, targetTimeS: 6000 },
+    { today: '2026-12-15', fitness: null, runsAvailable: 1, adherence: null, consistency: 0, avgWeeklyKm: 1.9, longestRunKm: 8 },
+  );
+  assert.equal(p.outlook, 'unknown');
+  assert.equal(p.predictedTimeS, null);
+  assert.equal(p.working.runsUsed, 1);
+  assert.equal(p.working.runsNeeded, 3);
+});
+
+test('easy runs at that heart rate no longer read as a 1:34 half', () => {
+  // Three runs like that one, with resting HR 44: heart-rate reserve gives VDOT ≈ 44.6, not 50.5.
+  const acts = ['2026-11-20', '2026-11-27', '2026-12-04'].map((d) => run(d, 8020, 46.3 * 60, { avgHr: 139 }));
+  const est = estimateFitness(acts, '2026-12-15', 185, 44);
+  assert.ok(est && est.vdot > 43 && est.vdot < 46, `vdot ${est?.vdot}`);
+  const p = predictGoal(
+    { raceDate: '2027-09-12', distanceM: 21097.5, targetTimeS: 6000 },
+    { today: '2026-12-15', fitness: est, adherence: null, consistency: 0, avgWeeklyKm: 4, longestRunKm: 8 },
+  );
+  // Little volume: a half today is well over 1:50, and with no steady training nothing improves by race day.
+  assert.ok(p.currentTimeS! > 110 * 60, `today ${p.currentTimeS}`);
+  assert.equal(p.predictedTimeS, p.currentTimeS);
+  assert.equal(p.outlook, 'at_risk');
+});
+
+test('steady training moves the race-day prediction', () => {
+  const fitness = { vdot: 44, method: 'heart_rate' as const, basedOn: 12 };
+  const goal = { raceDate: '2027-09-12', distanceM: 21097.5, targetTimeS: 6000 };
+  const lazy = predictGoal(goal, { today: '2026-12-15', fitness, adherence: null, consistency: 0.2, avgWeeklyKm: 10, longestRunKm: 8 });
+  const steady = predictGoal(goal, { today: '2026-12-15', fitness, adherence: null, consistency: 1, avgWeeklyKm: 32, longestRunKm: 16 });
+  assert.ok(steady.predictedTimeS! < lazy.predictedTimeS! - 600, `steady ${steady.predictedTimeS} lazy ${lazy.predictedTimeS}`);
+  assert.ok(Math.abs(steady.working.gain - 4) < 0.01, 'gain capped at +4 for VDOT 40–50');
+  assert.equal(steady.working.racePenalty, 0);
+});
+
+test('a lone heart-rate spike is not taken as max HR', () => {
+  const acts = [run('2026-10-01', 5000, 1500, { maxHr: 214 }), run('2026-10-05', 5000, 1500, { maxHr: 183 }), run('2026-10-09', 5000, 1500, { maxHr: 181 })];
+  assert.equal(observedMaxHr(acts, '2026-12-01'), 183);
+  acts.push(run('2026-10-12', 5000, 1500, { maxHr: 212 }));
+  assert.equal(observedMaxHr(acts, '2026-12-01'), 214);
 });
 
 test('goal prediction responds to fitness and volume', () => {

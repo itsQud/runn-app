@@ -1,9 +1,10 @@
 // Sleep and recovery from the watch: this morning compared with the runner's own normal and with the
 // day and week before; tap a figure for its last two weeks (days without data are marked). From Garmin
 // WHOOP and/or Oura: Body Battery, WHOOP recovery and strain, and Oura readiness are shown only when there is data for them.
+// Sleep opens the last 7 nights by the hour, with the runner's need, the healthy range and tonight's bedtime.
 // For the runner, a one-tap way to make a hard day easy.
 import { useState } from 'react';
-import { api, errorText, type Readiness, type ReadinessLevel, type WellnessDay, type WellnessOverview } from '../../lib/api';
+import { api, errorText, type Readiness, type ReadinessLevel, type SleepSummary, type WellnessDay, type WellnessOverview } from '../../lib/api';
 import { addDays, formatDate, todayIso } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { href } from '../../router';
@@ -11,12 +12,13 @@ import { num, t } from '../../i18n/i18n';
 import { Card, CardTitle, ErrorNote, Icon } from '../ui';
 import { btn, btnCompact, hero, SERIES } from '../styles';
 import { NoticeCard } from '../NoticeCard';
+import { SleepPanel } from './SleepPanel';
 
 // Only a grey "!" next to the title when recovery isn't good; the words are its label for screen readers.
-const LEVEL: Record<ReadinessLevel, { label: () => string }> = {
-  good: { label: () => t('Recovered') },
-  fair: { label: () => t('A bit tired') },
-  poor: { label: () => t('Not recovered') },
+const LEVEL: Record<ReadinessLevel, { label: () => string; icon: string }> = {
+  good: { label: () => t('Recovered'), icon: 'check_circle' },
+  fair: { label: () => t('A bit tired'), icon: 'error' },
+  poor: { label: () => t('Not recovered'), icon: 'error' },
 };
 
 const fmtSleep = (s: number) => {
@@ -41,7 +43,7 @@ interface Metric {
   max?: number;
   /** Shown only when some day has a value (the metric comes from one source only). */
   optional?: boolean;
-  ref?: (r: Readiness) => { value?: number; band?: [number, number]; label: string } | null;
+  ref?: (r: Readiness, s: SleepSummary | null) => { value?: number; band?: [number, number]; label: string } | null;
 }
 
 const sign = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±');
@@ -56,7 +58,15 @@ const METRICS: Metric[] = [
     delta: (v) => `${sign(v)}${Math.abs(v) >= 3600 ? fmtSleep(Math.abs(v)) : t('{m} min', { m: Math.round(Math.abs(v) / 60) })}`,
     bars: true,
     max: 10 * 3600,
-    ref: () => ({ value: 7 * 3600, label: t('Dashed line: 7 hours') }),
+    ref: (_r, s) => ({
+      band: [s?.lowS ?? 7 * 3600, s?.highS ?? 9 * 3600],
+      value: s?.needS ?? 8 * 3600,
+      label: t('Shaded band: healthy range {low}–{high} · dashed line: your need ({need})', {
+        low: fmtSleep(s?.lowS ?? 7 * 3600),
+        high: fmtSleep(s?.highS ?? 9 * 3600),
+        need: fmtSleep(s?.needS ?? 8 * 3600),
+      }),
+    }),
   },
   {
     key: 'restingHr',
@@ -201,14 +211,14 @@ function Stat({
 }
 
 /** One metric over the last 14 days. Days the watch sent nothing for are marked, so gaps are visible. */
-function MetricChart({ m, r, points, source }: { m: Metric; r: Readiness; points: { date: string; value: number | null }[]; source: string }) {
+function MetricChart({ m, r, s, points, source }: { m: Metric; r: Readiness; s: SleepSummary | null; points: { date: string; value: number | null }[]; source: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const W = 280;
   const H = 64;
   const n = points.length;
   const bw = W / n;
   const have = points.filter((p) => p.value != null).map((p) => p.value!);
-  const ref = m.ref?.(r) ?? null;
+  const ref = m.ref?.(r, s) ?? null;
   // Scale: bars start at zero; lines get a padded range that also fits the normal value/band.
   let lo = 0;
   let hi = m.max ?? Math.max(1, ...have);
@@ -292,12 +302,15 @@ function MetricChart({ m, r, points, source }: { m: Metric; r: Readiness; points
   );
 }
 
-function Stats({ r, days, source }: { r: Readiness; days: WellnessDay[]; source: string }) {
+function Stats({ r, s, days, source }: { r: Readiness; s: SleepSummary | null; days: WellnessDay[]; source: string }) {
   const [open, setOpen] = useState<MetricKey | null>(null);
   const shown = METRICS.filter((m) => !m.optional || days.some((d) => m.value(d) != null));
   const pts = Object.fromEntries(shown.map((m) => [m.key, series(days, m, r.date)])) as Record<MetricKey, { date: string; value: number | null }[]>;
   const notes: Record<MetricKey, { note?: string; off?: boolean }> = {
-    sleep: { note: r.sleepScore != null ? t('score {v}', { v: Math.round(r.sleepScore) }) : undefined, off: r.sleepS != null && r.sleepS < 6 * 3600 },
+    sleep: {
+      note: s ? t('need {v}', { v: fmtSleep(s.nights[s.nights.length - 1].needS) }) : r.sleepScore != null ? t('score {v}', { v: Math.round(r.sleepScore) }) : undefined,
+      off: (r.sleepS != null && r.sleepS < 6 * 3600) || s?.verdict === 'very_short',
+    },
     restingHr: {
       note: r.restingHrNormal != null ? t('normally {v}', { v: Math.round(r.restingHrNormal) }) : t('bpm'),
       off: r.restingHr != null && r.restingHrNormal != null && r.restingHr >= r.restingHrNormal + 5,
@@ -319,7 +332,8 @@ function Stats({ r, days, source }: { r: Readiness; days: WellnessDay[]; source:
           <Stat key={m.key} m={m} points={pts[m.key]} {...notes[m.key]} open={open === m.key} onToggle={() => setOpen(open === m.key ? null : m.key)} />
         ))}
       </div>
-      {openMetric && <MetricChart m={openMetric} r={r} points={pts[openMetric.key]} source={source} />}
+      {open === 'sleep' && s && <SleepPanel s={s} />}
+      {openMetric && <MetricChart m={openMetric} r={r} s={s} points={pts[openMetric.key]} source={source} />}
     </>
   );
 }
@@ -381,14 +395,19 @@ export function RecoveryCard({
       <CardTitle>
         <span className="inline-flex items-center gap-1.5">
           {t('Sleep and recovery')}
-          {r.level !== 'good' && (
-            <span role="img" aria-label={lvl.label()} title={lvl.label()} className="inline-flex text-on-surface-variant">
-              <Icon name="error" filled className="!text-[16px] md:!text-lg" />
-            </span>
-          )}
+          <span
+            className={`ml-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] md:text-xs font-label font-semibold ${
+              r.level === 'good' ? 'bg-primary/10 text-primary' : 'bg-error-container text-on-error-container'
+            }`}
+          >
+            <Icon name={lvl.icon} filled className="!text-[14px]" /> {lvl.label()}
+          </span>
         </span>
       </CardTitle>
-      <Stats r={r} days={data.days} source={source} />
+      {r.level === 'good' && (
+        <p className="-mt-1 mb-3 text-xs md:text-sm font-body text-on-surface-variant">{t('Sleep, resting heart rate and HRV are within your normal. Tap a figure for details.')}</p>
+      )}
+      <Stats r={r} s={data.sleep ?? null} days={data.days} source={source} />
       {r.reasons.length > 0 && (
         <div className="mt-3 md:mt-4 rounded-xl bg-surface-container-low p-3 md:p-4">
           <ul className="space-y-1 text-xs md:text-sm font-body text-on-surface">

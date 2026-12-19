@@ -48,3 +48,14 @@ test('official registration status is independent of headcount and applies only 
   const [unknown] = searchRaces(catalog, 'zelvos', '2027-01-01');
   assert.equal(unknown.availability, undefined);
 });
+
+test('reviewed photos match a catalog edition and listing logos do not become cover photos', async () => {
+  const catalog = await getRaceCatalog();
+  const [boston] = searchRaces(catalog, 'boston marathon presented', '2027-01-01');
+  assert.equal(boston.date, '2027-04-19');
+  assert.ok(boston.photoUrl?.startsWith('https://www.baa.org/'));
+  assert.ok(boston.officialUrl?.startsWith('https://www.baa.org/'));
+  const [logoOnly] = searchRaces(catalog, 'central valley runner of the year', '2026-12-18');
+  assert.ok(logoOnly.imageUrl);
+  assert.equal(logoOnly.photoUrl, undefined);
+});

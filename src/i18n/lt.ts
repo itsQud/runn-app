@@ -1562,7 +1562,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "The style the Runn trainer writes your weeks in. Your level and goal set how much.": "Stilius, kuriuo Runn treneris rašo jūsų savaites. Kiek treniruotis, lemia jūsų lygis ir tikslas.",
   "Create a plan": "Sukurti planą",
   "Balanced (default)": "Subalansuotas (numatytasis)",
-  "Mostly easy running with one or two harder sessions a week.": "Daugiausia lengvas bėgimas ir viena ar dvi sunkesnės treniruotės per savaitę.",
+  "Runn’s own plan: 3–4 runs a week, mostly easy, with one quality session and a long run.": "Runn planas: 3–4 bėgimai per savaitę, daugiausia lengvi, su viena kokybine treniruote ir ilguoju bėgimu.",
   "Training plan for the Runn trainer": "Treniruočių planas Runn treneriui",
   "No goal": "Be tikslo",
   "Beginner, no goal, 3 days": "Pradedantysis, be tikslo, 3 dienos",

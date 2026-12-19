@@ -17,6 +17,11 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - The adaptive coach is off by default and limited to explicitly enabled runner accounts. A completed-race entry can pause new training suggestions during the recovery window; an upcoming goal is not treated as a finished race.
 - Privacy policy page (LT/EN) at `/privacy`, linked from the footer, sign-in page and app; needed to open Google sign-in to everyone.
 
+### Changed
+- The Balanced (default) plan now follows Runn's 8-week half-marathon block: 3–4 runs a week with a rest day between, strictly easy recovery runs, one rotating quality session (800 m / 400 m repeats, reps at half-marathon effort, threshold or a long tempo) and a Z2 long run.
+- Explore plans opens as a side drawer instead of a pop-up.
+- Only trainers (and admins) can create plans; runners pick from the catalog.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added

@@ -15,7 +15,7 @@ import { readiness, wellnessDays, fmtSleep } from './wellness.ts';
 import { profileForPlan } from './onboarding.ts';
 import { dayLabel, t } from './i18n.ts';
 import { AI_MODEL, askClaude } from './claude.ts';
-import { catalogPlanForWriting, PLAN_RULES_FOR_PROMPT, planForPrompt, runnerPlan } from './plans.ts';
+import { balancedStyle, catalogPlanForWriting, PLAN_RULES_FOR_PROMPT, planForPrompt, runnerPlan } from './plans.ts';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -169,7 +169,8 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
       })),
       recentRuns,
       runnerLevel: levelForPlan(runner.id, { withPlan: Boolean(plan) }),
-      trainingPlan: plan ? planForPrompt(plan.style, Boolean(insights.goal)) : null,
+      // No catalog plan = Runn's own balanced plan, so the trainer always writes from a defined style.
+      trainingPlan: planForPrompt(plan?.style ?? balancedStyle(), Boolean(insights.goal)),
       runnerProfile: profileForPlan(runner.id),
       recoveryFromWatch: ready
         ? {

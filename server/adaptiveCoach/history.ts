@@ -1,8 +1,10 @@
 import { addDays } from '../analytics/dates.ts';
 import { generateAdaptive, known, type Input, type Plan, type Run, type Timed, type Wellness } from './engine.ts';
 
-export const HISTORY_POLICY_VERSION = 'history-0.1.0';
-export const ACTIVITY_LOOKBACK = 84;
+export const HISTORY_POLICY_VERSION = 'history-0.2.0';
+export const ACTIVITY_LOOKBACK = 365;
+const MAX_WINDOW_DAYS=31;
+const MAX_PAGES_PER_SCOPE=100;
 const MAX_PAGE_COUNT = 25;
 const MAX_ITEMS_PER_PAGE = 250;
 export type Scope = 'activity-history' | 'recovery-history';
@@ -14,8 +16,10 @@ export const historyRange = (today: IsoDay, days=ACTIVITY_LOOKBACK): Range =>
 export type HistoryGrant = Readonly<{
   runnerId: string; connectorId: string; providerSubject: string; generation: string;
   grantedAt: string; validUntil?: string; scopes: readonly Scope[];
+  // Earliest complete local day explicitly authorized by provider/contract, independent by scope.
+  earliestByScope: Readonly<Partial<Record<Scope,IsoDay>>>;
 }>;
-export type ImportedRun = { sessionKey: string; sport: 'run'|'trail-run'|'treadmill'|'other'; localDate: IsoDay; endedAt: string;
+export type ImportedRun = { sessionKey: string; recordKind:'performed'|'scheduled'|'demo'|'unknown'; sport: 'run'|'trail-run'|'treadmill'|'other'; localDate: IsoDay; endedAt: string;
   movingSeconds?: number; meters?: number; avgBpm?: number; hard?: boolean };
 export type ImportedRecovery = { sampleKey: string; metricContext: string; localDate: IsoDay; measuredAt: string;
   sleepSeconds?: number; restingBpm?: number; hrvMs?: number };
@@ -29,6 +33,8 @@ export interface TrustedHistoryAdapter {
   connectorId: string;
   // Supplied by server-owned contract registry only; never from frontend, customer or provider payload.
   permittedScopes: ReadonlySet<Scope>;
+  maxWindowDays?: number;
+  // Use only the authorized completed activity-reading endpoint; no training plans, schedule or device writes.
   fetchPage(grant: HistoryGrant, scope: Scope, range: Range, cursor?: string): Promise<ProviderPage>;
 }
 export type RangeOutcome = { scope:Scope; range:Range; state:'complete'|'partial'|'error'|'not-authorized'; received:number };
@@ -65,6 +71,8 @@ function normalize(scope:Scope,items:readonly HistoryItem[],range:Range,connecto
     if(!record||typeof record!=='object'||!inside(record.localDate,range)){invalid++;continue;}
     if(scope==='activity-history'){
       const v=record as ImportedRun;
+      if(v.recordKind==='scheduled'||v.recordKind==='demo')continue;
+      if(v.recordKind!=='performed'){invalid++;continue;}
       if(!['run','trail-run','treadmill','other'].includes(v.sport)||!nonEmpty(v.sessionKey)||!(epoch(v.endedAt)<=epoch(knownAt))){invalid++;continue;}
       if(v.sport==='other')continue;
       const seconds=clean(v.movingSeconds,1,18*3600),distanceM=clean(v.meters,1,200000),avgHr=clean(v.avgBpm,40,240);
@@ -89,7 +97,7 @@ function normalize(scope:Scope,items:readonly HistoryItem[],range:Range,connecto
   }
   return {runs:[...runs.values()],wellness:[...wellness.values()],invalid};
 }
-async function scan(a:TrustedHistoryAdapter,g:HistoryGrant,scope:Scope,range:Range){
+async function scan(a:TrustedHistoryAdapter,g:HistoryGrant,scope:Scope,range:Range,budget:{remaining:number},clock:()=>string){
   const items:HistoryItem[]=[];
   if(!a.permittedScopes.has(scope)||!g.scopes.includes(scope))
     return {state:'not-authorized' as const,items};
@@ -97,8 +105,12 @@ async function scan(a:TrustedHistoryAdapter,g:HistoryGrant,scope:Scope,range:Ran
   let cursor:string|undefined;
   try {
     for(let i=0;i<MAX_PAGE_COUNT;i++){
+      if(!compareGrant(g,g.runnerId,clock()))return {state:'not-authorized' as const,items:[]};
+      if(budget.remaining<=0)return {state:'partial' as const,items};
+      budget.remaining--;
       const p=await a.fetchPage(g,scope,range,cursor);
-      if(p.providerSubject!==g.providerSubject||p.from!==range.from||p.to!==range.to||!Array.isArray(p.items)||p.items.length>MAX_ITEMS_PER_PAGE)
+      if(p.providerSubject!==g.providerSubject)return {state:'identity-error' as const,items:[]};
+      if(p.from!==range.from||p.to!==range.to||!Array.isArray(p.items)||p.items.length>MAX_ITEMS_PER_PAGE)
         return {state:'error' as const,items:[]};
       items.push(...p.items);
       if(p.cursor===undefined)return {state:p.wholeRangeCovered===true?'complete' as const:'partial' as const,items};
@@ -112,35 +124,75 @@ async function scan(a:TrustedHistoryAdapter,g:HistoryGrant,scope:Scope,range:Ran
   return {state:'partial' as const,items};
 }
 export function normalizeHistoryStatus(outcomes:RangeOutcome[]){
-  if(!outcomes.length)return 'unavailable' as const;
-  const a=outcomes.find(x=>x.scope==='activity-history');
-  if(!a||a.state==='not-authorized')return 'unavailable' as const;
-  return a.state==='complete'?'history-received' as const:a.state==='error'?'sync-error' as const:'history-partial' as const;
+  const activity=outcomes.filter(x=>x.scope==='activity-history');
+  if(!activity.some(x=>x.state!=='not-authorized'))return 'unavailable' as const;
+  if(activity.every(x=>x.state==='complete'))return 'history-received' as const;
+  return activity.some(x=>x.state==='partial'||x.state==='complete')?'history-partial' as const:'sync-error' as const;
+}
+const outcome=(scope:Scope,range:Range,state:RangeOutcome['state'],received=0):RangeOutcome=>({scope,range,state,received});
+
+async function collectScope(
+  a:TrustedHistoryAdapter,g:HistoryGrant,scope:Scope,target:Range,clock:()=>string,
+){
+  const earliest=g.earliestByScope?.[scope];
+  if(!a.permittedScopes.has(scope)||!g.scopes.includes(scope)||!dayOK(earliest)||earliest>target.to)
+    return [{outcome:outcome(scope,target,'not-authorized'),items:[]}];
+  const from=earliest>target.from?earliest:target.from;
+  const maxDays=a.maxWindowDays??MAX_WINDOW_DAYS;
+  if(!Number.isInteger(maxDays)||maxDays<1)return [{outcome:outcome(scope,target,'error'),items:[]}];
+  const days=Math.min(maxDays,MAX_WINDOW_DAYS);
+  const chunks:{outcome:RangeOutcome;items:HistoryItem[]}[]=[];
+  const budget={remaining:MAX_PAGES_PER_SCOPE};
+  let to=target.to;
+  while(to>=from){
+    if(budget.remaining<=0){chunks.push({outcome:outcome(scope,{from,to},'partial'),items:[]});break;}
+    const candidate=addDays(to,1-days);
+    const range={from:candidate>from?candidate:from,to};
+    const r=await scan(a,g,scope,range,budget,clock);
+    if(r.state==='identity-error')return [{outcome:outcome(scope,target,'error'),items:[]}];
+    chunks.push({outcome:outcome(scope,range,r.state,r.items.length),items:r.items});
+    // Exactly disjoint, closed-date windows; recent windows are collected first.
+    to=addDays(range.from,-1);
+  }
+  if(from>target.from)chunks.push({outcome:outcome(scope,{from:target.from,to:addDays(from,-1)},'not-authorized'),items:[]});
+  return chunks;
 }
 
-// A gateway seam for an approved provider callback or worker. No live adapter is registered in the pilot.
+// Gateway seam for an approved read-only provider callback or worker. No live adapter is registered.
 export async function collectOwnerHistory(
   store:HistoryStore, adapter:TrustedHistoryAdapter, runnerId:string, today:IsoDay, clock:()=>string,
 ):Promise<HistorySnapshot|null>{
   const grant=await store.findGrant(runnerId);
   if(!grant||grant.connectorId!==adapter.connectorId||!dayOK(today)||!compareGrant(grant,runnerId,clock())||
      !grant.scopes.includes('activity-history')||!adapter.permittedScopes.has('activity-history'))return null;
-  const activityRange=historyRange(today);
-  const recoveryRange=historyRange(today,35); // latest 7 closed nights plus the preceding 28-night reference
   const scopes=['activity-history','recovery-history'] as const;
-  const ranges=[activityRange,recoveryRange] as const;
-  const imports=await Promise.all(scopes.map((s,i)=>scan(adapter,grant,s,ranges[i])));
+  const ranges=[historyRange(today),historyRange(today,35)] as const;
+  const imports=(await Promise.all(scopes.map((s,i)=>collectScope(adapter,grant,s,ranges[i],clock)))).flat();
   const recordedAt=clock();
   if(!compareGrant(grant,runnerId,recordedAt))return null;
-  const normalized=imports.map((r,i)=>{
-    const data=normalize(scopes[i],r.items,ranges[i],adapter.connectorId,recordedAt);
-    const state=r.state==='complete'&&data.invalid>0?'partial':r.state;
-    return {outcome:{scope:scopes[i],range:ranges[i],state,received:r.items.length} satisfies RangeOutcome, data};
-  });
+  const outcomes:RangeOutcome[]=[];
+  const runRows=new Map<string,Timed<Run>>();
+  const wellness:Timed<Wellness>[]=[];
+  const conflicts=new Set<string>();
+  const conflictingRunIds=new Set<string>();
+  for(const entry of imports){
+    const o={...entry.outcome};
+    const data=normalize(o.scope,entry.items,o.range,adapter.connectorId,recordedAt);
+    for(const run of data.runs){
+      const previous=runRows.get(run.id);
+      if(previous&&JSON.stringify(run)!==JSON.stringify(previous)){conflicts.add(previous.date);conflicts.add(run.date);conflictingRunIds.add(run.id);continue;}
+      runRows.set(run.id,run);
+    }
+    wellness.push(...data.wellness);
+    if(o.state==='complete'&&data.invalid>0)o.state='partial';
+    outcomes.push(o);
+  }
+  // An ID appearing on different dates is uncertain. Exclude both records and invalidate affected coverage.
+  for(const id of conflictingRunIds)runRows.delete(id);
+  for(const o of outcomes)if(o.scope==='activity-history'&&o.state==='complete'&&[...conflicts].some(d=>inside(d,o.range)))o.state='partial';
   const result:HistorySnapshot={
     runnerId,connectorId:adapter.connectorId,providerSubject:grant.providerSubject,generation:grant.generation,
-    recordedAt,policyVersion:HISTORY_POLICY_VERSION,runs:normalized[0].data.runs,wellness:normalized[1].data.wellness,
-    outcomes:normalized.map(x=>x.outcome),
+    recordedAt,policyVersion:HISTORY_POLICY_VERSION,runs:[...runRows.values()],wellness,outcomes,
   };
   return await store.commitIfCurrent(grant,result)?result:null;
 }
@@ -149,22 +201,31 @@ export type ActivityEvidence = {
   from:IsoDay;to:IsoDay; coverage:'complete'|'partial'|'unavailable'; loggedRuns:number;
   observedMinutes:number|null; missingMinutes:number;
 };
-const bounded=(a:Range,b:Range)=>a.from<=b.from&&a.to>=b.to;
+const overlaps=(a:Range,b:Range)=>a.from<=b.to&&b.from<=a.to;
+function coveredRanges(xs:RangeOutcome[],r:Range){
+  let next=r.from;
+  for(const x of xs.filter(x=>x.state==='complete'&&overlaps(x.range,r)).sort((a,b)=>a.range.from.localeCompare(b.range.from))){
+    if(x.range.from>next)return false;
+    if(x.range.to>=r.to)return true;
+    if(x.range.to>=next)next=addDays(x.range.to,1);
+  }
+  return false;
+}
 export function assessHistory(s:HistorySnapshot|null,today:IsoDay,asOf:string,chosenRecoveryContext?:string){
   const valid=s!=null&&epoch(s.recordedAt)<=epoch(asOf);
   const activities=valid?s.runs.filter(r=>known(r,asOf)):[];
   const outcomes=valid?s.outcomes:[];
-  const activity=outcomes.find(x=>x.scope==='activity-history');
+  const activity=outcomes.filter(x=>x.scope==='activity-history');
   const scope=(days:number):ActivityEvidence=>{
     const range=historyRange(today,days);
     const included=activities.filter(r=>inside(r.date,range));
     const withTime=included.filter(r=>r.seconds!=null);
-    const coverage=activity?.state==='complete'&&bounded(activity.range,range)?'complete'
-      :activity&&(activity.state==='partial'||activity.state==='complete')?'partial':'unavailable';
+    const coverage=coveredRanges(activity,range)?'complete'
+      :activity.some(x=>overlaps(x.range,range)&&(x.state==='partial'||x.state==='complete'))?'partial':'unavailable';
     return {...range,coverage,loggedRuns:included.length,missingMinutes:included.length-withTime.length,
       observedMinutes:withTime.length?Math.round(withTime.reduce((acc,r)=>acc+r.seconds!,0)/60):coverage==='complete'&&!included.length?0:null};
   };
-  const last7=scope(7),last30=scope(30),last84=scope(84);
+  const last7=scope(7),last30=scope(30),last84=scope(84),last365=scope(365);
   const recent=historyRange(today,30);
   const long=activities.filter(r=>inside(r.date,recent));
   const longestRecordedDistanceM=long.some(x=>x.distanceM!=null)?Math.max(...long.map(x=>x.distanceM??0)):null;
@@ -172,12 +233,12 @@ export function assessHistory(s:HistorySnapshot|null,today:IsoDay,asOf:string,ch
   const rolling28=Array.from({length:4},(_,i)=>{
     const to=addDays(today,-1-7*i),from=addDays(to,-6);
     const r={from,to};const values=activities.filter(a=>inside(a.date,r));
-    const complete=activity?.state==='complete'&&bounded(activity.range,r)&&values.every(v=>v.seconds!=null);
+    const complete=coveredRanges(activity,r)&&values.every(v=>v.seconds!=null);
     return {from,to,minutes:complete?values.reduce((m,v)=>m+v.seconds!/60,0):null,runs:values.length};
   });
   const sufficientLoad=last30.coverage==='complete'&&last30.missingMinutes===0&&
     rolling28.filter(w=>w.runs>=2&&w.minutes!==null).length>=3&&rolling28[0].runs>=2;
-  const recovery=outcomes.find(x=>x.scope==='recovery-history');
+  const recovery=outcomes.filter(x=>x.scope==='recovery-history');
   const recoveryRows=valid?s.wellness.filter(w=>known(w,asOf)&&inside(w.date,historyRange(today,35))):[];
   // Explicit selected source/context wins. Otherwise only use the single unambiguous context.
   const contexts=[...new Set(recoveryRows.map(r=>r.source))];
@@ -189,10 +250,10 @@ export function assessHistory(s:HistorySnapshot|null,today:IsoDay,asOf:string,ch
   const assessmentStart=addDays(today,-7);
   const reference=signal?perDay.filter(r=>r.date<assessmentStart&&r.date>=addDays(assessmentStart,-28)):[];
   const metrics={hrvMs:reference.filter(r=>r.hrvMs!=null).length,restingHr:reference.filter(r=>r.restingHr!=null).length,sleepS:reference.filter(r=>r.sleepS!=null).length};
-  const recoveryReference=recovery?.state==='complete'&&signal!=null&&Object.values(metrics).some(n=>n>=14);
+  const recoveryReference=coveredRanges(recovery,historyRange(today,35))&&signal!=null&&Object.values(metrics).some(n=>n>=14);
   return {
-    policyVersion:HISTORY_POLICY_VERSION,last7,last30,last84,rolling28,longestRecordedDistanceM,longestRecordedSeconds,
-    recovery:{status:!context&&contexts.length>1?'mixed-context':recoveryReference?'comparable-reference':recovery?.state==='not-authorized'?'unavailable':'insufficient',
+    policyVersion:HISTORY_POLICY_VERSION,last7,last30,last84,last365,rolling28,longestRecordedDistanceM,longestRecordedSeconds,
+    recovery:{status:!context&&contexts.length>1?'mixed-context':recoveryReference?'comparable-reference':recovery.every(x=>x.state==='not-authorized')?'unavailable':'insufficient',
       referenceDays:reference.length,assessmentDays:perDay.filter(r=>r.date>=assessmentStart).length,metricDays:metrics},
     // Required data sufficiency, never an authorization to prescribe intensity or raise load.
     activityBaseline:sufficientLoad?'quantifiable':'conservative',
@@ -227,5 +288,5 @@ export function planWithAuthorizedHistory(
 }
 
 export const PILOT_AUTO_HISTORY_STATUS = Object.freeze({status:'unavailable',required:'authorized-provider' as const,
-  policyVersion:HISTORY_POLICY_VERSION});
+  policyVersion:HISTORY_POLICY_VERSION,targetCompletedRunDays:ACTIVITY_LOOKBACK,direction:'read-only' as const});
 

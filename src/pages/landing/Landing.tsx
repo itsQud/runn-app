@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useBrandTheme } from '../../theme';
 import { PromoBanner } from '../../components/PromoBanner';
 import { getLang, locale, num, t } from '../../i18n/i18n';
 import { LanguageSwitch } from '../../i18n/LanguageSwitch';
@@ -610,7 +609,6 @@ function Footer() {
 }
 
 export function Landing() {
-  useBrandTheme();
   return (
     <div className="ritmas-landing bg-white text-ink selection:bg-brand-soft selection:text-brand-deep">
       <Nav />

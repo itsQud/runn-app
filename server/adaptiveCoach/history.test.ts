@@ -97,7 +97,7 @@ test('no recorded run and partial/absent coverage are different from verified ze
 test('different nightly HRV devices are not combined to create a comparable reference',async()=>{
   const a=adapter({async fetchPage(g,scope,r){const items=scope==='recovery-history'
     ?recovery().map((w,i)=>({...w,metricContext:i%2?'device B/SDNN/evening':'device A/RMSSD/morning'})):runs();
-    return {...r,providerSubject:g.providerSubject,items:within(items,r),wholeRangeCovered:true};}});
+    return {...r,providerSubject:g.providerSubject,items:within<ImportedRun|ImportedRecovery>(items,r),wholeRangeCovered:true};}});
   const s=await collectOwnerHistory(memory(mutation()).store,a,owner,today,clock);
   assert(s);
   assert.equal(assessHistory(s,today,now).recovery.status,'mixed-context');

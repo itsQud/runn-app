@@ -19,6 +19,8 @@ Do these steps before you write or review code in this repo.
 |---|---|
 | Training plans, the catalog, plan switching, Runn trainer plan writing, levels, missed sessions | `runn-training-plans` |
 | Garmin, Strava, Suunto, WHOOP, Oura, calendar feed, Google/Apple sign-in | `runn-integrations` |
+| Branches, PRs, shared files (another person's agents work here too) | `runn-shared-work` |
+| Deploying, staging or changing the VPS | `runn-deploy` |
 | Getting a change ready for a pull request | `runn-ship-change` |
 
 ## Words the product uses

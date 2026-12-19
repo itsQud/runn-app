@@ -18,9 +18,9 @@ Status says how much of the spec is in the code today. Update it in the same PR 
 
 | Spec | Status | Main code |
 |---|---|---|
-| [specs/training-plan-catalog.md](specs/training-plan-catalog.md) | Shipped in v0.2.0 (catalog, plan form, preview, approval, ratings, missed-session rules). Open questions remain at the end of the spec. | `server/plans.ts`, `server/routes/plans.ts`, `server/planPreview.ts`, `src/pages/plans/` |
-| [specs/changing-training-plan.md](specs/changing-training-plan.md) | Not started. Today `choosePlan` only stores `users.plan_id`; no `plan_assignments` or `plan_requests` tables yet. | `server/plans.ts`, `src/pages/runner/`, `src/pages/settings/` |
-| [ADAPTIVE-COACH.md](ADAPTIVE-COACH.md) | Pilot, off by default behind a server allowlist | `server/adaptiveCoach/`, `server/routes/adaptiveCoach.ts` |
+| [specs/training-plan-catalog.md](specs/training-plan-catalog.md) | Shipped in v0.2.0 (catalog, plan form, preview, approval, ratings, missed-session rules). Changed since (#29): only trainers and admins create plans, not runners; runners without a plan get the built-in balanced style (`balancedStyle()`). | `server/plans.ts`, `server/routes/plans.ts`, `server/planPreview.ts`, `src/pages/plans/` |
+| [specs/changing-training-plan.md](specs/changing-training-plan.md) | Shipped (#26, #29): calendar plan header, Explore plans drawer, try it on, switch, trainer requests with approve / edit / decline, 48 h reminder, enforce after 7 days, trainer applies a plan. Rules as built are summarised in [PLAN.md](PLAN.md) under "Switching plans". | `server/planSwitch.ts`, `server/plans.ts`, `src/pages/runner/`, `src/pages/settings/` |
+| [ADAPTIVE-COACH.md](ADAPTIVE-COACH.md) | Pilot behind server settings (allowlist, or new accounts after a set date) | `server/adaptiveCoach/`, `server/routes/adaptiveCoach.ts` |
 | [AUTOMATIC-TRAINING-HISTORY.md](AUTOMATIC-TRAINING-HISTORY.md) | Design and synthetic tests; live provider import not enabled | `server/adaptiveCoach/history.ts` |
 | [TRAINING-EVIDENCE-v0.1.0.md](TRAINING-EVIDENCE-v0.1.0.md) | Evidence register behind the adaptive coach rules | n/a |
 | [RACE-CALENDAR.md](RACE-CALENDAR.md) | Race catalog data and refresh scripts | `src/data/`, `scripts/refresh-*.py`, `src/lib/raceCatalog.ts` |
@@ -42,6 +42,8 @@ Status says how much of the spec is in the code today. Update it in the same PR 
 | [RELEASING.md](RELEASING.md) | Branches, PRs, changelog, semantic versions, cutting a release |
 | [DEPLOY-hostinger.md](DEPLOY-hostinger.md) | Hostinger Node.js web apps (Lithuanian) |
 | [DEPLOY-oracle.md](DEPLOY-oracle.md) | Linux VM / VPS with systemd and Caddy (Lithuanian) |
+| [../.claude/skills/runn-shared-work/SKILL.md](../.claude/skills/runn-shared-work/SKILL.md) | How two people and their agents share branches, PRs and hot files |
+| `.claude/skills/runn-deploy/SKILL.md` | Deploying and staging on the shared VPS without overwriting each other |
 | [lt-translations-rewrite.md](lt-translations-rewrite.md) | Notes on the Lithuanian translation rewrite |
 
 ## Keeping docs current

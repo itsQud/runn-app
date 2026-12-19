@@ -1,7 +1,10 @@
+import { adaptiveCoachAllowed } from './adaptiveCoach/access.ts';
 // New-runner wizard: a handful of multiple-choice answers become the runner's profile (level, goal,
 // days, long-run day, time per weekday session, injuries, favourite speed work), and from it the
 // request for the first Runn trainer plan. The answers are kept on users.profile.
 
+import { chooseScheduleCount, legacyLongRunDays, ONBOARDING_COUNTS, scheduleNumbers, WEEKDAYS_MON0,
+  type OnboardingCount, type Weekday } from '../src/lib/schedulePreferences.ts';
 import type { User } from './auth.ts';
 import { get, run } from './db.ts';
 import { addDays, daysBetween, todayLocal } from './analytics/dates.ts';
@@ -28,8 +31,10 @@ export interface OnboardingAnswers {
   fiveK?: 'gt35' | '28_35' | '22_28' | 'lt22';
   weeklyKm?: 'none' | '0_25' | '25_45' | '45p';
   longest?: 'lt5' | '5_10' | '10_18' | '18p';
-  days?: 2 | 3 | 4 | 5;
+  days?: OnboardingCount;
+  daysOptions?: OnboardingCount[];
   longRunDay?: 'sat' | 'sun' | 'weekday';
+  longRunWeekdays?: Weekday[];
   weekdayTime?: '30' | '45' | '60' | '90';
   injury?: 'no' | 'past' | 'now';
   speedWork?: Quality;
@@ -72,13 +77,19 @@ export function planRequestFromAnswers(a: OnboardingAnswers, level: RunnerLevel,
   const limits = getIntensity()[level];
   const weeksToRace = a.race ? Math.ceil(daysBetween(today, a.race.date) / 7) : 0;
   const weeks = a.race ? Math.min(12, Math.max(1, weeksToRace)) : a.aim === 'faster' || a.aim === 'endurance' ? 6 : 4;
-  const days = Math.min(a.aim === 'start' ? 3 : (a.days ?? 3), limits.maxDaysPerWeek);
+  const autoChoices=scheduleNumbers(a.daysOptions,ONBOARDING_COUNTS);
+  const supportedDays=Math.min(limits.maxDaysPerWeek,a.aim==='start'?3:7);
+  const days = autoChoices?.length ? chooseScheduleCount(autoChoices,3,supportedDays)
+    : Math.min(a.aim === 'start' ? 3 : (a.days ?? 3), limits.maxDaysPerWeek);
+  const longRunDays=scheduleNumbers(a.longRunWeekdays,WEEKDAYS_MON0)??legacyLongRunDays(a.longRunDay);
   const careful = level === 'beginner' || a.injury === 'past' || a.injury === 'now';
   return {
     engine: 'ai',
     weeks,
     daysPerWeek: Math.max(2, days),
-    longRunDay: a.longRunDay === 'sat' ? 5 : a.longRunDay === 'sun' ? 6 : null,
+    ...(autoChoices?.length ? { daysPerWeekOptions:autoChoices } : {}),
+    longRunDay: longRunDays.length===1 ? longRunDays[0] : null,
+    ...(longRunDays.length ? { longRunDays } : {}),
     quality: careful ? 'mixed' : (a.speedWork ?? 'mixed'),
     notes: '',
   };
@@ -118,13 +129,17 @@ function saveProfile(userId: string, p: Profile) {
 /** Saves answers so far (the runner may close the wizard and come back). */
 export function saveAnswers(userId: string, answers: OnboardingAnswers, dismissed = false): Profile {
   const p = getProfile(userId) ?? { answers: {}, completedAt: null, dismissedAt: null };
-  const next: Profile = { ...p, answers: { ...p.answers, ...answers }, dismissedAt: dismissed ? new Date().toISOString() : p.dismissedAt };
+  const update={...answers};
+  if(update.days!==undefined&&update.daysOptions===undefined)update.daysOptions=[update.days];
+  if(update.longRunDay!==undefined&&update.longRunWeekdays===undefined)update.longRunWeekdays=legacyLongRunDays(update.longRunDay);
+  const next: Profile = { ...p, answers: { ...p.answers, ...update }, dismissedAt: dismissed ? new Date().toISOString() : p.dismissedAt };
   saveProfile(userId, next);
   return next;
 }
 
 /** Numbers from Garmin/Strava to suggest answers (null when there are fewer than 4 weeks of runs). */
 export function suggestions(user: User, today = todayLocal()) {
+  if (adaptiveCoachAllowed(user)) return null; // No reading provider history for adaptive onboarding.
   const ins = buildInsights(user, today);
   const enough = ins.weeks.filter((w) => w.actualDistanceM > 0).length >= 4;
   if (!enough) return null;
@@ -146,14 +161,15 @@ export function suggestions(user: User, today = todayLocal()) {
  * Returns the request for the first plan, or null when a personal trainer writes the plan.
  */
 export function finishOnboarding(user: User, answers: OnboardingAnswers, today = todayLocal()) {
+  const adaptive = adaptiveCoachAllowed(user);
   const p = saveAnswers(user.id, answers);
   const a = p.answers;
   const level = levelFromAnswers(a);
   setLevel(user.id, level);
 
   if (a.race && a.race.date > today) {
-    const ins = buildInsights(user, today);
-    const target = a.race.targetTimeS ?? finishTimeEstimate(a.race.distanceM, a.race.surface, ins.fitness?.vdot ?? null, a.fiveK ? FIVE_K_S[a.fiveK] : LEVEL_FIVE_K_S[level]);
+    const vdot = adaptive || a.race.targetTimeS ? null : buildInsights(user, today).fitness?.vdot ?? null;
+    const target = a.race.targetTimeS ?? finishTimeEstimate(a.race.distanceM, a.race.surface, vdot, a.fiveK ? FIVE_K_S[a.fiveK] : LEVEL_FIVE_K_S[level]);
     run(
       `INSERT INTO goals (runner_id, race_name, race_date, distance_m, target_time_s, surface, finish_only, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(runner_id) DO UPDATE SET race_name = excluded.race_name, race_date = excluded.race_date, distance_m = excluded.distance_m,
@@ -170,7 +186,7 @@ export function finishOnboarding(user: User, answers: OnboardingAnswers, today =
   }
   saveProfile(user.id, { ...p, completedAt: new Date().toISOString() });
   // The Runn trainer writes the first plan only when chosen, and not when a personal trainer owns the plan.
-  const runnWrites = (a.coaching === 'runn' || a.coaching === 'both') && !user.coach_id;
+  const runnWrites = !adaptive && (a.coaching === 'runn' || a.coaching === 'both') && !user.coach_id;
   const warning =
     a.race && a.race.distanceM >= 42000 && level === 'beginner' && daysBetween(today, a.race.date) < 16 * 7 ? 'marathon_too_soon' : null;
   return { level, request: runnWrites ? planRequestFromAnswers(a, level, today) : null, warning };
@@ -195,8 +211,10 @@ export function cleanAnswers(body: unknown): OnboardingAnswers {
     fiveK: oneOf(b.fiveK, ['gt35', '28_35', '22_28', 'lt22'] as const),
     weeklyKm: oneOf(b.weeklyKm, ['none', '0_25', '25_45', '45p'] as const),
     longest: oneOf(b.longest, ['lt5', '5_10', '10_18', '18p'] as const),
-    days: oneOf(b.days, [2, 3, 4, 5] as const),
+    days: oneOf(b.days, ONBOARDING_COUNTS),
+    daysOptions:scheduleNumbers(b.daysOptions,ONBOARDING_COUNTS),
     longRunDay: oneOf(b.longRunDay, ['sat', 'sun', 'weekday'] as const),
+    longRunWeekdays:scheduleNumbers(b.longRunWeekdays,WEEKDAYS_MON0),
     weekdayTime: oneOf(b.weekdayTime, ['30', '45', '60', '90'] as const),
     injury: oneOf(b.injury, ['no', 'past', 'now'] as const),
     speedWork: oneOf(b.speedWork, ['mixed', 'intervals', 'tempo', 'hills', 'sprints'] as const),

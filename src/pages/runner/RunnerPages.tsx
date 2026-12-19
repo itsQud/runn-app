@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { useMe } from '../../auth/AuthContext';
 import type { Insights, RunnerOverview } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
+import { canOpenAdaptiveCoach, defaultsToAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
 import { href } from '../../router';
 import { ActivityList } from '../../components/runner/ActivityList';
 import { AiCoachCard } from '../../components/runner/AiCoach';
+import { AdaptiveCoachCard } from '../../components/runner/AdaptiveCoach';
 import { CalendarView } from '../../components/runner/CalendarView';
 import { PlanHeader } from '../../components/runner/PlanSwitch';
 import { ProgressView } from '../../components/runner/ProgressView';
@@ -47,12 +49,20 @@ export function RunnerCalendarPage() {
       <PlanHeader runnerId={me.id} self hasTrainer={Boolean(me.coachId)} onChanged={() => setCalendarKey((k) => k + 1)} />
       {overview.data && <SevenDays runnerId={me.id} canEditPlan={canEditPlan} version={calendarKey + planEdits} onChanged={() => setCalendarKey((k) => k + 1)} />}
       <AiCoachCard key={planEdits} compact onPlanChanged={() => setCalendarKey((k) => k + 1)} />
-      {showGarmin && overview.data && !overview.data.runner.connections.garmin && <GarminConnectLine />}
+      {!defaultsToAdaptiveCoach(me) && showGarmin && overview.data && !overview.data.runner.connections.garmin && <GarminConnectLine />}
       {overview.data && (
         <CalendarView key={calendarKey} runnerId={me.id} canEditPlan={canEditPlan} canEditAvailability goal={insights.data?.goal} onChanged={() => setPlanEdits((n) => n + 1)} />
       )}
     </Page>
   );
+}
+
+export function RunnerAdaptiveCoachPage() {
+  const me=useMe();
+  return <Page>
+    <a className={btn.ghost} href={href.calendar}><Icon name="arrow_back" /> {t('Calendar')}</a>
+    {canOpenAdaptiveCoach(me) ? <AdaptiveCoachCard initiallyOpen /> : <p>{t('This page doesn’t exist')}</p>}
+  </Page>;
 }
 
 export function RunnerActivitiesPage() {

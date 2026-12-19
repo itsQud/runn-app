@@ -3,6 +3,7 @@ import { useAuth, useMe } from '../../auth/AuthContext';
 import type { CalendarDay, DailyRecommendation, Insights, LabeledActivity, RunnerOverview } from '../../lib/api';
 import { addDays, formatDate, formatDistance, KIND_META, metresToUnit, percent, startOfWeek, todayIso, unitLabel } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
+import { defaultsToAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
 import { href } from '../../router';
 import { Ring } from '../../components/charts';
 import { ActivityCard } from '../../components/runner/ActivityList';
@@ -109,7 +110,11 @@ export function RunnerHome() {
         <NoticeCard icon="link" title={t('Connect Garmin or Strava')} text={t('Your runs will appear here automatically and be matched to your plan.')} action={{ href: href.dataSources, label: t('Connect') }} />
       )}
 
-      {show.aiPlan && <AiCoachCard onPlanChanged={reloadAll} />}
+      {show.aiPlan && (defaultsToAdaptiveCoach(me)
+        ? <NoticeCard icon="auto_awesome" title={t('Adaptive coach')}
+            text={t('Set up your private coaching preview. Nothing is activated until you consent.')}
+            action={{ href:href.adaptiveCoach,label:t('Open coach') }} />
+        : <AiCoachCard onPlanChanged={reloadAll} />)}
 
       {show.recovery && week.data && (
         <RecoveryCard

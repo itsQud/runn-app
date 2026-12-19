@@ -1,6 +1,6 @@
 import { listActivities, type Activity } from './activities.ts';
 import { planFitsGoal as fitsGoal, runnerPlan } from './plans.ts';
-import { adherence, evaluateRange, weeklySummaries, type Availability, type Workout, type WorkoutKind } from './analytics/compliance.ts';
+import { adherence, evaluateRange, weeklySummaries, type Availability, type PlanCoverage, type Workout, type WorkoutKind } from './analytics/compliance.ts';
 import { addDays, startOfWeek, todayLocal } from './analytics/dates.ts';
 import { estimateFitness, fitnessRuns, observedMaxHr, predictGoal, racePredictions, type GoalInput } from './analytics/fitness.ts';
 import { all, get } from './db.ts';
@@ -16,11 +16,23 @@ interface WorkoutRow {
   duration_s: number | null;
   pace_s_per_km: number | null;
   notes: string | null;
+  published_at: string | null;
 }
 
 export function getWorkouts(runnerId: string, from = '0000-01-01', to = '9999-12-31'): Workout[] {
   return all<WorkoutRow>(
-    'SELECT id, date, kind, title, distance_m, duration_s, pace_s_per_km, notes FROM workouts WHERE runner_id = ? AND date >= ? AND date <= ? ORDER BY date',
+    `SELECT w.id, w.date, w.kind, w.title, w.distance_m, w.duration_s, w.pace_s_per_km, w.notes,
+     (SELECT p.applied_at FROM ai_plans p WHERE p.runner_id = w.runner_id AND p.applied_at = w.updated_at
+       AND w.date BETWEEN p.from_date AND p.to_date LIMIT 1) AS published_at
+     FROM workouts w
+     WHERE w.runner_id = ? AND w.date >= ? AND w.date <= ?
+       AND NOT EXISTS (
+         SELECT 1 FROM ai_plans p
+         WHERE p.runner_id = w.runner_id AND p.applied_at = w.updated_at
+           AND w.date BETWEEN p.from_date AND p.to_date
+           AND w.date < date(p.applied_at, 'localtime')
+       )
+     ORDER BY w.date`,
     runnerId,
     from,
     to,
@@ -33,7 +45,22 @@ export function getWorkouts(runnerId: string, from = '0000-01-01', to = '9999-12
     durationS: r.duration_s ?? undefined,
     paceSPerKm: r.pace_s_per_km ?? undefined,
     notes: r.notes ?? undefined,
+    publishedOn: r.published_at ? todayLocal(new Date(r.published_at)) : undefined,
   }));
+}
+
+/** Older applied versions remain evidence; drafts and never-applied versions do not. */
+export function getPlanCoverage(runnerId: string): PlanCoverage[] {
+  return all<{from_date: string; to_date: string; applied_at: string}>(
+    'SELECT from_date, to_date, applied_at FROM ai_plans WHERE runner_id = ? AND applied_at IS NOT NULL',
+    runnerId,
+  ).flatMap((p) => {
+    const start = new Date(p.applied_at);
+    if (!Number.isFinite(start.getTime())) return [];
+    const effectiveDate = todayLocal(start);
+    const from = p.from_date > effectiveDate ? p.from_date : effectiveDate;
+    return from <= p.to_date ? [{ from, to: p.to_date }] : [];
+  });
 }
 
 export function getAvailability(runnerId: string, from = '0000-01-01', to = '9999-12-31'): Availability[] {
@@ -79,6 +106,7 @@ export function buildInsights(runner: User, today = todayLocal()) {
   const workouts = getWorkouts(runner.id, addDays(today, -400));
   const availability = getAvailability(runner.id, addDays(today, -400));
   const wellness = wellnessDays(runner, today);
+  const coverage = getPlanCoverage(runner.id);
   const maxHr = runner.max_hr ?? observedMaxHr(activities, today);
   const goal = getGoal(runner.id);
   // A catalog plan that can't get the runner to their goal race puts the goal at risk (server/plans.ts).
@@ -93,7 +121,7 @@ export function buildInsights(runner: User, today = todayLocal()) {
     const recentRuns = acts.filter((a) => a.isRun && a.date > sixWeeksAgo);
     const avgWeeklyKm = km(recentRuns.reduce((s, a) => s + (a.distanceM ?? 0), 0)) / 6;
     const longestRunKm = km(Math.max(0, ...recentRuns.map((a) => a.distanceM ?? 0)));
-    const adherence6w = adherence(evaluateRange(addDays(asOf, -41), addDays(asOf, -1), asOf, workouts, acts, availability));
+    const adherence6w = adherence(evaluateRange(addDays(asOf, -41), addDays(asOf, -1), asOf, workouts, acts, availability, coverage));
 
     // Consistency fallback: weeks (of the last 6) with 3+ runs.
     let consistentWeeks = 0;
@@ -106,7 +134,7 @@ export function buildInsights(runner: User, today = todayLocal()) {
     let prediction = null;
     if (goal) {
       const planWindowEnd = addDays(goal.raceDate, -14);
-      const upcoming = workouts.filter((w) => w.date > asOf && w.date <= planWindowEnd && w.kind !== 'rest');
+      const upcoming = workouts.filter((w) => w.date > asOf && w.date <= planWindowEnd && w.kind !== 'rest' && (!w.publishedOn || w.publishedOn <= asOf));
       const plannedWeeks = new Set(upcoming.map((w) => startOfWeek(w.date)));
       const plannedWeeklyKm = plannedWeeks.size ? km(upcoming.reduce((s, w) => s + (w.distanceM ?? 0), 0)) / plannedWeeks.size : undefined;
       const plannedLongestKm = upcoming.length ? km(Math.max(...upcoming.map((w) => w.distanceM ?? 0))) : undefined;
@@ -145,7 +173,7 @@ export function buildInsights(runner: User, today = todayLocal()) {
     fitness: now.fitness,
     predictions: now.fitness ? racePredictions(now.fitness.vdot) : null,
     vdotTrend,
-    weeks: weeklySummaries(8, today, workouts, activities, availability),
+    weeks: weeklySummaries(8, today, workouts, activities, availability, coverage),
     adherence6w: now.adherence6w,
     avgWeeklyKm: now.avgWeeklyKm,
     longestRunKm: now.longestRunKm,

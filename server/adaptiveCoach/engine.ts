@@ -1,0 +1,218 @@
+import { addDays, daysBetween, eachDay, weekdayMon0 } from '../analytics/dates.ts';
+
+export const VERSION = 'adaptive-0.3.0';
+export type Method = 'pyramidal' | 'polarized' | 'threshold';
+export type Goal = { date: string; distanceM: number };
+export type CheckIn = { fatigue: number; pain: 'none' | 'mild' | 'worsening' | 'gait' | 'urgent' };
+export type Profile = {
+  age?: number; experienceMonths?: number; method: Method; minutesByDay: number[];
+  sessionsPerWeekOptions?: number[]; longRunDays?: number[];
+  pastInjury: boolean; easyPace?: [number, number]; easyHr?: [number, number];
+};
+export type Timed<T> = T & { happenedAt: string; knownAt: string };
+export type Run = { id: string; date: string; seconds?: number; distanceM?: number; avgHr?: number; sources?: string[]; hard?: boolean; intervals?: number[] };
+export type Wellness = { date: string; source: string; hrvMs?: number; restingHr?: number; sleepS?: number };
+export type PlanKind = 'rest' | 'run_walk' | 'easy' | 'long' | 'tempo' | 'intervals' | 'race_review';
+export type Session = { date: string; kind: PlanKind; minutes: number; qualityMinutes: number; rpe?: [number,number]; pace?: [number,number]; hr?: [number,number]; steps?: {kind: 'warmup'|'work'|'recovery'|'cooldown'; minutes: number}[] };
+export type Plan = {
+  version: string; date: string; asOf: string; status: 'hold' | 'reduced' | 'conservative' | 'normal';
+  phase: 'foundation' | 'build' | 'taper' | 'post-race';
+  reasons: string[]; sessions: Session[]; stats: { runs: number; weeksWithRuns: number; priorWeeklyMinutes: number | null; longestPriorMinutes: number | null; wellnessDays: number; longestPriorMeters: number | null }; limitedByHistory: boolean
+};
+export type Input = {
+  asOf: string; date: string; profile: Timed<Profile>; goal?: Timed<Goal>;
+  checkIns: Timed<CheckIn>[]; runs: Timed<Run>[]; wellness: Timed<Wellness>[];
+  completedRaces?:Timed<Goal>[];
+  blockedDays?: string[]; reducedDays?: string[];
+};
+
+export const known = (event: { happenedAt: string; knownAt: string }, cutoff: string) => {
+  const values = [event.happenedAt, event.knownAt, cutoff].map(Date.parse);
+  return values.every(Number.isFinite) && values[0] <= values[1] && values[1] <= values[2];
+};
+const median = (a: number[]) => {const s=[...a].sort((x,y)=>x-y);return (s[Math.floor((s.length-1)/2)]+s[Math.floor(s.length/2)])/2;};
+const adequate = (x: number | undefined): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0;
+const distinct = <T>(arr: T[], id: (v: T) => string) => [...new Map(arr.map(v=>[id(v),v])).values()];
+function trend(w: Timed<Wellness>[], date: string) {
+  const newest = w.filter(x=>x.date>=addDays(date,-1)).sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
+  if (!newest) return {bad:0, available:0};
+  const baseline = distinct(w.filter(x=>x.date<newest.date && x.date>=addDays(date,-35) && x.source===newest.source), x=>x.date);
+  let bad=0;
+  let available=0;
+  const checks = [['hrvMs',0.8,'below'],['restingHr',1.12,'above'],['sleepS',0.8,'below']] as const;
+  for (const [k, factor, way] of checks) {
+    const values=baseline.map(r=>r[k]).filter(adequate);
+    if (!adequate(newest[k]) || values.length<14) continue;
+    available++;
+    if (way==='below' ? newest[k]<median(values)*factor : newest[k]>median(values)*factor) bad++;
+  }
+  return {bad,available};
+}
+export function generateAdaptive(input: Input): Plan {
+  if (!known(input.profile,input.asOf)) throw new Error('Coach profile unavailable at decision time');
+  const p=input.profile;
+  const date=input.date;
+  const g=input.goal && known(input.goal,input.asOf) ? input.goal : undefined;
+  const goalDays=g ? daysBetween(date,g.date):null;
+  const TAPER=g && g.distanceM>=30000 ? 21 : g && g.distanceM>=15000 ? 14 : 7;
+  const filtered=distinct(input.runs.filter(r=>known(r,input.asOf) && r.date<=date && r.date>=addDays(date,-30)), r=>r.id);
+  const runs=filtered.filter(r=>adequate(r.seconds));
+  const weeks=Array.from({length:4},(_,i)=>runs.filter(r=>{const d=daysBetween(r.date,date);return d>=1+7*i&&d<=7+7*i;}));
+  const totals=weeks.map(w=>w.reduce((s,x)=>s+x.seconds!/60,0));
+  const observed=weeks.filter(w=>w.length).length;
+  const latestLoad=runs.filter(r=>r.date>=addDays(date,-6)).reduce((s,r)=>s+r.seconds!/60,0);
+  const daily=runs.filter(r=>r.date===date);
+  const prior=observed>=3 && weeks[0].length>0 && runs.length>=6 ? Math.min(totals[0],median(totals)) : null;
+  const longest = runs.length ? Math.max(...runs.map(r=>r.seconds!/60)) : null;
+  const measured=filtered.map(r=>r.distanceM).filter(adequate);
+  const longestM = measured.length ? Math.max(...measured) : null;
+  const wellness=distinct(input.wellness.filter(r=>known(r,input.asOf)&&r.date<=date), r=>r.source+':'+r.date);
+  const hints=trend(wellness,date);
+  const availableCheckIns=input.checkIns.filter(c=>known(c,input.asOf))
+    .sort((a,b)=>a.happenedAt.localeCompare(b.happenedAt)||a.knownAt.localeCompare(b.knownAt));
+  const recent=availableCheckIns.at(-1);
+  const check=recent&&Date.parse(recent.happenedAt)>Date.parse(input.asOf)-36*3600000?recent:undefined;
+  const lastClear=availableCheckIns.findLastIndex(c=>c.pain==='none');
+  const sustained=availableCheckIns.slice(lastClear+1).findLast(c=>['gait','worsening','urgent'].includes(c.pain));
+  const ageOk=(p.age??0)>=18;
+  const familiar=(p.experienceMonths??0)>=12 && prior!==null && prior>=90;
+  // A past target date is not evidence that the athlete actually raced. Only an explicit,
+  // timestamped completed race influences this protected return period.
+  const actualRace=input.completedRaces?.filter(e=>known(e,input.asOf)&&e.date<=date)
+    .sort((a,b)=>a.date.localeCompare(b.date)||a.knownAt.localeCompare(b.knownAt)).at(-1);
+  const daysSinceRace=actualRace?daysBetween(actualRace.date,date):Infinity;
+  // Product heuristics, not medical clearance or claims from a single training study.
+  const protectedDays=actualRace ? actualRace.distanceM>=40000 ? 7 : actualRace.distanceM>=15000 ? 4 : 2 : 0;
+  const recentRace=daysSinceRace<=protectedDays+7;
+  const phase: Plan['phase']=recentRace?'post-race':goalDays!==null&&goalDays>=0&&goalDays<=TAPER?'taper':!familiar||goalDays===null||goalDays>56||goalDays<0?'foundation':'build';
+  const reasons:string[]=[];
+  let status:Plan['status']='normal';
+  if (!ageOk){status='hold';reasons.push('adult-scope');}
+  if (sustained) {
+    status='hold';reasons.push(sustained.pain==='urgent'?'urgent-symptoms':'pain-hold');
+  }
+  if(status!=='hold'&&recentRace&&(daysSinceRace<=protectedDays||!check)){
+    status='hold';
+    reasons.push(daysSinceRace<=protectedDays?'post-race-protection':'post-race-checkin');
+  }
+  if (status!=='hold' && (check?.pain==='mild'||(check?.fatigue??0)>=4||hints.bad>=2||(hints.bad>=1&&(check?.fatigue??0)>=3)||phase==='post-race')) {
+    status='reduced'; reasons.push(phase==='post-race'?'post-race-rest':check?.pain==='mild'?'pain-reduce':(check?.fatigue??0)>=4?'fatigue-reduce':'recovery-signals');
+  }
+  if(status!=='hold'&&prior===null&&(p.experienceMonths??Infinity)>=6){
+    status='hold';reasons.push('limited-history');
+  }
+  if (status==='normal' && (!check || prior===null || !familiar || p.pastInjury || hints.bad===1)) {
+    status='conservative'; reasons.push(!check?'missing-checkin':prior===null?'limited-history':p.pastInjury?'injury-history':hints.bad===1?'single-recovery-signal':'foundation');
+  }
+  if (phase==='taper') reasons.push('taper');
+  const rollingRoom = prior!=null ? Math.max(0,prior-latestLoad) : 0;
+  // A small progression is permissible only on explicitly stable build weeks. For rolling
+  // scheduling, each day's capacity counts the actual loaded minutes in its preceding 6 days.
+  const taperFactor = phase!=='taper' ? 1 : goalDays!<=7 ? .55 : goalDays!<=14 ? .75 : .85;
+  const stable = status==='normal' && phase==='build' && hints.available>=2 && hints.bad===0 && weeks.every(w=>w.length>=2) && Math.max(...totals)<=Math.min(...totals)*1.15;
+  const decisionLimit = prior!=null ? prior*taperFactor*(status==='reduced' ? .65 : stable ? 1.05 : 1) : 45;
+  if(stable) reasons.push('small-progression');
+  if (prior!=null && rollingRoom<10) reasons.push('recent-load');
+  if (hints.available<2) reasons.push('limited-wellness');
+  if (p.method==='threshold') reasons.push('threshold-guardrail');
+  const start = daily.length ? addDays(date,1) : date;
+  const horizon = eachDay(start,addDays(date,6));
+  const eligible=horizon.filter(d=>!input.blockedDays?.includes(d)&&p.minutesByDay[weekdayMon0(d)]>=10 && (!g||d<g.date||g.date<date));
+  const selectedCounts=p.sessionsPerWeekOptions?.filter(n=>Number.isInteger(n)&&n>=2&&n<=7)??[];
+  const previousFrequency=prior===null?3:Math.max(1,Math.floor(median(weeks.map(w=>new Set(w.map(r=>r.date)).size))));
+  const capacity=Math.min(eligible.length,Math.max(0,previousFrequency-Number(daily.length>0)));
+  const target=selectedCounts.length?Math.max(0,...selectedCounts.map(n=>n-Number(daily.length>0)).filter(n=>n<=capacity)):eligible.length;
+  const count=selectedCounts.length&&!target?Math.min(capacity,Math.min(...selectedCounts)-Number(daily.length>0)):target;
+  const preferredLong=eligible.filter(d=>count>=3&&!input.reducedDays?.includes(d)&&(!p.longRunDays?.length||p.longRunDays.includes(weekdayMon0(d))));
+  const longDay=prior!=null&&phase!=='post-race'&&status!=='reduced' ? [...preferredLong].reverse().sort((a,b)=>p.minutesByDay[weekdayMon0(b)]-p.minutesByDay[weekdayMon0(a)])[0] : undefined;
+  const scheduled:string[]=longDay?[longDay]:[];
+  while(scheduled.length<count) {
+    const gap=(d:string)=>scheduled.length?Math.min(...scheduled.map(s=>Math.abs(daysBetween(s,d)))):0;
+    const next=eligible.filter(d=>!scheduled.includes(d)).sort((a,b)=>gap(b)-gap(a)||p.minutesByDay[weekdayMon0(b)]-p.minutesByDay[weekdayMon0(a)])[0];
+    if(!next) break;
+    scheduled.push(next);
+  }
+  const available=eligible.filter(d=>scheduled.includes(d));
+  const lastHard=filtered.filter(r=>r.hard).sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
+  const qualityDay=status==='normal' && (phase==='build'||phase==='taper') && available.length>=3 && ((g?.distanceM??0)<30000 || longestM!==null&&longestM>=12000)
+    ? available.find(d=>!input.reducedDays?.includes(d)&&p.minutesByDay[weekdayMon0(d)]>=35&&(!longDay||Math.abs(daysBetween(d,longDay))>=2)&&(!lastHard||daysBetween(lastHard.date,d)>=2)&&(g?daysBetween(d,g.date)>=3:true))
+    : undefined;
+  const sessions:Session[]=[];
+  const maxMinutes = 135;
+  let priorSession='';
+  for (const d of horizon) {
+    if (g?.date===d) { sessions.push({date:d,kind:status==='hold'?'rest':'race_review',minutes:0,qualityMinutes:0}); continue; }
+    if (!available.includes(d)||status==='hold'||(prior===null&&priorSession&&daysBetween(priorSession,d)<2)) {
+      sessions.push({date:d,kind:'rest',minutes:0,qualityMinutes:0});continue;
+    }
+    const considered=runs.filter(r=>r.date>=addDays(d,-6)&&r.date<=d).reduce((s,r)=>s+r.seconds!/60,0)+sessions.filter(s=>s.date>=addDays(d,-6)).reduce((s,r)=>s+r.minutes,0);
+    const isLong = d===longDay;
+    const perSession = prior===null ? (status==='reduced'?10:15) : (isLong ? .35 : .8/Math.max(1,available.length-Number(!!longDay)))*decisionLimit;
+    const low = input.reducedDays?.includes(d)||status==='reduced'&&check?.pain==='mild';
+    const cap=Math.min(p.minutesByDay[weekdayMon0(d)],maxMinutes,longest??15, low?20:Infinity);
+    const mins = Math.max(0,Math.floor(Math.min(cap, perSession, decisionLimit-considered)));
+    if (mins<10) {sessions.push({date:d,kind:'rest',minutes:0,qualityMinutes:0});continue;}
+    priorSession=d;
+    const q=d===qualityDay&&mins>=34? Math.min(p.method==='polarized'?8:12,Math.floor(decisionLimit*.13),mins-26):0;
+    const rpe: [number,number] = q ? p.method==='polarized'?[6,7]:[5,6] : [2,3];
+    const kind = q ? p.method==='polarized'?'intervals':'tempo' : prior===null?'run_walk':isLong?'long':'easy';
+    const reps=p.method==='polarized'?4:2;
+    const rep=Math.floor(q/reps);
+    const steps:Session['steps']=rep?[{kind:'warmup',minutes:12}]:undefined;
+    if(steps){
+      for(let i=0;i<reps;i++) {
+        steps.push({kind:'work',minutes:rep});
+        if(i!==reps-1) steps.push({kind:'recovery',minutes:2});
+      }
+      steps.push({kind:'cooldown',minutes:mins-12-reps*rep-2*(reps-1)});
+    }
+    sessions.push({date:d,kind,minutes:mins,qualityMinutes:rep*reps,rpe,
+      ...(q===0&&kind!=='run_walk'&&status==='normal'&&p.easyPace?{pace:p.easyPace}:{}),
+      ...(q===0&&kind!=='run_walk'&&p.easyHr?{hr:p.easyHr}:{}),...(steps?{steps}:{})});
+  }
+  return {version:VERSION,date,asOf:input.asOf,status,phase,reasons,sessions,stats:{runs:filtered.length,weeksWithRuns:observed,
+    priorWeeklyMinutes:prior!==null?Math.round(prior):null,longestPriorMinutes:longest!==null?Math.round(longest):null,wellnessDays:wellness.length,longestPriorMeters:longestM},limitedByHistory:prior===null};
+}
+
+export type Planned = { id: string; date: string; kind: string; seconds?: number; distanceM?: number; pace?: number; avgHr?: number; intervals?: number[] };
+export type Comparison = {
+  status:'matched'|'changed'|'possible_move'|'not_found'|'ambiguous'|'unplanned'; planned?:Planned; actual?: Run;
+  delta?: {distanceM?:number; durationS?:number; paceSPerKm?:number; avgHr?:number; intervalCount?:number; intervalDurationS?:number[]};
+};
+const relative=(a?:number,b?:number)=>adequate(a)&&adequate(b)?Math.abs(a-b)/a:null;
+const pace=(r:Run)=>adequate(r.seconds)&&adequate(r.distanceM)?r.seconds/r.distanceM*1000:undefined;
+const delta=(a?:number,b?:number)=>adequate(a)&&adequate(b)?b-a:undefined;
+export function comparePlan(events: Planned[], history: Run[]): Comparison[] {
+  const starts = events.map((p) => p.date).sort()[0];
+  if (!starts) return [];
+  // Historical baseline runs remain useful to training load, not adherence.
+  const activities = history.filter((r) => r.date >= starts);
+  const plans=events.filter(x=>x.kind!=='rest');
+  const used=new Set<string>();
+  const output:Comparison[]=[];
+  const missing:Planned[]=[];
+  for(const p of plans){
+    const same=activities.filter(r=>r.date===p.date&&!used.has(r.id));
+    if(same.length!==1){ if(same.length>1)output.push({status:'ambiguous',planned:p});else missing.push(p);continue; }
+    const a=same[0];
+    used.add(a.id);
+    const d=relative(p.distanceM,a.distanceM), t=relative(p.seconds,a.seconds);
+    output.push({status:d!==null&&d>.2||t!==null&&t>.2?'changed':'matched',planned:p,actual:a,delta:{
+      distanceM:delta(p.distanceM,a.distanceM),durationS:delta(p.seconds,a.seconds),paceSPerKm:delta(p.pace,pace(a)),avgHr:delta(p.avgHr,a.avgHr),
+      intervalCount:p.intervals&&a.intervals?a.intervals.length-p.intervals.length:undefined,
+      intervalDurationS:p.intervals&&a.intervals&&p.intervals.length===a.intervals.length?a.intervals.map((s,i)=>s-p.intervals![i]):undefined}});
+  }
+  const candidates=(p: Planned)=>activities.filter(a=>!used.has(a.id)&&Math.abs(daysBetween(p.date,a.date))===1&&!plans.some(x=>x.date===a.date)&&
+    ([relative(p.distanceM,a.distanceM),relative(p.seconds,a.seconds)].filter((v): v is number=>v!==null).length>0)&&
+    ([relative(p.distanceM,a.distanceM),relative(p.seconds,a.seconds)].every(v=>v===null||v<=.1)));
+  const possible=new Map(missing.map(p=>[p.id,candidates(p)]));
+  for (const p of missing) {
+    const c=possible.get(p.id)!;
+    const sole=c.length===1 && [...possible.values()].filter(r=>r.some(a=>a.id===c[0].id)).length===1;
+    output.push(sole?{status:'possible_move',planned:p,actual:c[0]}:{status:c.length?'ambiguous':'not_found',planned:p});
+    if (sole) used.add(c[0].id);
+  }
+  for(const a of activities)if(!used.has(a.id)&&!plans.some(p=>p.date===a.date))output.push({status:'unplanned',actual:a});
+  return output.sort((a,b)=>(b.planned?.date??b.actual!.date).localeCompare(a.planned?.date??a.actual!.date));
+}
+

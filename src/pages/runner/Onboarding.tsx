@@ -1,13 +1,15 @@
 // New-runner wizard (#/welcome): a plain white full screen, a big X to leave, one to three short
 // multiple-choice questions per screen. Tapping an answer moves on by itself: on a screen with
-// several questions, once they are all answered (or when the last one is tapped). Only a back arrow
-// is shown; screens with typed fields have a Continue button. One text size per device.
+// several questions, once they are all answered (or when the last one is tapped). Screens with typed fields
+// and the multiple-select schedule screen have a Continue button. One text size per device.
 // The answers become the profile, and the Runn trainer writes the first plan from it.
 import { PlanPickerCompact } from '../plans/PlanCatalog';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { api, errorText } from '../../lib/api';
-import { addDays, todayIso } from '../../lib/format';
+import { addDays, formatDate, todayIso } from '../../lib/format';
+import { legacyLongRunDays, ONBOARDING_COUNTS, toggleChoice, WEEKDAYS_MON0, type OnboardingCount, type Weekday } from '../../lib/schedulePreferences';
+import { canOpenAdaptiveCoach, defaultsToAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
 import { href } from '../../router';
 import { t } from '../../i18n/i18n';
 import { Icon } from '../../components/ui';
@@ -35,8 +37,10 @@ interface Answers {
   aim?: 'start' | 'regular' | 'faster' | 'endurance';
   weeklyKm?: 'none' | '0_25' | '25_45' | '45p';
   longest?: 'lt5' | '5_10' | '10_18' | '18p';
-  days?: 2 | 3 | 4 | 5;
+  days?: OnboardingCount;
+  daysOptions?: OnboardingCount[];
   longRunDay?: 'sat' | 'sun' | 'weekday';
+  longRunWeekdays?: Weekday[];
   weekdayTime?: '30' | '45' | '60' | '90';
   injury?: 'no' | 'past' | 'now';
   watch?: 'garmin' | 'strava' | 'none';
@@ -51,6 +55,7 @@ interface OnboardingState {
 function Question<T extends string | number | boolean>({
   label,
   value,
+  values,
   options,
   onChange,
   cols = 2,
@@ -58,7 +63,8 @@ function Question<T extends string | number | boolean>({
   delay = 0,
 }: {
   label: string;
-  value: T | undefined;
+  value?: T;
+  values?: readonly T[];
   options: { value: T; label: string; icon?: string; text?: string }[];
   onChange: (v: T) => void;
   cols?: 1 | 2 | 3 | 4;
@@ -69,14 +75,14 @@ function Question<T extends string | number | boolean>({
     <fieldset className="space-y-3 wizard-rise" style={{ ['--d' as string]: `${delay}s` }}>
       <legend className="mb-3 font-semibold text-on-surface">{label}</legend>
       {note && <p className="text-on-surface-variant">{note}</p>}
-      <div className={`grid gap-2 md:gap-3 ${cols === 4 ? 'grid-cols-4' : cols === 3 ? 'grid-cols-3' : cols === 1 ? 'grid-cols-1' : 'grid-cols-2'}`} role="radiogroup" aria-label={label}>
+      <div className={`grid gap-2 md:gap-3 ${cols === 4 ? 'grid-cols-4' : cols === 3 ? 'grid-cols-3' : cols === 1 ? 'grid-cols-1' : 'grid-cols-2'}`} role={values ? 'group' : 'radiogroup'} aria-label={label}>
         {options.map((o, i) => {
-          const on = value === o.value;
+          const on = values ? values.includes(o.value) : value === o.value;
           return (
             <button
               key={String(o.value)}
               type="button"
-              role="radio"
+              role={values ? 'checkbox' : 'radio'}
               aria-checked={on}
               onClick={() => onChange(o.value)}
               style={{ ['--d' as string]: `${delay + 0.06 * (i + 1)}s` }}
@@ -84,6 +90,7 @@ function Question<T extends string | number | boolean>({
                 o.text ? 'justify-start text-left' : 'justify-center text-center'
               } ${on ? 'border-primary bg-primary text-on-primary shadow-[0_10px_24px_-12px_rgba(91,52,214,0.8)]' : 'border-outline-variant/70 bg-white text-on-surface hover:border-primary/50 hover:bg-primary-fixed/20'}`}
             >
+              {values && on && <Icon aria-hidden name="check" className="shrink-0" />}
               {o.icon && <BigIcon name={o.icon} size="clamp(22px, 2vw, 26px)" className="shrink-0" />}
               <span className="min-w-0">
                 <span className={o.text ? 'block font-semibold' : ''}>{o.label}</span>
@@ -130,41 +137,46 @@ function Wizard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   // After the last question: the plan request (or null when no Runn trainer plan is written).
+  const adaptiveEligible=canOpenAdaptiveCoach(me);
+  const adaptiveDefault=defaultsToAdaptiveCoach(me);
   const [finished, setFinished] = useState<{ request: Record<string, unknown> | null } | null>(null);
 
   useEffect(() => {
     void api<OnboardingState>('/api/me/onboarding').then((s) => {
       setState(s);
-      setA({ ...(s.suggestions?.answers ?? {}), ...(s.profile?.answers ?? {}) });
+      setA({ ...(!adaptiveEligible ? s.suggestions?.answers ?? {} : {}), ...(s.profile?.answers ?? {}) });
     });
-  }, []);
+  }, [adaptiveEligible]);
 
   const setRace = (patch: Partial<Race>) =>
     setA((x) => ({ ...x, race: { name: '', date: '', distanceM: 0, surface: 'road', targetTimeS: null, ...x.race, ...patch } }));
-  const watchAsked = state && !state.connected.garmin && !state.connected.strava;
+  const watchAsked = !adaptiveEligible && state && !state.connected.garmin && !state.connected.strava;
 
   // Order: race → aim → running now → schedule → injury → watch → who plans.
   const screens = useMemo(() => {
     const s: string[] = ['race'];
     if (a.hasRace) s.push('raceForm');
     if (!a.hasRace) s.push('aim'); // a clear race goal says what they want
-    s.push('load', 'schedule', 'injury');
+    s.push('load', 'schedule');
+    if(!adaptiveEligible)s.push('injury');
     if (watchAsked) s.push('watch');
     // Chose Garmin: sign in right here (or skip it for later).
     if (watchAsked && a.watch === 'garmin') s.push('garmin');
     s.push('coaching');
     return s;
-  }, [a.hasRace, a.watch, watchAsked]);
+  }, [a.hasRace, a.watch, adaptiveEligible, watchAsked]);
   const screen = screens[Math.min(step, screens.length - 1)];
   const isLast = screen === 'coaching';
 
   const race = a.race;
+  const countsFor = (x: Answers) => x.daysOptions ?? (x.days === undefined ? [] : [x.days]);
+  const longDaysFor = (x: Answers) => x.longRunWeekdays ?? legacyLongRunDays(x.longRunDay);
   const readyWith = (x: Answers): Record<string, boolean> => ({
     race: x.hasRace != null,
     raceForm: Boolean(x.race?.name.trim() && x.race.date && acceptsRaceDistance(selectedRace, x.race.distanceM) && x.race.surface && (x.race.targetTimeS != null || timeText === '')),
     aim: Boolean(x.aim),
     load: Boolean(x.weeklyKm && (x.weeklyKm === 'none' || x.longest)),
-    schedule: Boolean(x.days && x.longRunDay && x.weekdayTime),
+    schedule: Boolean(countsFor(x).length && longDaysFor(x).length && x.weekdayTime),
     injury: Boolean(x.injury),
     watch: Boolean(x.watch),
     garmin: garmin.connected,
@@ -197,7 +209,7 @@ function Wizard() {
   const pick = (patch: Partial<Answers>, lastQuestion = true) => {
     const next = { ...a, ...patch };
     setA(next);
-    if (busy || !readyWith(next)[screen]) return;
+    if (screen === 'schedule' || busy || !readyWith(next)[screen]) return;
     if (!lastQuestion && readyWith(a)[screen]) return;
     clearTimeout(advanceTimer.current);
     advanceTimer.current = setTimeout(() => forward(next), isLast ? 150 : 320);
@@ -249,12 +261,16 @@ function Wizard() {
     setError(undefined);
     try {
       // Choosing the Runn trainer starts the free first month (or nothing, if it is already on).
-      if (answers.coaching === 'runn' && !me.runnTrainer?.active && me.runnTrainer?.trialAvailable) {
+      if (!adaptiveEligible && answers.coaching === 'runn' && !me.runnTrainer?.active && me.runnTrainer?.trialAvailable) {
         await api('/api/me/subscription/checkout', { method: 'POST' });
       }
       const out = await api<{ request: Record<string, unknown> | null }>('/api/me/onboarding/finish', { method: 'POST', json: { answers } });
       await refreshMe();
-      setFinished({ request: out.request });
+      if(adaptiveDefault&&(answers.coaching==='runn'||answers.coaching==='both')){
+        window.location.hash=href.adaptiveCoach;
+        return;
+      }
+      setFinished({request:adaptiveEligible?null:out.request});
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -459,27 +475,19 @@ function Wizard() {
         <>
           <Question
             label={t('How many days a week can you run?')}
-            value={a.days}
+            note={t('Select all options that work for you.')}
+            values={countsFor(a)}
             cols={4}
-            onChange={(v) => pick({ days: v }, false)}
-            options={[
-              { value: 2, label: '2' },
-              { value: 3, label: '3' },
-              { value: 4, label: '4' },
-              { value: 5, label: '5+' },
-            ]}
+            onChange={(v: OnboardingCount) => pick({ daysOptions: toggleChoice(countsFor(a), v) }, false)}
+            options={ONBOARDING_COUNTS.map(value => ({ value, label: value === 5 ? '5+' : String(value) }))}
           />
           <Question
-            label={t('Best day for your long run?')}
-            value={a.longRunDay}
+            label={t('Which days work for a long run?')}
+            values={longDaysFor(a)}
             cols={3}
             delay={0.08}
-            onChange={(v) => pick({ longRunDay: v }, false)}
-            options={[
-              { value: 'sat', label: t('On Saturday') },
-              { value: 'sun', label: t('On Sunday') },
-              { value: 'weekday', label: t('On a weekday') },
-            ]}
+            onChange={(v: Weekday) => pick({ longRunWeekdays: toggleChoice(longDaysFor(a), v) }, false)}
+            options={WEEKDAYS_MON0.map(value => ({ value, label: formatDate(`2024-01-0${value + 1}`, { weekday: 'short' }) }))}
           />
           <Question
             label={t('Time for a run on a weekday?')}
@@ -494,6 +502,7 @@ function Wizard() {
               { value: '90', label: t('More') },
             ]}
           />
+          {continueButton}
         </>
       );
       break;
@@ -573,19 +582,19 @@ function Wizard() {
     case 'coaching':
       body = (
         <>
-          {!busy && <PlanPickerCompact />}
+          {!busy && !adaptiveEligible && <PlanPickerCompact />}
           <Question
             label={t('Who will plan your training?')}
             value={a.coaching === 'both' ? 'runn' : a.coaching}
             cols={1}
             onChange={(v) => pick({ coaching: v })}
             options={[
-              {
-                value: 'runn',
-                label: t('Runn trainer'),
+              ...(!adaptiveEligible || adaptiveDefault ? [{
+                value: 'runn' as const,
+                label: adaptiveDefault ? t('Adaptive coach') : t('Runn trainer'),
                 icon: 'neurology',
-                text: t('Reads your sleep and every run, and writes your plan from them. First 30 days free.'),
-              },
+                text: adaptiveEligible ? t('Set up your private coaching preview. Nothing is activated until you consent.') : t('Reads your sleep and every run, and writes your plan from them. First 30 days free.'),
+              }] : []),
               { value: 'trainer', label: t('Enter a trainer’s code'), icon: 'sports', text: t('Your personal trainer writes the plan.') },
               { value: 'later', label: t('I’ll decide later'), icon: 'schedule' },
             ]}
@@ -605,7 +614,7 @@ function Wizard() {
             ))}
           {busy && a.coaching === 'runn' && (
             <p className="wizard-rise flex items-center gap-2 text-primary">
-              <Icon name="progress_activity" className="text-xl animate-spin" /> {t('Writing your plan…')}
+              <Icon name="progress_activity" className="text-xl animate-spin" /> {adaptiveEligible ? t('Saving…') : t('Writing your plan…')}
             </p>
           )}
         </>

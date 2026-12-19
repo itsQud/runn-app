@@ -4,7 +4,9 @@ import { useIntegrationsOptional } from '../../integrations/IntegrationsContext'
 import { useMe } from '../../auth/AuthContext';
 import { api, errorText, type AiCoachState, type AiPlan, type AiPlanRequest, type Quality } from '../../lib/api';
 import { daysBetween, formatDate, formatDistance, formatPace, KIND_META, startOfWeek, timeAgo, todayIso } from '../../lib/format';
+import { chooseScheduleCount, PLAN_COUNTS, toggleChoice } from '../../lib/schedulePreferences';
 import { useApi } from '../../lib/useApi';
+import { defaultsToAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
 import { href } from '../../router';
 import { Card, ErrorNote, Field, Icon, Loading, Modal } from '../ui';
 import { btn, inputClass } from '../styles';
@@ -51,24 +53,30 @@ function Thinking() {
   );
 }
 
-function Chips<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+function Chips<T extends string | number>({ label, value, values, note, options, onChange }: {
+  label: string; value?: T; values?: readonly T[]; note?: string; options: { value: T; label: string }[]; onChange: (v: T) => void;
+}) {
   return (
     <fieldset>
       <legend className="text-sm font-label font-semibold text-on-surface mb-2">{label}</legend>
+      {note && <p className="mb-2 text-sm text-on-surface-variant">{note}</p>}
       <div className="flex flex-wrap gap-2">
-        {options.map((o) => (
+        {options.map((o) => {
+          const selected=values ? values.includes(o.value) : value===o.value;
+          return (
           <button
             key={String(o.value)}
             type="button"
-            aria-pressed={value === o.value}
+            aria-pressed={selected}
             onClick={() => onChange(o.value)}
             className={`px-4 py-1.5 rounded-full text-sm font-label border transition-colors ${
-              value === o.value ? 'bg-primary text-on-primary border-primary font-semibold' : 'border-outline-variant/60 text-on-surface hover:bg-surface-container-low'
+              selected ? 'bg-primary text-on-primary border-primary font-semibold' : 'border-outline-variant/60 text-on-surface hover:bg-surface-container-low'
             }`}
           >
             {o.label}
           </button>
-        ))}
+          );
+        })}
       </div>
     </fieldset>
   );
@@ -90,8 +98,11 @@ export function AiPlanRequestModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const set = (patch: Partial<AiPlanRequest>) => setReq((r) => ({ ...r, ...patch }));
+  const counts=req.daysPerWeekOptions??[req.daysPerWeek];
+  const longDays=req.longRunDays??(req.longRunDay===null?[]:[req.longRunDay]);
 
   const submit = async () => {
+    if(counts.length===0)return;
     setBusy(true);
     setError(undefined);
     try {
@@ -114,7 +125,7 @@ export function AiPlanRequestModal({
             <button type="button" className={btn.secondary} onClick={onClose}>
               {t('Cancel')}
             </button>
-            <button type="button" className={btn.primary} onClick={() => void submit()}>
+            <button type="button" className={btn.primary} disabled={counts.length===0} onClick={() => void submit()}>
               <Icon name="auto_awesome" className="text-base" /> {t('Write my plan')}
             </button>
           </>
@@ -137,18 +148,17 @@ export function AiPlanRequestModal({
             </div>
           )}
           <Chips label={t('How far ahead')} value={req.weeks} onChange={(weeks) => set({ weeks })} options={[2, 4, 8, 12].map((w) => ({ value: w, label: tn(w, '{n} week', '{n} weeks') }))} />
-          <Chips label={t('Training days per week')} value={req.daysPerWeek} onChange={(daysPerWeek) => set({ daysPerWeek })} options={[3, 4, 5, 6].map((d) => ({ value: d, label: String(d) }))} />
+          <Chips label={t('Training days per week')} note={t('Select all options that work for you.')} values={counts}
+            onChange={(d: number) => {
+              const next=toggleChoice(counts,d);
+              set({ daysPerWeekOptions:next, daysPerWeek:chooseScheduleCount(next,initial?.daysPerWeek??DEFAULT_REQUEST.daysPerWeek,7) });
+            }} options={PLAN_COUNTS.map(value => ({ value, label: String(value) }))} />
           <Chips label={t('Favourite speed work')} value={req.quality} onChange={(quality) => set({ quality })} options={qualityOptions()} />
-          <Field label={t('Long run on')}>
-            <select className={inputClass} value={req.longRunDay ?? ''} onChange={(e) => set({ longRunDay: e.target.value === '' ? null : Number(e.target.value) })}>
-              <option value="">{t('Coach decides')}</option>
-              {weekdays().map((d, i) => (
-                <option key={d} value={i}>
-                  {d}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <Chips label={t('Which days work for a long run?')} values={longDays.length?longDays:[-1]}
+            onChange={(d: number) => {
+              const next=d===-1?[]:toggleChoice(longDays,d);
+              set({ longRunDays:next, longRunDay:next.length===1?next[0]:null });
+            }} options={[{ value:-1,label:t('Coach decides') },...weekdays().map((label,value)=>({label,value}))]} />
           <Field label={t('Anything your coach should know?')} hint={t('(optional)')}>
             <textarea
               className={`${inputClass} min-h-20`}
@@ -312,13 +322,14 @@ type Open = { kind: 'request'; initial?: AiPlanRequest } | { kind: 'preview'; pl
 
 export function AiCoachCard({ onPlanChanged, compact }: { onPlanChanged?: () => void; compact?: boolean }) {
   const me = useMe();
-  const state = useApi<AiCoachState>(me.aiCoach ? `/api/runners/${me.id}/ai-coach` : null);
+  const legacy=me.aiCoach&&!defaultsToAdaptiveCoach(me);
+  const state = useApi<AiCoachState>(legacy ? `/api/runners/${me.id}/ai-coach` : null);
   const [open, setOpen] = useState<Open>(null);
   const [notice, setNotice] = useState<string>();
   const [building, setBuilding] = useState(false);
   const { garmin } = useIntegrationsOptional();
 
-  if (!me.aiCoach) return null;
+  if (!legacy) return null;
   const s = state.data;
   if (!s)
     return state.error ? (

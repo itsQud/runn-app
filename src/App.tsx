@@ -6,7 +6,7 @@ import { btn } from './components/styles';
 import { AuthPage } from './pages/AuthPage';
 import { Landing } from './pages/landing/Landing';
 import { RunnerHome } from './pages/runner/RunnerHome';
-import { RunnerActivitiesPage, RunnerCalendarPage, RunnerProgressPage } from './pages/runner/RunnerPages';
+import { RunnerActivitiesPage, RunnerAdaptiveCoachPage, RunnerCalendarPage, RunnerProgressPage } from './pages/runner/RunnerPages';
 import { DataSources } from './pages/settings/DataSources';
 import { CoachPage, ProfileSettings } from './pages/settings/ProfileSettings';
 import { Roster } from './pages/trainer/Roster';
@@ -40,6 +40,8 @@ function RunnerRoutes({ route }: { route: Route }) {
       return <RunnerHome />;
     case 'calendar':
       return <RunnerCalendarPage />;
+    case 'adaptive-coach':
+      return <RunnerAdaptiveCoachPage />;
     case 'activities':
       return <RunnerActivitiesPage />;
     case 'progress':

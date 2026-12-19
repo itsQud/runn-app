@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 export type Route =
   | { name: 'home' }
   | { name: 'calendar' }
+  | { name: 'adaptive-coach' }
   | { name: 'activities' }
   | { name: 'progress' }
   | { name: 'coach' }
@@ -33,6 +34,7 @@ export function parseHash(hash: string): Route {
   if (a === 'signup' && !b) return { name: 'signup' };
   if (a === 'welcome' && !b) return { name: 'welcome' };
   if (a === 'calendar' && !b) return { name: 'calendar' };
+  if (a === 'adaptive-coach' && !b) return { name: 'adaptive-coach' };
   if (a === 'activities' && !b) return { name: 'activities' };
   if (a === 'progress' && !b) return { name: 'progress' };
   // Settings → Trainer: personal trainer and the Runn trainer (Stripe returns here too).
@@ -50,6 +52,7 @@ export function parseHash(hash: string): Route {
 export const href = {
   home: '#/',
   calendar: '#/calendar',
+  adaptiveCoach: '#/adaptive-coach',
   activities: '#/activities',
   progress: '#/progress',
   coach: '#/settings/coach',

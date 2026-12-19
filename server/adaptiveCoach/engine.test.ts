@@ -38,6 +38,17 @@ test('advanced marathon base/build uses completed load and respects unavailable 
     if(s.minutes>0) assert(realized+planned<=(p.stats.priorWeeklyMinutes??0)*1.05);
   }
 });
+test('consented flexible schedule picks an eligible long-run day without exceeding recent frequency',()=>{
+  const a=fixture();
+  const p=generateAdaptive({...a,profile:{...a.profile,minutesByDay:[60,60,60,60,65,90,90],sessionsPerWeekOptions:[2,3,4,5],longRunDays:[3,5]}});
+  const scheduled=p.sessions.filter(s=>s.minutes>0);
+  const long=scheduled.filter(s=>s.kind==='long');
+  assert(scheduled.length<=3);
+  assert(long.length<=1);
+  assert(long.every(s=>[3,5].includes((new Date(s.date+'T12:00:00Z').getUTCDay()+6)%7)));
+  const blocked=generateAdaptive({...a,profile:{...a.profile,longRunDays:[1]},blockedDays:['2027-01-12']});
+  assert.equal(blocked.sessions.some(s=>s.kind==='long'),false);
+});
 test('advanced 5k profiles produce distinct safe short repeat templates',()=>{
   const a=fixture({goal:timed('2026-12-02',{date:'2027-02-10',distanceM:5000})});
   const py=generateAdaptive(a);

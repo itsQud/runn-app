@@ -1,3 +1,4 @@
+import { adaptiveCoachAllowed } from '../adaptiveCoach/access.ts';
 import { Router, type Request } from 'express';
 import { HttpError, randomUUID, requireRole, requireUser, type User } from '../auth.ts';
 import { all, get, run, tx } from '../db.ts';
@@ -63,7 +64,7 @@ aiCoachRouter.get(
     const draft = rows.find((r) => r.status === 'draft');
     const current = rows.find((r) => r.status === 'applied');
     res.json({
-      enabled: hasRunnTrainer(u) && !u.coach_id,
+      enabled: !adaptiveCoachAllowed(u) && hasRunnTrainer(u) && !u.coach_id,
       configured: aiConfigured(),
       hasGoal: Boolean(getGoal(u.id)),
       generating: generating.has(u.id),
@@ -76,6 +77,7 @@ aiCoachRouter.get(
 aiCoachRouter.post(
   '/runners/:id/ai-coach/plans',
   route(async (req, res) => {
+    if (adaptiveCoachAllowed(req.user!)) throw new HttpError(409, t('Open the adaptive coach in Calendar.'));
     const runner = aiRunner(req);
     const request: AiPlanRequest = {
       engine: 'ai',
@@ -129,6 +131,7 @@ function draftFor(req: Request, runner: User) {
 aiCoachRouter.post(
   '/runners/:id/ai-coach/plans/:planId/apply',
   route((req, res) => {
+    if (adaptiveCoachAllowed(req.user!)) throw new HttpError(409, t('Open the adaptive coach in Calendar.'));
     const runner = aiRunner(req);
     const row = draftFor(req, runner);
     const plan = JSON.parse(row.result) as AiPlan;

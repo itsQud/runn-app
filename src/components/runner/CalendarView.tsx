@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import './ritmas-features.css';
 import { useMe } from '../../auth/AuthContext';
 import { api, errorText, type CalendarDay, type Goal } from '../../lib/api';
 import { addDays, formatDate, formatDistance, formatMonth, KIND_META, metresToUnit, startOfWeek, todayIso } from '../../lib/format';
@@ -9,7 +10,7 @@ import { DayModal } from './DayModal';
 import { GeneratePlanModal } from './GeneratePlanModal';
 import { StatusIcon } from './status';
 import { DAY_STATUS } from './statusMeta';
-import { num, stored, t, tMaybe, tn } from '../../i18n/i18n';
+import { num, stored, t, tMaybe, tn, useLang } from '../../i18n/i18n';
 import { PlanBuildScreen } from '../../pages/runner/PlanBuild';
 import { defaultsToAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
 import { href } from '../../router';
@@ -43,7 +44,18 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
   };
   const me = useMe();
   const u = me.units;
-  const [month, setMonth] = useState(() => monthStart(todayIso()));
+  const [anchor, setAnchor] = useState(todayIso);
+  const [view, setView] = useState<'week' | 'month'>('week');
+  const lithuanian = useLang() === 'lt';
+  const month = monthStart(anchor);
+  const weekStart = startOfWeek(anchor);
+  const weekEnd = addDays(weekStart, 6);
+  const periodStart = view === 'week' ? weekStart : month;
+  const periodEnd = view === 'week' ? weekEnd : addDays(shiftMonth(month, 1), -1);
+  const move = (offset: number) => setAnchor(view === 'week' ? addDays(anchor, offset * 7) : shiftMonth(month, offset));
+  const previous = view === 'week' ? (lithuanian ? 'Ankstesnė savaitė' : 'Previous week') : t('Previous month');
+  const next = view === 'week' ? t('Next week') : t('Next month');
+  const monthLabel = lithuanian ? 'Mėnuo' : 'Month';
   const gridStart = startOfWeek(month);
   const gridEnd = addDays(gridStart, 41);
   const { data, error, loading, reload } = useApi<{ today: string; days: CalendarDay[] }>(`/api/runners/${runnerId}/calendar?from=${gridStart}&to=${gridEnd}`);
@@ -56,24 +68,19 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
   const [toast, setToast] = useState<string>();
   const [actionError, setActionError] = useState<string>();
 
-  const days = useMemo(() => data?.days ?? [], [data]);
+  const hasWindow = data?.days[0]?.date === gridStart;
+  const days = useMemo(() => hasWindow ? data?.days ?? [] : [], [data, hasWindow]);
   const today = data?.today ?? todayIso();
   const openDay = days.find((d) => d.date === openDate);
   const monthKey = month.slice(0, 7);
 
-  const monthStats = useMemo(() => {
-    const inMonth = days.filter((d) => d.date.startsWith(monthKey));
+  const periodStats = useMemo(() => {
+    const inMonth = days.filter((d) => d.date >= periodStart && d.date <= periodEnd);
     const planned = inMonth.filter((d) => d.workout && d.workout.kind !== 'rest').reduce((s, d) => s + (d.workout?.distanceM ?? 0), 0);
     const done = inMonth.reduce((s, d) => s + d.activities.filter((a) => a.isRun).reduce((x, a) => x + (a.distanceM ?? 0), 0), 0);
     const flags = inMonth.filter((d) => d.availability).length;
     return { planned, done, flags };
-  }, [days, monthKey]);
-
-  // On phones the agenda starts at the 1st; bring today into view once loaded.
-  useEffect(() => {
-    if (!data || window.matchMedia('(min-width: 768px)').matches) return;
-    document.getElementById(`agenda-${data.today}`)?.scrollIntoView({ block: 'center' });
-  }, [data]);
+  }, [days, periodStart, periodEnd]);
 
   const clearFuture = async () => {
     if (!window.confirm(t('Remove all planned workouts from tomorrow on? Past days stay as they are.'))) return;
@@ -94,24 +101,33 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
   };
 
   return (
-    <div className="space-y-4 md:space-y-5">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <button type="button" aria-label={t('Previous month')} className="p-2 rounded-full hover:bg-surface-container-low" onClick={() => setMonth(shiftMonth(month, -1))}>
-            <Icon name="chevron_left" />
-          </button>
-          <h2 className="font-headline text-lg md:text-xl text-on-surface min-w-36 md:min-w-44 text-center">{formatMonth(month)}</h2>
-          <button type="button" aria-label={t('Next month')} className="p-2 rounded-full hover:bg-surface-container-low" onClick={() => setMonth(shiftMonth(month, 1))}>
-            <Icon name="chevron_right" />
-          </button>
-          {monthKey !== today.slice(0, 7) && (
-            <button type="button" className={btn.ghost} onClick={() => setMonth(monthStart(today))}>
-              {t('Today')}
-            </button>
-          )}
+    <div className="ritmas-feature ritmas-calendar">
+      <header className="ritmas-feature-head">
+        <div>
+          <p className="ritmas-kicker">{t('Calendar')}</p>
+          <h2 className="ritmas-feature-title" aria-live="polite">
+            {view === 'week' ? `${formatDate(weekStart, { month: 'short', day: 'numeric' })} – ${formatDate(weekEnd, { month: 'short', day: 'numeric' })}` : formatMonth(month)}
+          </h2>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="ritmas-calendar-controls">
+          <div className="ritmas-segment">
+            <button type="button" aria-pressed={view === 'week'} onClick={() => setView('week')}>{t('Week')}</button>
+            <button type="button" aria-pressed={view === 'month'} onClick={() => setView('month')}>{monthLabel}</button>
+          </div>
+          <div className="ritmas-calendar-nav">
+            <button type="button" className="ritmas-nav-icon" aria-label={previous} onClick={() => move(-1)}><Icon name="chevron_left" /></button>
+            <button type="button" className="ritmas-nav-icon" aria-label={next} onClick={() => move(1)}><Icon name="chevron_right" /></button>
+            <button type="button" className="ritmas-neutral-button" onClick={() => setAnchor(today)}>{t('Today')}</button>
+          </div>
+        </div>
+      </header>
+      <div className="ritmas-calendar-overview">
+        <div className="ritmas-period-summary" aria-label={view === 'week' ? t('Week') : monthLabel}>
+          <div><span>{t('Planned')}</span><strong>{hasWindow ? formatDistance(periodStats.planned, u, 0) : '–'}</strong></div>
+          <div><span>{t('Ran')}</span><strong>{hasWindow ? formatDistance(periodStats.done, u, 0) : '–'}</strong></div>
+          {periodStats.flags > 0 && <div><span>{t('Availability notes')}</span><strong>{periodStats.flags}</strong></div>}
+        </div>
+        <div className="ritmas-feature-actions">
           {canEditPlan && (
             <>
               <button type="button" className={btn.secondary} onClick={() => void clearFuture()}>
@@ -136,18 +152,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-label text-on-surface-variant tabular-nums">
-        <span className="inline-flex items-center gap-1" title={t('Planned')}>
-          <Icon name="event_note" className="text-sm" /> <span className="hidden sm:inline">{t('Planned')}</span> <strong className="text-on-surface">{formatDistance(monthStats.planned, u, 0)}</strong>
-        </span>
-        <span className="inline-flex items-center gap-1" title={t('Ran')}>
-          <Icon name="directions_run" className="text-sm" /> <span className="hidden sm:inline">{t('Ran')}</span> <strong className="text-on-surface">{formatDistance(monthStats.done, u, 0)}</strong>
-        </span>
-        {monthStats.flags > 0 && (
-          <span className="inline-flex items-center gap-1" title={t('Availability notes')}>
-            <Icon name="battery_3_bar" className="text-sm" /> <span className="hidden sm:inline">{t('Availability notes')}</span> <strong className="text-on-surface">{monthStats.flags}</strong>
-          </span>
-        )}
+      <div className="ritmas-calendar-hint">
         {canEditAvailability && <span className="hidden md:inline text-primary">{t('Tap a day to mark it as low intensity or can’t train.')}</span>}
         {canEditPlan && !canEditAvailability && <span className="hidden md:inline text-primary">{t('Click a day to plan or edit a workout.')}</span>}
       </div>
@@ -158,13 +163,20 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
         </p>
       )}
       <ErrorNote message={error ?? actionError} onRetry={error ? reload : undefined} />
-      {loading && !data && <Loading label={t('Loading calendar…')} />}
+      {loading && !hasWindow && !error && <Loading label={t('Loading calendar…')} />}
 
-      {data && (
+      {hasWindow && (
         <>
+          {view === 'week' ? (
+            <ol className="ritmas-week-agenda" aria-label={t('Week')}>
+              {days.filter((d) => d.date >= weekStart && d.date <= weekEnd).map((d) => (
+                <li key={d.date}><AgendaRow day={d} today={today} onOpen={() => setOpenDate(d.date)} /></li>
+              ))}
+            </ol>
+          ) : (<>
           {/* Desktop month grid */}
-          <div className="hidden md:block rounded-2xl border border-outline-variant/20 overflow-hidden bg-surface-container-lowest">
-            <div className="grid grid-cols-[repeat(7,minmax(0,1fr))_72px] bg-surface-container-low text-xs font-label font-semibold text-on-surface-variant">
+          <div className="ritmas-month-grid hidden md:block">
+            <div className="ritmas-month-grid-header grid grid-cols-[repeat(7,minmax(0,1fr))_72px] bg-surface-container-low text-xs font-label font-semibold text-on-surface-variant">
               {weekdays().map((d) => (
                 <div key={d} className="px-3 py-2">
                   {d}
@@ -189,7 +201,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
           </div>
 
           {/* Mobile agenda */}
-          <ol className="md:hidden space-y-2">
+          <ol className="ritmas-month-agenda md:hidden space-y-2">
             {days
               .filter((d) => d.date.startsWith(monthKey))
               .map((d) => (
@@ -198,6 +210,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
                 </li>
               ))}
           </ol>
+          </>)}
           <CalendarLegend />
         </>
       )}
@@ -250,7 +263,9 @@ function DayCell({ day, today, onOpen }: { day: CalendarDay; today: string; onOp
       aria-label={`${formatDate(day.date, { weekday: 'long', month: 'long', day: 'numeric' })}${w ? `, ${stored(w.title)}` : ''}${day.status ? `, ${DAY_STATUS[day.status].label}` : ''}${
         day.availability ? `, ${day.availability.status === 'unavailable' ? t('Can’t train') : t('Low intensity')}` : ''
       }`}
-      className={`relative flex flex-col justify-start min-w-0 text-left min-h-[112px] p-2 border-r border-outline-variant/15 hover:bg-primary-fixed/20 focus-visible:outline-2 focus-visible:outline-primary transition-colors ${
+      aria-current={isToday ? 'date' : undefined}
+      data-availability={day.availability?.status}
+      className={`ritmas-day-cell relative flex flex-col justify-start min-w-0 text-left min-h-[112px] p-2 border-r border-outline-variant/15 hover:bg-primary-fixed/20 focus-visible:outline-2 focus-visible:outline-primary transition-colors ${
         isToday ? availabilityStyle(day) || 'bg-primary-fixed/25' : isPast ? 'bg-surface-container-high' : 'bg-surface-container-lowest'
       }`}
     >
@@ -300,20 +315,22 @@ function AgendaRow({ day, today, onOpen }: { day: CalendarDay; today: string; on
     <button
       type="button"
       onClick={onOpen}
-      className={`w-full flex items-center gap-3 rounded-xl border p-3 text-left ${isToday ? 'border-primary ring-1 ring-primary' : 'border-outline-variant/20'} ${
+      aria-current={isToday ? 'date' : undefined}
+      data-availability={day.availability?.status}
+      className={`ritmas-agenda-row w-full flex items-center gap-3 rounded-xl border p-3 text-left ${isToday ? 'border-primary ring-1 ring-primary' : 'border-outline-variant/20'} ${
         availabilityStyle(day) || (isPast ? 'bg-surface-container-low' : 'bg-surface-container-lowest')
       }`}
     >
-      <div className="w-11 text-center">
+      <div className="ritmas-agenda-date w-11 shrink-0 text-center">
         <p className="text-[10px] font-label uppercase text-on-surface-variant">{formatDate(day.date, { weekday: 'short' })}</p>
         <p className={`font-headline text-lg ${isToday ? 'text-primary' : 'text-on-surface'}`}>{Number(day.date.slice(8))}</p>
       </div>
       <div className="flex-1 min-w-0">
         {w ? (
-          <p className={`text-sm font-label font-semibold truncate flex items-center gap-1.5 ${isPast ? 'text-on-surface-variant' : 'text-on-surface'}`}>
+          <p className={`text-sm font-label font-semibold flex flex-wrap items-center gap-x-1.5 gap-y-0.5 ${isPast ? 'text-on-surface-variant' : 'text-on-surface'}`}>
             <span className={`w-2 h-2 rounded-full ${isPast ? 'bg-outline-variant' : KIND_META[w.kind].dot}`} />
-            {stored(w.title)}
-            {w.distanceM != null && <span className="font-normal text-on-surface-variant">· {formatDistance(w.distanceM, me.units)}</span>}
+            <span className="min-w-0 break-words">{stored(w.title)}</span>
+            {w.distanceM != null && <span className="font-normal text-on-surface-variant">{formatDistance(w.distanceM, me.units)}</span>}
           </p>
         ) : (
           <p className="text-sm font-label text-on-surface-variant">{t('No workout')}</p>
@@ -324,6 +341,7 @@ function AgendaRow({ day, today, onOpen }: { day: CalendarDay; today: string; on
         </p>
       </div>
       {day.status && day.status !== 'upcoming' && day.status !== 'rest' && <StatusIcon status={day.status} />}
+      <Icon name="chevron_right" className="ritmas-agenda-chevron text-base" />
     </button>
   );
 }

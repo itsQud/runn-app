@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { t } from '../../i18n/i18n';
+import { Icon } from '../ui';
 import { getRaceCatalog, searchRaces, type PublicRace } from '../../lib/raceCatalog';
 
 import { RaceCardInfo, RaceCardPhoto } from './RaceDetails';
@@ -63,11 +64,11 @@ export function RaceNameInput({ className, label, value, minDate, required, onCh
   }
 
   return (
-    <div>
+    <div className="ritmas-race-picker">
       <label htmlFor={inputId} className="mb-1.5 block font-semibold text-on-surface">{label}</label>
       <input
         id={inputId}
-        className={className}
+        className={`${className} ritmas-race-input`}
         value={value}
         maxLength={100}
         autoComplete="off"
@@ -96,15 +97,16 @@ export function RaceNameInput({ className, label, value, minDate, required, onCh
       </p>
       {shown && (
         <ul id={listId} role="listbox" aria-label={t('Race suggestions')}
-          className="mt-2 max-h-96 w-full overflow-y-auto overscroll-contain rounded-xl border border-outline-variant bg-surface sm:max-h-[28rem]">
+          className="ritmas-race-results mt-2 w-full overflow-y-auto overscroll-contain">
           {matches.map((race, index) => (
             <li key={`${race.source}-${race.date}-${race.name}`} id={`${listId}-${index}`} role="option"
               aria-selected={active === index}
-              className={`cursor-pointer p-2 text-on-surface ${active === index ? 'bg-primary-fixed' : 'hover:bg-surface-container'}`}
+              className="ritmas-race-result"
               onMouseDown={(event) => event.preventDefault()} onClick={() => select(race)}>
-              <div className="overflow-hidden rounded-xl border border-outline-variant">
+              <div className="ritmas-race-option">
                 <RaceCardPhoto key={race.photoUrl} race={race} />
-                <RaceCardInfo race={race} />
+                <RaceCardInfo race={race} compact />
+                <Icon name="chevron_right" className="ritmas-race-chevron" />
               </div>
             </li>
           ))}

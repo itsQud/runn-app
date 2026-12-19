@@ -1,14 +1,15 @@
 import { useState, type ReactNode } from 'react';
+import './ritmas-features.css';
 import { useMe } from '../../auth/AuthContext';
 import type { LabeledActivity, Source } from '../../lib/api';
-import { formatDate, formatDistance, formatDuration, formatPace } from '../../lib/format';
+import { formatDate, formatDistance, formatDuration, formatMonth, formatPace } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { Card, EmptyState, ErrorNote, Icon, Loading } from '../ui';
-import { btn, hero } from '../styles';
+import { btn } from '../styles';
 import { ActivityLabelPill } from './status';
 import { typeIcon } from './statusMeta';
 import { ActivityDrawer } from './ActivityDrawer';
-import { stored, t, tMaybe, tn } from '../../i18n/i18n';
+import { stored, t, tMaybe, tn, useLang } from '../../i18n/i18n';
 
 const SOURCE_LABEL: Record<Source, string> = { garmin: 'Garmin', strava: 'Strava', suunto: 'Suunto', whoop: 'WHOOP', oura: 'Oura' };
 
@@ -29,7 +30,7 @@ export function ActivityCard({ a, onOpen }: { a: LabeledActivity; onOpen?: () =>
   const me = useMe();
   const u = me.units;
   return (
-    <Card as="li" className={`relative p-3 sm:p-4 md:p-5 ${onOpen ? 'transition-colors hover:border-primary/40 hover:bg-primary-fixed/10' : ''}`}>
+    <Card as="li" className={`ritmas-activity-row relative p-3 sm:p-4 md:p-5 ${onOpen ? 'transition-colors hover:border-primary/40 hover:bg-primary-fixed/10' : ''}`}>
       {onOpen && (
         // Stretched button: the whole card opens the details, without nesting content inside a button.
         <button type="button" onClick={onOpen} className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:outline-primary" aria-label={t('Open details: {name}', { name: stored(a.name) })} />
@@ -40,7 +41,7 @@ export function ActivityCard({ a, onOpen }: { a: LabeledActivity; onOpen?: () =>
           <Icon name={typeIcon(a.type)} className="text-xl" />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="font-headline text-base sm:text-lg text-on-surface leading-snug truncate">{stored(a.name)}</h3>
+          <h3 className="ritmas-activity-name font-headline text-base sm:text-lg text-on-surface leading-snug truncate">{stored(a.name)}</h3>
           <p className="flex items-center gap-1.5 text-[11px] font-label text-on-surface-variant tabular-nums">
             {formatDate(a.date, { month: 'numeric', day: 'numeric' })} {a.start.slice(11, 16)}
             {a.sources.map((s) => (
@@ -51,7 +52,7 @@ export function ActivityCard({ a, onOpen }: { a: LabeledActivity; onOpen?: () =>
         <ActivityLabelPill label={a.plan.label} />
         {onOpen && <Icon name="chevron_right" className="text-lg text-on-surface-variant -mr-1" />}
       </div>
-      <dl className="grid grid-cols-4 sm:grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-2 sm:gap-3 mt-3 pt-2.5 border-t border-outline-variant/15">
+      <dl className="ritmas-activity-metrics grid grid-cols-4 sm:grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-2 sm:gap-3 mt-3 pt-2.5 border-t border-outline-variant/15">
         <Metric label={t('Distance')} value={a.distanceM != null && formatDistance(a.distanceM, u, 2)} />
         <Metric label={t('Time')} value={a.durationS != null && formatDuration(a.durationS)} />
         <Metric label={t('Pace')} value={a.paceSPerKm != null && formatPace(a.paceSPerKm, u)} />
@@ -86,15 +87,15 @@ function LatestActivity({ a, prev, onOpen }: { a: LabeledActivity; prev?: Labele
   const dPace = prev?.paceSPerKm != null && a.paceSPerKm != null ? a.paceSPerKm - prev.paceSPerKm : null;
   const dHr = prev?.avgHr != null && a.avgHr != null ? Math.round(a.avgHr - prev.avgHr) : null;
   return (
-    <Card className={`relative p-4 md:p-6 ${hero}`}>
+    <Card className="ritmas-activity-feature relative p-4 md:p-6">
       <button type="button" onClick={onOpen} className="absolute inset-0 z-10 rounded-3xl focus-visible:outline-2 focus-visible:outline-primary" aria-label={t('Open details: {name}', { name: stored(a.name) })} />
-      <div className="flex items-center gap-3">
+      <div className="ritmas-activity-feature-header flex items-center gap-3">
         <span className="w-12 h-12 flex-shrink-0 rounded-2xl bg-primary text-on-primary flex items-center justify-center" title={tMaybe(a.type)}>
           <Icon name={typeIcon(a.type)} className="text-2xl" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-label font-bold uppercase tracking-widest text-primary">{t('Latest activity')}</p>
-          <h2 className="font-headline text-xl md:text-2xl text-on-surface leading-tight truncate">{stored(a.name)}</h2>
+          <h2 className="ritmas-activity-name font-headline text-xl md:text-2xl text-on-surface leading-tight">{stored(a.name)}</h2>
           <p className="text-[11px] font-label text-on-surface-variant tabular-nums">
             {formatDate(a.date, { weekday: 'short', month: 'numeric', day: 'numeric' })} {a.start.slice(11, 16)}
           </p>
@@ -124,13 +125,35 @@ function LatestActivity({ a, prev, onOpen }: { a: LabeledActivity; prev?: Labele
 export function ActivityList({ runnerId, emptyHint }: { runnerId: string; emptyHint?: ReactNode }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [limit, setLimit] = useState(10);
+  const [runningOnly, setRunningOnly] = useState(false);
+  const lithuanian = useLang() === 'lt';
+  const runsLabel = lithuanian ? 'Bėgimai' : 'Runs';
   const { data, error, loading, reload } = useApi<{ activities: LabeledActivity[] }>(`/api/runners/${runnerId}/activities?limit=${limit}`);
   const activities = data?.activities ?? [];
   const onPlan = activities.filter((a) => a.plan.label === 'on_plan').length;
   const runs = activities.filter((a) => a.isRun).length;
+  const visible = runningOnly ? activities.filter((a) => a.isRun) : activities;
+  const [latest, ...history] = visible;
+  const monthly = new Map<string, LabeledActivity[]>();
+  for (const activity of history) {
+    const month = `${activity.date.slice(0, 7)}-01`;
+    const group = monthly.get(month) ?? [];
+    group.push(activity);
+    monthly.set(month, group);
+  }
 
   return (
-    <div className="space-y-4">
+    <div className="ritmas-feature ritmas-history">
+      <header className="ritmas-feature-head">
+        <div>
+          <p className="ritmas-kicker">{t('Activities')}</p>
+          <h2 className="ritmas-feature-title">{lithuanian ? 'Treniruočių istorija' : 'Training history'}</h2>
+        </div>
+        {activities.length > 0 && <div className="ritmas-segment">
+          <button type="button" aria-pressed={!runningOnly} onClick={() => setRunningOnly(false)}>{t('All activities')}</button>
+          <button type="button" aria-pressed={runningOnly} onClick={() => setRunningOnly(true)}>{runsLabel}</button>
+        </div>}
+      </header>
       <ErrorNote message={error} onRetry={reload} />
       {loading && !data && <Loading label={t('Loading activities…')} />}
       {data && activities.length === 0 && (
@@ -140,15 +163,18 @@ export function ActivityList({ runnerId, emptyHint }: { runnerId: string; emptyH
       )}
       {activities.length > 0 && (
         <>
-          <LatestActivity a={activities[0]} prev={activities.slice(1).find((x) => x.type === activities[0].type) ?? (activities[0].isRun ? activities.slice(1).find((x) => x.isRun) : undefined)} onOpen={() => setOpenId(activities[0].id)} />
-          <p className="hidden sm:block text-sm font-label text-on-surface-variant">
+          {latest ? <LatestActivity a={latest}
+            prev={history.find((item) => item.type === latest.type) ?? (latest.isRun ? history.find((item) => item.isRun) : undefined)}
+            onOpen={() => setOpenId(latest.id)} /> : <EmptyState icon="directions_run" title={lithuanian ? 'Tarp įkeltų veiklų bėgimų nėra' : 'No runs in the loaded activities'} />}
+          <p className="ritmas-history-summary" aria-live="polite">
             {tn(activities.length, 'Last {n} activity', 'Last {n} activities')} · {tn(runs, '{matched} of {n} run matched the plan', '{matched} of {n} runs matched the plan', { matched: onPlan })}
           </p>
-          <ul className="space-y-2 sm:space-y-3">
-            {activities.slice(1).map((a) => (
-              <ActivityCard key={a.id} a={a} onOpen={() => setOpenId(a.id)} />
-            ))}
-          </ul>
+          {[...monthly].map(([month, items]) => (
+            <section key={month} className="ritmas-history-group" aria-labelledby={`ritmas-history-${runnerId}-${month}`}>
+              <h3 id={`ritmas-history-${runnerId}-${month}`} className="ritmas-group-title">{formatMonth(month)}</h3>
+              <ul>{items.map((a) => <ActivityCard key={a.id} a={a} onOpen={() => setOpenId(a.id)} />)}</ul>
+            </section>
+          ))}
           {activities.length >= limit && (
             <div className="text-center">
               <button type="button" className={btn.secondary} disabled={loading} onClick={() => setLimit((l) => l + 20)}>

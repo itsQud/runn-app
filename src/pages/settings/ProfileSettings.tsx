@@ -40,7 +40,7 @@ function ProfileCard() {
   };
 
   return (
-    <Card className="p-6">
+    <Card className="p-4 sm:p-6">
       <CardTitle>{t('Profile')}</CardTitle>
       <form onSubmit={submit} className="space-y-4 max-w-lg">
         <Field label={t('Name')}>
@@ -51,14 +51,14 @@ function ProfileCard() {
         </Field>
         <fieldset>
           <legend className="text-sm font-label font-semibold text-on-surface mb-2">{t('Distance units')}</legend>
-          <div className="inline-flex rounded-full bg-surface-container p-1">
+          <div className="inline-flex max-w-full flex-wrap rounded-xl bg-surface-container p-1">
             {(['km', 'mi'] as const).map((u) => (
               <button
                 key={u}
                 type="button"
                 aria-pressed={units === u}
                 onClick={() => setUnits(u)}
-                className={`px-4 py-1.5 rounded-full text-sm font-label ${units === u ? 'bg-surface-container-lowest shadow-sm text-on-surface font-semibold' : 'text-on-surface-variant'}`}
+                className={`min-h-11 px-4 py-1.5 rounded-lg text-sm font-label ${units === u ? 'bg-surface-container-lowest shadow-sm text-on-surface font-semibold' : 'text-on-surface-variant'}`}
               >
                 {u === 'km' ? t('Kilometres') : t('Miles')}
               </button>
@@ -73,7 +73,7 @@ function ProfileCard() {
         )}
         <ErrorNote message={error} />
         <div className="flex items-center gap-3">
-          <button type="submit" className={btn.primary} disabled={busy}>
+          <button type="submit" className={`${btn.primary} min-h-11`} disabled={busy}>
             {busy ? t('Saving…') : t('Save')}
           </button>
           {saved && (
@@ -239,18 +239,22 @@ export function ProfileSettings() {
     <Page>
       <PageHeader eyebrow={t('Settings')} title={t('Profile')} />
       <SettingsTabs active="profile" />
-      <ProfileCard />
-      {me.role === 'runner' && <EmailUpdatesCard />}
-      {showAppearance && <ThemeCard />}
-      {me.role === 'runner' && (
-        <a href={href.welcome} className="flex items-center gap-3 rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4 text-sm font-label text-on-surface hover:bg-surface-container-low">
-          <Icon name="quiz" className="text-xl text-primary" />
-          <span className="flex-1">{t('Update my answers (level, goal, days)')}</span>
-          <Icon name="chevron_right" className="text-lg text-on-surface-variant" />
-        </a>
-      )}
-      {showLevel && me.role === 'runner' && <RunnerLevelCard />}
-      {me.role !== 'runner' && <InviteCodeCard />}
+      <div className="ritmas-profile-grid">
+        <ProfileCard />
+        <div className="grid min-w-0 content-start gap-4">
+          {me.role === 'runner' && <EmailUpdatesCard />}
+          {showAppearance && <ThemeCard />}
+          {me.role === 'runner' && (
+            <a href={href.welcome} className="flex items-center gap-3 min-w-0 min-h-14 rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-4 text-sm font-label text-on-surface hover:bg-surface-container-low">
+              <Icon name="quiz" className="text-xl text-primary" />
+              <span className="flex-1">{t('Update my answers (level, goal, days)')}</span>
+              <Icon name="chevron_right" className="text-lg text-on-surface-variant" />
+            </a>
+          )}
+          {showLevel && me.role === 'runner' && <RunnerLevelCard />}
+          {me.role !== 'runner' && <InviteCodeCard />}
+        </div>
+      </div>
     </Page>
   );
 }

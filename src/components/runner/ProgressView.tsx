@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import './ritmas-features.css';
 import { useMe } from '../../auth/AuthContext';
 import type { Insights } from '../../lib/api';
 import { formatDate, formatDistance, formatRaceTime, metresToUnit, percent, unitLabel } from '../../lib/format';
@@ -9,7 +10,7 @@ import { Card, CardTitle, ErrorNote, Loading, Stat } from '../ui';
 import { GoalCard } from './GoalCard';
 import { useSection } from '../../lib/sections';
 import { GoalEditor } from './GoalEditor';
-import { num, t } from '../../i18n/i18n';
+import { num, t, useLang } from '../../i18n/i18n';
 
 export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canEditGoal: boolean }) {
   const show = {
@@ -24,6 +25,7 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
   const u = me.units;
   const { data, error, loading, reload } = useApi<Insights>(`/api/runners/${runnerId}/insights`);
   const [editingGoal, setEditingGoal] = useState(false);
+  const lithuanian = useLang() === 'lt';
 
   if (loading && !data) return <Loading label={t('Crunching the numbers…')} />;
   if (!data) return <ErrorNote message={error} onRetry={reload} />;
@@ -32,15 +34,20 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
   const weekLabel = (d: string) => formatDate(d, { day: 'numeric', month: 'short' });
 
   return (
-    <div className="space-y-6">
+    <div className="ritmas-feature ritmas-progress">
+      <header className="ritmas-feature-head">
+        <div>
+          <p className="ritmas-kicker">{t('Progress')}</p>
+          <h2 className="ritmas-feature-title">{lithuanian ? 'Tavo bėgimo pažanga' : 'Your running progress'}</h2>
+        </div>
+      </header>
       <ErrorNote message={error} onRetry={reload} />
-      {show.goal && <GoalCard insights={data} canEdit={canEditGoal} onEdit={() => setEditingGoal(true)} isHero />}
 
-      {/* Headline numbers */}
+      {/* Observed activity and plan adherence precede projections. */}
       {show.adherence && (
-      <Card className="p-6">
-        <div className="flex flex-col md:flex-row gap-6 md:items-center">
-          <div className="flex items-center gap-4">
+      <Card className="ritmas-progress-facts">
+        <div className="ritmas-progress-facts-inner">
+          <div className="ritmas-progress-ring flex items-center gap-4">
             <Ring value={a.rate} label={t('Plan adherence {pct}', { pct: percent(a.rate) })} />
             <div>
               <p className="font-headline text-lg text-on-surface">{t('Plan adherence')}</p>
@@ -50,23 +57,23 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
               </p>
             </div>
           </div>
-          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 flex-1 md:pl-6 md:border-l border-outline-variant/20">
+          <dl className="ritmas-progress-stat-grid">
             <Stat label={t('Avg per week')} value={`${num(metresToUnit(data.avgWeeklyKm * 1000, u), 0)} ${unitLabel(u)}`} hint={t('last 6 weeks')} />
             <Stat label={t('Longest run')} value={`${num(metresToUnit(data.longestRunKm * 1000, u), 1)} ${unitLabel(u)}`} hint={t('last 6 weeks')} />
+            <Stat label={t('Unplanned runs')} value={a.unplanned} hint={t('last 6 weeks')} />
             <Stat
               label={t('Fitness score')}
               value={data.fitness ? num(data.fitness.vdot, 1) : '–'}
               hint={data.fitness ? `VDOT · ${data.fitness.method === 'heart_rate' ? t('from heart rate') : t('from pace')}` : t('needs runs of 20+ min')}
             />
-            <Stat label={t('Unplanned runs')} value={a.unplanned} hint={t('last 6 weeks')} />
           </dl>
         </div>
       </Card>
       )}
 
-      <div className="grid lg:grid-cols-2 gap-6 [&>*]:min-w-0">
+      <div className="ritmas-progress-grid">
         {show.weekly && (
-        <Card className="p-6">
+        <Card className="ritmas-progress-panel">
           <CardTitle action={<Legend items={[{ label: t('Planned'), color: SERIES.planned }, { label: t('Ran'), color: SERIES.actual }]} />}>{t('Weekly distance')}</CardTitle>
           <GroupedBarChart
             ariaLabel={t('Planned versus actual distance per week')}
@@ -91,7 +98,7 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
         )}
 
         {show.fitness && (
-        <Card className="p-6">
+        <Card className="ritmas-progress-panel">
           <CardTitle>{t('Fitness trend')}</CardTitle>
           {data.vdotTrend.some((p) => p.vdot != null) ? (
             <LineChart
@@ -115,9 +122,9 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
         )}
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-6 [&>*]:min-w-0">
+      <div className="ritmas-progress-grid">
         {show.weeklyAdherence && (
-        <Card className="p-6">
+        <Card className="ritmas-progress-panel">
           <CardTitle>{t('Weekly adherence')}</CardTitle>
           <ul className="space-y-2.5">
             {data.weeks.map((w) => (
@@ -134,7 +141,8 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
         )}
 
         {show.predictions && (
-        <Card className="p-6">
+        <Card className="ritmas-progress-panel">
+          <p className="ritmas-kicker">{lithuanian ? 'Įvertis' : 'Estimate'}</p>
           <CardTitle>{t('Race predictions today')}</CardTitle>
           {data.predictions ? (
             <table className="w-full text-sm font-label">
@@ -158,6 +166,7 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
         )}
       </div>
 
+      {show.goal && <GoalCard insights={data} canEdit={canEditGoal} onEdit={() => setEditingGoal(true)} />}
       {editingGoal && <GoalEditor runnerId={runnerId} goal={data.goal} onClose={() => setEditingGoal(false)} onSaved={reload} />}
     </div>
   );

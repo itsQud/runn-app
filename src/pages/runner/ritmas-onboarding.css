@@ -1,0 +1,43 @@
+.ritmas-onboard {display:grid;grid-template-columns: minmax(0,1fr);background:var(--color-surface);}
+.ritmas-onboard__form {display:flex;flex-direction:column;min-height:0;min-width:0;}
+.ritmas-onboard__photo {display:none;}
+.ritmas-onboard__header {
+  margin: 0 auto; width: min(100%,42rem); padding: 1rem clamp(1.05rem,3vw,2rem) .5rem;
+  display:grid; grid-template-columns: minmax(0,1fr) auto; gap:.7rem;align-items:center;
+}
+.ritmas-onboard__eyebrow {color:var(--color-on-surface-variant);font-size:.72rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase;}
+.ritmas-onboard__step {font-size:.96rem;font-weight:800;}
+.ritmas-onboard__control,.ritmas-onboard__back {
+  min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;
+  border-radius:999px;border:1px solid var(--color-outline-variant);color:var(--color-on-surface);
+  background:var(--color-surface-container-lowest);cursor:pointer;font-weight:750;
+}
+.ritmas-onboard__back {padding:.4rem 1rem;}
+.ritmas-onboard :is(button,input,select):focus-visible {outline:3px solid var(--color-primary);outline-offset:3px;}
+.ritmas-onboard__progress {grid-column:1/-1;width:100%;height:.38rem;border:0;border-radius:999px;overflow:hidden;background:var(--color-surface-container-high);accent-color:var(--color-primary);}
+.ritmas-onboard__progress::-webkit-progress-bar {background:var(--color-surface-container-high);}
+.ritmas-onboard__progress::-webkit-progress-value {background:var(--color-primary);}
+.ritmas-onboard__progress::-moz-progress-bar {background:var(--color-primary);}
+.ritmas-onboard__scroll {flex:1;overflow:auto;min-height:0;}
+.ritmas-onboard__body {padding:clamp(1.1rem,4vh,3rem) clamp(1.05rem,3vw,2rem) 2rem;width:min(100%,42rem);margin-inline:auto;}
+.ritmas-onboard__body fieldset:first-of-type > legend {
+  font-family:var(--font-headline);font-size:clamp(1.42rem,3vw,2rem);line-height:1.13;
+  letter-spacing:-.04em;text-wrap:balance;
+}
+.ritmas-onboard fieldset:not(:first-of-type) legend {line-height:1.35;}
+.ritmas-onboard__continue {background:#daf767;color:#10251c;}
+.ritmas-onboard__footer {padding:.6rem clamp(1.05rem,3vw,2rem) max(.85rem,env(safe-area-inset-bottom));width:min(100%,42rem);margin-inline:auto;}
+@media (min-width:1024px) {
+  .ritmas-onboard {grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);}
+  .ritmas-onboard__photo {
+    display:flex; flex-direction:column;justify-content:space-between;padding:clamp(2rem,4vw,4rem);
+    background:linear-gradient(180deg,#0d241bb5 0%,transparent 40%,#0d241be8), #10251c url('/landing/ritmas-dawn.svg') 71% center/cover no-repeat;
+    color:#fff;font-family:var(--font-headline);letter-spacing:-.06em;
+  }
+  .ritmas-onboard__photo p:first-child {font-size:1.35rem;font-weight:700;letter-spacing:.03em;}
+  .ritmas-onboard__photo span {color:#daf767;}
+  .ritmas-onboard__photo p:last-child {font-size:clamp(2.4rem,5.2vw,5.8rem);line-height:.98;max-width:11ch;font-weight:700;}
+}
+@media (prefers-reduced-motion: reduce) {
+  .ritmas-onboard :is(.wizard-step-next,.wizard-step-back,.wizard-rise,.wizard-pop){animation:none!important;opacity:1!important;transform:none!important;}
+}

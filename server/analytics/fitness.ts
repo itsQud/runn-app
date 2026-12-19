@@ -46,14 +46,28 @@ export interface FitnessEstimate {
   vdot: number;
   method: 'heart_rate' | 'pace';
   basedOn: number; // number of runs used
+  /** Heart-rate method only: the resting and max HR the effort was measured against. */
+  restingHr?: number;
+  maxHr?: number;
 }
 
 const WINDOW_DAYS = 42;
+/** Fewer runs than this and there is no estimate: one run says too little. */
+export const MIN_RUNS = 3;
 
-/** Highest heart rate seen in the last year, if it looks like a real max effort. */
+/**
+ * Highest heart rate in the last year that looks like a real max effort. The single highest
+ * reading counts only if another activity came within 3 bpm of it; otherwise the second highest
+ * is used, so one wrist-sensor spike can't make every run look easier than it was.
+ */
 export function observedMaxHr(activities: Activity[], asOf: string): number | undefined {
   const from = addDays(asOf, -365);
-  const max = Math.max(0, ...activities.filter((a) => a.date >= from && a.date <= asOf).map((a) => a.maxHr ?? 0));
+  const highs = activities
+    .filter((a) => a.date >= from && a.date <= asOf && (a.maxHr ?? 0) > 0)
+    .map((a) => a.maxHr!)
+    .sort((a, b) => b - a);
+  if (!highs.length) return undefined;
+  const max = highs.length >= 2 && highs[0] - highs[1] > 3 ? highs[1] : highs[0];
   return max >= 150 ? max : undefined;
 }
 
@@ -63,47 +77,62 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-/**
- * For each run of 20+ minutes in the last six weeks, estimate VDOT as the
- * oxygen cost of its pace divided by how hard it was. Effort comes from heart
- * rate as a share of max HR (Swain: %VO2max ≈ (%HRmax − 0.37) / 0.64); without
- * heart rate, the run is treated as a race effort, which underestimates easy
- * runs, so only the fastest count. The result is the median of the best
- * estimates so one odd run can't swing it.
- */
-export function estimateFitness(activities: Activity[], asOf: string, maxHr?: number): FitnessEstimate | null {
+/** Runs that can say something about fitness: 20+ minutes, 3+ km, faster than ~8:20/km, last six weeks. */
+export function fitnessRuns(activities: Activity[], asOf: string): Activity[] {
   const from = addDays(asOf, -WINDOW_DAYS);
-  const runs = activities.filter(
-    (a) => a.isRun && a.date > from && a.date <= asOf && (a.durationS ?? 0) >= 20 * 60 && (a.distanceM ?? 0) >= 3000,
+  return activities.filter(
+    (a) =>
+      a.isRun &&
+      a.date > from &&
+      a.date <= asOf &&
+      (a.durationS ?? 0) >= 20 * 60 &&
+      (a.distanceM ?? 0) >= 3000 &&
+      a.distanceM! / (a.durationS! / 60) >= 120,
   );
-  if (!runs.length) return null;
+}
+
+/**
+ * How hard a run was, as a share of VO2max, from its average heart rate.
+ * With resting HR: heart-rate reserve, (avg − rest) / (max − rest), which tracks %VO2max closely.
+ * Without it: a straight line fitted to Daniels' own zones (easy 65–79 % HRmax ≈ 59–74 % VO2max,
+ * threshold ~88 % ≈ 83 %), so the estimate agrees with the paces the app then prescribes.
+ */
+export function effortFromHr(avgHr: number, maxHr: number, restingHr?: number): number {
+  return restingHr && restingHr < maxHr - 40 ? (avgHr - restingHr) / (maxHr - restingHr) : 1.04 * (avgHr / maxHr) - 0.09;
+}
+
+/**
+ * For each run of 20+ minutes in the last six weeks, estimate VDOT as the oxygen cost of its pace
+ * divided by how hard it was (from heart rate). The result is the median of all of them, so
+ * neither one fast day nor one sluggish one can swing it. Needs at least three runs.
+ * Runs without heart rate are treated as race efforts, which underestimates easy runs; if most
+ * runs lack heart rate, only the best three count.
+ */
+export function estimateFitness(activities: Activity[], asOf: string, maxHr?: number, restingHr?: number): FitnessEstimate | null {
+  const runs = fitnessRuns(activities, asOf);
+  if (runs.length < MIN_RUNS) return null;
 
   const hrEstimates: number[] = [];
   const paceEstimates: number[] = [];
   for (const r of runs) {
     const v = r.distanceM! / (r.durationS! / 60);
-    if (v < 120) continue; // slower than ~8:20/km: probably walking breaks or a bad GPS track
-    if (maxHr && r.avgHr) {
-      const hrShare = r.avgHr / maxHr;
-      if (hrShare >= 0.62 && hrShare <= 1) {
-        const vo2Share = Math.min(1, Math.max(0.4, (hrShare - 0.37) / 0.64));
-        hrEstimates.push(vo2AtVelocity(v) / vo2Share);
+    if (maxHr && r.avgHr && r.avgHr <= maxHr) {
+      const effort = effortFromHr(r.avgHr, maxHr, restingHr);
+      // Below ~55 % the heart-rate/oxygen relation is loose (walk breaks, warm-ups): don't trust it.
+      if (effort >= 0.55) {
+        hrEstimates.push(vo2AtVelocity(v) / Math.min(1, effort));
         continue;
       }
     }
     paceEstimates.push(vdotFromRace(r.distanceM!, r.durationS!));
   }
 
-  const pickBest = (xs: number[]) => {
-    const sorted = [...xs].sort((a, b) => b - a);
-    return median(sorted.slice(0, Math.max(3, Math.ceil(sorted.length * 0.4))));
-  };
-  if (hrEstimates.length >= 2) return { vdot: pickBest(hrEstimates), method: 'heart_rate', basedOn: hrEstimates.length };
-  const pool = [...hrEstimates, ...paceEstimates];
-  if (!pool.length) return null;
-  // Pace-only estimates are training paces, so take the best few.
-  const sorted = [...pool].sort((a, b) => b - a);
-  return { vdot: median(sorted.slice(0, Math.min(3, sorted.length))), method: 'pace', basedOn: pool.length };
+  if (hrEstimates.length >= MIN_RUNS) {
+    return { vdot: median(hrEstimates), method: 'heart_rate', basedOn: hrEstimates.length, maxHr, restingHr: restingHr && restingHr < maxHr! - 40 ? restingHr : undefined };
+  }
+  // Mostly no heart rate: race-equivalent of training paces, so take the best few.
+  const sorted = [...hrEstimates, ...paceEstimates].sort((a, b) => b - a);
+  return { vdot: median(sorted.slice(0, 3)), method: 'pace', basedOn: sorted.length };
 }
 
 export const RACE_DISTANCES = [
@@ -125,9 +154,12 @@ export interface GoalInput {
   targetTimeS: number;
 }
 
+
 export interface GoalContext {
   today: string;
   fitness: FitnessEstimate | null;
+  /** Runs of 20+ minutes in the last six weeks (to say how many more are needed). */
+  runsAvailable?: number;
   /** Plan adherence over the last 6 weeks (0–1), or null if nothing was planned. */
   adherence: number | null;
   /** Share of the last 6 weeks with at least 3 runs (fallback when there is no plan). */
@@ -146,6 +178,32 @@ export interface Factor {
   text: string;
 }
 
+/** Every number behind the prediction, so the app can show the working step by step. */
+export interface PredictionWorking {
+  runsUsed: number;
+  runsNeeded: number;
+  method: 'heart_rate' | 'pace' | null;
+  restingHr: number | null;
+  maxHr: number | null;
+  /** Race time at today's fitness, before the endurance adjustment. */
+  baseTimeS: number | null;
+  avgWeeklyKm: number;
+  longestRunKm: number;
+  volumeTargetKm: number;
+  longRunTargetKm: number;
+  /** Time added now for low volume and a short long run (shares, e.g. 0.08 = +8 %). */
+  volumePenalty: number;
+  longRunPenalty: number;
+  /** What the race-day prediction assumes. */
+  raceWeeklyKm: number;
+  raceLongestKm: number;
+  racePenalty: number;
+  gainPerWeek: number;
+  reliability: number;
+  reliabilityFrom: 'plan' | 'consistency';
+  gain: number;
+}
+
 export interface GoalPrediction {
   outlook: GoalOutlook;
   probability: number | null;
@@ -156,6 +214,7 @@ export interface GoalPrediction {
   projectedVdot: number | null;
   requiredVdot: number;
   factors: Factor[];
+  working: PredictionWorking;
 }
 
 // Standard normal CDF (Abramowitz–Stegun approximation).
@@ -168,28 +227,62 @@ function normalCdf(z: number): number {
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
-/** Daniels assumes race-specific training; long races punish low volume and short long runs. */
-function enduranceAdjustment(distanceM: number, weeklyKm: number, longestKm: number) {
-  if (distanceM >= 30000) {
-    return {
-      volume: clamp01((50 - weeklyKm) / 50) * 0.08,
-      longRun: clamp01((25 - longestKm) / 25) * 0.03,
-      volumeTarget: 50,
-      longTarget: 25,
-    };
-  }
-  if (distanceM >= 15000) {
-    return { volume: clamp01((30 - weeklyKm) / 30) * 0.04, longRun: clamp01((15 - longestKm) / 15) * 0.015, volumeTarget: 30, longTarget: 15 };
-  }
+/**
+ * Daniels' tables assume race-specific training. Without the volume and long runs for the
+ * distance, a runner fades well before the finish; the gap grows with the distance. At zero
+ * running the marathon penalty reaches +21 %, the half +14 %, the 10K +5 %.
+ */
+export function enduranceAdjustment(distanceM: number, weeklyKm: number, longestKm: number) {
+  const make = (volumeTarget: number, volumeMax: number, longTarget: number, longMax: number) => ({
+    volume: clamp01((volumeTarget - weeklyKm) / volumeTarget) * volumeMax,
+    longRun: longTarget ? clamp01((longTarget - longestKm) / longTarget) * longMax : 0,
+    volumeTarget,
+    longTarget,
+  });
+  if (distanceM >= 30000) return make(55, 0.15, 30, 0.06);
+  if (distanceM >= 15000) return make(30, 0.1, 16, 0.04);
+  if (distanceM >= 8000) return make(20, 0.05, 0, 0);
   return { volume: 0, longRun: 0, volumeTarget: 0, longTarget: 0 };
+}
+
+/** Realistic fitness gain per week of steady training: faster for newer runners, slower near the top. */
+export function weeklyGain(vdot: number): { perWeek: number; cap: number } {
+  if (vdot < 40) return { perWeek: 0.3, cap: 6 };
+  if (vdot < 50) return { perWeek: 0.2, cap: 4 };
+  return { perWeek: 0.12, cap: 2.5 };
 }
 
 export function predictGoal(goal: GoalInput, ctx: GoalContext): GoalPrediction {
   const weeksToRace = Math.max(0, daysBetween(ctx.today, goal.raceDate) / 7);
   const requiredVdotRaw = vdotFromRace(goal.distanceM, goal.targetTimeS);
   const factors: Factor[] = [];
+  const nowAdj = enduranceAdjustment(goal.distanceM, ctx.avgWeeklyKm, ctx.longestRunKm);
+  const reliability = ctx.adherence ?? ctx.consistency;
+
+  const working: PredictionWorking = {
+    runsUsed: ctx.fitness?.basedOn ?? ctx.runsAvailable ?? 0,
+    runsNeeded: MIN_RUNS,
+    method: ctx.fitness?.method ?? null,
+    restingHr: ctx.fitness?.restingHr ?? null,
+    maxHr: ctx.fitness?.maxHr ?? null,
+    baseTimeS: null,
+    avgWeeklyKm: ctx.avgWeeklyKm,
+    longestRunKm: ctx.longestRunKm,
+    volumeTargetKm: nowAdj.volumeTarget,
+    longRunTargetKm: nowAdj.longTarget,
+    volumePenalty: nowAdj.volume,
+    longRunPenalty: nowAdj.longRun,
+    raceWeeklyKm: ctx.avgWeeklyKm,
+    raceLongestKm: ctx.longestRunKm,
+    racePenalty: nowAdj.volume + nowAdj.longRun,
+    gainPerWeek: 0,
+    reliability,
+    reliabilityFrom: ctx.adherence != null ? 'plan' : 'consistency',
+    gain: 0,
+  };
 
   if (!ctx.fitness) {
+    const have = ctx.runsAvailable ?? 0;
     return {
       outlook: 'unknown',
       probability: null,
@@ -199,23 +292,39 @@ export function predictGoal(goal: GoalInput, ctx: GoalContext): GoalPrediction {
       currentVdot: null,
       projectedVdot: null,
       requiredVdot: requiredVdotRaw,
-      factors: [{ impact: 'neutral', text: t('Not enough recent runs (20+ minutes, last 6 weeks) to estimate fitness yet.') }],
+      factors: [
+        {
+          impact: 'neutral',
+          text: t('Not enough recent runs to estimate fitness: {have} of {need} runs of 20+ minutes in the last 6 weeks.', { have, need: MIN_RUNS }),
+        },
+      ],
+      working,
     };
   }
 
-  const reliability = ctx.adherence ?? ctx.consistency;
-  const gain = Math.min(4, 0.25 * Math.min(weeksToRace, 16) * reliability);
+  const { perWeek, cap } = weeklyGain(ctx.fitness.vdot);
+  const gain = Math.min(cap, perWeek * Math.min(weeksToRace, 20) * reliability);
   const projectedVdot = ctx.fitness.vdot + gain;
 
-  // Endurance: use the planned build if the trainer made one, scaled by how reliably the plan is followed.
-  const followRate = ctx.adherence ?? 0.7;
+  // Endurance on race day: the planned build if the trainer made one, scaled by how reliably the
+  // plan is followed; otherwise what the runner does now.
+  const followRate = ctx.adherence ?? 0.5;
   const weeklyKm = ctx.plannedWeeklyKm ? Math.max(ctx.avgWeeklyKm, ctx.plannedWeeklyKm * followRate) : ctx.avgWeeklyKm;
-  const longestKm = ctx.plannedLongestKm && followRate >= 0.6 ? Math.max(ctx.longestRunKm, ctx.plannedLongestKm) : ctx.longestRunKm;
-  const nowAdj = enduranceAdjustment(goal.distanceM, ctx.avgWeeklyKm, ctx.longestRunKm);
+  const longestKm = ctx.plannedLongestKm && followRate >= 0.6 ? Math.max(ctx.longestRunKm, ctx.plannedLongestKm * followRate) : ctx.longestRunKm;
   const raceAdj = enduranceAdjustment(goal.distanceM, weeklyKm, longestKm);
 
-  const currentTimeS = timeForVdot(goal.distanceM, ctx.fitness.vdot) * (1 + nowAdj.volume + nowAdj.longRun);
+  const baseTimeS = timeForVdot(goal.distanceM, ctx.fitness.vdot);
+  const currentTimeS = baseTimeS * (1 + nowAdj.volume + nowAdj.longRun);
   const predictedTimeS = timeForVdot(goal.distanceM, projectedVdot) * (1 + raceAdj.volume + raceAdj.longRun);
+
+  Object.assign(working, {
+    baseTimeS: Math.round(baseTimeS),
+    raceWeeklyKm: weeklyKm,
+    raceLongestKm: longestKm,
+    racePenalty: raceAdj.volume + raceAdj.longRun,
+    gainPerWeek: perWeek,
+    gain,
+  });
 
   const sigma = 0.02 + 0.0025 * weeksToRace;
   const margin = (goal.targetTimeS - predictedTimeS) / goal.targetTimeS;
@@ -248,11 +357,13 @@ export function predictGoal(goal: GoalInput, ctx: GoalContext): GoalPrediction {
   }
   if (raceAdj.volumeTarget) {
     factors.push({
-      impact: weeklyKm >= raceAdj.volumeTarget ? 'positive' : raceAdj.volume > 0.04 ? 'negative' : 'neutral',
+      impact: weeklyKm >= raceAdj.volumeTarget ? 'positive' : raceAdj.volume > 0.03 ? 'negative' : 'neutral',
       text: ctx.plannedWeeklyKm
         ? t('Weekly volume {now} km now, plan builds to ~{plan} km (aim for {aim}+ km).', { now: Math.round(ctx.avgWeeklyKm), plan: Math.round(ctx.plannedWeeklyKm), aim: raceAdj.volumeTarget })
         : t('Weekly volume {now} km now (aim for {aim}+ km).', { now: Math.round(ctx.avgWeeklyKm), aim: raceAdj.volumeTarget }),
     });
+  }
+  if (raceAdj.longTarget) {
     factors.push({
       impact: longestKm >= raceAdj.longTarget ? 'positive' : 'negative',
       text: ctx.plannedLongestKm
@@ -271,5 +382,6 @@ export function predictGoal(goal: GoalInput, ctx: GoalContext): GoalPrediction {
     projectedVdot,
     requiredVdot: requiredVdotRaw,
     factors,
+    working,
   };
 }

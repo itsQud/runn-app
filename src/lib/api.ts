@@ -142,12 +142,45 @@ export interface GoalPrediction {
   projectedVdot: number | null;
   requiredVdot: number;
   factors: { impact: 'positive' | 'negative' | 'neutral'; text: string }[];
+  /** Every number behind the prediction (server/analytics/fitness.ts → PredictionWorking). */
+  working: {
+    runsUsed: number;
+    runsNeeded: number;
+    method: 'heart_rate' | 'pace' | null;
+    restingHr: number | null;
+    maxHr: number | null;
+    baseTimeS: number | null;
+    avgWeeklyKm: number;
+    longestRunKm: number;
+    volumeTargetKm: number;
+    longRunTargetKm: number;
+    volumePenalty: number;
+    longRunPenalty: number;
+    raceWeeklyKm: number;
+    raceLongestKm: number;
+    racePenalty: number;
+    gainPerWeek: number;
+    reliability: number;
+    reliabilityFrom: 'plan' | 'consistency';
+    gain: number;
+  };
+}
+
+export interface PredictionWeekAgo {
+  asOf: string;
+  predictedTimeS: number | null;
+  currentTimeS: number | null;
+  probability: number | null;
+  vdot: number | null;
+  avgWeeklyKm: number;
+  runsLast7Days: number;
+  kmLast7Days: number;
 }
 
 export interface Insights {
   today: string;
   maxHr: number | null;
-  fitness: { vdot: number; method: 'heart_rate' | 'pace'; basedOn: number } | null;
+  fitness: { vdot: number; method: 'heart_rate' | 'pace'; basedOn: number; restingHr?: number; maxHr?: number } | null;
   predictions: { key: string; label: string; distanceM: number; timeS: number }[] | null;
   vdotTrend: { weekStart: string; vdot: number | null }[];
   weeks: { weekStart: string; plannedDistanceM: number; actualDistanceM: number; adherence: Adherence }[];
@@ -156,6 +189,7 @@ export interface Insights {
   longestRunKm: number;
   goal: Goal | null;
   prediction: GoalPrediction | null;
+  predictionWeekAgo: PredictionWeekAgo | null;
 }
 
 export interface RunnerOverview {
@@ -212,6 +246,39 @@ export interface WellnessDay {
   /** Oura readiness, 0–100, and body temperature against the runner's normal (°C). */
   readinessScore?: number | null;
   tempDeviation?: number | null;
+  sleepStart?: string | null;
+  sleepEnd?: string | null;
+  sleepNeedS?: number | null;
+  stages?: [number, number, number][] | null;
+}
+
+export interface SleepNight {
+  date: string;
+  start: string | null;
+  end: string | null;
+  sleepS: number | null;
+  needS: number;
+  /** [from, to, stage] in minutes after falling asleep; stage 0 deep, 1 light, 2 REM, 3 awake. */
+  stages: [number, number, number][] | null;
+}
+
+export interface SleepSummary {
+  nights: SleepNight[];
+  needS: number;
+  needFrom: 'garmin' | 'usual' | 'default';
+  usualNeedS: number | null;
+  lowS: number;
+  highS: number;
+  lastS: number | null;
+  avgS: number | null;
+  nightsWithData: number;
+  debtS: number;
+  shortNights: number;
+  bedtime: { avg: number; spread: number } | null;
+  wake: { avg: number; spread: number } | null;
+  regularity: 'steady' | 'variable' | 'irregular' | null;
+  verdict: 'enough' | 'short' | 'very_short' | null;
+  tonight: { sleepS: number; bedtime: number; wake: number; window: [number, number] | null };
 }
 
 export type ReadinessLevel = 'good' | 'fair' | 'poor';
@@ -235,6 +302,7 @@ export interface Readiness {
 
 export interface WellnessOverview {
   readiness: Readiness | null;
+  sleep: SleepSummary | null;
   days: WellnessDay[];
   garminConnected: boolean;
   /** Connected sources of sleep and recovery data: "Garmin", "WHOOP", "Oura". */

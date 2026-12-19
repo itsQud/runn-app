@@ -131,7 +131,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   // ---- Fitness & goal prediction ----
   'Half marathon': 'Pusmaratonis',
   Marathon: 'Maratonas',
-  'Not enough recent runs (20+ minutes, last 6 weeks) to estimate fitness yet.': 'Per mažai naujausių bėgimų (20+ min., per 6 savaites), kad būtų galima įvertinti formą.',
+  'Not enough recent runs to estimate fitness: {have} of {need} runs of 20+ minutes in the last 6 weeks.': 'Per mažai naujausių bėgimų formai įvertinti: {have} iš {need} bėgimų (20+ min.) per paskutines 6 savaites.',
   'Current fitness score {now} vs {need} needed for the target (from {runs} recent runs, using heart rate).': 'Dabartinis formos balas {now}, tikslui reikia {need} (pagal {runs} naujausius bėgimus, naudojant pulsą).',
   'Current fitness score {now} vs {need} needed for the target (from {runs} recent runs).': 'Dabartinis formos balas {now}, tikslui reikia {need} (pagal {runs} naujausius bėgimus).',
   '{n} weeks to go: expected fitness gain +{gain} at {pct}% plan adherence.': [
@@ -355,4 +355,6 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Body temperature {v} °C above your normal.": "Kūno temperatūra {v} °C aukštesnė nei įprastai.",
   "Garmin, Strava, WHOOP or Oura is not connected.": "Garmin, Strava, WHOOP ar Oura neprijungti.",
   "Could not read sleep and recovery data from Oura.": "Nepavyko nuskaityti miego ir atsigavimo duomenų iš Oura.",
+  // Sleep below the watch’s sleep need
+  "Slept {time}, but needed {need}.": "Miegota {time}, o reikėjo {need}.",
 };

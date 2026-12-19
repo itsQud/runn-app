@@ -281,6 +281,11 @@ CREATE TABLE IF NOT EXISTS oauth_pending (
   created_at INTEGER NOT NULL
 );
 `);
+// Sleep timing from Garmin: bedtime and wake-up (local time), the watch's sleep need, recommended bedtime and stages.
+const wellnessCols = new Set((db.prepare('PRAGMA table_info(wellness)').all() as { name: string }[]).map((c) => c.name));
+for (const [col, type] of [['sleep_start', 'TEXT'], ['sleep_end', 'TEXT'], ['sleep_need_s', 'REAL'], ['sleep_need_baseline_s', 'REAL'], ['bedtime_window', 'TEXT'], ['sleep_stages', 'TEXT']] as const) {
+  if (!wellnessCols.has(col)) db.exec(`ALTER TABLE wellness ADD COLUMN ${col} ${type}`);
+}
 
 // Older databases only allowed Garmin and Strava in `integrations` (a CHECK constraint SQLite can't
 // alter): copy the rows into a table without it. The provider is checked in code (IntegrationProvider).
@@ -301,7 +306,6 @@ if (integrationsSql.includes('CHECK')) {
     COMMIT;
   `);
 }
-const wellnessCols = new Set((db.prepare('PRAGMA table_info(wellness)').all() as { name: string }[]).map((c) => c.name));
 // WHOOP: recovery score (0–100 %) and day strain (0–21).
 if (!wellnessCols.has('recovery_score')) db.exec('ALTER TABLE wellness ADD COLUMN recovery_score REAL');
 if (!wellnessCols.has('strain')) db.exec('ALTER TABLE wellness ADD COLUMN strain REAL');

@@ -5,11 +5,12 @@ import { Card, Icon } from '../ui';
 import { btn, hero } from '../styles';
 import { OutlookPill } from './status';
 import { t, tn } from '../../i18n/i18n';
+import { PredictionWorking, WeekChangeLine } from './PredictionWorking';
 
 /** The headline goal card: target vs predicted, probability, and why. */
 export function GoalCard({ insights, canEdit, onEdit, compact, isHero }: { insights: Insights; canEdit: boolean; onEdit?: () => void; compact?: boolean; isHero?: boolean }) {
   const [why, setWhy] = useState(false);
-  const { goal, prediction } = insights;
+  const { goal, prediction, predictionWeekAgo } = insights;
 
   if (!goal) {
     return (
@@ -79,6 +80,7 @@ export function GoalCard({ insights, canEdit, onEdit, compact, isHero }: { insig
             </div>
           )}
         </dl>
+        {prediction && !compact && <WeekChangeLine now={prediction} before={predictionWeekAgo} />}
       </div>
 
       {prediction && !compact && (
@@ -102,6 +104,7 @@ export function GoalCard({ insights, canEdit, onEdit, compact, isHero }: { insig
               </li>
             ))}
           </ul>
+          <PredictionWorking goal={goal} prediction={prediction} weekAgo={predictionWeekAgo} />
           <p className="text-xs font-label text-on-surface-variant mt-4">
             {t('Estimate based on recent training (Daniels VDOT model with heart rate, volume and plan adherence). It updates as new runs come in.')}
           </p>

@@ -49,6 +49,52 @@ test('consented flexible schedule picks an eligible long-run day without exceedi
   const blocked=generateAdaptive({...a,profile:{...a.profile,longRunDays:[1]},blockedDays:['2027-01-12']});
   assert.equal(blocked.sessions.some(s=>s.kind==='long'),false);
 });
+test('first seven days calibrate to recent measured minutes and do not assign intervals or advance load',()=>{
+  const a=fixture({calibrationStartedOn:addDays(today,-6)});
+  const first=generateAdaptive(a);
+  const lower=generateAdaptive({...a,runs:a.runs.map(r=>({...r,seconds:2100,distanceM:6500}))});
+  assert.equal(first.status,'conservative');
+  assert(first.reasons.includes('first-week-calibration'));
+  assert(first.sessions.every(s=>s.qualityMinutes===0));
+  assert(first.sessions.reduce((n,s)=>n+s.minutes,0)>lower.sessions.reduce((n,s)=>n+s.minutes,0));
+  const next=generateAdaptive({...a,calibrationStartedOn:addDays(today,-7)});
+  assert(!next.reasons.includes('first-week-calibration'));
+  assert(next.sessions.some(s=>s.qualityMinutes>0));
+});
+
+test('today is removed once complete; high HR only matters with other activity evidence',()=>{
+  const a=fixture();
+  const profile={...a.profile,easyHr:[122,151] as [number,number]};
+  const dated=timed(today,{id:'today',date:today,seconds:2700,distanceM:8800,hard:false});
+  const withoutHr=generateAdaptive({...a,profile,runs:[...a.runs,dated]});
+  const onlyHr=generateAdaptive({...a,profile,runs:[...a.runs,{...dated,avgHr:164}]});
+  assert.deepEqual(onlyHr,withoutHr,'one high mean HR alone does not change planning');
+  const difficult=generateAdaptive({...a,profile,runs:[...a.runs,{...dated,avgHr:164,rpe:8}]});
+  assert.equal(difficult.status,'reduced');
+  assert(difficult.reasons.includes('effort-and-recovery'));
+  assert(difficult.sessions.every(s=>s.date>today&&s.qualityMinutes===0));
+  assert(difficult.sessions.reduce((n,s)=>n+s.minutes,0)<=onlyHr.sessions.reduce((n,s)=>n+s.minutes,0));
+  const missing=generateAdaptive({...a,profile,runs:[...a.runs,{...dated,rpe:8}]});
+  assert(missing.reasons.includes('session-effort'));
+  assert(!missing.reasons.includes('effort-and-recovery'),'missing HR/wellness is not a second warning');
+});
+
+test('a later-written plan cannot retrospectively turn an ordinary finished run into an overrun',()=>{
+  const a=fixture();
+  const run=timed(today,{id:'actual',date:today,seconds:3600,distanceM:12000,rpe:8,hard:true});
+  const plan={id:'planned',date:today,kind:'easy',seconds:1800};
+  const prior=generateAdaptive({...a,runs:[...a.runs,run],planned:[timed(addDays(today,-1),plan)]});
+  const later=generateAdaptive({...a,runs:[...a.runs,run],planned:[timed(today,plan)]});
+  assert(prior.reasons.includes('distance-and-effort'));
+  assert(!later.reasons.includes('distance-and-effort'));
+});
+
+test('only explicitly available weekdays receive adaptive sessions',()=>{
+  const a=fixture();
+  const p=generateAdaptive({...a,profile:{...a.profile,minutesByDay:[0,80,0,85,0,80,90],runWeekdays:[1,3,6],longRunDays:[3,6]}});
+  assert(p.sessions.some(s=>s.minutes>0));
+  assert(p.sessions.filter(s=>s.minutes>0).every(s=>[1,3,6].includes((new Date(s.date+'T12:00:00Z').getUTCDay()+6)%7)));
+});
 test('advanced 5k profiles produce distinct safe short repeat templates',()=>{
   const a=fixture({goal:timed('2026-12-02',{date:'2027-02-10',distanceM:5000})});
   const py=generateAdaptive(a);

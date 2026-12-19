@@ -34,6 +34,7 @@ export interface OnboardingAnswers {
   days?: OnboardingCount;
   daysOptions?: OnboardingCount[];
   longRunDay?: 'sat' | 'sun' | 'weekday';
+  runWeekdays?: Weekday[];
   longRunWeekdays?: Weekday[];
   weekdayTime?: '30' | '45' | '60' | '90';
   injury?: 'no' | 'past' | 'now';
@@ -214,12 +215,14 @@ export function cleanAnswers(body: unknown): OnboardingAnswers {
     days: oneOf(b.days, ONBOARDING_COUNTS),
     daysOptions:scheduleNumbers(b.daysOptions,ONBOARDING_COUNTS),
     longRunDay: oneOf(b.longRunDay, ['sat', 'sun', 'weekday'] as const),
+    runWeekdays:scheduleNumbers(b.runWeekdays,WEEKDAYS_MON0),
     longRunWeekdays:scheduleNumbers(b.longRunWeekdays,WEEKDAYS_MON0),
     weekdayTime: oneOf(b.weekdayTime, ['30', '45', '60', '90'] as const),
     injury: oneOf(b.injury, ['no', 'past', 'now'] as const),
     speedWork: oneOf(b.speedWork, ['mixed', 'intervals', 'tempo', 'hills', 'sprints'] as const),
     watch: oneOf(b.watch, ['garmin', 'strava', 'none'] as const),
   };
+  if(out.runWeekdays?.length&&out.longRunWeekdays) out.longRunWeekdays=out.longRunWeekdays.filter(d=>out.runWeekdays!.includes(d));
   const r = b.race as Record<string, unknown> | undefined;
   if (r && typeof r.name === 'string' && typeof r.date === 'string' && raceDateOk(r.date)) {
     const distanceM = Number(r.distanceM);

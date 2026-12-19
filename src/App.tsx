@@ -17,6 +17,8 @@ import { useEffect } from 'react';
 import { Onboarding } from './pages/runner/Onboarding';
 import { AdminPage } from './pages/admin/AdminPage';
 import { api } from './lib/api';
+import { MyPlansPage } from './pages/plans/MyPlans';
+import { PlanEditor } from './pages/plans/PlanEditor';
 
 function NotFound() {
   return (
@@ -48,6 +50,10 @@ function RunnerRoutes({ route }: { route: Route }) {
       return <CoachPage />;
     case 'profile':
       return <ProfileSettings />;
+    case 'plans':
+      return <MyPlansPage />;
+    case 'plan-edit':
+      return <PlanEditor key={route.id ?? 'new'} id={route.id} />;
     default:
       return <NotFound />;
   }
@@ -63,6 +69,10 @@ function TrainerRoutes({ route }: { route: Route }) {
       return <RunnerDetail key={route.id} id={route.id} tab={route.tab} />;
     case 'profile':
       return <ProfileSettings />;
+    case 'plans':
+      return <MyPlansPage />;
+    case 'plan-edit':
+      return <PlanEditor key={route.id ?? 'new'} id={route.id} />;
     default:
       return <NotFound />;
   }

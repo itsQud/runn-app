@@ -16,6 +16,7 @@ function navItems(role: 'runner' | 'trainer', route: Route): NavItem[] {
   if (role === 'trainer') {
     return [
       { label: t('Roster'), icon: 'groups', href: href.home, active: route.name === 'home' || route.name === 'runner' },
+      { label: t('Plans'), icon: 'list_alt', href: href.plans, active: route.name === 'plans' || route.name === 'plan-edit' },
       { label: t('Settings'), icon: 'settings', href: href.profile, active: route.name === 'profile' },
     ];
   }
@@ -24,7 +25,7 @@ function navItems(role: 'runner' | 'trainer', route: Route): NavItem[] {
     { label: t('Calendar'), icon: 'calendar_month', href: href.calendar, active: route.name === 'calendar' },
     { label: t('Activities'), icon: 'directions_run', href: href.activities, active: route.name === 'activities' },
     { label: t('Goal'), icon: 'flag', href: href.progress, active: route.name === 'progress' },
-    { label: t('Settings'), icon: 'settings', href: href.profile, active: route.name === 'profile' || route.name === 'coach' || route.name === 'data-sources' },
+    { label: t('Settings'), icon: 'settings', href: href.profile, active: route.name === 'profile' || route.name === 'coach' || route.name === 'data-sources' || route.name === 'plans' || route.name === 'plan-edit' },
   ];
 }
 

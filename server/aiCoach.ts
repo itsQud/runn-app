@@ -15,6 +15,7 @@ import { readiness, wellnessDays, fmtSleep } from './wellness.ts';
 import { profileForPlan } from './onboarding.ts';
 import { dayLabel, t } from './i18n.ts';
 import { AI_MODEL, askClaude } from './claude.ts';
+import { PLAN_RULES_FOR_PROMPT, planForPrompt, runnerPlan } from './plans.ts';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -55,6 +56,9 @@ export interface AiPlanRequest {
   longRunDay: number | null; // 0 = Monday … 6 = Sunday
   quality: Quality;
   notes: string; // AI coach only
+  /** The catalog plan (and its approved version) the weeks were written from; absent = the default style. */
+  planId?: string | null;
+  planVersion?: number | null;
 }
 
 /** A plan from the Runn trainer. adjustments = rules the app enforced on top of the draft. */
@@ -89,6 +93,8 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
   const vdot = insights.fitness?.vdot;
   const wellness = wellnessDays(runner, today);
   const ready = readiness(wellness, today);
+
+  const plan = runnerPlan(runner.id);
 
   const recentRuns = listActivities(runner.id, { from: addDays(today, -42), to: today })
     .filter((a) => a.isRun)
@@ -155,7 +161,8 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
         missed: w.adherence.missed,
       })),
       recentRuns,
-      runnerLevel: levelForPlan(runner.id),
+      runnerLevel: levelForPlan(runner.id, { withPlan: Boolean(plan) }),
+      trainingPlan: plan ? planForPrompt(plan.style, Boolean(insights.goal)) : null,
       runnerProfile: profileForPlan(runner.id),
       recoveryFromWatch: ready
         ? {
@@ -186,12 +193,13 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
       preferences: {
         trainingDaysPerWeek: req.daysPerWeek,
         longRunDay: req.longRunDay != null ? WEEKDAYS[req.longRunDay] : 'coach decides',
-        favouriteSpeedWork: req.quality === 'mixed' ? 'no preference' : req.quality,
+        favouriteSpeedWork: plan ? 'follow the training plan' : req.quality === 'mixed' ? 'no preference' : req.quality,
         runnerNote: req.notes || null,
       },
     },
     availability,
     raceDate: insights.goal?.raceDate,
+    plan,
   };
 }
 
@@ -202,7 +210,7 @@ function fmtDuration(s: number) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
 }
 
-const SYSTEM = `You are an experienced endurance running coach writing the next block of a runner's training plan inside a training app. You receive the runner's recent training data as JSON and reply with the plan in the required format.
+export const SYSTEM = `You are an experienced endurance running coach writing the next block of a runner's training plan inside a training app. You receive the runner's recent training data as JSON and reply with the plan in the required format.
 
 How you coach:
 - Start from what the runner actually ran recently, not from what was planned. Weekly distance grows by about 10% at most from their recent real average; after a gap or low adherence, rebuild first.
@@ -213,6 +221,8 @@ How you coach:
 - Respect the runner: dates marked "can't train" get no workout. Dates marked "low intensity only" get at most a short easy or recovery run, or nothing. Match the requested training days per week and long-run day when you can.
 - If plan adherence was low, make the plan simpler and a bit lighter rather than harder.
 
+${PLAN_RULES_FOR_PROMPT}
+
 Output rules:
 - Only list training days in "workouts". Days you leave out are rest days. Use only dates from planDates.
 - One entry in "weeks" per Monday-to-Sunday week that the plan touches.
@@ -220,7 +230,9 @@ Output rules:
 - Plain, friendly words. No hype.`;
 
 export async function requestAiPlan(runner: User, req: AiPlanRequest): Promise<{ plan: AiPlan; from: string; to: string; model: string }> {
-  const { context, window, availability, raceDate } = buildCoachContext(runner, req);
+  const { context, window, availability, raceDate, plan: catalogPlan } = buildCoachContext(runner, req);
+  req.planId = catalogPlan?.id ?? null;
+  req.planVersion = catalogPlan?.version ?? null;
   const raw = await askClaude({
     schema: AiPlanSchema,
     system: SYSTEM,

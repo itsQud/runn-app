@@ -14,6 +14,7 @@ import { integrationsRouter, mcpRouter } from './routes/integrations.ts';
 import { suuntoWebhookRouter } from './suuntoWebhook.ts';
 import { runnersRouter } from './routes/runners.ts';
 import { aiCoachRouter } from './routes/aiCoach.ts';
+import { plansRouter } from './routes/plans.ts';
 import { oauthRouter } from './routes/oauth.ts';
 import { calendarFeedPublicRouter, calendarFeedRouter } from './routes/calendarFeed.ts';
 import { langMiddleware, t } from './i18n.ts';
@@ -72,6 +73,7 @@ app.use('/api', calendarFeedRouter(APP_ORIGIN));
 app.use('/api', integrationsRouter(APP_ORIGIN));
 app.use('/api', runnersRouter);
 app.use('/api', aiCoachRouter);
+app.use('/api', plansRouter);
 app.use('/api', runnTrainerRouter(APP_ORIGIN));
 app.use(mcpRouter);
 

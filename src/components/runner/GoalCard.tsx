@@ -59,6 +59,8 @@ export function GoalCard({ insights, canEdit, onEdit, compact, isHero }: { insig
           </div>
         </div>
 
+        {insights.planFitsGoal === false && <p className="mt-3 text-sm font-label font-semibold text-error">{t('This plan doesn’t fit your goal.')}</p>}
+
         <dl className={`grid gap-4 mt-6 ${compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
           <div>
             <dt className="text-xs font-label text-on-surface-variant">{t('Target')}</dt>

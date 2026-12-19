@@ -58,6 +58,8 @@ export interface Me {
   profile?: { completed: boolean; dismissed: boolean; started: boolean } | null;
   /** Email when the daily update changes the plan (or suggests a change). */
   emailUpdates?: boolean;
+  /** The catalog plan the runner trains with (null = the balanced default). */
+  planId?: string | null;
   lastSyncAt: string | null;
 }
 
@@ -189,6 +191,8 @@ export interface Insights {
   longestRunKm: number;
   goal: Goal | null;
   prediction: GoalPrediction | null;
+  /** False when the runner's catalog plan doesn't fit their goal race. */
+  planFitsGoal?: boolean;
   predictionWeekAgo: PredictionWeekAgo | null;
 }
 

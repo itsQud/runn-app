@@ -1,8 +1,4 @@
-// New-runner wizard (#/welcome): a plain white full screen, a big X to leave, one to three short
-// multiple-choice questions per screen. Tapping an answer moves on by itself: on a screen with
-// several questions, once they are all answered (or when the last one is tapped). Screens with typed fields
-// and the multiple-select schedule screen have a Continue button. One text size per device.
-// The answers become the profile, and the Runn trainer writes the first plan from it.
+// Runner onboarding retains the existing progression and saves; Ritmas owns presentation only.
 import { PlanPickerCompact } from '../plans/PlanCatalog';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
@@ -11,7 +7,8 @@ import { addDays, formatDate, todayIso } from '../../lib/format';
 import { legacyLongRunDays, ONBOARDING_COUNTS, toggleChoice, WEEKDAYS_MON0, type OnboardingCount, type Weekday } from '../../lib/schedulePreferences';
 import { canOpenAdaptiveCoach, defaultsToAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
 import { href } from '../../router';
-import { t } from '../../i18n/i18n';
+import { getLang, t } from '../../i18n/i18n';
+import './ritmas-onboarding.css';
 import { Icon } from '../../components/ui';
 import { RaceNameInput } from '../../components/runner/RaceNameInput';
 import { RaceDetails } from '../../components/runner/RaceDetails';
@@ -90,7 +87,7 @@ function Question<T extends string | number | boolean>({
               style={{ ['--d' as string]: `${delay + 0.06 * (i + 1)}s` }}
               className={`wizard-rise ${on ? 'wizard-pop' : ''} flex min-h-12 md:min-h-14 items-center gap-2 rounded-2xl border px-3 py-2.5 disabled:opacity-40 md:px-4 md:py-3 leading-snug transition-colors duration-200 ${
                 o.text ? 'justify-start text-left' : 'justify-center text-center'
-              } ${on ? 'border-primary bg-primary text-on-primary shadow-[0_10px_24px_-12px_rgba(91,52,214,0.8)]' : 'border-outline-variant/70 bg-white text-on-surface hover:border-primary/50 hover:bg-primary-fixed/20'}`}
+              } ${on ? 'border-primary bg-primary text-on-primary shadow-[0_10px_24px_-12px_rgba(40,78,59,0.45)]' : 'border-outline-variant/70 bg-white text-on-surface hover:border-primary/50 hover:bg-primary-fixed/20'}`}
             >
               {values && on && <Icon aria-hidden name="check" className="shrink-0" />}
               {o.icon && <BigIcon name={o.icon} size="clamp(22px, 2vw, 26px)" className="shrink-0" />}
@@ -167,7 +164,9 @@ function Wizard() {
     s.push('coaching');
     return s;
   }, [a.hasRace, a.watch, adaptiveEligible, watchAsked, garmin.legacySignInAvailable]);
-  const screen = screens[Math.min(step, screens.length - 1)];
+  const currentStep = Math.min(step, screens.length - 1);
+  const screen = screens[currentStep];
+  const lt = getLang() === 'lt';
   const isLast = screen === 'coaching';
 
   const race = a.race;
@@ -282,7 +281,7 @@ function Wizard() {
     }
   };
 
-  if (!state) return <div className="fixed inset-0 z-50 bg-white" />;
+  if (!state) return <div className="fixed inset-0 z-50 grid place-items-center bg-surface" role="status">{t('Loading…')}</div>;
 
   // Screens with typed fields (and a Garmin that is already connected) move on with this button.
   const continueButton = (
@@ -290,7 +289,7 @@ function Wizard() {
       type="submit"
       disabled={!ready[screen] || busy}
       onClick={screen === 'raceForm' ? undefined : () => forward()}
-      className="wizard-rise h-12 md:h-14 w-full rounded-2xl bg-primary font-semibold text-on-primary transition-opacity disabled:opacity-40"
+      className="ritmas-onboard__continue wizard-rise h-12 md:h-14 w-full rounded-2xl font-semibold transition-opacity disabled:opacity-40"
       style={{ ['--d' as string]: '0.25s' }}
     >
       {t('Continue')}
@@ -643,44 +642,34 @@ function Wizard() {
   if (finished) return <PlanBuildScreen request={finished.request} allSetOnly={!finished.request} garminOn={garmin.connected} />;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-white font-body text-base md:text-lg text-on-surface">
-      <div className="flex items-center justify-end px-3 pt-3 md:px-6 md:pt-5">
-        <button type="button" onClick={() => void close()} aria-label={t('Close')} className="flex h-12 w-12 md:h-14 md:w-14 items-center justify-center rounded-full text-on-surface transition-transform hover:rotate-90 hover:bg-surface-container">
-          <BigIcon name="close" size="clamp(36px, 4vw, 44px)" />
-        </button>
-      </div>
-      {/* m-auto (not items-center): centred when it fits, scrolls from the top when it doesn't */}
-      <main className="flex flex-1 overflow-y-auto px-5">
-        {/* key: each step mounts fresh, so it slides in from the side it comes from */}
-        <div
-          key={screen}
-          className={`m-auto w-full max-w-md md:max-w-xl py-2 ${screen === 'raceForm' ? 'space-y-4 md:space-y-5' : 'space-y-6 md:space-y-8'} ${dir === 'next' ? 'wizard-step-next' : 'wizard-step-back'}`}
-        >
-          {body}
-          {error && <p className="text-error">{error}</p>}
-        </div>
-      </main>
-      <footer className="px-5 pb-6 md:pb-10">
-        <div className="mx-auto flex w-full max-w-md md:max-w-xl items-center justify-between">
-          <button
-            type="button"
-            aria-label={t('Back')}
-            disabled={step === 0}
-            onClick={() => go(step - 1)}
-            className="flex h-14 w-14 md:h-16 md:w-16 items-center justify-center rounded-full text-on-surface/25 transition-colors hover:text-on-surface/60 disabled:invisible"
-          >
-            <BigIcon name="arrow_back" size="clamp(30px, 3vw, 36px)" />
-          </button>
-          {/* Steps as dots */}
-          <div className="flex items-center gap-1.5" aria-hidden>
-            {screens.map((s, i) => (
-              <span key={s} className={`h-1.5 rounded-full transition-all duration-300 ${i === step ? 'w-6 bg-primary' : i < step ? 'w-1.5 bg-primary/50' : 'w-1.5 bg-on-surface/15'}`} />
-            ))}
+    <div className="ritmas-onboard fixed inset-0 z-50 font-body text-base md:text-lg text-on-surface">
+      <aside className="ritmas-onboard__photo" aria-hidden="true">
+        <p>RUNN<span> / </span>01</p>
+        <p>{lt ? 'Tavo ritmas. Tavo kelias.' : 'Your rhythm. Your way.'}</p>
+      </aside>
+      <div className="ritmas-onboard__form">
+        <header className="ritmas-onboard__header">
+          <div className="min-w-0">
+            <p className="ritmas-onboard__eyebrow">{lt ? 'Tavo bėgimo profilis' : 'Your running profile'}</p>
+            <p className="ritmas-onboard__step">{lt ? 'Žingsnis' : 'Step'} {currentStep + 1} / {screens.length}</p>
           </div>
-          {/* No forward arrow: answers move on by themselves. Same width as the back arrow keeps the dots centred. */}
-          <span className="h-14 w-14 md:h-16 md:w-16" aria-hidden />
-        </div>
-      </footer>
+          <button type="button" onClick={() => void close()} aria-label={t('Close')} className="ritmas-onboard__control">
+            <BigIcon name="close" size="26px" />
+          </button>
+          <progress className="ritmas-onboard__progress" aria-label={lt ? 'Registracijos eiga' : 'Setup progress'} value={currentStep + 1} max={screens.length} />
+        </header>
+        <main className="ritmas-onboard__scroll">
+          <div key={screen} className={`ritmas-onboard__body ${screen === 'raceForm' ? 'space-y-4 md:space-y-5' : 'space-y-6 md:space-y-8'} ${dir === 'next' ? 'wizard-step-next' : 'wizard-step-back'}`}>
+            {body}
+            {error && <p role="alert" className="text-error">{error}</p>}
+          </div>
+        </main>
+        {currentStep > 0 && <footer className="ritmas-onboard__footer">
+          <button type="button" onClick={() => go(step - 1)} className="ritmas-onboard__back">
+            <BigIcon name="arrow_back" size="23px" /> {t('Back')}
+          </button>
+        </footer>}
+      </div>
     </div>
   );
 }

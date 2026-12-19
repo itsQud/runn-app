@@ -3,7 +3,9 @@ import { useApi } from '../../lib/useApi';
 import { api, errorText } from '../../lib/api';
 import { PLAN_COUNTS, toggleChoice, WEEKDAYS_MON0 } from '../../lib/schedulePreferences';
 import { useMe } from '../../auth/AuthContext';
-import { Card } from '../ui';
+import { Card, Icon } from '../ui';
+import { formatDate } from '../../lib/format';
+import './ritmas-today.css';
 import { btn } from '../styles';
 
 type Profile={age?:number;experienceMonths?:number;pastInjury:boolean;method:'pyramidal'|'polarized'|'threshold';minutesByDay:number[];runWeekdays?:number[];sessionsPerWeekOptions?:number[];longRunDays?:number[];easyPace?:[number,number];easyHr?:[number,number]};
@@ -21,6 +23,7 @@ const lt={
   intendedLoad:'Planuotas bėgimo intensyvumas (neprivaloma)', unknownLoad:'Nežinau', easyLoad:'Lengvas', hardLoad:'Intensyvus',
   rpe:'Pastangos po bėgimo (1–10, neprivaloma)', rpeHint:'1 – labai lengva, 10 – didžiausios pastangos.',
   weeklyOptions:'Kiek kartų per savaitę gali bėgti?', longOptions:'Kuriomis dienomis tinka ilgasis bėgimas?', pickHint:'Gali pažymėti kelis variantus. Jei nieko nepažymėsi, šiame klausime pirmenybės nebus.',
+  coachLabel:'RUNN treneris', intro:'Kitas žingsnis, tavo ritmu.', why:'Kodėl toks pasiūlymas?', sessionDetails:'Treniruotės detalės', nextRun:'Kitas bėgimas', noRun:'Bėgimas dar nesiūlomas', extra:'Papildomi treniruočių nustatymai',
   title:'Adaptyvus treneris (bandomoji versija)', show:'Atverti', options:'Profilis ir sutikimas', age:'Amžius', xp:'Bėgimo patirtis (mėn.)', method:'Metodika',
   pyramid:'Piramidinė', polarized:'Poliarizuota', threshold:'Slenkstinė (ribota)', injured:'Anksčiau patyriau bėgimo traumą',
   consent:'Sutinku, kad RUNN naudotų čia įvestus duomenis mano asmeniniams pasiūlymams. Duomenis galiu ištrinti.', save:'Išsaugoti',
@@ -47,6 +50,7 @@ const en:typeof lt={
   intendedLoad:'Intended run intensity (optional)', unknownLoad:'Not sure', easyLoad:'Easy', hardLoad:'Hard',
   rpe:'Effort after the run (1–10, optional)', rpeHint:'1 = very easy, 10 = maximal effort.',
   weeklyOptions:'How many runs per week work for you?', longOptions:'Which days work for a long run?', pickHint:'Select multiple options if they work for you. Leave blank for no preference.',
+  coachLabel:'RUNN coach', intro:'Your next step, at your pace.', why:'Why this suggestion?', sessionDetails:'Workout details', nextRun:'Next run', noRun:'No run suggested yet', extra:'Additional training preferences',
   title:'Adaptive coach (beta)',show:'Open',options:'Profile and consent',age:'Age',xp:'Running experience (months)',method:'Method',
   pyramid:'Pyramidal',polarized:'Polarized',threshold:'Threshold (limited)',injured:'I have had a running injury',
   consent:'Allow RUNN to use these entries for my private suggestions. I can delete them.',save:'Save',
@@ -100,7 +104,13 @@ export function AdaptiveCoachCard({initiallyOpen=false}:{initiallyOpen?:boolean}
   const l=isLt?lt:en;
   const item=(k:string)=>statusLabels[k]?.[isLt?0:1]??null;
   const [open,setOpen]=useState(initiallyOpen);
-  return <Card className="p-4"><div className="flex items-center justify-between gap-3"><h2 className="font-semibold">{l.title}</h2><button className={btn.secondary} type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?(isLt?'Suskleisti':'Collapse'):l.show}</button></div>{open&&<AdaptiveCoachBody l={l} item={item}/>}</Card>;
+  return <Card className="ritmas-adaptive">
+    <header className="ritmas-adaptive-heading">
+      <div><p className="ritmas-kicker">{l.coachLabel}</p><h1>{l.intro}</h1><p>{l.title}</p></div>
+      {!initiallyOpen&&<button className={btn.secondary} type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?(isLt?'Suskleisti':'Collapse'):l.show}</button>}
+    </header>
+    {open&&<AdaptiveCoachBody l={l} item={item}/>}
+  </Card>;
 }
 function RunWeekdayFields({l,profile,schedule}:{l:typeof lt;profile:Profile|null|undefined;schedule:Data['scheduleDefaults']}){
   const firstDays=profile?.runWeekdays??(profile?WEEKDAYS_MON0.filter(n=>(profile.minutesByDay[n]??0)>=10):schedule?.runWeekdays??[]);
@@ -154,12 +164,42 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     return allowed.filter(n=>checked.includes(String(n)));
   };
   const workout=read.data?.plan;
+  const next=workout?.sessions.find(s=>s.minutes>0 || s.kind==='race_review');
   if(!read.data) return <p className="mt-3" role={read.error?'alert':'status'}>{read.error??'…'}</p>;
-  return <div className="mt-3 space-y-4 text-sm">
-    {read.data.automaticHistory?.status==='unavailable'&&<section className="rounded-lg border border-outline-variant p-3" aria-label={l.automaticTitle}><h3 className="font-semibold">{l.automaticTitle}</h3><p>{l.automaticUnavailable}</p>{read.data.automaticHistory.direction==='read-only'&&<p className="mt-1">{l.automaticTarget.replace('{days}',String(read.data.automaticHistory.targetCompletedRunDays))}</p>}</section>}
+  return <div className="ritmas-adaptive-body">
+    {p&&workout&&<section className="ritmas-plan" aria-busy={read.loading||busy}>
+      <div className="ritmas-plan-lead">
+        <div><p className="ritmas-kicker">{l.plan}</p>
+          <h2>{next ? item(next.kind) : l.noRun}</h2>
+          {next && <p className="ritmas-overview-hint">{l.nextRun} · {formatDate(next.date,{weekday:'long',month:'short',day:'numeric'})}{next.minutes>0?' · '+next.minutes+' min.':''}</p>}
+        </div>
+        <button type="button" className={btn.secondary} disabled={read.loading||busy}
+          onClick={()=>{setError(undefined);setPlanRefresh('manual');read.reload();}}>{l.refreshPlan}</button>
+      </div>
+      <p className="ritmas-plan-badge">{item(workout.status)}{item(workout.phase)?' · '+item(workout.phase):''}</p>
+      <p role="status">{planRefresh&&(planRefresh==='run'?l.runSaved+' ':planRefresh==='duplicate'?l.runDuplicate+' ':'')}
+        {read.loading?l.pendingPlan:!read.error&&planRefresh?l.updatedPlan:''}</p>
+      {read.error&&<p role="alert" className="text-error">{read.error}</p>}
+      {read.data.goal&&<p className="ritmas-overview-hint">{l.goal}: {read.data.goal.distanceM/1000} km · {formatDate(read.data.goal.date,{month:'short',day:'numeric'})}</p>}
+      {workout.reasons.includes('urgent-symptoms')?<p className="ritmas-alert" role="alert">{l.urgentHint}</p>:workout.reasons.includes('pain-hold')?<p className="ritmas-alert">{l.concern}</p>:workout.reasons.includes('adult-scope')&&<p>{l.noAge}</p>}
+      <details className="ritmas-subdetails">
+        <summary>{l.why}</summary>
+        <ul className="list-disc space-y-1 pl-5">{workout.reasons.map(k=>item(k)&&<li key={k}>{item(k)}</li>)}</ul>
+        <p className="mt-1 text-xs text-on-surface-variant">{workout.version}</p>
+      </details>
+      <ol className="ritmas-plan-list">{workout.sessions.map(s=><li data-rest={s.kind==='rest'?'true':undefined} key={s.date}>
+        <div className="ritmas-plan-row"><span className="ritmas-plan-date">{formatDate(s.date,{weekday:'short',month:'short',day:'numeric'})}</span>
+          <strong>{item(s.kind)}</strong>{s.minutes>0&&<span className="ritmas-plan-time">{s.minutes} min.</span>}</div>
+        {(s.pace||s.hr||s.steps)&&<details className="ritmas-session-details"><summary>{l.sessionDetails}</summary>
+          {s.pace&&<span>{s.pace.join('–')} s/km </span>}{s.hr&&<span>{s.hr.join('–')} bpm</span>}
+          {s.steps&&<p>{s.steps.map(x=>item(x.kind)+' '+x.minutes+' min.').join(' · ')}</p>}
+        </details>}
+      </li>)}</ol>
+    </section>}
+    {read.data.automaticHistory?.status==='unavailable'&&<details className="ritmas-editor" open={!p}><summary><Icon name="sensors_off" className="!text-base" /> {l.automaticTitle}</summary><p>{l.automaticUnavailable}</p>{read.data.automaticHistory.direction==='read-only'&&<p className="mt-1">{l.automaticTarget.replace('{days}',String(read.data.automaticHistory.targetCompletedRunDays))}</p>}</details>}
     <p>{l.private}</p>
     {error&&<p role="alert" className="text-error">{error}</p>}
-    <details open={!p}>
+    <details className="ritmas-editor" open={!p}>
       <summary className="font-semibold">{l.options}</summary>
       <form key={p?'saved':'setup'} className="mt-2 space-y-3" onSubmit={submit(f=>{
         const runWeekdays=selectedNumbers(f,'runDay',WEEKDAYS_MON0);
@@ -175,30 +215,21 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         <fieldset><legend>{l.weeklyOptions}</legend><div className="flex flex-wrap gap-2">
           {PLAN_COUNTS.map(n=><label key={n} className="flex items-center gap-1 rounded-lg border border-outline-variant px-3 py-2"><input name="weekly" type="checkbox" value={n} defaultChecked={schedule?.sessionsPerWeekOptions?.includes(n)}/>{n}</label>)}
         </div></fieldset>
+        <details className="ritmas-subdetails"><summary>{l.extra}</summary>
         <div className="grid gap-2 sm:grid-cols-2">{([['pace',l.paceRange,p?.easyPace,150,900],['hr',l.hrRange,p?.easyHr,55,220]] as const).map(([k,title,val,min,max])=>
-          <fieldset key={k}><legend>{title}</legend><div className="grid grid-cols-2 gap-2"><input aria-label={title+' min'} type="number" min={min} max={max} name={k+'lo'} defaultValue={val?.[0]} className={inputClass}/><input aria-label={title+' max'} type="number" min={min} max={max} name={k+'hi'} defaultValue={val?.[1]} className={inputClass}/></div></fieldset>)}</div>
+          <fieldset key={k}><legend>{title}</legend><div className="grid grid-cols-2 gap-2"><input aria-label={title+' min'} type="number" min={min} max={max} name={k+'lo'} defaultValue={val?.[0]} className={inputClass}/><input aria-label={title+' max'} type="number" min={min} max={max} name={k+'hi'} defaultValue={val?.[1]} className={inputClass}/></div></fieldset>)}</div></details>
         <label className="flex items-start gap-2"><input name="injury" type="checkbox" defaultChecked={p?.pastInjury}/>{l.injured}</label>
         <label className="flex items-start gap-2"><input required name="consent" type="checkbox"/>{l.consent}</label>
         <button className={btn.primary} disabled={busy}>{l.save}</button>
       </form>
     </details>
     {p&&<>
-      <details><summary className="font-semibold">{l.completedRace}</summary>
-        <p className="mt-1">{l.completedNote}</p>
-        <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={submit(f=>{void perform('/completed-race','POST',{ownData:f.has('owned'),date:f.get('date'),distanceM:Math.round((field(f,'raceKm')??0)*1000)});})}>
-          <label>{l.date}<input name="date" type="date" required max={localDay()} defaultValue={localDay()} className={inputClass}/></label>
-          <label>{l.dist}<input name="raceKm" type="number" required min={0.8} max={200} step={0.001} className={inputClass}/></label>
-          <label className="sm:col-span-2"><input name="owned" type="checkbox" required/> {l.owned}</label>
-          <button className={btn.secondary} disabled={busy}>{l.save}</button>
-        </form>
-        {read.data.completedRaces?.length? <ul className="mt-2">{read.data.completedRaces.map(r=><li key={r.date+':'+r.distanceM}>{r.date} · {r.distanceM/1000} km</li>)}</ul>:null}
-      </details>
-      <details><summary className="font-semibold">{l.check}</summary><form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={submit(f=>{void perform('/check-in','POST',{fatigue:field(f,'fatigue'),pain:f.get('pain')});})}>
+      <details className="ritmas-editor"><summary className="font-semibold">{l.check}</summary><form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={submit(f=>{void perform('/check-in','POST',{fatigue:field(f,'fatigue'),pain:f.get('pain')});})}>
         <label>{l.fatigue}<input name="fatigue" required type="number" min={1} max={5} className={inputClass}/></label>
         <label>{l.pain}<select name="pain" defaultValue="none" className={inputClass}>{(['none','mild','worsening','gait','urgent'] as const).map(k=><option key={k} value={k}>{l[k]}</option>)}</select></label>
         <button className={btn.secondary} disabled={busy}>{l.save}</button>
       </form></details>
-      <details><summary className="font-semibold">{l.add} · {read.data.recorded??0}</summary><form className="mt-2 grid gap-2 sm:grid-cols-4" onSubmit={submit(f=>{const km=field(f,'km'),intended=f.get('intended');void perform('/runs','POST',{ownData:f.has('owned'),runs:[{date:f.get('date'),seconds:Math.round((field(f,'time')??0)*60),distanceM:km==null?undefined:km*1000,avgHr:field(f,'hr'),rpe:field(f,'rpe'),hard:intended==='easy'?false:intended==='hard'?true:undefined,intervals:split(f)}]});})}>
+      <details className="ritmas-editor"><summary className="font-semibold">{l.add} · {read.data.recorded??0}</summary><form className="mt-2 grid gap-2 sm:grid-cols-4" onSubmit={submit(f=>{const km=field(f,'km'),intended=f.get('intended');void perform('/runs','POST',{ownData:f.has('owned'),runs:[{date:f.get('date'),seconds:Math.round((field(f,'time')??0)*60),distanceM:km==null?undefined:km*1000,avgHr:field(f,'hr'),rpe:field(f,'rpe'),hard:intended==='easy'?false:intended==='hard'?true:undefined,intervals:split(f)}]});})}>
         <label>{l.date}<input name="date" type="date" required max={localDay()} defaultValue={localDay()} className={inputClass}/></label>
         <label>{l.time}<input name="time" type="number" required min={1} max={1080} step={0.1} className={inputClass}/></label>
         <label>{l.dist}<input name="km" type="number" min={0.01} max={200} step={0.01} className={inputClass}/></label>
@@ -211,7 +242,17 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         <label className="sm:col-span-3"><input name="owned" type="checkbox" required/> {l.owned}</label>
         <button className={btn.secondary} disabled={busy}>{l.save}</button>
       </form></details>
-      <details><summary className="font-semibold">{l.planned}</summary><form className="mt-2 grid gap-2 sm:grid-cols-3" onSubmit={submit(f=>{const km=field(f,'km'),mins=field(f,'time');void perform('/planned','POST',{ownData:f.has('owned'),plans:[{date:f.get('date'),kind:f.get('kind'),seconds:mins==null?undefined:Math.round(mins*60),distanceM:km==null?undefined:km*1000,avgHr:field(f,'hr'),pace:field(f,'pace'),intervals:split(f)}]});})}>
+      <details className="ritmas-editor"><summary className="font-semibold">{l.completedRace}</summary>
+        <p className="mt-1">{l.completedNote}</p>
+        <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={submit(f=>{void perform('/completed-race','POST',{ownData:f.has('owned'),date:f.get('date'),distanceM:Math.round((field(f,'raceKm')??0)*1000)});})}>
+          <label>{l.date}<input name="date" type="date" required max={localDay()} defaultValue={localDay()} className={inputClass}/></label>
+          <label>{l.dist}<input name="raceKm" type="number" required min={0.8} max={200} step={0.001} className={inputClass}/></label>
+          <label className="sm:col-span-2"><input name="owned" type="checkbox" required/> {l.owned}</label>
+          <button className={btn.secondary} disabled={busy}>{l.save}</button>
+        </form>
+        {read.data.completedRaces?.length? <ul className="mt-2">{read.data.completedRaces.map(r=><li key={r.date+':'+r.distanceM}>{r.date} · {r.distanceM/1000} km</li>)}</ul>:null}
+      </details>
+      <details className="ritmas-editor"><summary className="font-semibold">{l.planned}</summary><form className="mt-2 grid gap-2 sm:grid-cols-3" onSubmit={submit(f=>{const km=field(f,'km'),mins=field(f,'time');void perform('/planned','POST',{ownData:f.has('owned'),plans:[{date:f.get('date'),kind:f.get('kind'),seconds:mins==null?undefined:Math.round(mins*60),distanceM:km==null?undefined:km*1000,avgHr:field(f,'hr'),pace:field(f,'pace'),intervals:split(f)}]});})}>
         <label>{l.date}<input name="date" type="date" required defaultValue={localDay()} className={inputClass}/></label>
         <label>{l.plannedKind}<select name="kind" className={inputClass}>{['easy','long','tempo','intervals','recovery','race','rest'].map(k=><option key={k} value={k}>{item(k)}</option>)}</select></label>
         <label>{l.time}<input name="time" type="number" min={1} max={1080} step={0.1} className={inputClass}/></label>
@@ -222,7 +263,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         <label className="sm:col-span-3"><input name="owned" type="checkbox" required/> {l.owned}</label>
         <button className={btn.secondary} disabled={busy}>{l.save}</button>
       </form></details>
-      <details><summary className="font-semibold">{l.recovery}</summary><form className="mt-2 grid gap-2 sm:grid-cols-3" onSubmit={submit(f=>{const hr=field(f,'sleep');void perform('/wellness','POST',{ownData:f.has('owned'),date:f.get('date'),source:f.get('source'),hrvMs:field(f,'hrv'),restingHr:field(f,'rhr'),sleepS:hr==null?undefined:Math.round(hr*3600)});})}>
+      <details className="ritmas-editor"><summary className="font-semibold">{l.recovery}</summary><form className="mt-2 grid gap-2 sm:grid-cols-3" onSubmit={submit(f=>{const hr=field(f,'sleep');void perform('/wellness','POST',{ownData:f.has('owned'),date:f.get('date'),source:f.get('source'),hrvMs:field(f,'hrv'),restingHr:field(f,'rhr'),sleepS:hr==null?undefined:Math.round(hr*3600)});})}>
         <label>{l.date}<input name="date" type="date" required max={localDay()} defaultValue={localDay()} className={inputClass}/></label>
         <label className="sm:col-span-2">{l.source}<input name="source" placeholder={l.sourceHint} required maxLength={40} className={inputClass}/></label>
         <label>{l.sleep}<input name="sleep" type="number" min={1} max={20} step={0.1} className={inputClass}/></label>
@@ -231,24 +272,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         <label className="sm:col-span-3"><input name="owned" type="checkbox" required/> {l.owned}</label>
         <button className={btn.secondary} disabled={busy}>{l.save}</button>
       </form></details>
-      {workout&&<section aria-busy={read.loading||busy}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold">{l.plan}</h3>
-          <button type="button" className={btn.secondary} disabled={read.loading||busy}
-            onClick={()=>{setError(undefined);setPlanRefresh('manual');read.reload();}}>{l.refreshPlan}</button>
-        </div>
-        <p role="status">{planRefresh&&(planRefresh==='run'?l.runSaved+' ':planRefresh==='duplicate'?l.runDuplicate+' ':'')}
-          {read.loading?l.pendingPlan:!read.error&&planRefresh?l.updatedPlan:''}</p>
-        {read.error&&<p role="alert" className="text-error">{read.error}</p>}
-        <p>{item(workout.status)} · {item(workout.phase)} · {workout.version}</p>
-        {read.data.goal&&<p>{l.goal}: {read.data.goal.distanceM/1000} km · {read.data.goal.date}</p>}
-        {workout.reasons.includes('urgent-symptoms')?<p className="text-error font-semibold">{l.urgentHint}</p>:workout.reasons.includes('pain-hold')?<p className="text-error">{l.concern}</p>:workout.reasons.includes('adult-scope')&&<p>{l.noAge}</p>}
-        <ul className="mt-1 list-disc pl-5">{workout.reasons.map(k=>item(k)&&<li key={k}>{item(k)}</li>)}</ul>
-        <ol className="mt-2 space-y-2">{workout.sessions.map(s=><li key={s.date} className="rounded-lg bg-surface-container p-2"><span className="font-semibold">{s.date}</span> · {item(s.kind)} {s.minutes>0?' · '+s.minutes+' min.':''}
-        {s.pace&&<span> · {s.pace.join('–')} s/km</span>}{s.hr&&<span> · {s.hr.join('–')} bpm</span>}
-        {s.steps&&<p className="mt-1">{s.steps.map(x=>item(x.kind)+' '+x.minutes+' min.').join(' · ')}</p>}</li>)}</ol>
-      </section>}
-      <details><summary className="font-semibold">{l.past}</summary>{!read.data.comparison?.length?<p>{l.empty}</p>:<ul className="space-y-2 pt-2">{read.data.comparison.map(c=><li key={(c.planned?.id??'')+':'+(c.actual?.id??'')} className="rounded-lg border border-outline-variant p-2">
+      <details className="ritmas-editor"><summary className="font-semibold">{l.past}</summary>{!read.data.comparison?.length?<p>{l.empty}</p>:<ul className="space-y-2 pt-2">{read.data.comparison.map(c=><li key={(c.planned?.id??'')+':'+(c.actual?.id??'')} className="rounded-lg border border-outline-variant p-2">
         <p>{c.planned?.date??c.actual?.date} · {item(c.status)}{c.status==='possible_move'&&c.actual?' → '+c.actual.date:''}{c.actual?.rpe!=null?' · RPE '+c.actual.rpe+'/10':''}</p>
         {c.delta&&<p>Δ {diff(c.delta.distanceM,1000,'km')} · {diff(c.delta.durationS,60,'min.')} · {diff(c.delta.paceSPerKm,1,'s/km')} · {diff(c.delta.avgHr,1,'bpm')}{c.delta.intervalCount!=null&&<> · Δ {c.delta.intervalCount} × {c.delta.intervalDurationS?.join(', ')} s</>}</p>}
       </li>)}</ul>}</details>

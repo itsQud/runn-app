@@ -1,0 +1,177 @@
+/* Private shell and account surfaces. Intentionally does not alter shared theme tokens. */
+.ritmas-shell, .ritmas-auth {
+  --ritmas-ink: #18251f;
+  --ritmas-pine: #172a21;
+  --ritmas-canvas: #f7f5ed;
+  --ritmas-lime: #d3ef75;
+  --ritmas-cream: #f6f7ee;
+  --ritmas-focus: #6d8150;
+}
+.ritmas-shell :where(a, button, input):focus-visible,
+.ritmas-auth :where(a, button, input):focus-visible {
+  outline: 2px solid var(--ritmas-focus);
+  outline-offset: 3px;
+}
+.ritmas-shell-logo {
+  display: inline-flex; align-items: center; gap: .55rem;
+  font: 850 1.28rem/1 var(--font-headline, system-ui);
+  letter-spacing: -.075em; text-decoration: none; white-space: nowrap;
+}
+.ritmas-shell-mark {
+  display: grid; place-items: center; width: 2rem; height: 2rem;
+  background: var(--ritmas-pine); color: var(--ritmas-cream); border-radius: .55rem;
+}
+.ritmas-shell-period { color: #647a4e; margin-left: .1em; }
+.ritmas-shell-rail .ritmas-shell-mark,
+.ritmas-auth-story .ritmas-shell-mark { background: #dfe7d2; color: var(--ritmas-pine); }
+.ritmas-shell-rail .ritmas-shell-period, .ritmas-auth-story .ritmas-shell-period { color: #a4ba89; }
+.ritmas-shell-rail, .ritmas-shell-stage { display: none; }
+.ritmas-shell-content {
+  min-height: 100dvh; display: flex; flex-direction: column; min-width: 0;
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
+.ritmas-shell-header {
+  position: sticky; top: 0; z-index: 30; min-height: 3.75rem;
+  display: flex; align-items: center; justify-content: space-between; gap: .65rem;
+  padding-inline: clamp(.85rem, 3.75vw, 2.5rem);
+  background: var(--color-surface, var(--ritmas-canvas));
+  border-bottom: 1px solid color-mix(in srgb, var(--color-on-surface, var(--ritmas-ink)) 12%, transparent);
+}
+.ritmas-shell-account {
+  display: flex; align-items: center; gap: .5rem; min-height: 44px;
+  padding: .2rem .42rem .2rem .2rem; border-radius: 2rem;
+  font-size: .82rem; font-weight: 650; color: var(--color-on-surface, var(--ritmas-ink));
+}
+.ritmas-shell-account:hover, .ritmas-shell-account[aria-expanded=true] { background: var(--color-surface-container, #eae8df); }
+.ritmas-shell-avatar {
+  display: grid; place-items: center; height: 2rem; min-width: 2rem; border-radius: 50%;
+  font-size: .72rem; color: #263d2e; background: #dce5d2;
+}
+.ritmas-shell-account-panel {
+  position: absolute; z-index: 50; inset-inline-end: 0; top: calc(100% + .4rem);
+  width: min(15rem, 86vw); padding: .45rem; border-radius: 1rem;
+  color: var(--color-on-surface, var(--ritmas-ink));
+  background: var(--color-surface-container-lowest, white);
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  box-shadow: 0 1rem 2rem -1rem #12201666;
+}
+.ritmas-shell-account-meta { padding: .65rem .7rem; border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent); }
+.ritmas-shell-account-link {
+  display: flex; align-items: center; gap: .55rem; width: 100%;
+  min-height: 44px; padding: .45rem .7rem; border-radius: .6rem; text-align: start; font-size: .875rem;
+}
+.ritmas-shell-account-link:hover, .ritmas-shell-account-link[aria-current] { background: var(--color-surface-container-low, #f3f1e9); }
+.ritmas-shell-tabs {
+  position: fixed; inset-inline: .5rem; bottom: calc(.5rem + env(safe-area-inset-bottom));
+  z-index: 40; padding: .25rem; border-radius: 1.1rem; color: #dce6d8;
+  background: var(--ritmas-pine); box-shadow: 0 .45rem 1.5rem -.5rem #15251980;
+}
+.ritmas-shell-tabs ul { display: flex; margin: 0; }
+.ritmas-shell-tabs li { flex: 1 1 0; min-width: 0; }
+.ritmas-shell-tabs a {
+  display: grid; place-items: center; align-content: center; gap: .22rem;
+  min-height: 48px; min-width: 0; padding: .2rem .15rem; text-align: center;
+  font-size: clamp(.625rem, 2.6vw, .75rem); line-height: 1.15; font-weight: 560;
+  border-radius: .75rem; overflow-wrap: anywhere;
+}
+.ritmas-shell-tabs a[aria-current=page] { background: #324839; color: #fff; font-weight: 730; }
+.ritmas-shell-tabs a:focus-visible, .ritmas-shell-rail a:focus-visible, .ritmas-auth-story a:focus-visible { outline-color: #dce7cf; outline-offset: -2px; }
+.ritmas-shell-tab-icon { display: grid; place-items: center; }
+@media (min-width: 768px) {
+  .ritmas-shell { --ritmas-rail: clamp(11.5rem, 17.5vw, 15rem); }
+  .ritmas-shell-rail {
+    position: fixed; inset: 0 auto 0 0; z-index: 40; width: var(--ritmas-rail); display: flex; flex-direction: column;
+    padding: 1.65rem 1rem .9rem; color: var(--ritmas-cream); background: var(--ritmas-pine); overflow: auto;
+  }
+  .ritmas-shell-rail .ritmas-shell-logo { margin: 0 .4rem; width: max-content; }
+  .ritmas-shell-context {
+    margin: 2.7rem .65rem .75rem; color: #becbbf; text-transform: uppercase;
+    font-size: .625rem; line-height: 1.4; font-weight: 700; letter-spacing: .13em;
+  }
+  .ritmas-shell-rail-list { display: grid; gap: .25rem; }
+  .ritmas-shell-rail-link {
+    display: flex; align-items: center; gap: .75rem; padding: .55rem .65rem;
+    min-height: 44px; border-radius: .65rem; color: #dce6d8; font-size: .875rem;
+  }
+  .ritmas-shell-rail-link[aria-current=page] { color: #fff; background: #324839; font-weight: 700; box-shadow: inset 2px 0 #b5c5a6; }
+  .ritmas-shell-rail-link:hover { background: #344a3c; }
+  .ritmas-shell-rail-foot { margin-top: auto; padding-top: 1rem; }
+  .ritmas-shell-privacy { display: inline-block; padding: .65rem; color: #becbbf; font-size: .7rem; text-underline-offset: .2em; }
+  .ritmas-shell-privacy:hover { text-decoration: underline; }
+  .ritmas-shell-content { margin-left: var(--ritmas-rail); padding-bottom: 0; }
+  .ritmas-shell-stage { display: block; font-size: .8rem; font-weight: 720; color: var(--color-on-surface-variant, #536050); }
+  .ritmas-shell-tabs, .ritmas-shell-account-admin { display: none; }
+}
+
+.ritmas-auth {
+  min-height: 100dvh; display: grid;
+  color: var(--color-on-surface, var(--ritmas-ink));
+  background: var(--color-surface, var(--ritmas-canvas));
+}
+.ritmas-auth-story { display: none; }
+.ritmas-auth-main { display: grid; align-content: center; justify-items: center; padding: 1.25rem 1rem 2rem; }
+.ritmas-auth-form { display: grid; gap: 1.25rem; width: min(100%, 28rem); }
+.ritmas-auth-top { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 44px; }
+.ritmas-auth-title {
+  color: var(--color-on-surface, var(--ritmas-ink)); margin: 0;
+  font: 760 clamp(2.15rem, 5vw, 3.35rem)/1.01 var(--font-headline, system-ui);
+  letter-spacing: -.062em; text-wrap: balance;
+}
+.ritmas-auth-roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.ritmas-auth-role {
+  display: block; min-width: 0; cursor: pointer; border-radius: .9rem; padding: .8rem;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  background: var(--color-surface-container-lowest, #fffdf7);
+}
+.ritmas-auth-role[data-selected=true] { border-color: #708362; box-shadow: inset 0 0 0 1px #708362; }
+.ritmas-auth-role:has(input:focus-visible) { outline: 2px solid var(--ritmas-focus); outline-offset: 3px; }
+.ritmas-auth-fields input:not([type=radio]) { min-height: 46px; }
+.ritmas-auth-action {
+  display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 46px;
+  padding: .65rem 1rem; border-radius: .7rem; font-weight: 780;
+  background: var(--ritmas-lime); color: var(--ritmas-ink); cursor: pointer;
+}
+.ritmas-auth-action:hover:not(:disabled) { background: #e0f6a0; box-shadow: inset 0 0 0 1px #687c42; }
+.ritmas-auth-action:disabled { opacity: .62; cursor: not-allowed; }
+.ritmas-auth-switch { font-weight: 720; color: var(--color-on-surface, var(--ritmas-ink)); text-decoration: underline; text-underline-offset: .2em; }
+.ritmas-auth-switch:hover { text-decoration-thickness: 2px; }
+.ritmas-settings-tab {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: 44px; padding: .35rem clamp(.42rem, 2vw, .9rem); border-radius: .65rem;
+  font-size: .82rem; text-align: center;
+}
+.ritmas-settings-tab[aria-current=page] {
+  background: var(--color-surface-container-high, #e1e9d8); color: var(--color-on-surface, #253729);
+  font-weight: 720;
+}
+.ritmas-settings-tab:hover:not([aria-current]) { background: var(--color-surface-container-low, #f3f1e9); }
+.ritmas-profile-grid {
+  display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1rem; min-width: 0;
+}
+.ritmas-profile-grid > * { min-width: 0; }
+@media (min-width: 1024px) {
+  .ritmas-auth { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+  .ritmas-auth-main { padding: clamp(2rem, 4vw, 4.5rem); }
+  .ritmas-auth-mobile-logo { display: none; }
+  .ritmas-auth-story {
+    position: sticky; top: 0; height: 100dvh; align-self: start;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 2rem;
+    padding: clamp(2rem, 5vw, 5rem); color: var(--ritmas-cream);
+    overflow: auto;
+    background:
+      linear-gradient(160deg, #162e22de 0%, #142a21a3 32%, #11241be8 78%),
+      url('/landing/ritmas-dawn.svg') center / cover no-repeat,
+      var(--ritmas-pine);
+  }
+  .ritmas-auth-story .ritmas-shell-logo { width: max-content; }
+  .ritmas-auth-story-body { max-width: 31rem; }
+  .ritmas-auth-headline {
+    margin: 0 0 1.25rem; font: 450 clamp(2.7rem, 5.5vw, 6rem)/.97 var(--font-headline, system-ui);
+    letter-spacing: -.066em; text-wrap: balance;
+  }
+  .ritmas-auth-headline strong { font-weight: 760; }
+  .ritmas-auth-story-foot { font-size: .75rem; color: #e0eadb; max-width: 24rem; }
+}
+@media (min-width: 1180px) {
+  .ritmas-profile-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+}

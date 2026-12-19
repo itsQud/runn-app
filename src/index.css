@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&family=Manrope:wght@300;400;500;600;700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap');
 @import "tailwindcss";
 
 /* Short windows (laptops, browser with toolbars): pinned landing sections must still fit. */
@@ -7,53 +5,53 @@
 @custom-variant tiny (@media (max-height: 660px));
 
 @theme {
-  --color-surface-variant: #e3deee;
+  --color-surface-variant: #e0e8df;
   --color-on-secondary: #ffffff;
-  --color-on-primary-container: #ece6ff;
-  --color-secondary-fixed-dim: #88d982;
-  --color-surface-dim: #dbd6e6;
-  --color-surface-container-low: #f5f2fd;
-  --color-on-secondary-container: #217128;
-  --color-on-surface-variant: #48455a;
+  --color-on-primary-container: #f4fff1;
+  --color-secondary-fixed-dim: #afca9e;
+  --color-surface-dim: #e0e5da;
+  --color-surface-container-low: #f1f3eb;
+  --color-on-secondary-container: #243e2a;
+  --color-on-surface-variant: #46554e;
   --color-on-primary: #ffffff;
-  --color-primary-container: #673de6;
-  --color-surface: #fbf9ff;
-  --color-on-surface: #1c1a23;
-  --color-surface-container-high: #e9e5f3;
-  --color-inverse-on-surface: #f3eff9;
-  --color-primary-fixed-dim: #cdbdff;
+  --color-primary-container: #224633;
+  --color-surface: #f8f8f1;
+  --color-on-surface: #14251b;
+  --color-surface-container-high: #e7ece2;
+  --color-inverse-on-surface: #eef4e8;
+  --color-primary-fixed-dim: #b9d1ac;
   --color-on-error: #ffffff;
-  --color-on-primary-fixed: #1d0b57;
-  --color-inverse-surface: #312e3a;
-  --color-on-primary-fixed-variant: #4a27b8;
-  --color-tertiary-container: #006976;
-  --color-on-background: #1c1a23;
-  --color-tertiary-fixed-dim: #55d7ed;
-  --color-secondary-container: #a0f399;
+  --color-on-primary-fixed: #0e2818;
+  --color-inverse-surface: #213329;
+  --color-on-primary-fixed-variant: #234333;
+  --color-tertiary-container: #1f584f;
+  --color-on-background: #14251b;
+  --color-tertiary-fixed-dim: #a0d4c7;
+  --color-secondary-container: #dcebd0;
   --color-surface-container-lowest: #ffffff;
   --color-on-error-container: #93000a;
-  --color-secondary: #1b6d24;
-  --color-surface-tint: #673de6;
-  --color-on-tertiary-fixed-variant: #004e59;
-  --color-primary-fixed: #ebe4ff;
+  --color-secondary: #355541;
+  --color-surface-tint: #224633;
+  --color-on-tertiary-fixed-variant: #1a4c45;
+  --color-primary-fixed: #e0ebd4;
   --color-on-tertiary: #ffffff;
-  --color-on-secondary-fixed-variant: #005312;
-  --color-inverse-primary: #cdbdff;
-  --color-on-tertiary-fixed: #001f24;
-  --color-outline: #79758c;
-  --color-on-secondary-fixed: #002204;
-  --color-secondary-fixed: #a3f69c;
-  --color-on-tertiary-container: #74eaff;
-  --color-tertiary: #004f5a;
-  --color-primary: #5b34d6;
-  --color-outline-variant: #cac4da;
-  --color-surface-container-highest: #e3deee;
-  --color-tertiary-fixed: #9eefff;
+  --color-on-secondary-fixed-variant: #294431;
+  --color-inverse-primary: #bfe999;
+  --color-on-tertiary-fixed: #082b25;
+  --color-outline: #647368;
+  --color-on-secondary-fixed: #132d1b;
+  --color-secondary-fixed: #d8ebcc;
+  --color-on-tertiary-container: #defaf2;
+  --color-tertiary: #25665a;
+  --color-primary: #284e3b;
+  --color-outline-variant: #cdd7cb;
+  --color-surface-container-highest: #dfe7dd;
+  --color-tertiary-fixed: #d3eee2;
   --color-error: #ba1a1a;
-  --color-surface-bright: #fbf9ff;
+  --color-surface-bright: #f8f8f1;
   --color-error-container: #ffdad6;
-  --color-surface-container: #efebf8;
-  --color-background: #fbf9ff;
+  --color-surface-container: #edf0e7;
+  --color-background: #f8f8f1;
 
   --radius-DEFAULT: 0.125rem;
   --radius-lg: 0.25rem;
@@ -61,18 +59,21 @@
   --radius-full: 0.75rem;
 
   /* Chart series colour (follows the theme) */
-  --color-chart: #673de6;
-  --color-chart-planned: #00a0b8;
+  --color-chart: #315c46;
+  --color-chart-planned: #397b77;
 
   /* Brand (landing page and sign-in) */
-  --color-brand: #673de6;
-  --color-brand-bright: #8c6bff;
-  --color-brand-deep: #2f1c6a;
-  --color-brand-night: #170d3a;
-  --color-brand-soft: #ebe4ff;
-  --color-brand-mist: #f6f3ff;
-  --color-ink: #1d1e20;
-  --color-mint: #00c48c;
+  --color-brand: #284e3b;
+  --color-brand-bright: #38674d;
+  --color-brand-deep: #183629;
+  --color-brand-night: #0e1e17;
+  --color-brand-soft: #def0cd;
+  --color-brand-mist: #f1f4eb;
+  --color-ink: #10261a;
+  --color-mint: #2e805c;
+  --color-ritmas-action: #daf767;
+  --color-ritmas-ink: #10251c;
+  --color-ritmas-canvas: #f7f6ed;
 
   --font-headline: "Lexend", sans-serif;
   --font-body: "Manrope", sans-serif;
@@ -151,7 +152,7 @@
 }
 
 /* ---------- Themes (Settings → Appearance) ----------
-   The default "Runn" theme is the palette in @theme above (same violet as the landing page).
+   The default "Runn" theme is the Ritmas palette above.
    Each theme only swaps colour tokens, so every screen follows. The landing page and sign-in
    always use the default theme. */
 
@@ -382,3 +383,21 @@ html[data-theme='forest'] {
 }
 .wizard-success { animation: wizard-success 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .wizard-success { animation: none; } }
+@layer base {
+  .ritmas-inline-icon { width: 1em; height: 1em; flex-shrink: 0; }
+  .material-symbols-outlined {
+    font-family: 'Material Symbols Outlined';
+    font-weight: normal;
+    font-style: normal;
+    font-size: 24px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    font-feature-settings: 'liga';
+    -webkit-font-smoothing: antialiased;
+  }
+}

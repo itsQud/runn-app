@@ -1,10 +1,11 @@
+import { RitmasIcon } from '../../components/layout/RitmasIcon';
 // "Continue with Google / Apple" buttons and the one-step finish for new Google/Apple users.
 import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { api, errorText, type Role } from '../../lib/api';
 import { getLang, t } from '../../i18n/i18n';
 import { href } from '../../router';
-import { ErrorNote, Field, Icon, Loading } from '../../components/ui';
+import { ErrorNote, Field, Loading } from '../../components/ui';
 import { btn, inputClass } from '../../components/styles';
 
 type Providers = { google: boolean; apple: boolean };
@@ -57,7 +58,7 @@ export function SocialButtons({ mode, role }: { mode: 'login' | 'signup'; role: 
   }, []);
 
   const startUrl = (p: 'google' | 'apple') => `/api/auth/oauth/${p}/start?${new URLSearchParams({ mode, role, lang: getLang() })}`;
-  const base = 'relative flex w-full items-center justify-center gap-3 rounded-full px-5 py-3 font-label text-[15px] font-semibold transition-colors';
+  const base = 'flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl px-5 py-3 font-label text-[15px] font-semibold transition-colors';
   const items = [
     { id: 'google' as const, label: t('Continue with Google'), logo: <GoogleLogo />, cls: 'border border-outline-variant/70 bg-white text-[#1f1f1f] hover:bg-[#f6f6f8]' },
     { id: 'apple' as const, label: t('Continue with Apple'), logo: <AppleLogo />, cls: 'bg-black text-white hover:bg-[#222]' },
@@ -79,7 +80,7 @@ export function SocialButtons({ mode, role }: { mode: 'login' | 'signup'; role: 
         ) : (
           <button key={it.id} type="button" disabled title={t('This sign-in option is not set up yet.')} className={`${base} ${it.cls} cursor-not-allowed opacity-45`}>
             {it.logo} {it.label}
-            {providers && <span className="absolute right-4 text-[11px] font-normal opacity-80">{t('not set up yet')}</span>}
+            {providers && <span className="text-[11px] font-normal opacity-80">{t('not set up yet')}</span>}
           </button>
         );
       })}
@@ -144,9 +145,9 @@ export function FinishSocialSignup({ token, roleCards }: { token: string; roleCa
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="font-headline text-3xl text-on-surface">{t('One last step')}</h2>
-        <p className="mt-1 text-sm font-body text-on-surface-variant flex items-center gap-1.5">
-          <Icon name="verified" className="text-base text-secondary" filled />
+        <h1 className="ritmas-auth-title">{t('One last step')}</h1>
+        <p className="mt-1 text-sm font-body text-on-surface-variant flex items-center gap-1.5 break-all">
+          <RitmasIcon name="verified" className="text-base text-secondary" filled />
           {info.provider === 'google' ? t('Signed in with Google as {email}', { email: info.email }) : t('Signed in with Apple as {email}', { email: info.email })}
         </p>
       </div>
@@ -155,7 +156,7 @@ export function FinishSocialSignup({ token, roleCards }: { token: string; roleCa
         <input className={inputClass} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       <ErrorNote message={error} />
-      <button type="button" className={`${btn.primary} w-full py-3`} disabled={busy} onClick={() => void submit()}>
+      <button type="button" className="ritmas-auth-action" disabled={busy} onClick={() => void submit()}>
         {busy ? t('Please wait…') : t('Create account')}
       </button>
     </div>

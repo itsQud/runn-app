@@ -1,9 +1,11 @@
+import { RitmasIcon } from './RitmasIcon';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { href, type Route } from '../../router';
-import { DemoBadge, Icon } from '../ui';
+import { DemoBadge } from '../ui';
 import { t } from '../../i18n/i18n';
 import { LanguageSwitch } from '../../i18n/LanguageSwitch';
+import './ritmas-shell.css';
 
 interface NavItem {
   label: string;
@@ -31,75 +33,74 @@ function navItems(role: 'runner' | 'trainer', route: Route): NavItem[] {
 
 function Logo() {
   return (
-    <a href={href.home} className="flex items-center gap-2.5 group" aria-label={t('Runn home')}>
-      <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary flex items-center justify-center shadow-sm">
-        <Icon name="sprint" className="text-xl" />
-      </span>
-      <span className="font-headline text-xl font-bold tracking-tight text-on-surface">Runn</span>
+    <a href={href.home} className="ritmas-shell-logo" aria-label={t('Runn home')}>
+      <span className="ritmas-shell-mark"><RitmasIcon name="sprint" className="text-xl" /></span>
+      <span>RUNN<span className="ritmas-shell-period">.</span></span>
     </a>
   );
 }
 
-function UserMenu() {
+function UserMenu({ adminActive }: { adminActive: boolean }) {
   const { logout, updateMe } = useAuth();
   const me = useMe();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-
+  const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', close);
+    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', close);
     document.addEventListener('keydown', esc);
     return () => {
-      document.removeEventListener('mousedown', close);
+      document.removeEventListener('pointerdown', close);
       document.removeEventListener('keydown', esc);
     };
   }, [open]);
 
-  const initials = me.name
-    .split(/\s+/)
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-
+  const initials = me.name.trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase();
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative" ref={ref} onBlur={(e) => {
+      if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+    }}>
       <button
+        ref={trigger}
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => setOpen((value) => !value)}
+        aria-label={t('Profile & settings')}
         aria-expanded={open}
-        aria-haspopup="menu"
-        className="flex items-center gap-2 rounded-full pl-1 pr-2 py-1 hover:bg-surface-container-low transition-colors"
+        aria-controls={open ? 'ritmas-account-panel' : undefined}
+        className="ritmas-shell-account"
       >
-        <span className="w-8 h-8 rounded-full bg-primary-fixed text-on-primary-fixed-variant flex items-center justify-center text-xs font-label font-bold">
-          {initials}
-        </span>
-        <span className="hidden sm:block text-sm font-label text-on-surface max-w-40 truncate">{me.name}</span>
-        <Icon name="expand_more" className="text-base text-on-surface-variant" />
+        <span className="ritmas-shell-avatar" aria-hidden>{initials}</span>
+        <span className="hidden sm:block max-w-36 truncate">{me.name}</span>
+        <RitmasIcon name="expand_more" className="text-base" />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 mt-2 w-60 bg-surface-container-lowest rounded-xl shadow-xl border border-outline-variant/20 py-2 z-50">
-          <div className="px-4 py-2 border-b border-outline-variant/20 mb-1">
-            <p className="text-sm font-label font-semibold text-on-surface truncate">{me.name}</p>
-            <p className="text-xs font-label text-on-surface-variant truncate">{me.email}</p>
+        <div id="ritmas-account-panel" className="ritmas-shell-account-panel">
+          <div className="ritmas-shell-account-meta">
+            <p className="text-sm font-semibold truncate">{me.name}</p>
+            <p className="text-xs text-on-surface-variant truncate">{me.email}</p>
           </div>
-          <div className="sm:hidden flex items-center justify-between gap-3 px-4 py-2 border-b border-outline-variant/20 mb-1">
-            <span className="text-sm font-label text-on-surface">{t('Language')}</span>
+          <div className="sm:hidden flex items-center justify-between gap-3 px-3 py-2">
+            <span className="text-sm">{t('Language')}</span>
             <LanguageSwitch onChange={(language) => void updateMe({ language }).catch(() => undefined)} />
           </div>
-          <a role="menuitem" href={href.profile} onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2 text-sm font-label text-on-surface hover:bg-surface-container-low">
-            <Icon name="person" className="text-lg" /> {t('Profile & settings')}
+          <a href={href.profile} onClick={() => setOpen(false)} className="ritmas-shell-account-link">
+            <RitmasIcon name="person" className="text-lg" /> {t('Profile & settings')}
           </a>
-          <button
-            role="menuitem"
-            type="button"
-            onClick={() => void logout()}
-            className="w-full flex items-center gap-3 px-4 py-2 text-sm font-label text-on-surface hover:bg-surface-container-low"
-          >
-            <Icon name="logout" className="text-lg" /> {t('Sign out')}
+          {me.isAdmin && (
+            <a href={href.admin} aria-current={adminActive ? 'page' : undefined} onClick={() => setOpen(false)} className="ritmas-shell-account-link ritmas-shell-account-admin">
+              <RitmasIcon name="admin_panel_settings" className="text-lg" /> {t('Admin (menu)')}
+            </a>
+          )}
+          <button type="button" onClick={() => void logout()} className="ritmas-shell-account-link">
+            <RitmasIcon name="logout" className="text-lg" /> {t('Sign out')}
           </button>
         </div>
       )}
@@ -111,78 +112,61 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   const me = useMe();
   const { updateMe } = useAuth();
   const items = navItems(me.role, route);
-  if (me.isAdmin) items.push({ label: t('Admin (menu)'), icon: 'admin_panel_settings', href: href.admin, active: route.name === 'admin' });
+  const adminActive = route.name === 'admin';
+  const adminItem = me.isAdmin ? { label: t('Admin (menu)'), icon: 'admin_panel_settings', href: href.admin, active: adminActive } : null;
+  const sectionName = adminActive ? adminItem?.label : items.find((item) => item.active)?.label;
 
   return (
-    <div className="min-h-screen bg-surface selection:bg-primary-container selection:text-on-primary-container">
-      {/* Desktop side menu */}
-      <nav aria-label={t('Main')} className="hidden md:flex flex-col fixed left-0 top-0 h-full w-60 bg-surface border-r border-outline-variant/15 z-40 py-6">
-        <div className="px-6 mb-10">
-          <Logo />
-        </div>
-        <ul className="flex-1 space-y-1 px-3">
+    <div className="ritmas-shell min-h-screen">
+      <nav aria-label={t('Main')} className="ritmas-shell-rail">
+        <Logo />
+        <p className="ritmas-shell-context">{me.role === 'trainer' ? t('Trainer workspace') : t('Runner workspace')}</p>
+        <ul className="ritmas-shell-rail-list">
           {items.map((item) => (
-            <li key={item.label}>
-              <a
-                href={item.href}
-                aria-current={item.active ? 'page' : undefined}
-                className={`flex items-center gap-3.5 px-4 py-2.5 rounded-xl font-label text-sm transition-colors ${
-                  item.active ? 'bg-primary-fixed/60 text-primary font-semibold' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'
-                }`}
-              >
-                <Icon name={item.icon} filled={item.active} />
-                {item.label}
+            <li key={item.href}>
+              <a href={item.href} aria-current={item.active ? 'page' : undefined} className="ritmas-shell-rail-link">
+                <RitmasIcon name={item.icon} filled={item.active} /> <span>{item.label}</span>
               </a>
             </li>
           ))}
         </ul>
-        <div className="px-6 text-[11px] font-label text-on-surface-variant leading-relaxed">
-          {me.role === 'trainer' ? t('Trainer workspace') : t('Runner workspace')}
+        <div className="ritmas-shell-rail-foot">
+          {adminItem && (
+            <a href={adminItem.href} aria-current={adminItem.active ? 'page' : undefined} className="ritmas-shell-rail-link">
+              <RitmasIcon name={adminItem.icon} filled={adminItem.active} /> <span>{adminItem.label}</span>
+            </a>
+          )}
+          <a href={href.privacy} className="ritmas-shell-privacy">{t('Privacy policy')}</a>
         </div>
       </nav>
 
-      <div className="md:ml-60 min-h-screen flex flex-col pb-24 md:pb-0">
-        {/* Top bar */}
-        <header className="sticky top-0 z-30 bg-surface/85 backdrop-blur-md border-b border-outline-variant/10">
-          <div className="flex items-center justify-between gap-3 px-4 sm:px-6 md:px-10 h-16">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="md:hidden">
-                <Logo />
-              </div>
-              {me.isDemo && <DemoBadge />}
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="hidden sm:block">
-                <LanguageSwitch onChange={(language) => void updateMe({ language }).catch(() => undefined)} />
-              </span>
-              <UserMenu />
-            </div>
+      <div className="ritmas-shell-content">
+        <header className="ritmas-shell-header">
+          <div className="min-w-0 flex items-center gap-3">
+            <div className="md:hidden shrink-0"><Logo /></div>
+            {sectionName && <span className="ritmas-shell-stage hidden md:block">{sectionName}</span>}
+            {me.isDemo && <DemoBadge />}
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="hidden sm:block">
+              <LanguageSwitch onChange={(language) => void updateMe({ language }).catch(() => undefined)} />
+            </span>
+            <UserMenu adminActive={adminActive} />
           </div>
         </header>
-
-        <main className="flex-1 flex flex-col">{children}</main>
-        <footer className="px-6 pt-2 pb-4 md:pb-6 text-center text-xs font-label text-on-surface-variant">
-          <a href={href.privacy} className="hover:underline">
-            {t('Privacy policy')}
-          </a>
+        <main className="min-w-0 flex-1 flex flex-col">{children}</main>
+        <footer className="md:hidden px-6 pt-2 pb-4 text-center text-xs text-on-surface-variant">
+          <a href={href.privacy} className="hover:underline">{t('Privacy policy')}</a>
         </footer>
       </div>
 
-      {/* Mobile tab bar: lifted off the bottom edge and in from the sides, so the outer tabs aren't
-          lost in the phone's rounded corners. */}
-      <nav aria-label={t('Main')} className="md:hidden fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 rounded-2xl bg-surface-container-lowest/95 backdrop-blur border border-outline-variant/30 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.25)]">
-        <ul className="flex px-1">
+      <nav aria-label={t('Main')} className="ritmas-shell-tabs">
+        <ul>
           {items.map((item) => (
-            <li key={item.label} className="flex-1">
-              <a
-                href={item.href}
-                aria-current={item.active ? 'page' : undefined}
-                className={`flex flex-col items-center gap-0.5 py-1.5 text-[10px] font-label ${item.active ? 'text-primary font-semibold' : 'text-on-surface-variant'}`}
-              >
-                <span className={`px-3 py-0.5 rounded-full ${item.active ? 'bg-primary-fixed' : ''}`}>
-                  <Icon name={item.icon} filled={item.active} className="!text-[20px]" />
-                </span>
-                {item.label}
+            <li key={item.href}>
+              <a href={item.href} aria-current={item.active ? 'page' : undefined}>
+                <span className="ritmas-shell-tab-icon"><RitmasIcon name={item.icon} filled={item.active} className="!text-[21px]" /></span>
+                <span>{item.label}</span>
               </a>
             </li>
           ))}

@@ -5,15 +5,15 @@ import { getLang, locale, num, t } from '../../i18n/i18n';
 import { LanguageSwitch } from '../../i18n/LanguageSwitch';
 import { href } from '../../router';
 import { Icon } from '../../components/ui';
-import { Device } from './Device';
 import { ConnectScene, MetricsScene, PlanScene, ProgressScene } from './Scenes';
-import { useCountUp, useInView, useScrollVar } from './motion';
+import { useCountUp, useInView } from './motion';
+import './ritmas-landing.css';
 
 // ---------- small building blocks ----------
 
 const cta = {
   primary:
-    'inline-flex items-center justify-center gap-2 rounded-full bg-brand px-7 py-3.5 font-label text-[15px] font-semibold text-white shadow-[0_10px_30px_-10px_rgba(103,61,230,0.8)] transition-all hover:bg-brand-bright hover:-translate-y-0.5',
+    'inline-flex items-center justify-center gap-2 rounded-full bg-brand px-7 py-3.5 font-label text-[15px] font-semibold text-white shadow-[0_10px_30px_-10px_rgba(49,92,70,0.8)] transition-all hover:bg-brand-bright hover:-translate-y-0.5',
   light:
     'inline-flex items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 font-label text-[15px] font-semibold text-brand-deep transition-all hover:-translate-y-0.5 hover:shadow-lg',
   ghostDark:
@@ -37,21 +37,7 @@ function Eyebrow({ children, dark }: { children: ReactNode; dark?: boolean }) {
   );
 }
 
-const scrollToId = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-/** Splits a headline into words that blur in one after another. */
-function WordsIn({ text, start = 0, wordClassName = '' }: { text: string; start?: number; wordClassName?: string }) {
-  // Styles go on each word: gradient text (background-clip) does not reach into inline-block children.
-  return (
-    <>
-      {text.split(' ').map((w, i) => (
-        <span key={i} className={`word-in ${wordClassName}`} style={{ ['--delay' as string]: `${start + i * 0.07}s` }}>
-          {w}&nbsp;
-        </span>
-      ))}
-    </>
-  );
-}
+const scrollToId = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 
 // ---------- sections ----------
 
@@ -76,12 +62,12 @@ function Nav() {
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand to-brand-bright text-white">
             <Icon name="sprint" className="text-xl" />
           </span>
-          <span className={`font-headline text-xl font-bold tracking-tight transition-colors ${solid ? 'text-ink' : 'text-white'}`}>Runn</span>
+          <span className={`font-headline text-xl font-bold tracking-tight transition-colors ${solid ? 'text-ink' : 'text-white'}`}>RUNN</span>
         </a>
         <ul className="hidden lg:flex items-center gap-8">
           {links.map(([id, label]) => (
             <li key={id}>
-              <button type="button" onClick={() => scrollToId(id)} className={`font-label text-sm font-medium transition-colors ${solid ? 'text-[#4b4760] hover:text-brand' : 'text-white/80 hover:text-white'}`}>
+              <button type="button" onClick={() => scrollToId(id)} className={`font-label text-sm font-medium transition-colors ${solid ? 'text-[#3e4c47] hover:text-brand' : 'text-white/80 hover:text-white'}`}>
                 {label}
               </button>
             </li>
@@ -103,73 +89,49 @@ function Nav() {
 }
 
 function Hero() {
-  // --p: 0 → 1 while the hero scrolls through the viewport. Motion starts once it begins to leave.
-  const ref = useScrollVar<HTMLElement>('through');
-  const out = 'max(0, (var(--p, 0) - 0.5) * 2)';
+  const lt = getLang() === 'lt';
   return (
-    <section ref={ref} className="relative overflow-hidden bg-brand-night pt-28 md:pt-36 pb-20 md:pb-28">
-      {/* glows: radial gradients instead of blur filters, so scrolling stays cheap */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(40%_50%_at_10%_10%,rgba(103,61,230,0.55),transparent),radial-gradient(35%_45%_at_90%_30%,rgba(140,107,255,0.4),transparent)]" />
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.08)_1px,transparent_0)] [background-size:28px_28px]" />
-
-      <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 md:px-8 lg:grid-cols-[1.1fr_0.9fr]">
-        <div className="min-w-0 will-change-transform" style={{ opacity: `calc(1 - ${out} * 0.9)`, transform: `translateY(calc(${out} * -40px))` }}>
-          <div className="word-in" style={{ ['--delay' as string]: '0s' }}>
-            <Eyebrow dark>
-              <Icon name="auto_awesome" className="text-sm" /> {t('New: the Runn trainer reads your sleep every morning')}
-            </Eyebrow>
-          </div>
-          <h1 className="mt-6 font-headline text-[40px] leading-[1.04] sm:text-6xl lg:text-[60px] xl:text-[68px] font-semibold tracking-[-0.03em] text-white [overflow-wrap:anywhere]">
-            <WordsIn text={t('Train with a plan.')} start={0.1} />
-            <br />
-            <WordsIn text={t('Know if it’s working.')} start={0.45} wordClassName="bg-gradient-to-r from-brand-soft to-[#b9a6ff] bg-clip-text text-transparent pb-[0.08em]" />
-          </h1>
-          <p className="word-in mt-6 max-w-lg font-body text-lg md:text-xl text-white/75 leading-relaxed" style={{ ['--delay' as string]: '0.9s' }}>
-            {t('Run with a plan that adapts to your logged training and goals.')}
-          </p>
-          <div className="word-in mt-9" style={{ ['--delay' as string]: '1.05s' }}>
-            <a href={href.signup} className={cta.primary}>
-              {t('Start free')} <Icon name="arrow_forward" className="text-lg" />
-            </a>
-          </div>
-        </div>
-
-        {/* Two real app screens in phones, with gentle parallax as the hero scrolls away */}
-        <div className="relative mx-auto h-[520px] sm:h-[600px] w-full max-w-[340px] sm:max-w-[420px]">
-          <div className="absolute right-0 top-10 will-change-transform" style={{ transform: `translateY(calc(${out} * -30px)) rotate(calc(7deg - ${out} * 3deg))` }}>
-            <div className="word-in" style={{ ['--delay' as string]: '0.55s' }}>
-              <Device screen="goal" alt={t('Goal race prediction in Runn')} className="w-[190px] sm:w-[230px] opacity-90" />
-            </div>
-          </div>
-          <div className="absolute left-0 top-0 will-change-transform" style={{ transform: `translateY(calc(${out} * -90px)) rotate(calc(-4deg + ${out} * 4deg))` }}>
-            <div className="word-in" style={{ ['--delay' as string]: '0.35s' }}>
-              <Device screen="today" eager alt={t('Today screen in Runn')} className="w-[230px] sm:w-[270px]" />
-            </div>
-          </div>
-          <div className="absolute -left-3 sm:-left-10 bottom-16 will-change-transform" style={{ transform: `translateY(calc(${out} * -150px))` }}>
-            <div className="word-in" style={{ ['--delay' as string]: '0.9s' }}>
-              <div className="float-y rounded-2xl bg-white/95 px-4 py-3 shadow-2xl">
-                <p className="text-[11px] font-label text-[#6b6880]">{t('Plan adherence')}</p>
-                <p className="font-headline text-2xl text-ink">
-                  81% <span className="text-sm text-mint">▲ 6%</span>
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="absolute -right-2 sm:-right-8 bottom-4 will-change-transform" style={{ transform: `translateY(calc(${out} * -60px))` }}>
-            <div className="word-in" style={{ ['--delay' as string]: '1.1s' }}>
-              <div className="float-y [animation-delay:1.5s] rounded-2xl bg-brand px-4 py-3 text-white shadow-2xl shadow-brand/40">
-                <p className="flex items-center gap-1.5 text-[11px] font-label text-white/80">
-                  <Icon name="neurology" className="text-sm" /> {t('Runn trainer')}
-                </p>
-                <p className="font-headline text-[15px]">{t('Next 4 weeks are ready')}</p>
-              </div>
-            </div>
-          </div>
+    <section className="ritmas-hero" aria-labelledby="ritmas-title">
+      <img className="ritmas-hero__photo" src="/landing/ritmas-dawn.svg" alt="" fetchPriority="high" width="1536" height="1024" />
+      <div className="ritmas-hero__content">
+        <p className="ritmas-hero__kicker"><span aria-hidden="true" />{lt ? 'Tavo bėgimo ritmas' : 'Find your running rhythm'}</p>
+        <h1 id="ritmas-title">{lt ? 'Bėk savo ritmu.' : 'Run in your rhythm.'}</h1>
+        <p className="ritmas-hero__lede">{lt
+          ? 'Žinok, ką bėgti šiandien, kodėl tai svarbu ir kaip artėji prie savo tikslo.'
+          : 'Know what to run today, why it matters, and how it brings you closer to your goal.'}</p>
+        <div className="ritmas-hero__actions">
+          <a href={href.signup} className="ritmas-hero__primary">{t('Start free')} <Icon name="arrow_outward" className="text-xl" /></a>
+          <a href={href.login} className="ritmas-hero__secondary">{t('Sign in')}</a>
         </div>
       </div>
+      <span className="ritmas-hero__note" aria-hidden="true">RUNN / 01</span>
     </section>
   );
+}
+
+function StartingPoints() {
+  const lt = getLang() === 'lt';
+  const navigation = [
+    { id: 'how', n: '01', en: ['Today', 'Open the day with one clear next step.'], lt: ['Šiandien', 'Viena aiški treniruotė ir vietos poilsiui.'] },
+    { id: 'features', n: '02', en: ['Your coach', 'A plan that can change when your week does.'], lt: ['Tavo treneris', 'Planas prisitaiko, kai pasikeičia tavo savaitė.'] },
+    { id: 'features', n: '03', en: ['Your progress', 'See what is changing, without chasing every number.'], lt: ['Tavo progresas', 'Matyk pokytį, o ne vien skaičius.'] },
+  ];
+  return <section className="ritmas-start" aria-labelledby="ritmas-start-title">
+    <div className="ritmas-start__intro">
+      <p>{lt ? 'Nuo pirmo žingsnio' : 'From the first step'}</p>
+      <h2 id="ritmas-start-title">{lt ? 'Pirmiausia bėgimas. Skaičiai palauks.' : 'The run comes first. The numbers can wait.'}</h2>
+    </div>
+    <div className="ritmas-start__cards">
+      {navigation.map(({id,n,en,lt:textLt}) => {
+        const [title, body] = lt ? textLt : en;
+        return <button key={n} type="button" onClick={() => scrollToId(id)}>
+          <span className="ritmas-start__number">{n} <Icon name="arrow_downward" className="text-lg" /></span>
+          <h3>{title}</h3>
+          <p>{body}</p>
+        </button>;
+      })}
+    </div>
+  </section>;
 }
 
 function WorksWith() {
@@ -181,12 +143,12 @@ function WorksWith() {
     { icon: 'smartphone', name: t('Phone & desktop') },
   ];
   return (
-    <section className="border-b border-[#ece9f5] bg-white py-8">
+    <section className="border-b border-[#e5e9e0] bg-white py-8">
       <div className="mx-auto flex max-w-7xl flex-col items-center gap-5 px-5 md:flex-row md:justify-between md:px-8">
-        <p className="font-label text-sm font-semibold text-[#6b6880]">{t('Works with what you already use')}</p>
+        <p className="font-label text-sm font-semibold text-[#53635b]">{t('Works with what you already use')}</p>
         <ul className="flex flex-wrap justify-center gap-x-8 gap-y-3">
           {items.map((i) => (
-            <li key={i.name} className="flex items-center gap-2 font-headline text-[15px] text-[#4b4760]">
+            <li key={i.name} className="flex items-center gap-2 font-headline text-[15px] text-[#3e4c47]">
               <Icon name={i.icon} className="text-xl text-brand" /> {i.name}
             </li>
           ))}
@@ -196,91 +158,34 @@ function WorksWith() {
   );
 }
 
-/** Apple-style statement: words light up as you scroll (CSS-only per frame, no re-render). */
-function Statement() {
-  const ref = useScrollVar<HTMLElement>('through');
-  const words = t('A plan that adapts to your life — not the other way round. Miss a day, feel tired, travel: Runn adjusts and keeps you honest about your goal.').split(' ');
-  const n = words.length;
-  return (
-    <section ref={ref} className="bg-white py-28 md:py-40">
-      <p className="mx-auto max-w-5xl px-5 md:px-8 font-headline text-3xl leading-[1.25] sm:text-5xl md:text-[56px] md:leading-[1.15] font-semibold tracking-[-0.02em] text-ink">
-        {words.map((w, i) => (
-          <span key={i} style={{ opacity: `clamp(0.16, calc((var(--p, 1) - 0.2) / 0.42 * ${n} - ${i} + 0.6), 1)` }}>
-            {w}{' '}
-          </span>
-        ))}
-      </p>
-    </section>
-  );
-}
-
-/**
- * Pinned scroll story with real app screens. Scrolling only updates a CSS variable;
- * React re-renders when the active step changes (four times in total), not every frame.
- */
 function HowItWorks() {
+  const lt = getLang() === 'lt';
   const steps = [
-    { icon: 'sync', title: t('Add a data source'), text: t('Available integrations import activities into History. The adaptive coach currently uses the runs you log there yourself.'), Scene: ConnectScene },
-    { icon: 'calendar_month', title: t('Get a plan from Runn or your own trainer'), text: t('Runn writes the weeks ahead in seconds, anonymously. Or a personal trainer builds an individual plan just for you.'), Scene: PlanScene },
-    { icon: 'monitor_heart', title: t('Everything from your watch counts'), text: t('Heart rate, resting pulse, HRV and recovery are taken into account for your next plan. Slept badly? Runn and your trainer will see it.'), Scene: MetricsScene },
-    { icon: 'trending_up', title: t('Run more, and faster'), text: t('Within a few months the results show: longer weeks, faster times and a new personal best.'), Scene: ProgressScene },
+    { icon: 'sync', title: lt ? 'Visa istorija vienoje vietoje' : 'Keep your runs together', text: lt ? 'Peržiūrėk RUNN išsaugotus bėgimus. Adaptyvus treneris analizuoja jo skiltyje tavo įrašytas veiklas.' : 'See runs already saved in RUNN. The adaptive coach uses the runs you log in its own workspace.', Scene: ConnectScene },
+    { icon: 'calendar_month', title: lt ? 'Matyk savo savaitę' : 'See the week ahead', text: lt ? 'Atverk kitą treniruotę, peržiūrėk savaitę ir planuok aplink savo laisvas dienas.' : 'Open the next workout, look ahead or plan around your available days.', Scene: PlanScene },
+    { icon: 'monitor_heart', title: lt ? 'Papasakok, kaip jautiesi' : 'Check in with yourself', text: lt ? 'Pridėk savijautą ir turimus atsistatymo rodiklius. Ko nėra, RUNN nelaiko nuliu.' : 'Log how you feel and any available recovery data. Missing values are not treated as zero.', Scene: MetricsScene },
+    { icon: 'trending_up', title: lt ? 'Pastebėk pokytį' : 'Notice the progress', text: lt ? 'Pradėk nuo savaitės ir savo tikslo. Atskirame ekrane rasi detalius rodiklius.' : 'Start with the week and your goal. Open the detailed metrics when you need them.', Scene: ProgressScene },
   ];
-  const n = steps.length;
   const [active, setActive] = useState(0);
-  const ref = useScrollVar<HTMLElement>('pinned', (p) => {
-    const next = Math.min(n - 1, Math.floor(p * n));
-    setActive((cur) => (cur === next ? cur : next));
-  });
+  const Scene = steps[active].Scene;
 
-  return (
-    <section
-      id="how"
-      ref={ref}
-      className="relative bg-brand-mist bg-[radial-gradient(45%_40%_at_85%_35%,rgba(103,61,230,0.14),transparent)]"
-      style={{ height: `${n * 85 + 40}vh` }}
-    >
-      <div className="sticky top-0 flex h-screen items-center overflow-hidden pt-16 md:pt-20 short:md:pt-16">
-        <div className="relative mx-auto grid w-full max-w-7xl items-center gap-2 sm:gap-4 lg:gap-16 px-5 md:px-8 lg:grid-cols-2">
-          <div className="order-2 lg:order-1">
-            <div className="hidden sm:block tiny:hidden"><Eyebrow>{t('How it works')}</Eyebrow></div>
-            <h2 className="mt-4 hidden sm:block short:hidden font-headline text-4xl md:text-5xl font-semibold tracking-[-0.02em] text-ink">{t('From first run to race day')}</h2>
-            <ol className="mt-0 sm:mt-4 md:mt-10 short:md:mt-5 tiny:mt-0 space-y-1 md:space-y-2 short:md:space-y-1">
-              {steps.map((s, i) => {
-                const on = i === active;
-                return (
-                  <li key={s.title} className={`rounded-2xl px-3 py-2 md:p-5 short:md:px-5 short:md:py-3 transition-[background-color,box-shadow,opacity] duration-500 ${on ? 'bg-white shadow-[0_20px_40px_-24px_rgba(47,28,106,0.45)]' : 'opacity-45'}`}>
-                    <div className="flex items-center gap-3">
-                      <span className={`flex h-9 w-9 md:h-10 md:w-10 flex-shrink-0 items-center justify-center rounded-xl transition-colors duration-500 ${on ? 'bg-brand text-white' : 'bg-white text-brand'}`}>
-                        <Icon name={s.icon} />
-                      </span>
-                      <p className="font-headline text-base md:text-xl text-ink">{s.title}</p>
-                    </div>
-                    <p className={`pl-12 md:pl-[52px] mt-1.5 font-body text-sm md:text-[15px] leading-relaxed text-[#4b4760] ${on ? '' : 'hidden'}`}>{s.text}</p>
-                    <div className="ml-12 md:ml-[52px] mt-2 md:mt-3 h-1 rounded-full bg-brand-soft/70 overflow-hidden">
-                      <div className="h-full rounded-full bg-brand" style={{ width: `clamp(0%, calc((var(--p, 0) * ${n} - ${i}) * 100%), 100%)` }} />
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-          <div className="order-1 lg:order-2 relative h-[230px] max-lg:short:h-[200px] max-lg:tiny:h-[175px] lg:h-[540px] short:lg:h-[432px] tiny:lg:h-[350px]">
-            {/* Scenes are drawn at 460×540 and scaled to fit; only the active one is visible. */}
-            {steps.map(({ Scene, title }, i) => (
-              <div
-                key={title}
-                aria-hidden={i !== active}
-                className="absolute left-1/2 top-0 origin-top -translate-x-1/2 scale-[0.42] max-lg:short:scale-[0.37] max-lg:tiny:scale-[0.32] lg:scale-100 short:lg:scale-[0.8] tiny:lg:scale-[0.65] transition-opacity duration-500"
-                style={{ opacity: i === active ? 1 : 0, pointerEvents: i === active ? 'auto' : 'none' }}
-              >
-                <Scene on={i === active} />
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
+  return <section id="how" className="ritmas-how" aria-labelledby="ritmas-how-title">
+    <div>
+      <Eyebrow>{t('How it works')}</Eyebrow>
+      <h2 id="ritmas-how-title">{t('From first run to race day')}</h2>
+      <ol className="ritmas-how__steps">
+        {steps.map((s, i) => <li key={s.icon}>
+          <button type="button" aria-expanded={active === i} aria-controls={'ritmas-step-'+i} onClick={() => setActive(i)}>
+            <Icon name={s.icon} />
+            <span>{s.title}</span>
+            <Icon name={active === i ? 'remove' : 'add'} />
+          </button>
+          <p id={'ritmas-step-'+i} hidden={active !== i}>{s.text}</p>
+        </li>)}
+      </ol>
+    </div>
+    <div aria-hidden="true" className="ritmas-how__visual"><div key={active}><Scene on /></div></div>
+  </section>;
 }
 
 function Features() {
@@ -296,12 +201,12 @@ function Features() {
           {/* Coach — big */}
           <Reveal className="md:col-span-4">
             <div className="group relative grid h-full gap-8 overflow-hidden rounded-[32px] bg-gradient-to-br from-brand-deep to-brand p-8 md:p-10 text-white lg:grid-cols-[1fr_auto]">
-              <div aria-hidden className="pointer-events-none absolute -right-20 -bottom-24 h-72 w-72 rounded-full bg-[radial-gradient(closest-side,rgba(140,107,255,0.6),transparent)] transition-transform duration-700 group-hover:scale-125" />
+              <div aria-hidden className="pointer-events-none absolute -right-20 -bottom-24 h-72 w-72 rounded-full bg-[radial-gradient(closest-side,rgba(105,141,88,0.6),transparent)] transition-transform duration-700 group-hover:scale-125" />
               <div className="relative">
                 <Icon name="neurology" className="text-4xl text-brand-soft" />
                 <h3 className="mt-6 font-headline text-3xl md:text-4xl font-semibold">{t('A coach in your pocket')}</h3>
                 <p className="mt-3 max-w-lg font-body text-white/80 text-lg leading-relaxed">
-                  {t('The Runn trainer reads every run and every night of sleep, recommends your day, and writes your plan from your past performance. With a personal trainer, it works next to them as an extra.')}
+                  {getLang() === 'lt' ? 'Pamatyk savaitės pasiūlymą pagal tavo įrašytus bėgimus ir savijautą. Rekomendaciją spręsti paliekame tau.' : 'See a weekly suggestion based on the runs and check-ins you log. You decide what to do next.'}
                 </p>
                 <div className="mt-8 flex flex-wrap gap-3">
                   <span className="rounded-full bg-white/15 px-4 py-2 font-label text-sm">{t('Daily recommendation · Auto mode')}</span>
@@ -345,7 +250,7 @@ function FeatureCard({ icon, title, text, children }: { icon: string; title: str
         <Icon name={icon} />
       </span>
       <h3 className="mt-5 font-headline text-xl font-semibold text-ink">{title}</h3>
-      <p className="mt-2 font-body text-[15px] leading-relaxed text-[#4b4760]">{text}</p>
+      <p className="mt-2 font-body text-[15px] leading-relaxed text-[#3e4c47]">{text}</p>
       <div className="mt-auto pt-6">
         <div className="rounded-2xl bg-white p-4 shadow-[0_12px_30px_-20px_rgba(47,28,106,0.4)]">{children}</div>
       </div>
@@ -353,7 +258,7 @@ function FeatureCard({ icon, title, text, children }: { icon: string; title: str
   );
 }
 
-const miniLabel = 'font-label text-[11px] text-[#6b6880]';
+const miniLabel = 'font-label text-[11px] text-[#53635b]';
 
 /** A week of the generated plan. */
 function MiniWeek() {
@@ -391,14 +296,14 @@ function MiniGoal() {
   return (
     <div className="flex items-center gap-4">
       <svg viewBox="0 0 64 64" className="h-16 w-16 flex-shrink-0 -rotate-90" role="img" aria-label={t('{p} chance of reaching the goal', { p: '72 %' })}>
-        <circle cx="32" cy="32" r={r} fill="none" stroke="#ebe4ff" strokeWidth="7" />
-        <circle cx="32" cy="32" r={r} fill="none" stroke="#673de6" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} />
+        <circle cx="32" cy="32" r={r} fill="none" stroke="#e2edcd" strokeWidth="7" />
+        <circle cx="32" cy="32" r={r} fill="none" stroke="#315c46" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} />
         <text x="32" y="37" textAnchor="middle" transform="rotate(90 32 32)" className="fill-ink font-headline text-[15px] font-semibold">72%</text>
       </svg>
       <dl className="grid flex-1 grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-label text-xs">
-        <dt className="text-[#6b6880]">{t('Predicted')}</dt>
+        <dt className="text-[#53635b]">{t('Predicted')}</dt>
         <dd className="text-right font-semibold tabular-nums text-ink">1:43:20</dd>
-        <dt className="text-[#6b6880]">{t('Your goal')}</dt>
+        <dt className="text-[#53635b]">{t('Your goal')}</dt>
         <dd className="text-right font-semibold tabular-nums text-ink">1:45:00</dd>
         <dd className="col-span-2 mt-1 text-[11px] text-[#007a57]">{t('72% chance to finish under your goal')}</dd>
       </dl>
@@ -409,7 +314,7 @@ function MiniGoal() {
 /** Last 6 weeks: one dot per planned run. */
 function MiniAdherence() {
   const weeks = ['ddddp', 'dddmd', 'dddd', 'ddpde', 'ddddd', 'dddd'];
-  const color: Record<string, string> = { d: 'bg-mint', p: 'bg-[#ffc24b]', m: 'bg-[#ff6b6b]', e: 'bg-[#c9c3dc]' };
+  const color: Record<string, string> = { d: 'bg-mint', p: 'bg-[#ffc24b]', m: 'bg-[#ff6b6b]', e: 'bg-[#c6d1c5]' };
   const legend: [string, string][] = [
     ['d', t('Completed')],
     ['p', t('Partly')],
@@ -459,9 +364,9 @@ function MiniFitness() {
         <p className={miniLabel}>{t('fitness score, 12 weeks')}</p>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full" role="img" aria-label={t('Fitness score rose from 41.2 to 45.2 in 12 weeks')}>
-        <path d={`${d}L${last[0]},${H}L4,${H}Z`} fill="#673de6" opacity="0.08" />
-        <path d={d} fill="none" stroke="#673de6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx={last[0]} cy={last[1]} r="4" fill="#673de6" stroke="#fff" strokeWidth="2" />
+        <path d={`${d}L${last[0]},${H}L4,${H}Z`} fill="#315c46" opacity="0.08" />
+        <path d={d} fill="none" stroke="#315c46" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx={last[0]} cy={last[1]} r="4" fill="#315c46" stroke="#fff" strokeWidth="2" />
       </svg>
       <p className={`mt-1 ${miniLabel}`}>{t('Easy pace now 5:38/km instead of 6:05/km')}</p>
     </div>
@@ -474,9 +379,9 @@ function MiniBadDay() {
     <div>
       <p className={miniLabel}>{t('Thursday')}</p>
       <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-brand-mist p-1 font-label text-[11px] font-semibold">
-        <span className="rounded-lg px-1 py-1.5 text-center text-[#6b6880]">{t('Normal')}</span>
+        <span className="rounded-lg px-1 py-1.5 text-center text-[#53635b]">{t('Normal')}</span>
         <span className="rounded-lg bg-white px-1 py-1.5 text-center text-brand shadow-sm">{t('Easy')}</span>
-        <span className="rounded-lg px-1 py-1.5 text-center text-[#6b6880]">{t('Can’t train')}</span>
+        <span className="rounded-lg px-1 py-1.5 text-center text-[#53635b]">{t('Can’t train')}</span>
       </div>
       <p className="mt-3 font-label text-[13px] font-semibold text-ink">
         <span className="text-[#9b97ad] line-through">{t('Intervals')}</span> → {t('Easy 5 km')}
@@ -493,14 +398,14 @@ function ForWho() {
     <section className="bg-white pb-24 md:pb-32">
       <div className="mx-auto grid max-w-7xl gap-5 px-5 md:grid-cols-2 md:px-8">
         <Reveal>
-          <div className="h-full rounded-[32px] border border-[#ece9f5] p-8 md:p-10">
+          <div className="h-full rounded-[32px] border border-[#e5e9e0] p-8 md:p-10">
             <span className="inline-flex items-center gap-2 rounded-full bg-brand-soft px-3 py-1 font-label text-xs font-semibold text-brand">
               <Icon name="directions_run" className="text-sm" /> {t('For runners')}
             </span>
             <h3 className="mt-5 font-headline text-3xl font-semibold text-ink">{t('Run your plan, not your spreadsheet.')}</h3>
             <ul className="mt-6 space-y-3">
               {runner.map((x) => (
-                <li key={x} className="flex items-center gap-3 font-body text-[15px] text-[#4b4760]">
+                <li key={x} className="flex items-center gap-3 font-body text-[15px] text-[#3e4c47]">
                   <Icon name="check_circle" filled className="text-mint" /> {x}
                 </li>
               ))}
@@ -593,19 +498,19 @@ function Pricing() {
         <Reveal className="text-center">
           <Eyebrow>{t('Pricing')}</Eyebrow>
           <h2 className="mt-4 font-headline text-4xl md:text-6xl font-semibold tracking-[-0.03em] text-ink">{t('Free to start. Fair to grow.')}</h2>
-          <p className="mx-auto mt-4 max-w-xl font-body text-lg text-[#4b4760]">{t('Runn is free for runners and trainers. The Runn trainer is the only paid extra: the first 30 days are free, then 8,90 € a month, cancel any time.')}</p>
+          <p className="mx-auto mt-4 max-w-xl font-body text-lg text-[#3e4c47]">{t('Runn is free for runners and trainers. The Runn trainer is the only paid extra: the first 30 days are free, then 8,90 € a month, cancel any time.')}</p>
         </Reveal>
         <div className="mt-14 grid gap-5 lg:grid-cols-3 lg:items-stretch">
           {plans.map((pl, i) => (
             <Reveal key={pl.name} delay={i * 0.08}>
-              <div className={`relative flex h-full flex-col rounded-[32px] p-8 transition-transform duration-500 hover:-translate-y-1 ${pl.highlight ? 'bg-brand text-white shadow-[0_30px_60px_-20px_rgba(103,61,230,0.6)] lg:scale-[1.03]' : 'bg-white text-ink'}`}>
+              <div className={`relative flex h-full flex-col rounded-[32px] p-8 transition-transform duration-500 hover:-translate-y-1 ${pl.highlight ? 'bg-brand text-white shadow-[0_30px_60px_-20px_rgba(49,92,70,0.6)] lg:scale-[1.03]' : 'bg-white text-ink'}`}>
                 {pl.highlight && (
                   <span className="absolute -top-3 left-8 rounded-full bg-mint px-3 py-1 font-label text-xs font-bold text-white">{t('Most personal')}</span>
                 )}
                 <p className={`font-label text-sm font-semibold ${pl.highlight ? 'text-brand-soft' : 'text-brand'}`}>{pl.name}</p>
                 <p className="mt-4 font-headline text-4xl font-semibold tracking-tight">{pl.price}</p>
-                <p className={`font-label text-sm ${pl.highlight ? 'text-white/70' : 'text-[#6b6880]'}`}>{pl.note}</p>
-                <p className={`mt-4 font-body text-[15px] ${pl.highlight ? 'text-white/85' : 'text-[#4b4760]'}`}>{pl.text}</p>
+                <p className={`font-label text-sm ${pl.highlight ? 'text-white/70' : 'text-[#53635b]'}`}>{pl.note}</p>
+                <p className={`mt-4 font-body text-[15px] ${pl.highlight ? 'text-white/85' : 'text-[#3e4c47]'}`}>{pl.text}</p>
                 <ul className="mt-6 space-y-3">
                   {pl.items.map((x) => (
                     <li key={x} className="flex items-center gap-2.5 font-body text-[15px]">
@@ -650,7 +555,7 @@ function Faq() {
                     <Icon name="add" />
                   </span>
                 </summary>
-                <p className="mt-3 font-body text-[15px] leading-relaxed text-[#4b4760]">{a}</p>
+                <p className="mt-3 font-body text-[15px] leading-relaxed text-[#3e4c47]">{a}</p>
               </details>
             </Reveal>
           ))}
@@ -667,7 +572,7 @@ function FinalCta() {
         <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[40px] bg-gradient-to-br from-brand-deep via-brand to-brand-bright px-8 py-16 md:px-16 md:py-24 text-center text-white">
           <div aria-hidden className="glow-pan absolute inset-0 bg-[linear-gradient(110deg,transparent_30%,rgba(255,255,255,0.12)_50%,transparent_70%)]" />
           <h2 className="relative font-headline text-4xl md:text-6xl font-semibold tracking-[-0.03em]">{t('Your next race starts with this run.')}</h2>
-          <p className="relative mx-auto mt-4 max-w-xl font-body text-lg text-white/80">{t('Create a free account, connect your watch and get your first plan in minutes.')}</p>
+          <p className="relative mx-auto mt-4 max-w-xl font-body text-lg text-white/80">{getLang() === 'lt' ? 'Susikurk nemokamą paskyrą ir pradėk nuo savo tikslo bei artimiausios treniruotės.' : 'Create a free account and start with your goal and your next workout.'}</p>
           <div className="relative mt-9 flex flex-col sm:flex-row justify-center gap-3">
             <a href={href.signup} className={cta.light}>
               {t('Start free')} <Icon name="arrow_forward" className="text-lg" />
@@ -684,16 +589,16 @@ function FinalCta() {
 
 function Footer() {
   return (
-    <footer className="border-t border-[#ece9f5] bg-white py-10">
+    <footer className="border-t border-[#e5e9e0] bg-white py-10">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 md:flex-row md:px-8">
         <div className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand to-brand-bright text-white">
             <Icon name="sprint" className="text-lg" />
           </span>
-          <span className="font-headline text-lg font-bold text-ink">Runn</span>
+          <span className="font-headline text-lg font-bold text-ink">RUNN</span>
         </div>
-        <p className="font-label text-sm text-[#6b6880] text-center">{t('Predictions are estimates based on your training data.')}</p>
-        <p className="font-label text-sm text-[#6b6880]">
+        <p className="font-label text-sm text-[#53635b] text-center">{t('Predictions are estimates based on your training data.')}</p>
+        <p className="font-label text-sm text-[#53635b]">
           <a href={href.privacy} className="hover:text-ink hover:underline">
             {t('Privacy policy')}
           </a>
@@ -707,12 +612,12 @@ function Footer() {
 export function Landing() {
   useBrandTheme();
   return (
-    <div className="bg-white text-ink selection:bg-brand-soft selection:text-brand-deep">
+    <div className="ritmas-landing bg-white text-ink selection:bg-brand-soft selection:text-brand-deep">
       <Nav />
       <main>
         <Hero />
+        <StartingPoints />
         <WorksWith />
-        <Statement />
         <HowItWorks />
         <Features />
         <ForWho />

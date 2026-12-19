@@ -37,8 +37,10 @@ plansRouter.get(
   '/plans',
   route((req, res) => {
     const u = req.user!;
-    const goal = u.role === 'runner' ? getGoal(u.id) : undefined;
-    const current = get<{ plan_id: string | null }>('SELECT plan_id FROM users WHERE id = ?', u.id)?.plan_id ?? null;
+    // A trainer looking for a plan for one of their runners: goal fit is the runner's.
+    const forRunner = u.role === 'trainer' && typeof req.query.runner === 'string' ? get<{ id: string }>('SELECT id FROM users WHERE id = ? AND coach_id = ?', req.query.runner, u.id)?.id : undefined;
+    const goal = u.role === 'runner' ? getGoal(u.id) : forRunner ? getGoal(forRunner) : undefined;
+    const current = get<{ plan_id: string | null }>('SELECT plan_id FROM users WHERE id = ?', forRunner ?? u.id)?.plan_id ?? null;
     const days = u.role === 'runner' ? daysOnPlan(u.id) : null;
     res.json({
       plans: catalog(u, goal?.distanceM ?? null),

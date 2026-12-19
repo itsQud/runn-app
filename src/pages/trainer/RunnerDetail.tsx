@@ -4,6 +4,7 @@ import { useApi } from '../../lib/useApi';
 import { href, type RunnerTab } from '../../router';
 import { ActivityList } from '../../components/runner/ActivityList';
 import { CalendarView } from '../../components/runner/CalendarView';
+import { PlanHeader } from '../../components/runner/PlanSwitch';
 import { ProgressView } from '../../components/runner/ProgressView';
 import { SyncButton } from '../../components/runner/SyncButton';
 import { RecoveryCard } from '../../components/runner/RecoveryCard';
@@ -151,6 +152,7 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
         {tab === 'today' && <RunnerToday id={id} units={runner.units} coachNote={t('Recover well.')} />}
         {tab === 'calendar' && (
           <>
+            <PlanHeader runnerId={id} self={false} hasTrainer onChanged={() => setKey((k) => k + 1)} />
             <SevenDays runnerId={id} canEditPlan={canEditPlan} onChanged={() => setKey((k) => k + 1)} />
             <CalendarView runnerId={id} canEditPlan={canEditPlan} canEditAvailability={false} goal={insights.data?.goal} />
           </>

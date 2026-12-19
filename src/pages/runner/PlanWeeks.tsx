@@ -19,7 +19,7 @@ const INTENSITY: { kinds: WorkoutKind[]; label: () => string }[] = [
   { kinds: ['tempo', 'intervals', 'race'], label: () => t('Fast') },
 ];
 
-export function PlanWeeks({ plan }: { plan: AiPlan }) {
+export function PlanWeeks({ plan }: { plan: Pick<AiPlan, 'weeks' | 'workouts' | 'from' | 'to'> }) {
   const byDate = new Map(plan.workouts.map((w) => [w.date, w]));
   const weeks = (plan.weeks.length ? plan.weeks.map((w) => w.weekStart) : [plan.from]).slice(0, SHOW_WEEKS);
   const used = new Set(plan.workouts.filter((w) => w.kind !== 'rest').map((w) => w.kind));

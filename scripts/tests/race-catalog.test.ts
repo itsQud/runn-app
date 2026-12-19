@@ -105,3 +105,18 @@ test('includes organizer records and qualifying marathons beyond the federation 
   assert.equal(paris.length, 1);
   assert.deepEqual(paris[0].distancesM, [42195]);
 });
+
+test('expanded covers are attached to the correct race, with an organizer source', async () => {
+  const catalog = await getRaceCatalog();
+  for (const [q, date, place, host] of [
+    ['vilnius trail run', '2027-05-01', 'Vilnius', 'vilniustrailrun.lt'],
+    ['congo river marathon', '2027-06-06', 'Kinshasa', 'congorivermarathon.com'],
+    ['mont blanc', '2027-08-22', 'Chamonix', 'montblanc.utmb.world'],
+    ['energa gdansk maraton', '2027-04-25', 'Gdańsk', 'gdanskmaraton.com'],
+  ]) {
+    const race = searchRaces(catalog, q, '2027-01-01').find((r) => r.date === date && r.place.includes(place));
+    assert.ok(race?.photoUrl?.startsWith('https://'), q);
+    assert.ok(race.photoSourceUrl && new URL(race.photoSourceUrl).hostname.endsWith(host), q);
+  }
+  assert.ok(catalog.filter((race) => race.date > '2026-12-19' && race.photoSourceUrl).length >= 100);
+});

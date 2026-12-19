@@ -13,6 +13,7 @@ export interface PublicRace {
   officialUrl?: string;
   imageUrl?: string;
   photoUrl?: string;
+  photoSourceUrl?: string;
   availability?: { status: RaceRegistrationStatus; checkedOn: string; url: string };
   registrations?: { count: number; checkedOn: string; url: string };
 }
@@ -67,7 +68,7 @@ export function getRaceCatalog() {
     .then(([{ default: items }, { default: details }, { default: rsu }, { default: photos }, { default: official }, { default: trail }, { default: signup }, { default: federations }]) => {
       const byEdition = new Map((details as Array<Pick<PublicRace, 'name' | 'date' | 'imageUrl' | 'officialUrl' | 'distancesM' | 'availability'>>)
         .map((detail) => [editionKey(detail), detail]));
-      const photosByEdition = new Map((photos as Array<Pick<PublicRace, 'name' | 'date' | 'officialUrl' | 'photoUrl'>>)
+      const photosByEdition = new Map((photos as Array<Pick<PublicRace, 'name' | 'date' | 'officialUrl' | 'photoUrl' | 'photoSourceUrl'>>)
         .map((photo) => [editionKey(photo), photo]));
       const openRaces = new Map(rsu.races.map((row) => [editionKey(row), row.url]));
       const combined: PublicRace[] = [
@@ -95,6 +96,7 @@ export function getRaceCatalog() {
         return {
           ...race, availability, ...curated,
           officialUrl: curated?.officialUrl ?? race.officialUrl ?? photo?.officialUrl,
+          photoSourceUrl: curated?.imageUrl ? undefined : photo?.photoSourceUrl,
           photoUrl: curated?.imageUrl ?? photo?.photoUrl ?? race.photoUrl ?? (race.source === 'RunSignup' ? undefined : race.imageUrl),
         };
       });

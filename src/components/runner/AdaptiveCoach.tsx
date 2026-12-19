@@ -1,18 +1,20 @@
 import { useState, type FormEvent } from 'react';
 import { useApi } from '../../lib/useApi';
 import { api, errorText } from '../../lib/api';
+import { PLAN_COUNTS, WEEKDAYS_MON0 } from '../../lib/schedulePreferences';
 import { useMe } from '../../auth/AuthContext';
 import { Card } from '../ui';
 import { btn } from '../styles';
 
-type Profile={age?:number;experienceMonths?:number;pastInjury:boolean;method:'pyramidal'|'polarized'|'threshold';minutesByDay:number[];easyPace?:[number,number];easyHr?:[number,number]};
+type Profile={age?:number;experienceMonths?:number;pastInjury:boolean;method:'pyramidal'|'polarized'|'threshold';minutesByDay:number[];sessionsPerWeekOptions?:number[];longRunDays?:number[];easyPace?:[number,number];easyHr?:[number,number]};
 type Data={
-  profile:Profile|null;automaticHistory?:{status:'unavailable';required:'authorized-provider';policyVersion:string;targetCompletedRunDays:number;direction:'read-only'};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
+  profile:Profile|null;scheduleDefaults?:Pick<Profile,'sessionsPerWeekOptions'|'longRunDays'>;automaticHistory?:{status:'unavailable';required:'authorized-provider';policyVersion:string;targetCompletedRunDays:number;direction:'read-only'};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
   plan?:{version:string;status:string;phase:string;reasons:string[];sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
   comparison?:{status:string;planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
 };
 const lt={
   automaticTitle:'Automatinė treniruočių istorija', automaticTarget:'Gavus leidimą, RUNN galėtų nuskaityti iki {days} dienų jau atliktų bėgimų. Į Garmin treniruočių ar planų nesiųs.', automaticUnavailable:'Adaptyvus treneris dar negali automatiškai gauti istorijos. Reikalinga oficiali integracija, leidžianti RUNN naudoti šiuos duomenis treniruočių rekomendacijoms.',
+  weeklyOptions:'Kiek kartų per savaitę gali bėgti?', longOptions:'Kuriomis dienomis tinka ilgasis bėgimas?', pickHint:'Gali pažymėti kelis variantus. Jei nieko nepažymėsi, šiame klausime pirmenybės nebus.',
   title:'Adaptyvus treneris (bandomoji versija)', show:'Atverti', options:'Profilis ir sutikimas', age:'Amžius', xp:'Bėgimo patirtis (mėn.)', method:'Metodika',
   pyramid:'Piramidinė', polarized:'Poliarizuota', threshold:'Slenkstinė (ribota)', day:'Galimos minutės per dieną (0 = poilsis)', injured:'Anksčiau patyriau bėgimo traumą',
   consent:'Sutinku, kad RUNN naudotų čia įvestus duomenis mano asmeniniams pasiūlymams. Duomenis galiu ištrinti.', save:'Išsaugoti',
@@ -32,6 +34,7 @@ const lt={
 };
 const en:typeof lt={
   automaticTitle:'Automatic training history', automaticTarget:'Once authorized, RUNN can request up to {days} days of completed runs. It will not send workouts or plans to Garmin.', automaticUnavailable:'The adaptive coach cannot fetch history automatically yet. RUNN needs an authorized integration that permits use of your data for training recommendations.',
+  weeklyOptions:'How many runs per week work for you?', longOptions:'Which days work for a long run?', pickHint:'Select multiple options if they work for you. Leave blank for no preference.',
   title:'Adaptive coach (beta)',show:'Open',options:'Profile and consent',age:'Age',xp:'Running experience (months)',method:'Method',
   pyramid:'Pyramidal',polarized:'Polarized',threshold:'Threshold (limited)',day:'Minutes available each day (0 = rest)',injured:'I have had a running injury',
   consent:'Allow RUNN to use these entries for my private suggestions. I can delete them.',save:'Save',
@@ -74,12 +77,12 @@ function field(f:FormData,n:string){const s=f.get(n);return typeof s==='string'&
 function range(f:FormData,name:string){const lo=field(f,name+'lo'),hi=field(f,name+'hi');return lo!=null&&hi!=null?[lo,hi]:undefined;}
 function split(f:FormData){const s=f.get('steps');return typeof s==='string'&&s.trim()?s.split(',').map(p=>Number(p.trim())):undefined;}
 function diff(v:number|undefined,f:number,unit:string){return typeof v==='number'?(`${v>0?'+':''}${Number((v/f).toFixed(2))} ${unit}`):'—';}
-export function AdaptiveCoachCard(){
+export function AdaptiveCoachCard({initiallyOpen=false}:{initiallyOpen?:boolean}={}){
   const me=useMe();
   const isLt=me.language==='lt';
   const l=isLt?lt:en;
   const item=(k:string)=>statusLabels[k]?.[isLt?0:1]??null;
-  const [open,setOpen]=useState(false);
+  const [open,setOpen]=useState(initiallyOpen);
   return <Card className="p-4"><div className="flex items-center justify-between gap-3"><h2 className="font-semibold">{l.title}</h2><button className={btn.secondary} type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?(isLt?'Suskleisti':'Collapse'):l.show}</button></div>{open&&<AdaptiveCoachBody l={l} item={item}/>}</Card>;
 }
 function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
@@ -94,6 +97,11 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
   };
   const submit=(fn:(f:FormData)=>void)=>(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();fn(new FormData(e.currentTarget));};
   const p=read.data?.profile;
+  const schedule = p ?? read.data?.scheduleDefaults;
+  const selectedNumbers=(form:FormData,name:string,allowed:readonly number[])=>{
+    const checked=form.getAll(name);
+    return allowed.filter(n=>checked.includes(String(n)));
+  };
   const workout=read.data?.plan;
   if(!read.data) return <p className="mt-3" role={read.error?'alert':'status'}>{read.error??'…'}</p>;
   return <div className="mt-3 space-y-4 text-sm">
@@ -102,13 +110,20 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     {error&&<p role="alert" className="text-error">{error}</p>}
     <details open={!p}>
       <summary className="font-semibold">{l.options}</summary>
-      <form className="mt-2 space-y-3" onSubmit={submit(f=>{void perform('/profile','PUT',{consent:f.has('consent'),age:field(f,'age'),experienceMonths:field(f,'xp'),pastInjury:f.has('injury'),method:f.get('method'),minutesByDay:Array.from({length:7},(_,i)=>field(f,'d'+i)??0),easyPace:range(f,'pace'),easyHr:range(f,'hr')});})}>
+      <form key={p?'saved':'setup'} className="mt-2 space-y-3" onSubmit={submit(f=>{void perform('/profile','PUT',{consent:f.has('consent'),age:field(f,'age'),experienceMonths:field(f,'xp'),pastInjury:f.has('injury'),method:f.get('method'),minutesByDay:Array.from({length:7},(_,i)=>field(f,'d'+i)??0),sessionsPerWeekOptions:selectedNumbers(f,'weekly',PLAN_COUNTS),longRunDays:selectedNumbers(f,'longDay',WEEKDAYS_MON0),easyPace:range(f,'pace'),easyHr:range(f,'hr')});})}>
         <div className="grid gap-2 sm:grid-cols-3">
           <label>{l.age}<input required type="number" min={18} max={100} name="age" defaultValue={p?.age} className={inputClass}/></label>
           <label>{l.xp}<input required type="number" min={0} max={1000} name="xp" defaultValue={p?.experienceMonths} className={inputClass}/></label>
           <label>{l.method}<select name="method" defaultValue={p?.method??'pyramidal'} className={inputClass}><option value="pyramidal">{l.pyramid}</option><option value="polarized">{l.polarized}</option><option value="threshold">{l.threshold}</option></select></label>
         </div>
-        <fieldset><legend>{l.day}</legend><div className="grid grid-cols-4 gap-2 sm:grid-cols-7">{l.dayLabels.map((s,i)=><label key={s}>{s}<input required type="number" min={0} max={180} name={'d'+i} defaultValue={p?.minutesByDay[i]??(i===1||i===3||i===6?25:0)} className={inputClass}/></label>)}</div></fieldset>
+        <fieldset><legend>{l.day}</legend><div className="grid grid-cols-4 gap-2 sm:grid-cols-7">{l.dayLabels.map((s,i)=><label key={s}>{s}<input required type="number" min={0} max={180} name={'d'+i} defaultValue={p?.minutesByDay[i]??0} className={inputClass}/></label>)}</div></fieldset>
+        <p className="text-on-surface-variant">{l.pickHint}</p>
+        <fieldset><legend>{l.weeklyOptions}</legend><div className="flex flex-wrap gap-2">
+          {PLAN_COUNTS.map(n=><label key={n} className="flex items-center gap-1 rounded-lg border border-outline-variant px-3 py-2"><input name="weekly" type="checkbox" value={n} defaultChecked={schedule?.sessionsPerWeekOptions?.includes(n)}/>{n}</label>)}
+        </div></fieldset>
+        <fieldset><legend>{l.longOptions}</legend><div className="flex flex-wrap gap-2">
+          {WEEKDAYS_MON0.map(n=><label key={n} className="flex items-center gap-1 rounded-lg border border-outline-variant px-3 py-2"><input name="longDay" type="checkbox" value={n} defaultChecked={schedule?.longRunDays?.includes(n)}/>{l.dayLabels[n]}</label>)}
+        </div></fieldset>
         <div className="grid gap-2 sm:grid-cols-2">{([['pace',l.paceRange,p?.easyPace,150,900],['hr',l.hrRange,p?.easyHr,55,220]] as const).map(([k,title,val,min,max])=>
           <fieldset key={k}><legend>{title}</legend><div className="grid grid-cols-2 gap-2"><input aria-label={title+' min'} type="number" min={min} max={max} name={k+'lo'} defaultValue={val?.[0]} className={inputClass}/><input aria-label={title+' max'} type="number" min={min} max={max} name={k+'hi'} defaultValue={val?.[1]} className={inputClass}/></div></fieldset>)}</div>
         <label className="flex items-start gap-2"><input name="injury" type="checkbox" defaultChecked={p?.pastInjury}/>{l.injured}</label>

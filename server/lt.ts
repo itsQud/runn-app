@@ -132,6 +132,8 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'Run on a rest day': 'Bėgta poilsio dieną',
   'No active plan on this date': 'Tą dieną nebuvo galiojančio plano',
   'This draft has expired. Generate a new plan.': 'Šis juodraštis nebegalioja. Sukurkite naują planą.',
+  'Open the adaptive coach in Calendar.': 'Adaptyvų trenerį atverkite Kalendoriuje.',
+  'The adaptive coach does not send workouts to Garmin.': 'Adaptyvus treneris nesiunčia treniruočių į Garmin.',
   'No run planned': 'Bėgimas nebuvo suplanuotas',
   'Cross-training': 'Kita veikla',
   'Matches the planned workout': 'Atitinka suplanuotą treniruotę',

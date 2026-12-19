@@ -6,6 +6,7 @@ import { api, errorText, type AiCoachState, type AiPlan, type AiPlanRequest, typ
 import { daysBetween, formatDate, formatDistance, formatPace, KIND_META, startOfWeek, timeAgo, todayIso } from '../../lib/format';
 import { chooseScheduleCount, PLAN_COUNTS, toggleChoice } from '../../lib/schedulePreferences';
 import { useApi } from '../../lib/useApi';
+import { defaultsToAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
 import { href } from '../../router';
 import { Card, ErrorNote, Field, Icon, Loading, Modal } from '../ui';
 import { btn, inputClass } from '../styles';
@@ -321,13 +322,14 @@ type Open = { kind: 'request'; initial?: AiPlanRequest } | { kind: 'preview'; pl
 
 export function AiCoachCard({ onPlanChanged, compact }: { onPlanChanged?: () => void; compact?: boolean }) {
   const me = useMe();
-  const state = useApi<AiCoachState>(me.aiCoach ? `/api/runners/${me.id}/ai-coach` : null);
+  const legacy=me.aiCoach&&!defaultsToAdaptiveCoach(me);
+  const state = useApi<AiCoachState>(legacy ? `/api/runners/${me.id}/ai-coach` : null);
   const [open, setOpen] = useState<Open>(null);
   const [notice, setNotice] = useState<string>();
   const [building, setBuilding] = useState(false);
   const { garmin } = useIntegrationsOptional();
 
-  if (!me.aiCoach) return null;
+  if (!legacy) return null;
   const s = state.data;
   if (!s)
     return state.error ? (

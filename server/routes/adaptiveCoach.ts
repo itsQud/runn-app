@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { HttpError, randomUUID, requireUser } from '../auth.ts';
+import { HttpError, randomUUID, requireRole, requireUser } from '../auth.ts';
 import { all, db, get, run, tx } from '../db.ts';
 import { addDays, todayLocal } from '../analytics/dates.ts';
 import { comparePlan, generateAdaptive, type CheckIn, type Goal, type Planned, type Profile, type Run, type Timed, type Wellness } from '../adaptiveCoach/engine.ts';
@@ -8,6 +8,8 @@ import { adaptiveCoachAllowed } from '../adaptiveCoach/access.ts';
 import { PILOT_AUTO_HISTORY_STATUS } from '../adaptiveCoach/history.ts';
 import { route } from './util.ts';
 import { t } from '../i18n.ts';
+import { getProfile } from '../onboarding.ts';
+import { legacyLongRunDays } from '../../src/lib/schedulePreferences.ts';
 
 let storageReady=false;
 function ensurePilotStorage(){
@@ -36,6 +38,16 @@ CREATE TABLE IF NOT EXISTS adaptive_coach_completed_races (
 }
 
 export const adaptiveCoachRouter = Router();
+// Account holders can withdraw and erase active pilot records even if a rollout is paused.
+adaptiveCoachRouter.delete('/adaptive-coach',requireUser,requireRole('runner'),route((req,res)=>{
+  tx(()=>{
+    if (get("SELECT name FROM sqlite_master WHERE type='table' AND name='adaptive_coach_events'"))
+      run('DELETE FROM adaptive_coach_events WHERE runner_id=?',req.user!.id);
+    if (get("SELECT name FROM sqlite_master WHERE type='table' AND name='adaptive_coach_completed_races'"))
+      run('DELETE FROM adaptive_coach_completed_races WHERE runner_id=?',req.user!.id);
+  });
+  res.json({ok:true});
+}));
 adaptiveCoachRouter.use('/adaptive-coach',requireUser,(req,res,next)=>{
   if(!adaptiveCoachAllowed(req.user!))return res.status(404).json({error:t('Not found.')});
   ensurePilotStorage();
@@ -48,6 +60,8 @@ const configured = z.object({
   method: z.enum(['pyramidal','polarized','threshold']), pastInjury: z.boolean(),
   minutesByDay: z.array(z.number().int().min(0).max(180)).length(7).refine(d=>d.some(x=>x>=10)),
   easyPace: ranges(150,900).optional(), easyHr: ranges(55,220).optional(),
+  sessionsPerWeekOptions:z.array(z.number().int().min(2).max(7)).max(6).transform(a=>[...new Set(a)]).optional(),
+  longRunDays:z.array(z.number().int().min(0).max(6)).max(7).transform(a=>[...new Set(a)]).optional(),
 }).strict();
 const completedRace=z.object({ownData:z.literal(true),date:dates,distanceM:z.number().min(800).max(200000)}).strict();
 const check = z.object({fatigue:z.number().int().min(1).max(5),pain:z.enum(['none','mild','worsening','gait','urgent'])}).strict();
@@ -92,7 +106,14 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   const u=req.user!;
   const now=new Date().toISOString();
   const profile=collect<Profile>(u.id,'profile',now).at(-1);
-  if(!profile) return res.json({profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS});
+  if(!profile) {
+    // Offer only self-entered scheduling choices. Never copy health data or consent from onboarding.
+    const prefs=getProfile(u.id)?.answers;
+    const counts=prefs?.daysOptions??(prefs?.days?[prefs.days]:[]);
+    const longRunDays=prefs?.longRunWeekdays??legacyLongRunDays(prefs?.longRunDay);
+    return res.json({profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS,
+      ...(counts.length||longRunDays.length?{scheduleDefaults:{sessionsPerWeekOptions:counts,longRunDays}}:{})});
+  }
   const date=todayLocal(new Date(now));
   const training=collect<Run>(u.id,'run',now);
   const wellness=collect<Wellness>(u.id,'wellness',now);
@@ -176,11 +197,3 @@ adaptiveCoachRouter.post('/adaptive-coach/wellness',route((req,res)=>{
   save(u,'wellness',data,stamp(data.date,now),now);
   res.json({ok:true});
 }));
-adaptiveCoachRouter.delete('/adaptive-coach',route((req,res)=>{
-  tx(()=>{
-    run('DELETE FROM adaptive_coach_events WHERE runner_id=?',req.user!.id);
-    run('DELETE FROM adaptive_coach_completed_races WHERE runner_id=?',req.user!.id);
-  });
-  res.json({ok:true});
-}));
-

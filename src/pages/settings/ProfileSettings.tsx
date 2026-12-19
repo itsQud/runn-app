@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { errorText, type Units } from '../../lib/api';
+import { canOpenAdaptiveCoach, defaultsToAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
 import { RunnTrainerSettings } from '../../components/runner/RunnTrainer';
 import { PlanCatalog } from '../plans/PlanCatalog';
 import { RunnerLevelCard } from '../../components/runner/RunnerLevelCard';
@@ -156,13 +157,16 @@ function PersonalTrainer() {
 
 export function CoachCard() {
   // With a personal trainer, the trainer writes the plan: no catalog choice to make.
-  const coachId = useMe().coachId;
+  const me=useMe();
+  const coachId = me.coachId;
+  const adaptive=canOpenAdaptiveCoach(me);
   return (
     <Card className="p-6">
-      <p className="mb-4 text-sm font-body text-on-surface-variant">{t('Train with a personal trainer, with the Runn trainer, or with both: the Runn trainer works next to your trainer as an extra.')}</p>
+      <p className="mb-4 text-sm font-body text-on-surface-variant">{adaptive?t('The adaptive coach offers a private preview and does not change your calendar or a personal trainer’s plan.'):t('Train with a personal trainer, with the Runn trainer, or with both: the Runn trainer works next to your trainer as an extra.')}</p>
       <div id="runn-trainer" className="space-y-4">
-        <RunnTrainerSettings />
-        {!coachId && <PlanCatalog />}
+        {adaptive && <a className={defaultsToAdaptiveCoach(me)?btn.primary:btn.secondary} href={href.adaptiveCoach}>{t('Adaptive coach')}</a>}
+        {(!adaptive || me.runnTrainer?.active) && <RunnTrainerSettings />}
+        {!coachId && !adaptive && <PlanCatalog />}
         <PersonalTrainer />
       </div>
     </Card>

@@ -1,11 +1,12 @@
 import { addDays, daysBetween, eachDay, weekdayMon0 } from '../analytics/dates.ts';
 
-export const VERSION = 'adaptive-0.2.0';
+export const VERSION = 'adaptive-0.3.0';
 export type Method = 'pyramidal' | 'polarized' | 'threshold';
 export type Goal = { date: string; distanceM: number };
 export type CheckIn = { fatigue: number; pain: 'none' | 'mild' | 'worsening' | 'gait' | 'urgent' };
 export type Profile = {
   age?: number; experienceMonths?: number; method: Method; minutesByDay: number[];
+  sessionsPerWeekOptions?: number[]; longRunDays?: number[];
   pastInjury: boolean; easyPace?: [number, number]; easyHr?: [number, number];
 };
 export type Timed<T> = T & { happenedAt: string; knownAt: string };
@@ -116,8 +117,22 @@ export function generateAdaptive(input: Input): Plan {
   if (p.method==='threshold') reasons.push('threshold-guardrail');
   const start = daily.length ? addDays(date,1) : date;
   const horizon = eachDay(start,addDays(date,6));
-  const available=horizon.filter(d=>!input.blockedDays?.includes(d)&&p.minutesByDay[weekdayMon0(d)]>=10 && (!g||d<g.date||g.date<date));
-  const longDay=prior!=null&&phase!=='post-race'&&status!=='reduced'&&available.length>=3 ? [...available].reverse().sort((a,b)=>p.minutesByDay[weekdayMon0(b)]-p.minutesByDay[weekdayMon0(a)])[0] : undefined;
+  const eligible=horizon.filter(d=>!input.blockedDays?.includes(d)&&p.minutesByDay[weekdayMon0(d)]>=10 && (!g||d<g.date||g.date<date));
+  const selectedCounts=p.sessionsPerWeekOptions?.filter(n=>Number.isInteger(n)&&n>=2&&n<=7)??[];
+  const previousFrequency=prior===null?3:Math.max(1,Math.floor(median(weeks.map(w=>new Set(w.map(r=>r.date)).size))));
+  const capacity=Math.min(eligible.length,Math.max(0,previousFrequency-Number(daily.length>0)));
+  const target=selectedCounts.length?Math.max(0,...selectedCounts.map(n=>n-Number(daily.length>0)).filter(n=>n<=capacity)):eligible.length;
+  const count=selectedCounts.length&&!target?Math.min(capacity,Math.min(...selectedCounts)-Number(daily.length>0)):target;
+  const preferredLong=eligible.filter(d=>count>=3&&!input.reducedDays?.includes(d)&&(!p.longRunDays?.length||p.longRunDays.includes(weekdayMon0(d))));
+  const longDay=prior!=null&&phase!=='post-race'&&status!=='reduced' ? [...preferredLong].reverse().sort((a,b)=>p.minutesByDay[weekdayMon0(b)]-p.minutesByDay[weekdayMon0(a)])[0] : undefined;
+  const scheduled:string[]=longDay?[longDay]:[];
+  while(scheduled.length<count) {
+    const gap=(d:string)=>scheduled.length?Math.min(...scheduled.map(s=>Math.abs(daysBetween(s,d)))):0;
+    const next=eligible.filter(d=>!scheduled.includes(d)).sort((a,b)=>gap(b)-gap(a)||p.minutesByDay[weekdayMon0(b)]-p.minutesByDay[weekdayMon0(a)])[0];
+    if(!next) break;
+    scheduled.push(next);
+  }
+  const available=eligible.filter(d=>scheduled.includes(d));
   const lastHard=filtered.filter(r=>r.hard).sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
   const qualityDay=status==='normal' && (phase==='build'||phase==='taper') && available.length>=3 && ((g?.distanceM??0)<30000 || longestM!==null&&longestM>=12000)
     ? available.find(d=>!input.reducedDays?.includes(d)&&p.minutesByDay[weekdayMon0(d)]>=35&&(!longDay||Math.abs(daysBetween(d,longDay))>=2)&&(!lastHard||daysBetween(lastHard.date,d)>=2)&&(g?daysBetween(d,g.date)>=3:true))

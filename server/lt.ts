@@ -364,4 +364,19 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Could not read sleep and recovery data from Oura.": "Nepavyko nuskaityti miego ir atsigavimo duomenų iš Oura.",
   // Sleep below the watch’s sleep need
   "Slept {time}, but needed {need}.": "Miegota {time}, o reikėjo {need}.",
+  // ---- Training plan catalog ----
+  "Plan": "Planas",
+  "Moved from {day}, when it was missed.": "Perkelta iš {day}, nes buvo praleista.",
+  "Pick at least 2 available days.": "Pasirinkite bent 2 laisvas dienas.",
+  "Give the plan a name (at least 3 characters).": "Suteikite planui pavadinimą (bent 3 simboliai).",
+  "Add a one-line pitch.": "Pridėkite trumpą aprašą.",
+  "The session mix must add up to 100% (now {n}%).": "Treniruočių derinys turi sudaryti 100 % (dabar {n} %).",
+  "You can only edit your own plans.": "Galite redaguoti tik savo planus.",
+  "This plan is live in the catalog. Ask an admin to hide it.": "Šis planas jau yra kataloge. Paprašykite administratoriaus jį paslėpti.",
+  "You can rate a plan while you train with it.": "Planą galite įvertinti, kol pagal jį treniruojatės.",
+  "You can rate this plan after 2 weeks on it.": "Šį planą galėsite įvertinti po 2 savaičių treniruočių pagal jį.",
+  "Pick 1 to 5 stars.": "Pasirinkite nuo 1 iki 5 žvaigždučių.",
+  "That plan is not in the catalog.": "Šio plano kataloge nėra.",
+  "The Runn trainer is not set up on this server.": "Runn treneris šiame serveryje nenustatytas.",
+  "A preview is already being written. Give it a moment.": "Peržiūra jau rašoma. Palaukite akimirką.",
 };

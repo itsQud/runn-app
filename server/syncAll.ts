@@ -4,6 +4,7 @@
 //   3. garmin    – the next days of the plan are sent to the Garmin watch
 // The last result is kept per runner and shown as three icons with details on hover.
 
+import { handleMissedSessions } from './missedSessions.ts';
 import type { User } from './auth.ts';
 import { get, getIntegration, run } from './db.ts';
 import { syncActivities } from './activities.ts';
@@ -66,6 +67,15 @@ async function syncSteps(runner: User): Promise<SyncRun> {
           imported: r.imported,
           sources,
         };
+  }
+
+  // Missed sessions on a catalog plan: moved or skipped by the plan creator's rules (server/missedSessions.ts).
+  if (hasRunnTrainer(runner) && !runner.coach_id) {
+    try {
+      handleMissedSessions(runner.id);
+    } catch (err) {
+      console.error('[sync] missed sessions', runner.id, err instanceof Error ? err.message : err);
+    }
   }
 
   // 2. Plan: the Runn trainer reads the new data (once a day; Auto mode may change today's session).

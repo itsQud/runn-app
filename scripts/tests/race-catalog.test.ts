@@ -34,3 +34,74 @@ test('official selection uses only published distances and never manual presets'
   assert.ok(race.imageUrl?.startsWith('https://'));
   assert.ok(race.registrations && race.registrations.count > 0);
 });
+
+test('official registration status is independent of headcount and applies only to its edition', async () => {
+  const catalog = await getRaceCatalog();
+  const [kaunas] = searchRaces(catalog, 'kauno maratonas', '2027-01-01');
+  assert.equal(kaunas.date, '2027-04-25');
+  assert.equal(kaunas.availability?.status, 'open');
+  assert.equal(kaunas.registrations, undefined);
+  assert.deepEqual(kaunas.distancesM, [400, 1500, 5000, 10000, 21098, 42195]);
+  const [prague] = searchRaces(catalog, 'prahos maratonas', '2027-01-01');
+  assert.equal(prague.availability?.status, 'sold_out');
+  assert.ok(prague.imageUrl?.startsWith('https://www.runczech.com/'));
+  const [unknown] = searchRaces(catalog, 'zelvos', '2027-01-01');
+  assert.equal(unknown.availability, undefined);
+});
+
+test('reviewed photos match a catalog edition and listing logos do not become cover photos', async () => {
+  const catalog = await getRaceCatalog();
+  const [boston] = searchRaces(catalog, 'boston marathon presented', '2027-01-01');
+  assert.equal(boston.date, '2027-04-19');
+  assert.ok(boston.photoUrl?.startsWith('https://www.baa.org/'));
+  assert.ok(boston.officialUrl?.startsWith('https://www.baa.org/'));
+  const [logoOnly] = searchRaces(catalog, 'central valley runner of the year', '2026-12-18');
+  assert.ok(logoOnly.imageUrl);
+  assert.equal(logoOnly.photoUrl, undefined);
+});
+
+test('discovers regional road races, international trail weekends, and published individual races', async () => {
+  const catalog = await getRaceCatalog();
+  assert.ok(catalog.length > 2800);
+  const vilnius = searchRaces(catalog, 'If Vilnius Half Marathon', '2027-01-01')[0];
+  assert.equal(vilnius.date, '2027-05-22');
+  assert.deepEqual(vilnius.distancesM, [200, 5000, 10000, 21098]);
+  assert.deepEqual(searchRaces(catalog, 'londono maratonas', '2027-01-01').map((r) => r.date), ['2027-04-24', '2027-04-25']);
+  const [trail] = searchRaces(catalog, 'Vietnam Highlands Trail', '2027-01-01');
+  assert.equal(trail.source, 'UTMB');
+  assert.equal(trail.endDate, '2027-01-10');
+  assert.ok(searchRaces(catalog, 'langbiang', '2027-01-01').some((r) => r.distancesM?.includes(101000)));
+  assert.equal(searchRaces(catalog, '1 6 testing v2', '2027-01-01').length, 0);
+});
+
+test('finds Elche–Alicante by local and international spellings without implying registration is open', async () => {
+  const catalog = await getRaceCatalog();
+  for (const query of ['elche alicante', 'elche alicante marathon', 'Elčės Alikantės maratonas']) {
+    const [race] = searchRaces(catalog, query, '2027-01-01');
+    assert.equal(race.date, '2027-11-28');
+    assert.equal(race.provisionalDate, true);
+    assert.deepEqual(race.distancesM, [42195]);
+    assert.match(race.dateSourceUrl ?? '', /^https:\/\/calendario\.adesp\.es\//);
+    assert.match(race.photoUrl ?? '', /^https:\/\/camontemar\.es\//);
+    assert.equal(race.availability, undefined);
+  }
+});
+
+test('adds federation calendars and excludes fixtures marked as cancelled', async () => {
+  const catalog = await getRaceCatalog();
+  assert.ok(catalog.length > 6400);
+  assert.ok(searchRaces(catalog, 'Valberg Snow Trail', '2027-01-01').some((race) => race.source === 'FFA' && race.date === '2027-01-01'));
+  assert.ok(searchRaces(catalog, 'Cerea Night Run', '2027-01-01').some((race) => race.source === 'FIDAL' && race.distancesM?.includes(5000)));
+  assert.ok(searchRaces(catalog, 'Concienciate Rotary', '2027-01-01').some((race) => race.source === 'RFEA' && race.provisionalDate));
+  assert.equal(catalog.filter((race) => race.source === 'FIDAL' && /^annullat[ao]\b/i.test(race.name)).length, 0);
+});
+
+test('includes organizer records and qualifying marathons beyond the federation countries', async () => {
+  const catalog = await getRaceCatalog();
+  assert.ok(catalog.some((race) => race.source === 'AbbottWMM' && race.place.includes('Peru')));
+  assert.equal(searchRaces(catalog, 'kochi ryoma', '2027-01-01')[0]?.date, '2027-02-21');
+  assert.equal(searchRaces(catalog, 'cape town marathon', '2027-01-01')[0]?.date, '2027-05-23');
+  const paris = searchRaces(catalog, 'asics marathon paris', '2027-01-01').filter((race) => race.date === '2027-04-04');
+  assert.equal(paris.length, 1);
+  assert.deepEqual(paris[0].distancesM, [42195]);
+});

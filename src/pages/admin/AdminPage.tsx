@@ -11,9 +11,10 @@ import { btn, inputClass } from '../../components/styles';
 import { TranslationsAdmin } from './TranslationsAdmin';
 import { TrainerSettings } from './TrainerSettings';
 import { RequestLogs } from './RequestLogs';
+import { AdminPlans } from '../plans/AdminPlans';
 
 import type { AdminTab } from '../../router';
-const ADMIN_TABS: AdminTab[] = ['overview', 'users', 'groups', 'runn-trainer', 'trainer-settings', 'translations', 'sync-log', 'claude-log'];
+const ADMIN_TABS: AdminTab[] = ['overview', 'users', 'groups', 'plans', 'runn-trainer', 'trainer-settings', 'translations', 'sync-log', 'claude-log'];
 
 interface Stats {
   visitors: { today: number; last7: number; last30: number };
@@ -49,6 +50,7 @@ const TAB_META: Record<AdminTab, { label: () => string; icon: string }> = {
   overview: { label: () => t('Overview'), icon: 'insights' },
   users: { label: () => t('Users'), icon: 'group' },
   groups: { label: () => t('Groups & cards'), icon: 'dashboard_customize' },
+  plans: { label: () => t('Training plans'), icon: 'list_alt' },
   'runn-trainer': { label: () => t('Runn trainer'), icon: 'neurology' },
   'trainer-settings': { label: () => t('Training intensity'), icon: 'tune' },
   translations: { label: () => t('Translations'), icon: 'translate' },
@@ -77,6 +79,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
       {tab === 'overview' && <Overview />}
       {tab === 'users' && <Users />}
       {tab === 'groups' && <Groups />}
+      {tab === 'plans' && <AdminPlans />}
       {tab === 'runn-trainer' && <RunnTrainerAdmin />}
       {tab === 'trainer-settings' && <TrainerSettings />}
       {tab === 'translations' && <TranslationsAdmin />}

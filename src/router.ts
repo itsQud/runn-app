@@ -15,11 +15,13 @@ export type Route =
   | { name: 'signup' }
   | { name: 'welcome' }
   | { name: 'admin'; tab: AdminTab }
+  | { name: 'plans' }
+  | { name: 'plan-edit'; id: string | null }
   | { name: 'not-found' };
 
 export type RunnerTab = 'today' | 'calendar' | 'activities' | 'progress';
-export type AdminTab = 'overview' | 'users' | 'groups' | 'runn-trainer' | 'trainer-settings' | 'translations' | 'sync-log' | 'claude-log';
-const ADMIN_TABS: AdminTab[] = ['overview', 'users', 'groups', 'runn-trainer', 'trainer-settings', 'translations', 'sync-log', 'claude-log'];
+export type AdminTab = 'overview' | 'users' | 'groups' | 'plans' | 'runn-trainer' | 'trainer-settings' | 'translations' | 'sync-log' | 'claude-log';
+const ADMIN_TABS: AdminTab[] = ['overview', 'users', 'groups', 'plans', 'runn-trainer', 'trainer-settings', 'translations', 'sync-log', 'claude-log'];
 const TABS: RunnerTab[] = ['today', 'calendar', 'activities', 'progress'];
 
 export function parseHash(hash: string): Route {
@@ -37,6 +39,9 @@ export function parseHash(hash: string): Route {
   if (a === 'settings' && b === 'coach') return { name: 'coach' };
   if (a === 'settings' && b === 'data-sources') return { name: 'data-sources' };
   if (a === 'settings' && (b === 'profile' || !b)) return { name: 'profile' };
+  // Training plan catalog: my plans, and the plan form (#/plans/new or #/plans/<id>).
+  if (a === 'plans' && !b) return { name: 'plans' };
+  if (a === 'plans' && b && !c) return { name: 'plan-edit', id: b === 'new' ? null : decodeURIComponent(b) };
   if (a === 'admin') return { name: 'admin', tab: ADMIN_TABS.includes(b as AdminTab) ? (b as AdminTab) : 'overview' };
   if (a === 'runners' && b) return { name: 'runner', id: decodeURIComponent(b), tab: TABS.includes(c as RunnerTab) ? (c as RunnerTab) : 'today' };
   return { name: 'not-found' };
@@ -56,6 +61,9 @@ export const href = {
   // A plain page outside the app (public/privacy.html), so Google and others can link to it.
   privacy: '/privacy.html',
   admin: '#/admin/overview',
+  plans: '#/plans',
+  newPlan: '#/plans/new',
+  plan: (id: string) => `#/plans/${encodeURIComponent(id)}`,
   runner: (id: string, tab: RunnerTab = 'today') => `#/runners/${encodeURIComponent(id)}/${tab}`,
 };
 

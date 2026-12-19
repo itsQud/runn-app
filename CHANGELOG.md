@@ -10,6 +10,14 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 
 ### Added
 - Privacy policy page (LT/EN) at `/privacy`, linked from the footer, sign-in page and app; needed to open Google sign-in to everyone.
+
+## [0.2.0] - 2026-12-19
+
+### Added
+- Training plan catalog: pick a training style (sprints, long & easy, mixed…) for the Runn trainer in Settings → Trainer or in the welcome wizard. Your level and goal still set how much you run; a plan that can't get you to your goal race says so in one line and puts the goal at risk.
+- Anyone can create a plan (Plans page): session mix, lengths, intensity, rhythm, progression, signature workouts and a 4-week sample preview for a test runner. Admins approve plans before runners see them (Admin → Training plans); edits to an approved plan stay off the catalog until approved again.
+- Star ratings for a plan after 2 weeks on it, shown per runner level once a level has 5 ratings.
+- Missed sessions on a catalog plan follow the plan's rules: key sessions move to the next free day of the week (never next to another hard day unless the plan allows it), others are skipped.
 - Race goals: search public running events or keep a manually entered race name. Selecting an event also fills its published date.
 - WHOOP: connect in Data sources; imports workouts, sleep, resting HR, HRV, recovery % and strain; red recovery counts towards readiness (#7). Needs `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET` (docs/WHOOP.md).
 - Suunto: connect in Data sources; imports workouts (with recordings), sleep and Resources, and receives Suunto's webhooks (#8). Needs Suunto partner access and `SUUNTO_*` keys (docs/SUUNTO.md).
@@ -38,5 +46,6 @@ First tagged version: everything built up to now.
 ### Security
 - Sign-in rate limiting, equal timing for unknown emails, security headers.
 
-[Unreleased]: https://github.com/itsQud/runn-app/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/itsQud/runn-app/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/itsQud/runn-app/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/itsQud/runn-app/releases/tag/v0.1.0

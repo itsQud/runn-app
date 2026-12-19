@@ -1,0 +1,339 @@
+[
+  {
+    "name": "„If“ Vilniaus pusmaratonis",
+    "date": "2027-05-22",
+    "place": "Vilnius, Lietuva",
+    "source": "Organizer",
+    "officialUrl": "https://manobegimas.lt/events/73/if-vilniaus-pusmaratonis-2027",
+    "distancesM": [
+      200,
+      5000,
+      10000,
+      21098
+    ],
+    "aliases": [
+      "Vilniaus pusmaratonis",
+      "If Vilnius Half Marathon"
+    ],
+    "photoUrl": "https://manobegimas.lt/storage/images/events/MTugsXUw1RaVlxo0AJrDY1sD8YOKOTDfJe9M3Arb.jpg"
+  },
+  {
+    "name": "Vilnius Trail Run",
+    "date": "2027-05-01",
+    "place": "Vilnius, Lietuva",
+    "source": "Organizer",
+    "officialUrl": "https://www.vilniustrailrun.lt/trasos/",
+    "distancesM": [
+      500,
+      2000,
+      4000,
+      15000,
+      21000,
+      42000,
+      70000,
+      108000
+    ],
+    "aliases": [
+      "Vilniaus trail",
+      "Vilnius trail marathon"
+    ]
+  },
+  {
+    "name": "Rimi Riga Marathon",
+    "date": "2027-05-16",
+    "place": "Rīga, Latvia",
+    "source": "Organizer",
+    "officialUrl": "https://rimirigamarathon.com/en/frequently-asked-questions/",
+    "distancesM": [
+      6000,
+      10000,
+      21098,
+      42195
+    ],
+    "aliases": [
+      "Rygos maratonas",
+      "Riga Half Marathon",
+      "Rimi Riga Half Marathon",
+      "Rygos pusmaratonis"
+    ],
+    "photoUrl": "https://rimirigamarathon.com/wp-content/uploads/2025/03/Aksels-Roberts-Zirnis-2-scaled.jpg"
+  },
+  {
+    "name": "TCS London Marathon (Saturday)",
+    "date": "2027-04-24",
+    "place": "London, United Kingdom",
+    "source": "Organizer",
+    "officialUrl": "https://www.londonmarathonevents.co.uk/london-marathon/article/announcing-2027-tcs-london-marathon-double-two-days-one-event-100000-people",
+    "distancesM": [
+      42195
+    ],
+    "aliases": [
+      "Londono maratonas",
+      "Double TCS London Marathon"
+    ]
+  },
+  {
+    "name": "TCS London Marathon (Sunday)",
+    "date": "2027-04-25",
+    "place": "London, United Kingdom",
+    "source": "Organizer",
+    "officialUrl": "https://www.londonmarathonevents.co.uk/london-marathon/article/announcing-2027-tcs-london-marathon-double-two-days-one-event-100000-people",
+    "distancesM": [
+      42195
+    ],
+    "aliases": [
+      "Londono maratonas",
+      "Double TCS London Marathon"
+    ]
+  },
+  {
+    "name": "Austin Marathon, Half Marathon & 5K",
+    "date": "2027-02-14",
+    "place": "Austin, TX, US",
+    "source": "Organizer",
+    "officialUrl": "https://youraustinmarathon.com/run-austin-2027/",
+    "distancesM": [
+      5000,
+      21098,
+      42195
+    ],
+    "aliases": [
+      "Ascension Seton Austin Marathon",
+      "Austin Half Marathon"
+    ],
+    "photoUrl": "https://youraustinmarathon.com/wp-content/uploads/2026/11/austin-marathon-bridge-to-capitol-1500x430.jpg"
+  },
+  {
+    "name": "TCS New York City Marathon",
+    "date": "2027-11-07",
+    "place": "New York, NY, US",
+    "source": "Organizer",
+    "officialUrl": "https://organizations.nyrr.org/sites/organization_sites/ecfe1fb6ea720a32f9da/pages/2027_tcs_new_york_city_marathon",
+    "distancesM": [
+      42195
+    ],
+    "aliases": [
+      "NYC Marathon",
+      "Niujorko maratonas"
+    ]
+  },
+  {
+    "name": "TCS Sydney Marathon",
+    "date": "2027-08-29",
+    "place": "Sydney, Australia",
+    "source": "Organizer",
+    "officialUrl": "https://organizations.nyrr.org/sites/organization_sites/f88ce92dbc4e6a015be0/pages/2027_tcs_sydney_marathon",
+    "distancesM": [
+      42195
+    ],
+    "aliases": [
+      "Sidnėjaus maratonas"
+    ]
+  },
+  {
+    "name": "Belgrade Half Marathon",
+    "date": "2027-04-17",
+    "place": "Belgrade, Serbia",
+    "source": "Organizer",
+    "officialUrl": "https://www.superhalfs.com/en/events/belgrade/",
+    "distancesM": [
+      21098
+    ],
+    "aliases": [
+      "Belgrado pusmaratonis"
+    ]
+  },
+  {
+    "name": "Wiener Städtische Half Marathon",
+    "date": "2027-04-18",
+    "place": "Vienna, Austria",
+    "source": "Organizer",
+    "officialUrl": "https://www.superhalfs.com/en/events/vienna/",
+    "distancesM": [
+      21098
+    ],
+    "aliases": [
+      "Vienna Half Marathon",
+      "Vienos pusmaratonis"
+    ]
+  },
+  {
+    "name": "First Half Half Marathon",
+    "date": "2027-02-07",
+    "place": "Vancouver, BC, Canada",
+    "source": "Organizer",
+    "officialUrl": "https://athletics.ca/blog/2026/12/03/athletics-canada-unveils-2027-road-race-label-series/",
+    "distancesM": [
+      21098
+    ]
+  },
+  {
+    "name": "Run to Empower 5K",
+    "date": "2027-05-01",
+    "place": "Ottawa, ON, Canada",
+    "source": "Organizer",
+    "officialUrl": "https://athletics.ca/blog/2026/12/03/athletics-canada-unveils-2027-road-race-label-series/",
+    "distancesM": [
+      5000
+    ]
+  },
+  {
+    "name": "BMO Vancouver International Marathon & Half Marathon",
+    "date": "2027-05-02",
+    "place": "Vancouver, BC, Canada",
+    "source": "Organizer",
+    "officialUrl": "https://athletics.ca/blog/2026/12/03/athletics-canada-unveils-2027-road-race-label-series/",
+    "distancesM": [
+      42195
+    ]
+  },
+  {
+    "name": "La Clinique Du Coureur 5K",
+    "date": "2027-05-15",
+    "place": "Lac-Beauport, QC, Canada",
+    "source": "Organizer",
+    "officialUrl": "https://athletics.ca/blog/2026/12/03/athletics-canada-unveils-2027-road-race-label-series/",
+    "distancesM": [
+      5000
+    ]
+  },
+  {
+    "name": "Ottawa 10K",
+    "date": "2027-05-29",
+    "place": "Ottawa, ON, Canada",
+    "source": "Organizer",
+    "officialUrl": "https://athletics.ca/blog/2026/12/03/athletics-canada-unveils-2027-road-race-label-series/",
+    "distancesM": [
+      10000
+    ]
+  },
+  {
+    "name": "Tartan Ottawa International Marathon",
+    "date": "2027-05-30",
+    "place": "Ottawa, ON, Canada",
+    "source": "Organizer",
+    "officialUrl": "https://athletics.ca/blog/2026/12/03/athletics-canada-unveils-2027-road-race-label-series/",
+    "distancesM": [
+      42195
+    ]
+  },
+  {
+    "name": "Saskatchewan Marathon",
+    "date": "2027-05-30",
+    "place": "Saskatoon, SK, Canada",
+    "source": "Organizer",
+    "officialUrl": "https://athletics.ca/blog/2026/12/03/athletics-canada-unveils-2027-road-race-label-series/",
+    "distancesM": [
+      42195
+    ]
+  },
+  {
+    "name": "Canada Life Forest City Half Marathon",
+    "date": "2027-06-06",
+    "place": "London, ON, Canada",
+    "source": "Organizer",
+    "officialUrl": "https://athletics.ca/blog/2026/12/03/athletics-canada-unveils-2027-road-race-label-series/",
+    "distancesM": [
+      21098
+    ]
+  },
+  {
+    "name": "Servus Edmonton Half Marathon",
+    "date": "2027-08-15",
+    "place": "Edmonton, AB, Canada",
+    "source": "Organizer",
+    "officialUrl": "https://athletics.ca/blog/2026/12/03/athletics-canada-unveils-2027-road-race-label-series/",
+    "distancesM": [
+      21098
+    ]
+  },
+  {
+    "name": "Marathon Beneva de Montréal",
+    "date": "2027-09-19",
+    "place": "Montréal, QC, Canada",
+    "source": "Organizer",
+    "officialUrl": "https://athletics.ca/blog/2026/12/03/athletics-canada-unveils-2027-road-race-label-series/",
+    "distancesM": [
+      42195
+    ]
+  },
+  {
+    "name": "Beneva Montréal Half Marathon",
+    "date": "2027-09-19",
+    "place": "Montréal, QC, Canada",
+    "source": "Organizer",
+    "officialUrl": "https://athletics.ca/blog/2026/12/03/athletics-canada-unveils-2027-road-race-label-series/",
+    "distancesM": [
+      21098
+    ]
+  },
+  {
+    "name": "Hamilton Marathon Road2Hope Elite 5K",
+    "date": "2027-11-06",
+    "place": "Hamilton, ON, Canada",
+    "source": "Organizer",
+    "officialUrl": "https://athletics.ca/blog/2026/12/03/athletics-canada-unveils-2027-road-race-label-series/",
+    "distancesM": [
+      5000
+    ]
+  },
+  {
+    "name": "Maratón Internacional Elche–Alicante",
+    "date": "2027-11-28",
+    "place": "Elche / Alicante, Spain",
+    "source": "Organizer",
+    "officialUrl": "https://maratonelchealicante.com/",
+    "provisionalDate": true,
+    "dateSourceUrl": "https://calendario.adesp.es/competicion/3-maraton-internacional-elche-alicante-c27-3029/",
+    "distancesM": [
+      42195
+    ],
+    "aliases": [
+      "Elche Alicante Marathon",
+      "Elche Alicante maratonas",
+      "Elčės Alikantės maratonas",
+      "Alicante Elche Marathon",
+      "Alikantes maratonas"
+    ],
+    "photoUrl": "https://camontemar.es/wp-content/uploads/2026/12/II_Maraton_Internacional_Montemar.jpg"
+  },
+  {
+    "name": "ASICS Marathon de Paris",
+    "date": "2027-04-04",
+    "place": "Paris, France",
+    "source": "Organizer",
+    "officialUrl": "https://www.asicsmarathondeparis.com/en/rules-of-the-asics-marathon-de-paris",
+    "distancesM": [
+      42195
+    ],
+    "aliases": [
+      "Paris Marathon",
+      "Paryžiaus maratonas",
+      "Asics Marathon De Paris(WA)"
+    ]
+  },
+  {
+    "name": "Kochi Ryoma Marathon",
+    "date": "2027-02-21",
+    "place": "Kochi, Japan",
+    "source": "Organizer",
+    "officialUrl": "https://ryoma-marathon.jp/english/",
+    "distancesM": [
+      42195
+    ]
+  },
+  {
+    "name": "Sanlam Cape Town Marathon",
+    "date": "2027-05-23",
+    "place": "Cape Town, South Africa",
+    "source": "Organizer",
+    "officialUrl": "https://capetownmarathon.com/faq/",
+    "distancesM": [
+      42200
+    ],
+    "aliases": [
+      "Cape Town Marathon",
+      "Keiptauno maratonas"
+    ]
+  }
+]

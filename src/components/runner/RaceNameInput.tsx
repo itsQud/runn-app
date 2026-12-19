@@ -2,6 +2,8 @@ import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { t } from '../../i18n/i18n';
 import { getRaceCatalog, searchRaces, type PublicRace } from '../../lib/raceCatalog';
 
+import { RaceCardInfo, RaceCardPhoto } from './RaceDetails';
+
 interface Props {
   className: string;
   label: string;
@@ -94,14 +96,16 @@ export function RaceNameInput({ className, label, value, minDate, required, onCh
       </p>
       {shown && (
         <ul id={listId} role="listbox" aria-label={t('Race suggestions')}
-          className="mt-2 max-h-44 w-full overflow-y-auto overscroll-contain rounded-xl border border-outline-variant bg-surface sm:max-h-52">
+          className="mt-2 max-h-96 w-full overflow-y-auto overscroll-contain rounded-xl border border-outline-variant bg-surface sm:max-h-[28rem]">
           {matches.map((race, index) => (
             <li key={`${race.source}-${race.date}-${race.name}`} id={`${listId}-${index}`} role="option"
               aria-selected={active === index}
-              className={`cursor-pointer px-3 py-2 text-on-surface ${active === index ? 'bg-primary-fixed' : 'hover:bg-surface-container'}`}
+              className={`cursor-pointer p-2 text-on-surface ${active === index ? 'bg-primary-fixed' : 'hover:bg-surface-container'}`}
               onMouseDown={(event) => event.preventDefault()} onClick={() => select(race)}>
-              <div className="font-semibold [overflow-wrap:anywhere]">{race.name}</div>
-              <div className="text-sm text-on-surface-variant">{[race.date, race.place, race.source].filter(Boolean).join(' · ')}</div>
+              <div className="overflow-hidden rounded-xl border border-outline-variant">
+                <RaceCardPhoto key={race.photoUrl} race={race} />
+                <RaceCardInfo race={race} />
+              </div>
             </li>
           ))}
         </ul>

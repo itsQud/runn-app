@@ -385,6 +385,28 @@ CREATE INDEX IF NOT EXISTS plan_requests_coach ON plan_requests(coach_id, status
 if (!userCols.has('plan_id')) db.exec('ALTER TABLE users ADD COLUMN plan_id TEXT');
 if (!userCols.has('plan_since')) db.exec('ALTER TABLE users ADD COLUMN plan_since TEXT');
 
+// Owner-confirmed results are kept separate from provider activity names and moving time.
+db.exec(`
+CREATE TABLE IF NOT EXISTS race_forecast_finishes (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  distance_m REAL NOT NULL,
+  seconds INTEGER NOT NULL,
+  recorded_at TEXT NOT NULL,
+  UNIQUE(user_id, date, distance_m)
+);
+CREATE TABLE IF NOT EXISTS race_forecast_observations (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  distance_m REAL NOT NULL,
+  version TEXT NOT NULL,
+  time_s INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (user_id,date,distance_m,version)
+);
+`);
+
 export type Row = Record<string, unknown>;
 
 export function all<T = Row>(sql: string, ...params: (string | number | null)[]): T[] {

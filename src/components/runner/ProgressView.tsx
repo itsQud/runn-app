@@ -7,6 +7,7 @@ import { useApi } from '../../lib/useApi';
 import { GroupedBarChart, Legend, LineChart, Ring } from '../charts';
 import { SERIES } from '../styles';
 import { Card, CardTitle, ErrorNote, Loading, Stat } from '../ui';
+import { RaceForecastPanel } from './RaceForecastPanel';
 import { GoalCard } from './GoalCard';
 import { useSection } from '../../lib/sections';
 import { GoalEditor } from './GoalEditor';
@@ -140,7 +141,7 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
         </Card>
         )}
 
-        {show.predictions && (
+        {show.predictions && !data.raceForecast && (
         <Card className="ritmas-progress-panel">
           <p className="ritmas-kicker">{lithuanian ? 'Įvertis' : 'Estimate'}</p>
           <CardTitle>{t('Race predictions today')}</CardTitle>
@@ -166,6 +167,7 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
         )}
       </div>
 
+      {show.predictions && data.raceForecast && <RaceForecastPanel data={data.raceForecast} runnerId={runnerId} reload={reload} />}
       {show.goal && <GoalCard insights={data} canEdit={canEditGoal} onEdit={() => setEditingGoal(true)} />}
       {editingGoal && <GoalEditor runnerId={runnerId} goal={data.goal} onClose={() => setEditingGoal(false)} onSaved={reload} />}
     </div>

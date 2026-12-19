@@ -394,6 +394,14 @@ export function runnerPlan(runnerId: string): { id: string; version: number; sty
   return { id: p.id, version: p.liveVersion ?? p.version, style: p.live };
 }
 
+/** An approved plan by id, in the shape runnerPlan() returns (null id = the balanced default). */
+export function catalogPlanForWriting(planId: string | null): { id: string; version: number; style: PlanStyle } | null {
+  if (!planId) return null;
+  const p = getPlan(planId);
+  if (!p?.live) throw new HttpError(404, t('That plan is not in the catalog.'));
+  return { id: p.id, version: p.liveVersion ?? p.version, style: p.live };
+}
+
 export function choosePlan(runner: User, planId: string | null) {
   if (planId) {
     const p = getPlan(planId);

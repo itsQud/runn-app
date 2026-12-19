@@ -15,7 +15,7 @@ import { readiness, wellnessDays, fmtSleep } from './wellness.ts';
 import { profileForPlan } from './onboarding.ts';
 import { dayLabel, t } from './i18n.ts';
 import { AI_MODEL, askClaude } from './claude.ts';
-import { PLAN_RULES_FOR_PROMPT, planForPrompt, runnerPlan } from './plans.ts';
+import { catalogPlanForWriting, PLAN_RULES_FOR_PROMPT, planForPrompt, runnerPlan } from './plans.ts';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -59,6 +59,10 @@ export interface AiPlanRequest {
   /** The catalog plan (and its approved version) the weeks were written from; absent = the default style. */
   planId?: string | null;
   planVersion?: number | null;
+  /** Write the weeks in this catalog plan instead of the runner's current one (null = the balanced default). Used by plan switching. */
+  usePlanId?: string | null;
+  /** First plan day (YYYY-MM-DD, after today); default tomorrow. */
+  startDate?: string;
 }
 
 /** A plan from the Runn trainer. adjustments = rules the app enforced on top of the draft. */
@@ -76,8 +80,8 @@ const fmtPace = (s: number) => {
 };
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-export function planWindow(today: string, weeks: number, raceDate?: string) {
-  const from = addDays(today, 1);
+export function planWindow(today: string, weeks: number, raceDate?: string, startDate?: string) {
+  const from = startDate && startDate > today ? startDate : addDays(today, 1);
   // End on a Sunday so the last week is whole (long run included).
   const end = addDays(from, weeks * 7 - 1);
   let to = addDays(end, (6 - weekdayMon0(end) + 7) % 7);
@@ -87,14 +91,14 @@ export function planWindow(today: string, weeks: number, raceDate?: string) {
 
 export function buildCoachContext(runner: User, req: AiPlanRequest, today = todayLocal()) {
   const insights = buildInsights(runner, today);
-  const { from, to } = planWindow(today, req.weeks, insights.goal?.raceDate);
+  const { from, to } = planWindow(today, req.weeks, insights.goal?.raceDate, req.startDate);
   const availability = getAvailability(runner.id, from, to);
   const av = new Map(availability.map((a) => [a.date, a]));
   const vdot = insights.fitness?.vdot;
   const wellness = wellnessDays(runner, today);
   const ready = readiness(wellness, today);
 
-  const plan = runnerPlan(runner.id);
+  const plan = req.usePlanId !== undefined ? catalogPlanForWriting(req.usePlanId) : runnerPlan(runner.id);
 
   const recentRuns = listActivities(runner.id, { from: addDays(today, -42), to: today })
     .filter((a) => a.isRun)

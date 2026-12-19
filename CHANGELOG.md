@@ -9,6 +9,9 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
+- Switching plans: the Calendar shows your plan (week 3 of 8) and an Explore plans button. Try a plan on to see your own next weeks in it next to what you have now, then switch from tomorrow or next Monday. Settings → Trainer uses the same flow.
+- Plan requests: a runner with a personal trainer asks them before switching. The trainer approves, approves with edits or declines with a reason; both get a reminder after 48 hours, and after 7 days without an answer the runner can switch anyway.
+- Trainers can apply any catalog plan to one of their runners from the runner's Calendar tab; open plan requests show at the top of the roster.
 - Privacy policy page (LT/EN) at `/privacy`, linked from the footer, sign-in page and app; needed to open Google sign-in to everyone.
 
 ## [0.2.0] - 2026-12-19

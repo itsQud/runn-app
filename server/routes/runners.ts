@@ -1,3 +1,4 @@
+import { cancelRequestsForRunner } from '../planSwitch.ts';
 import { Router, type Request } from 'express';
 import { assertRunnerAccess, HttpError, randomUUID, requireRole, requireUser, USER_COLUMNS, type User } from '../auth.ts';
 import { all, get, getIntegration, run, tx } from '../db.ts';
@@ -51,6 +52,7 @@ runnersRouter.delete(
   route((req, res) => {
     const runner = runnerFor(req);
     run('UPDATE users SET coach_id = NULL WHERE id = ?', runner.id);
+    cancelRequestsForRunner(runner.id);
     res.json({ ok: true });
   }),
 );

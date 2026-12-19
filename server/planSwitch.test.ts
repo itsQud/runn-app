@@ -1,0 +1,232 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createAccount } from './accounts.ts';
+import { randomUUID, type User } from './auth.ts';
+import { all, get, run } from './db.ts';
+import { addDays, todayLocal } from './analytics/dates.ts';
+import { approvePlan, createPlan, defaultStyle, submitPlan } from './plans.ts';
+import { buildCoachContext } from './aiCoach.ts';
+import {
+  answerRequest,
+  applySwitch,
+  cancelRequest,
+  cancelRequestsForRunner,
+  cleanEditedWorkouts,
+  createRequest,
+  ENFORCE_AFTER_DAYS,
+  enforceRequest,
+  planStatus,
+  remindOpenRequests,
+  startDateFor,
+  trainerRequests,
+} from './planSwitch.ts';
+
+let n = 0;
+const account = (role: 'runner' | 'trainer' = 'runner') =>
+  createAccount({ name: `S${++n} Runner`, email: `switch-${Date.now()}-${n}@example.com`, role, password: 'password1' }) as User;
+const reload = (u: User) => get<User>('SELECT * FROM users WHERE id = ?', u.id)!;
+
+function livePlan(author: User, name = 'Long & easy') {
+  const p = createPlan(author, {
+    ...defaultStyle(),
+    name,
+    pitch: 'Mostly easy, one long run',
+    mix: { easy: 55, long: 30, tempo: 15, intervals: 0, sprints: 0, hills: 0, strides: 0 },
+  });
+  submitPlan(author, p.id);
+  return approvePlan(p.id);
+}
+
+/** A draft like the Runn trainer writes it: three sessions from `from`. */
+function draft(runner: User, planId: string | null, from = addDays(todayLocal(), 1)) {
+  const id = randomUUID();
+  const to = addDays(from, 13);
+  const workouts = [
+    { date: from, kind: 'easy', title: 'Easy run', distanceM: 6000 },
+    { date: addDays(from, 2), kind: 'tempo', title: 'Tempo', distanceM: 8000 },
+    { date: addDays(from, 6), kind: 'long', title: 'Long run', distanceM: 16000 },
+  ];
+  run(
+    `INSERT INTO ai_plans (id, runner_id, status, from_date, to_date, request, result, model, created_at) VALUES (?, ?, 'draft', ?, ?, ?, ?, 'test', ?)`,
+    id,
+    runner.id,
+    from,
+    to,
+    JSON.stringify({ engine: 'ai', quality: 'mixed', weeks: 2, daysPerWeek: 3, longRunDay: 6, notes: '', planId, planVersion: planId ? 1 : null }),
+    JSON.stringify({ assessment: 'a', message: 'm', weeks: [], workouts, adjustments: [] }),
+    new Date().toISOString(),
+  );
+  return id;
+}
+
+const plannedDates = (runner: User) => all<{ date: string; title: string }>('SELECT date, title FROM workouts WHERE runner_id = ? ORDER BY date', runner.id);
+
+test('start dates: tomorrow, or the next Monday', () => {
+  assert.equal(startDateFor('tomorrow', '2026-12-19'), '2026-12-20');
+  assert.equal(startDateFor('monday', '2026-12-19'), '2026-12-21'); // a Saturday
+  assert.equal(startDateFor('monday', '2026-12-21'), '2026-12-28'); // a Monday: the one after
+});
+
+test('the plan writer uses the plan being tried on and its start date', () => {
+  const author = account('trainer');
+  const plan = livePlan(author);
+  const runner = account();
+  const start = startDateFor('monday');
+  const { context, window } = buildCoachContext(runner, { engine: 'ai', quality: 'mixed', weeks: 4, daysPerWeek: 4, longRunDay: 6, notes: '', usePlanId: plan.id, startDate: start });
+  assert.equal(window.from, start);
+  assert.ok(JSON.stringify(context).includes('Long & easy'), 'the tried-on plan is in the prompt');
+  assert.equal(get<{ plan_id: string | null }>('SELECT plan_id FROM users WHERE id = ?', runner.id)?.plan_id, null, 'trying it on changes nothing');
+});
+
+test('a runner without a trainer switches straight away; the old sessions in the window are replaced', () => {
+  const author = account('trainer');
+  const plan = livePlan(author);
+  const runner = account();
+  const from = addDays(todayLocal(), 1);
+  run(`INSERT INTO workouts (id, runner_id, date, kind, title, updated_at) VALUES (?, ?, ?, 'intervals', 'Old intervals', ?)`, randomUUID(), runner.id, addDays(from, 3), new Date().toISOString());
+  run(`INSERT INTO workouts (id, runner_id, date, kind, title, updated_at) VALUES (?, ?, ?, 'easy', 'Yesterday', ?)`, randomUUID(), runner.id, addDays(todayLocal(), -1), new Date().toISOString());
+
+  const r = applySwitch(runner, runner.id, draft(runner, plan.id, from));
+  assert.equal(r.applied, 3);
+  const titles = plannedDates(runner).map((w) => w.title);
+  assert.ok(titles.includes('Yesterday'), 'the past is never touched');
+  assert.ok(!titles.includes('Old intervals'), 'old sessions in the window are gone');
+  const status = planStatus(runner, runner.id);
+  assert.equal(status.plan.id, plan.id);
+  assert.equal(status.plan.name, 'Long & easy');
+  assert.equal(status.block?.week, 1);
+  assert.equal(status.block?.weeks, 2);
+  assert.equal(status.block?.appliedVia, 'runner');
+});
+
+test('a runner with a trainer must ask; the trainer approves and the plan goes in', () => {
+  const coach = account('trainer');
+  const plan = livePlan(coach, 'Sprints');
+  const runner = account();
+  run('UPDATE users SET coach_id = ? WHERE id = ?', coach.id, runner.id);
+  const me = reload(runner);
+  const d = draft(me, plan.id);
+  assert.throws(() => applySwitch(me, me.id, d), /trainer/i);
+
+  const req = createRequest(me, d, 'More speed before spring');
+  assert.equal(req.status, 'pending');
+  assert.equal(req.canEnforce, false);
+  assert.deepEqual(trainerRequests(coach).map((r) => r.id), [req.id]);
+  assert.equal(planStatus(me, me.id).pending?.id, req.id);
+  assert.equal(planStatus(coach, me.id).pending?.note, 'More speed before spring', 'the trainer sees the note');
+
+  const other = account('trainer');
+  assert.throws(() => answerRequest(other, req.id, { approve: true }), /access/);
+
+  const r = answerRequest(coach, req.id, { approve: true });
+  assert.equal(r.request.status, 'approved');
+  assert.equal(plannedDates(me).length, 3);
+  assert.equal(planStatus(me, me.id).plan.id, plan.id);
+  assert.equal(planStatus(me, me.id).lastAnswer?.status, 'approved');
+  assert.equal(trainerRequests(coach).length, 0);
+  assert.throws(() => answerRequest(coach, req.id, { approve: true }), /already answered/);
+});
+
+test('approve with edits keeps only the trainer’s days', () => {
+  const coach = account('trainer');
+  const runner = account();
+  run('UPDATE users SET coach_id = ? WHERE id = ?', coach.id, runner.id);
+  const me = reload(runner);
+  const from = addDays(todayLocal(), 1);
+  const req = createRequest(me, draft(me, null, from), '');
+  const r = answerRequest(coach, req.id, { approve: true, workouts: [{ date: from, kind: 'easy', title: 'Short easy', distanceM: 4000 }, { date: addDays(from, 40), kind: 'easy', title: 'Outside the block' }] });
+  assert.equal(r.request.status, 'edited');
+  assert.deepEqual(plannedDates(me).map((w) => w.title), ['Short easy']);
+});
+
+test('decline needs a reason and leaves the calendar alone', () => {
+  const coach = account('trainer');
+  const runner = account();
+  run('UPDATE users SET coach_id = ? WHERE id = ?', coach.id, runner.id);
+  const me = reload(runner);
+  const d = draft(me, null);
+  const req = createRequest(me, d, '');
+  assert.throws(() => answerRequest(coach, req.id, { approve: false, reason: '  ' }), /why/);
+  const r = answerRequest(coach, req.id, { approve: false, reason: 'Six weeks to the marathon: no changes now.' });
+  assert.equal(r.request.status, 'declined');
+  assert.equal(plannedDates(me).length, 0);
+  assert.equal(get<{ status: string }>('SELECT status FROM ai_plans WHERE id = ?', d)?.status, 'discarded');
+  assert.equal(planStatus(me, me.id).lastAnswer?.declineReason, 'Six weeks to the marathon: no changes now.');
+  assert.throws(() => enforceRequest(me, req.id), /already answered/, 'no enforce after a decline');
+});
+
+test('switch anyway only after 7 days without an answer', () => {
+  const coach = account('trainer');
+  const runner = account();
+  run('UPDATE users SET coach_id = ? WHERE id = ?', coach.id, runner.id);
+  const me = reload(runner);
+  const req = createRequest(me, draft(me, null), '');
+  assert.throws(() => enforceRequest(me, req.id), /7 days/);
+  const later = Date.now() + ENFORCE_AFTER_DAYS * 86400_000 + 1000;
+  const r = enforceRequest(me, req.id, later);
+  assert.equal(r.request.status, 'enforced');
+  assert.equal(plannedDates(me).length, 3);
+  assert.equal(planStatus(me, me.id).block?.appliedVia, 'enforced');
+});
+
+test('one pending request per runner; cancelling and leaving the trainer close it', () => {
+  const coach = account('trainer');
+  const runner = account();
+  run('UPDATE users SET coach_id = ? WHERE id = ?', coach.id, runner.id);
+  const me = reload(runner);
+  const first = createRequest(me, draft(me, null), '');
+  const second = createRequest(me, draft(me, null), '');
+  assert.equal(get<{ status: string }>('SELECT status FROM plan_requests WHERE id = ?', first.id)?.status, 'cancelled');
+  assert.equal(trainerRequests(coach).length, 1);
+  assert.equal(cancelRequest(me, second.id).status, 'cancelled');
+  const third = createRequest(me, draft(me, null), '');
+  cancelRequestsForRunner(me.id);
+  assert.equal(get<{ status: string }>('SELECT status FROM plan_requests WHERE id = ?', third.id)?.status, 'cancelled');
+});
+
+test('a trainer applies a plan to their runner without asking', () => {
+  const coach = account('trainer');
+  const plan = livePlan(coach, 'Hills');
+  const runner = account();
+  run('UPDATE users SET coach_id = ? WHERE id = ?', coach.id, runner.id);
+  const me = reload(runner);
+  applySwitch(coach, me.id, draft(me, plan.id));
+  const s = planStatus(me, me.id);
+  assert.equal(s.plan.id, plan.id);
+  assert.equal(s.block?.appliedVia, 'trainer');
+  const stranger = account('trainer');
+  assert.throws(() => applySwitch(stranger, me.id, draft(me, plan.id)), /access/);
+});
+
+test('reminders go out once, 48 hours after a request', async () => {
+  const coach = account('trainer');
+  const runner = account();
+  run('UPDATE users SET coach_id = ? WHERE id = ?', coach.id, runner.id);
+  const me = reload(runner);
+  const req = createRequest(me, draft(me, null), '');
+  const pendingBefore = () => all<{ id: string }>(`SELECT id FROM plan_requests WHERE status = 'pending' AND reminded_at IS NULL`).map((r) => r.id);
+  await remindOpenRequests(Date.now());
+  assert.ok(pendingBefore().includes(req.id), 'not yet');
+  await remindOpenRequests(Date.now() + 49 * 3600_000);
+  assert.ok(!pendingBefore().includes(req.id), 'reminded');
+});
+
+test('edited workouts: only days inside the block, one per day, sane numbers', () => {
+  const w = cleanEditedWorkouts(
+    [
+      { date: '2027-01-04', kind: 'tempo', title: ' Tempo ', distanceM: 99999, paceSPerKm: 10 },
+      { date: '2027-01-04', kind: 'easy', title: 'Duplicate' },
+      { date: '2027-02-01', kind: 'easy', title: 'Outside' },
+      { date: 'nope' },
+      { date: '2027-01-05', kind: 'weird', title: '' },
+    ],
+    '2027-01-04',
+    '2027-01-17',
+  );
+  assert.equal(w.length, 2);
+  assert.equal(w[0].title, 'Tempo');
+  assert.equal(w[0].distanceM, 45000);
+  assert.equal(w[0].paceSPerKm, undefined);
+  assert.equal(w[1].kind, 'easy');
+  assert.throws(() => cleanEditedWorkouts('x', '2027-01-04', '2027-01-17'));
+});

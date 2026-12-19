@@ -8,6 +8,8 @@ import { t } from '../../i18n/i18n';
 import { ErrorNote, Icon, Loading } from '../../components/ui';
 import { btn } from '../../components/styles';
 import { levelLabel, type Catalog, type CatalogPlan } from '../../lib/plans';
+import { useMe } from '../../auth/AuthContext';
+import { TryOnModal } from '../../components/runner/PlanSwitch';
 
 export const PLAN_MISFIT = () => t('This plan doesn’t fit your goal.');
 
@@ -67,7 +69,7 @@ function PlanCard({
           </span>
         ) : (
           <button type="button" className={btn.secondary} disabled={busy} onClick={onChoose}>
-            {t('Train with this plan')}
+            {t('Try it on')}
           </button>
         )}
       </div>
@@ -98,9 +100,12 @@ function PlanCard({
 }
 
 export function PlanCatalog({ onChanged }: { onChanged?: () => void }) {
+  const me = useMe();
   const { data, error, reload } = useApi<Catalog>('/api/plans');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
+  // Same "try it on, then switch" flow as Explore plans on the calendar.
+  const [trying, setTrying] = useState<{ id: string | null; name: string; fits: boolean } | null>(null);
   if (!data) return error ? <ErrorNote message={error} /> : <Loading />;
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -116,7 +121,10 @@ export function PlanCatalog({ onChanged }: { onChanged?: () => void }) {
       setBusy(false);
     }
   };
-  const choose = (planId: string | null) => run(() => api('/api/me/plan', { method: 'PUT', json: { planId } }));
+  const choose = (planId: string | null) => {
+    const p = data.plans.find((x) => x.id === planId);
+    setTrying({ id: planId, name: p?.style.name ?? t('Balanced (default)'), fits: p?.fitsGoal ?? true });
+  };
 
   return (
     <div className="rounded-2xl border border-outline-variant/40 p-5 space-y-3">
@@ -141,7 +149,7 @@ export function PlanCatalog({ onChanged }: { onChanged?: () => void }) {
             </span>
           ) : (
             <button type="button" className={btn.secondary} disabled={busy} onClick={() => void choose(null)}>
-              {t('Train with this plan')}
+              {t('Try it on')}
             </button>
           )}
         </li>
@@ -158,6 +166,22 @@ export function PlanCatalog({ onChanged }: { onChanged?: () => void }) {
         ))}
       </ul>
       <ErrorNote message={err} />
+      {trying && (
+        <TryOnModal
+          runnerId={me.id}
+          mode={me.coachId ? 'ask' : 'self'}
+          planId={trying.id}
+          planName={trying.name}
+          fitsGoal={trying.fits}
+          onBack={() => setTrying(null)}
+          onClose={() => setTrying(null)}
+          onDone={() => {
+            setTrying(null);
+            reload();
+            onChanged?.();
+          }}
+        />
+      )}
     </div>
   );
 }

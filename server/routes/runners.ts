@@ -5,7 +5,7 @@ import { listActivities } from '../activities.ts';
 import { evaluateRange, labelActivity, type WorkoutKind } from '../analytics/compliance.ts';
 import { addDays, daysBetween, isDate, todayLocal } from '../analytics/dates.ts';
 import { generatePlan } from '../analytics/planGenerator.ts';
-import { buildInsights, getAvailability, getGoal, getWorkouts, rosterSummary } from '../runnerData.ts';
+import { buildInsights, getAvailability, getGoal, getWorkouts, getPlanCoverage, rosterSummary } from '../runnerData.ts';
 import { num, param, route, str } from './util.ts';
 import { pushToGarmin, syncStatus } from '../garmin/workouts.ts';
 import { getActivityDetails } from '../activityDetails.ts';
@@ -115,7 +115,7 @@ runnersRouter.get(
     const from = activities.length ? activities[activities.length - 1].date : today;
     const to = activities.length ? activities[0].date : today;
     const days = new Map(
-      evaluateRange(from, to, today, getWorkouts(runner.id, from, to), listActivities(runner.id, { from, to }), getAvailability(runner.id, from, to)).map(
+      evaluateRange(from, to, today, getWorkouts(runner.id, from, to), listActivities(runner.id, { from, to }), getAvailability(runner.id, from, to), getPlanCoverage(runner.id)).map(
         (d) => [d.date, d],
       ),
     );
@@ -168,7 +168,7 @@ runnersRouter.get(
     const workouts = getWorkouts(runner.id, from, to);
     const availability = getAvailability(runner.id, from, to);
     const activities = listActivities(runner.id, { from, to });
-    const results = evaluateRange(from, to, today, workouts, activities, availability);
+    const results = evaluateRange(from, to, today, workouts, activities, availability, getPlanCoverage(runner.id));
     const w = new Map(workouts.map((x) => [x.date, x]));
     const av = new Map(availability.map((x) => [x.date, x]));
     res.json({

@@ -68,7 +68,7 @@ export interface Me {
 export type Source = 'garmin' | 'strava' | 'suunto' | 'whoop' | 'oura';
 export type WorkoutKind = 'easy' | 'long' | 'tempo' | 'intervals' | 'recovery' | 'race' | 'rest';
 export type DayStatus = 'completed' | 'partial' | 'missed' | 'excused' | 'unplanned' | 'rest' | 'pending' | 'upcoming';
-export type ActivityLabel = 'on_plan' | 'partial' | 'off_plan' | 'cross_training';
+export type ActivityLabel = 'on_plan' | 'partial' | 'off_plan' | 'not_evaluated' | 'cross_training';
 export type Outlook = 'on_track' | 'within_reach' | 'at_risk' | 'unknown';
 
 export interface Activity {
@@ -207,7 +207,7 @@ export interface RunnerOverview {
     isDemo: boolean;
     lastSyncAt: string | null;
     connections: Record<Source, boolean>;
-    profile?: { days?: number; longRunDay?: 'sat' | 'sun' | 'weekday'; weekdayTime?: string; injury?: 'no' | 'past' | 'now'; aim?: string; race?: { surface: 'road' | 'trail' } } | null;
+    profile?: { days?: number; daysOptions?: number[]; longRunWeekdays?: number[]; longRunDay?: 'sat' | 'sun' | 'weekday'; weekdayTime?: string; injury?: 'no' | 'past' | 'now'; aim?: string; race?: { surface: 'road' | 'trail' } } | null;
   };
   coach: { id: string; name: string } | null;
   canEditPlan: boolean;
@@ -403,7 +403,9 @@ export interface AiPlanRequest {
   quality: Quality;
   weeks: number;
   daysPerWeek: number;
+  daysPerWeekOptions?: number[];
   longRunDay: number | null;
+  longRunDays?: number[];
   notes: string;
 }
 

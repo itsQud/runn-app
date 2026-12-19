@@ -61,3 +61,15 @@ test('race only on race day, distances and paces clamped', () => {
 test('an empty plan is an error', () => {
   assert.throws(() => normalizePlan(base, { from: '2026-12-02', to: '2026-12-29', availability: [] }));
 });
+
+test('long runs respect all selected weekdays, unavailable days and a fixed goal race', () => {
+  const plan=normalizePlan({...base,workouts:[
+    w('2026-12-03','long'), w('2026-12-04','easy'),
+    w('2026-12-05','long'), w('2026-12-06','long'),
+    w('2026-12-12','long'), w('2026-12-13','long'),
+    w('2026-12-16','race'),
+  ]},{from:'2026-12-02',to:'2026-12-16',availability:[{date:'2026-12-05',status:'unavailable'}],raceDate:'2026-12-16',allowedLongRunDays:[5,6]});
+  assert.deepEqual(plan.workouts.filter(x=>x.kind==='long').map(x=>x.date),['2026-12-06','2026-12-12']);
+  assert.equal(plan.adjustments.length,3,'selected weekdays must not create two long runs in one week');
+  assert(plan.workouts.some(x=>x.kind==='race'&&x.date==='2026-12-16'));
+});

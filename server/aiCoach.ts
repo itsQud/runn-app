@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { HttpError, type User } from './auth.ts';
 import { listActivities } from './activities.ts';
 import type { Availability, Workout, WorkoutKind } from './analytics/compliance.ts';
-import { addDays, eachDay, todayLocal, weekdayMon0 } from './analytics/dates.ts';
+import { addDays, eachDay, todayLocal, weekdayMon0, startOfWeek } from './analytics/dates.ts';
 import { paceAtFraction, timeForVdot } from './analytics/fitness.ts';
 import type { CoachPlan, Quality } from './analytics/simpleCoach.ts';
 import { buildInsights, getAvailability, getWorkouts } from './runnerData.ts';
@@ -53,7 +53,10 @@ export interface AiPlanRequest {
   engine: CoachEngine;
   weeks: number; // 1–12
   daysPerWeek: number; // 2–7
-  longRunDay: number | null; // 0 = Monday … 6 = Sunday
+  /** All selected alternatives, while daysPerWeek is the conservative default for this plan. */
+  daysPerWeekOptions?: number[];
+  longRunDay: number | null; // legacy single choice, 0 = Monday … 6 = Sunday
+  longRunDays?: number[]; // the multiselect; an empty list means no preference
   quality: Quality;
   notes: string; // AI coach only
   /** The catalog plan (and its approved version) the weeks were written from; absent = the default style. */
@@ -192,7 +195,9 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
       }),
       preferences: {
         trainingDaysPerWeek: req.daysPerWeek,
-        longRunDay: req.longRunDay != null ? WEEKDAYS[req.longRunDay] : 'coach decides',
+        acceptableTrainingDaysPerWeek: req.daysPerWeekOptions ?? [req.daysPerWeek],
+        longRunDay: req.longRunDay != null ? WEEKDAYS[req.longRunDay] : 'coach decides within the acceptable weekdays',
+        acceptableLongRunWeekdays: (req.longRunDays ?? (req.longRunDay == null ? [] : [req.longRunDay])).map(day=>WEEKDAYS[day]),
         favouriteSpeedWork: plan ? 'follow the training plan' : req.quality === 'mixed' ? 'no preference' : req.quality,
         runnerNote: req.notes || null,
       },
@@ -218,7 +223,7 @@ How you coach:
 - One long run per week, normally no more than about 30-35% of the week's distance, built up gradually.
 - Use the training paces given in the data (they come from the runner's current fitness). If there is no fitness estimate, describe effort instead and set paceSPerKm to null.
 - With a goal race: work toward it in a sensible order and taper in the final 1-3 weeks before race day (longer taper for longer races). Put the race itself on its date with kind "race". If the target looks out of reach, train for current fitness and say so honestly in the message.
-- Respect the runner: dates marked "can't train" get no workout. Dates marked "low intensity only" get at most a short easy or recovery run, or nothing. Match the requested training days per week and long-run day when you can.
+- Respect the runner: dates marked "can't train" get no workout. Dates marked "low intensity only" get at most a short easy or recovery run, or nothing. Use trainingDaysPerWeek as the planned volume target; the acceptable counts are alternatives, not extra sessions. For long runs use an acceptable weekday when specified; skip the long run rather than put it on a disallowed weekday. A fixed race day is not a long run.
 - If plan adherence was low, make the plan simpler and a bit lighter rather than harder.
 
 ${PLAN_RULES_FOR_PROMPT}
@@ -241,7 +246,7 @@ export async function requestAiPlan(runner: User, req: AiPlanRequest): Promise<{
     tag: 'plan',
     userId: runner.id,
   });
-  const plan = normalizePlan(raw, { from: window.from, to: window.to, availability, raceDate });
+  const plan = normalizePlan(raw, { from: window.from, to: window.to, availability, raceDate, allowedLongRunDays:req.longRunDays ?? (req.longRunDay==null?[]:[req.longRunDay]) });
   return { plan, from: window.from, to: window.to, model: AI_MODEL };
 }
 
@@ -249,11 +254,12 @@ export async function requestAiPlan(runner: User, req: AiPlanRequest): Promise<{
 
 export function normalizePlan(
   raw: AiPlanRaw,
-  opts: { from: string; to: string; availability: Availability[]; raceDate?: string },
+  opts: { from: string; to: string; availability: Availability[]; raceDate?: string; allowedLongRunDays?: number[] },
 ): AiPlan {
   const av = new Map(opts.availability.map((a) => [a.date, a]));
   const adjustments: string[] = [];
   const seen = new Set<string>();
+  const longWeeks = new Set<string>();
   const workouts: Omit<Workout, 'id'>[] = [];
   const clean = (s: string, max: number) => s.replace(/\s+/g, ' ').trim().slice(0, max);
 
@@ -271,6 +277,10 @@ export function normalizePlan(
     let notes = clean(w.notes, 1000);
 
     if (kind === 'race' && w.date !== opts.raceDate) kind = 'tempo';
+    if(kind==='long'&&opts.allowedLongRunDays?.length&&!opts.allowedLongRunDays.includes(weekdayMon0(w.date))){
+      adjustments.push(t('Removed the {day} long run: that weekday was not selected.', {day:dayLabel(w.date)}));
+      continue;
+    }
     if (flag?.status === 'low' && kind !== 'easy' && kind !== 'recovery') {
       adjustments.push(t('Made {day} an easy recovery run: you asked for low intensity that day.', { day: dayLabel(w.date) }));
       kind = 'recovery';
@@ -278,6 +288,14 @@ export function normalizePlan(
       distanceKm = Math.min(distanceKm ?? 5, 6);
       pace = null;
       notes = t('Keep it very easy and short, or skip it if you still feel off.');
+    }
+    if (kind === 'long' && opts.allowedLongRunDays?.length) {
+      const week = startOfWeek(w.date);
+      if (longWeeks.has(week)) {
+        adjustments.push(t('Removed the extra {day} long run: selected weekdays are alternatives.', { day: dayLabel(w.date) }));
+        continue;
+      }
+      longWeeks.add(week);
     }
     seen.add(w.date);
     workouts.push({

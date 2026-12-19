@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Activity } from '../activities.ts';
 import { mergeRows } from '../activities.ts';
-import { adherence, evaluateDay, type Workout } from './compliance.ts';
+import { adherence, evaluateDay, evaluateRange, labelActivity, weeklySummaries, type Workout } from './compliance.ts';
 import { addDays, weekdayMon0 } from './dates.ts';
 import { estimateFitness, observedMaxHr, paceAtFraction, predictGoal, timeForVdot, vdotFromRace } from './fitness.ts';
 import { generatePlan } from './planGenerator.ts';
@@ -43,7 +43,7 @@ test('day evaluation follows the plan rules', () => {
   assert.equal(evaluateDay(w.date, today, w, [run(w.date, 6000, 1800)], undefined).status, 'partial');
   assert.equal(evaluateDay(w.date, today, w, [], undefined).status, 'missed');
   assert.equal(evaluateDay(w.date, today, w, [], { date: w.date, status: 'unavailable' }).status, 'excused');
-  assert.equal(evaluateDay(w.date, today, undefined, [run(w.date, 5000, 1500)], undefined).status, 'unplanned');
+  assert.equal(evaluateDay(w.date, today, undefined, [run(w.date, 5000, 1500)], undefined, true).status, 'unplanned');
   assert.equal(evaluateDay('2026-11-25', today, w, [], undefined).status, 'upcoming');
   const a = adherence([
     { date: '1', status: 'completed', runDistanceM: 0, runDurationS: 0 },
@@ -52,6 +52,21 @@ test('day evaluation follows the plan rules', () => {
     { date: '4', status: 'excused', runDistanceM: 0, runDurationS: 0 },
   ]);
   assert.equal(a.rate, 0.5);
+});
+
+test('pre-plan runs keep their distance but not a negative plan label or penalty', () => {
+  const prior = run('2026-11-09', 4500, 1500);
+  const extra = run('2026-11-11', 3000, 1200);
+  const coverage = [{ from: '2026-11-10', to: '2026-11-15' }];
+  const workouts: Workout[] = [{ id: 'later', date: '2026-11-12', kind: 'easy', title: 'Easy', publishedOn: '2026-11-10' }];
+  const results = evaluateRange('2026-11-09', '2026-11-15', '2026-11-15', workouts, [prior, extra], [], coverage);
+  assert.equal(results[0].status, undefined);
+  assert.equal(results[0].runDistanceM, 4500);
+  assert.equal(labelActivity(prior, results[0]).label, 'not_evaluated');
+  assert.equal(labelActivity(extra, results[2]).label, 'off_plan');
+  assert.equal(adherence(results).unplanned, 1);
+  assert.equal(adherence(results).missed, 1);
+  assert.equal(weeklySummaries(1, '2026-11-15', workouts, [prior, extra], [], coverage)[0].actualDistanceM, 7500);
 });
 
 test('same workout from Garmin and Strava is merged', () => {

@@ -39,6 +39,7 @@ interface Answers {
   longest?: 'lt5' | '5_10' | '10_18' | '18p';
   days?: OnboardingCount;
   daysOptions?: OnboardingCount[];
+  runWeekdays?: Weekday[];
   longRunDay?: 'sat' | 'sun' | 'weekday';
   longRunWeekdays?: Weekday[];
   weekdayTime?: '30' | '45' | '60' | '90';
@@ -65,7 +66,7 @@ function Question<T extends string | number | boolean>({
   label: string;
   value?: T;
   values?: readonly T[];
-  options: { value: T; label: string; icon?: string; text?: string }[];
+  options: { value: T; label: string; icon?: string; text?: string; disabled?:boolean }[];
   onChange: (v: T) => void;
   cols?: 1 | 2 | 3 | 4;
   note?: string;
@@ -84,9 +85,10 @@ function Question<T extends string | number | boolean>({
               type="button"
               role={values ? 'checkbox' : 'radio'}
               aria-checked={on}
+              disabled={o.disabled}
               onClick={() => onChange(o.value)}
               style={{ ['--d' as string]: `${delay + 0.06 * (i + 1)}s` }}
-              className={`wizard-rise ${on ? 'wizard-pop' : ''} flex min-h-12 md:min-h-14 items-center gap-2 rounded-2xl border px-3 py-2.5 md:px-4 md:py-3 leading-snug transition-colors duration-200 ${
+              className={`wizard-rise ${on ? 'wizard-pop' : ''} flex min-h-12 md:min-h-14 items-center gap-2 rounded-2xl border px-3 py-2.5 disabled:opacity-40 md:px-4 md:py-3 leading-snug transition-colors duration-200 ${
                 o.text ? 'justify-start text-left' : 'justify-center text-center'
               } ${on ? 'border-primary bg-primary text-on-primary shadow-[0_10px_24px_-12px_rgba(91,52,214,0.8)]' : 'border-outline-variant/70 bg-white text-on-surface hover:border-primary/50 hover:bg-primary-fixed/20'}`}
             >
@@ -170,13 +172,15 @@ function Wizard() {
 
   const race = a.race;
   const countsFor = (x: Answers) => x.daysOptions ?? (x.days === undefined ? [] : [x.days]);
-  const longDaysFor = (x: Answers) => x.longRunWeekdays ?? legacyLongRunDays(x.longRunDay);
+  const runningDaysFor=(x:Answers)=>x.runWeekdays??[];
+  const longDaysFor = (x: Answers) => (x.longRunWeekdays ?? legacyLongRunDays(x.longRunDay)).filter(day=>runningDaysFor(x).includes(day));
+  const weekdayOptions=WEEKDAYS_MON0.map(value=>({value,label:formatDate(`2024-01-0${value+1}`,{weekday:'short'})}));
   const readyWith = (x: Answers): Record<string, boolean> => ({
     race: x.hasRace != null,
     raceForm: Boolean(x.race?.name.trim() && x.race.date && acceptsRaceDistance(selectedRace, x.race.distanceM) && x.race.surface && (x.race.targetTimeS != null || timeText === '')),
     aim: Boolean(x.aim),
     load: Boolean(x.weeklyKm && (x.weeklyKm === 'none' || x.longest)),
-    schedule: Boolean(countsFor(x).length && longDaysFor(x).length && x.weekdayTime),
+    schedule: Boolean(runningDaysFor(x).length && (countsFor(x).length || runningDaysFor(x).length===1) && (adaptiveEligible || x.weekdayTime)),
     injury: Boolean(x.injury),
     watch: Boolean(x.watch),
     garmin: garmin.connected,
@@ -474,6 +478,18 @@ function Wizard() {
       body = (
         <>
           <Question
+            label={t('Which weekdays can you run?')}
+            note={adaptiveEligible?t('Choose every day you are available. You can set minutes for each day in the adaptive coach.'):t('Select all options that work for you.')}
+            values={runningDaysFor(a)}
+            cols={3}
+            onChange={(v: Weekday) => {
+              const runWeekdays=toggleChoice(runningDaysFor(a),v);
+              const priorLong=a.longRunWeekdays??legacyLongRunDays(a.longRunDay);
+              pick({runWeekdays,longRunWeekdays:priorLong.filter(day=>runWeekdays.includes(day))},false);
+            }}
+            options={weekdayOptions}
+          />
+          <Question
             label={t('How many days a week can you run?')}
             note={t('Select all options that work for you.')}
             values={countsFor(a)}
@@ -483,13 +499,14 @@ function Wizard() {
           />
           <Question
             label={t('Which days work for a long run?')}
+            note={t('Choose any of your available days, or leave these blank.')}
             values={longDaysFor(a)}
             cols={3}
             delay={0.08}
             onChange={(v: Weekday) => pick({ longRunWeekdays: toggleChoice(longDaysFor(a), v) }, false)}
-            options={WEEKDAYS_MON0.map(value => ({ value, label: formatDate(`2024-01-0${value + 1}`, { weekday: 'short' }) }))}
+            options={weekdayOptions.map(o=>({...o,disabled:!runningDaysFor(a).includes(o.value)}))}
           />
-          <Question
+          {!adaptiveEligible && <Question
             label={t('Time for a run on a weekday?')}
             value={a.weekdayTime}
             cols={4}
@@ -501,7 +518,7 @@ function Wizard() {
               { value: '60', label: t('1 h') },
               { value: '90', label: t('More') },
             ]}
-          />
+          />}
           {continueButton}
         </>
       );

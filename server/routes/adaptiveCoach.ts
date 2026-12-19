@@ -62,12 +62,14 @@ const configured = z.object({
   easyPace: ranges(150,900).optional(), easyHr: ranges(55,220).optional(),
   sessionsPerWeekOptions:z.array(z.number().int().min(2).max(7)).max(6).transform(a=>[...new Set(a)]).optional(),
   longRunDays:z.array(z.number().int().min(0).max(6)).max(7).transform(a=>[...new Set(a)]).optional(),
-}).strict();
+  runWeekdays:z.array(z.number().int().min(0).max(6)).min(1).max(7).transform(a=>[...new Set(a)]).optional(),
+}).strict().refine(p=>!p.runWeekdays||p.minutesByDay.every((min,d)=>p.runWeekdays!.includes(d)?min>=10:min===0)
+  &&(p.longRunDays??[]).every(d=>p.runWeekdays!.includes(d)));
 const completedRace=z.object({ownData:z.literal(true),date:dates,distanceM:z.number().min(800).max(200000)}).strict();
 const check = z.object({fatigue:z.number().int().min(1).max(5),pain:z.enum(['none','mild','worsening','gait','urgent'])}).strict();
 const intervals = z.array(z.number().int().min(1).max(3600)).max(35);
 const record = z.object({date:dates, seconds:z.number().int().positive().max(18*3600),distanceM:z.number().positive().max(200000).optional(),
-  avgHr:z.number().min(40).max(240).optional(),hard:z.boolean().optional(),intervals:intervals.optional()}).strict();
+  avgHr:z.number().min(40).max(240).optional(),hard:z.boolean().optional(),rpe:z.number().int().min(1).max(10).optional(),intervals:intervals.optional()}).strict();
 const planned = z.object({date:dates,kind:z.enum(['easy','long','tempo','intervals','recovery','race','rest']),
   seconds:z.number().int().positive().max(18*3600).optional(),distanceM:z.number().positive().max(200000).optional(),
   avgHr:z.number().min(40).max(240).optional(),pace:z.number().min(130).max(1200).optional(),intervals:intervals.optional()}).strict();
@@ -105,14 +107,16 @@ function stamp(day:string,now:string){
 adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   const u=req.user!;
   const now=new Date().toISOString();
-  const profile=collect<Profile>(u.id,'profile',now).at(-1);
+  const profiles=collect<Profile>(u.id,'profile',now);
+  const profile=profiles.at(-1);
   if(!profile) {
     // Offer only self-entered scheduling choices. Never copy health data or consent from onboarding.
     const prefs=getProfile(u.id)?.answers;
     const counts=prefs?.daysOptions??(prefs?.days?[prefs.days]:[]);
     const longRunDays=prefs?.longRunWeekdays??legacyLongRunDays(prefs?.longRunDay);
+    const runWeekdays=prefs?.runWeekdays??[];
     return res.json({profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS,
-      ...(counts.length||longRunDays.length?{scheduleDefaults:{sessionsPerWeekOptions:counts,longRunDays}}:{})});
+      ...(counts.length||longRunDays.length||runWeekdays.length?{scheduleDefaults:{sessionsPerWeekOptions:counts,longRunDays,...(runWeekdays.length?{runWeekdays}:{})}}:{})});
   }
   const date=todayLocal(new Date(now));
   const training=collect<Run>(u.id,'run',now);
@@ -124,12 +128,14 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   const goalRow=get<{race_date:string;distance_m:number;updated_at:string}>('SELECT race_date,distance_m,updated_at FROM goals WHERE runner_id=?',u.id);
   const goal=goalRow?{date:goalRow.race_date,distanceM:goalRow.distance_m,happenedAt:goalRow.updated_at,knownAt:goalRow.updated_at}:undefined;
   const avail=all<{date:string;status:string}>('SELECT date,status FROM availability WHERE runner_id=? AND date BETWEEN ? AND ?',u.id,date,addDays(date,6));
-  const plan=generateAdaptive({asOf:now,date,profile,goal,checkIns,completedRaces,runs:training,wellness,
+  const plannedRows=collect<Planned>(u.id,'planned',now);
+  const plan=generateAdaptive({asOf:now,date,profile,goal,checkIns,completedRaces,runs:training,wellness,planned:plannedRows,
+    calibrationStartedOn:todayLocal(new Date(profiles[0].knownAt)),
     blockedDays:avail.filter(a=>a.status==='unavailable').map(a=>a.date),reducedDays:avail.filter(a=>a.status==='low').map(a=>a.date)});
   const from=addDays(date,-30);
   // Existing calendar workouts may contain downstream vendor-derived coaching.
   // Never read that table from this feature; compare owner-authored records only.
-  const past=[...new Map(collect<Planned>(u.id,'planned',now).filter(r=>r.date>=from&&r.date<date).map(r=>[r.date,r])).values()];
+  const past=[...new Map(plannedRows.filter(r=>r.date>=from&&r.date<date).map(r=>[r.date,r])).values()];
   const events=training.filter(r=>r.date>=from&&r.date<date);
   const {happenedAt:_,knownAt:__,...prefs}=profile;
   void _;void __;

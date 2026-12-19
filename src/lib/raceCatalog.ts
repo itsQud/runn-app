@@ -1,3 +1,5 @@
+export type RaceRegistrationStatus = 'open' | 'sold_out' | 'closed' | 'not_open';
+
 export interface PublicRace {
   name: string;
   date: string;
@@ -7,6 +9,7 @@ export interface PublicRace {
   distancesM?: number[];
   officialUrl?: string;
   imageUrl?: string;
+  availability?: { status: RaceRegistrationStatus; checkedOn: string; url: string };
   registrations?: { count: number; checkedOn: string; url: string };
 }
 
@@ -51,8 +54,24 @@ export function searchRaces(races: PublicRace[], query: string, minDate: string,
 
 let pending: Promise<PublicRace[]> | undefined;
 export function getRaceCatalog() {
-  pending ??= import('../data/race-calendar.json')
-    .then(({ default: items }) => items)
+  pending ??= Promise.all([import('../data/race-calendar.json'), import('../data/race-availability.json'), import('../data/race-runsignup-open.json')])
+    .then(([{ default: items }, { default: details }, { default: rsu }]) => {
+      const byEdition = new Map((details as Array<Pick<PublicRace, 'name' | 'date' | 'imageUrl' | 'officialUrl' | 'distancesM' | 'availability'>>)
+        .map((detail) => [editionKey(detail), detail]));
+      const openRaces = new Map(rsu.races.map((row) => [editionKey(row), row.url]));
+      return items.map((race): PublicRace => {
+        const key = editionKey(race);
+        const providerUrl = openRaces.get(key);
+        const availability = race.source === 'RunSignup' && providerUrl && 'officialUrl' in race && race.officialUrl === providerUrl
+          ? { status: 'open' as const, checkedOn: rsu.checkedOn, url: providerUrl }
+          : undefined;
+        return { ...race, availability, ...byEdition.get(key) };
+      });
+    })
     .catch((error: unknown) => { pending = undefined; throw error; });
   return pending;
+}
+
+function editionKey(race: Pick<PublicRace, 'name' | 'date'>): string {
+  return `${race.date}:${normalize(race.name)}`;
 }

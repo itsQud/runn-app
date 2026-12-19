@@ -34,3 +34,17 @@ test('official selection uses only published distances and never manual presets'
   assert.ok(race.imageUrl?.startsWith('https://'));
   assert.ok(race.registrations && race.registrations.count > 0);
 });
+
+test('official registration status is independent of headcount and applies only to its edition', async () => {
+  const catalog = await getRaceCatalog();
+  const [kaunas] = searchRaces(catalog, 'kauno maratonas', '2027-01-01');
+  assert.equal(kaunas.date, '2027-04-25');
+  assert.equal(kaunas.availability?.status, 'open');
+  assert.equal(kaunas.registrations, undefined);
+  assert.deepEqual(kaunas.distancesM, [400, 1500, 5000, 10000, 21098, 42195]);
+  const [prague] = searchRaces(catalog, 'prahos maratonas', '2027-01-01');
+  assert.equal(prague.availability?.status, 'sold_out');
+  assert.ok(prague.imageUrl?.startsWith('https://www.runczech.com/'));
+  const [unknown] = searchRaces(catalog, 'zelvos', '2027-01-01');
+  assert.equal(unknown.availability, undefined);
+});

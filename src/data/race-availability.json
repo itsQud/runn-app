@@ -1,0 +1,50 @@
+[
+  {
+    "name": "Pagarbos bėgimas „Gyvybės ir Mirties keliu“",
+    "date": "2027-01-09",
+    "availability": {
+      "status": "open",
+      "checkedOn": "2026-12-19",
+      "url": "https://www.lbmaregistracija.lt/sausio13/registracija/"
+    }
+  },
+  {
+    "name": "Kauno Akropolio maratonas",
+    "date": "2027-04-25",
+    "officialUrl": "https://www.kaunasmarathon.lt/",
+    "imageUrl": "https://www.kaunasmarathon.lt/assets/images/header_bg3.jpg",
+    "distancesM": [
+      400,
+      1500,
+      5000,
+      10000,
+      21098,
+      42195
+    ],
+    "availability": {
+      "status": "open",
+      "checkedOn": "2026-12-19",
+      "url": "https://www.kaunasmarathon.lt/registracija"
+    }
+  },
+  {
+    "name": "Vodafone Prague Marathon",
+    "date": "2027-05-02",
+    "imageUrl": "https://www.runczech.com/wp-content/uploads/2024/08/image-hero-Prague-Marathon.webp",
+    "availability": {
+      "status": "sold_out",
+      "checkedOn": "2026-12-19",
+      "url": "https://www.runczech.com/en/events/vodafone-prague-marathon-2027/races/vodafone-prague-marathon"
+    }
+  },
+  {
+    "name": "Swedbank Vilniaus maratonas",
+    "date": "2027-09-12",
+    "imageUrl": "https://www.vilniausmaratonas.lt/content/uploads/2025/07/Image.jpeg",
+    "availability": {
+      "status": "open",
+      "checkedOn": "2026-12-19",
+      "url": "https://manobegimas.lt/event/75"
+    }
+  }
+]

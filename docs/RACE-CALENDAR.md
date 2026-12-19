@@ -24,3 +24,5 @@ Refresh by checking Lithuanian and organizer listings in `src/data/race-calendar
 then running `python3 scripts/refresh-race-calendar.py` and reviewing the generated diff.
 The public API is read in at most ten pages by default. Failed source requests do not overwrite
 the current catalog; use `--skip-runsignup` only if deliberately making a smaller snapshot.
+
+Registration status is separate from official registrant totals. Organizer-verified photos and dated registration states are in `src/data/race-availability.json` and match the exact edition. Refresh explicit RunSignup open states using `python3 scripts/refresh-race-availability.py`. Do not infer a sellout from a missing registration window or use a platform audience count as total registrations. The card date identifies the edition; the status date identifies when the source was checked.

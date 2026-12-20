@@ -1,3 +1,5 @@
+import type { DecisionTrigger } from '../adaptiveCoach/decisionJournal.ts';
+import { ensureDecisionJournal, eraseJournal, enableJournal, journalEnabledAt, readJournal, recordDecision } from '../adaptiveCoach/decisionJournalStore.ts';
 import { createMacrocycle } from '../adaptiveCoach/macrocycle.ts';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -51,6 +53,7 @@ CREATE TABLE IF NOT EXISTS adaptive_coach_time_trials (
   UNIQUE(runner_id,ended_at)
 );
 `);
+  ensureDecisionJournal();
   storageReady=true;
 }
 
@@ -58,6 +61,7 @@ export const adaptiveCoachRouter = Router();
 // Account holders can withdraw and erase active pilot records even if a rollout is paused.
 adaptiveCoachRouter.delete('/adaptive-coach',requireUser,requireRole('runner'),route((req,res)=>{
   tx(()=>{
+    eraseJournal(req.user!.id);
     if (get("SELECT name FROM sqlite_master WHERE type='table' AND name='adaptive_coach_events'"))
       run('DELETE FROM adaptive_coach_events WHERE runner_id=?',req.user!.id);
     if (get("SELECT name FROM sqlite_master WHERE type='table' AND name='adaptive_coach_completed_races'"))
@@ -65,6 +69,11 @@ adaptiveCoachRouter.delete('/adaptive-coach',requireUser,requireRole('runner'),r
     if (get("SELECT name FROM sqlite_master WHERE type='table' AND name='adaptive_coach_time_trials'"))
       run('DELETE FROM adaptive_coach_time_trials WHERE runner_id=?',req.user!.id);
   });
+  res.json({ok:true});
+}));
+adaptiveCoachRouter.delete('/adaptive-coach/decision-history',requireUser,requireRole('runner'),route((req,res)=>{
+  res.set('Cache-Control','private, no-store');
+  eraseJournal(req.user!.id);
   res.json({ok:true});
 }));
 adaptiveCoachRouter.use('/adaptive-coach',requireUser,(req,res,next)=>{
@@ -190,6 +199,45 @@ adaptiveCoachRouter.get('/adaptive-coach/athlete-model',route((req,res)=>{
   })});
 }));
 
+function buildPrivatePreview(owner:string,now:string,profile:Timed<Profile>,firstConsentAt:string) {
+  const date=todayLocal(new Date(now));
+  const training=collect<Run>(owner,'run',now);
+  const wellness=collect<Wellness>(owner,'wellness',now);
+  const checkIns=collect<CheckIn>(owner,'check-in',now);
+  const completedRaces=all<Timed<Goal>>(`SELECT date,distance_m AS distanceM,happened_at AS happenedAt,known_at AS knownAt
+    FROM adaptive_coach_completed_races WHERE runner_id=? AND date>=? AND date<=? AND known_at<=?`,
+    owner,addDays(date,-30),date,now);
+  const goalRow=get<{race_date:string;distance_m:number;updated_at:string}>('SELECT race_date,distance_m,updated_at FROM goals WHERE runner_id=?',owner);
+  const goal=goalRow?{date:goalRow.race_date,distanceM:goalRow.distance_m,happenedAt:goalRow.updated_at,knownAt:goalRow.updated_at}:undefined;
+  const avail=all<{date:string;status:string}>('SELECT date,status FROM availability WHERE runner_id=? AND date BETWEEN ? AND ?',owner,date,addDays(date,6));
+  const plannedRows=collect<Planned>(owner,'planned',now);
+  const plan=generateAdaptive({asOf:now,date,profile,goal,checkIns,completedRaces,runs:training,wellness,planned:plannedRows,
+    calibrationStartedOn:todayLocal(new Date(firstConsentAt)),
+    blockedDays:avail.filter(a=>a.status==='unavailable').map(a=>a.date),reducedDays:avail.filter(a=>a.status==='low').map(a=>a.date)});
+  return {date,training,checkIns,completedRaces,goal,plannedRows,plan};
+}
+function captureDecision(owner:string,now:string,trigger:DecisionTrigger){
+  try {
+    if(!journalEnabledAt(owner))return;
+    const profiles=collect<Profile>(owner,'profile',now);
+    const profile=profiles.at(-1);
+    if(profile)recordDecision(owner,buildPrivatePreview(owner,now,profile,profiles[0].knownAt).plan,trigger);
+  } catch {
+    // This optional private journal must not turn a successfully saved run into a
+    // failed response. No IDs, measurements, or symptom details in the log.
+    console.warn('[adaptive-coach] decision journal capture failed');
+  }
+}
+adaptiveCoachRouter.put('/adaptive-coach/decision-history',route((req,res)=>{
+  res.set('Cache-Control','private, no-store');
+  const now=new Date().toISOString(),owner=req.user!.id;
+  optIn(owner,now);
+  valid(z.object({consent:z.literal(true)}).strict(),req.body);
+  enableJournal(owner,now);
+  captureDecision(owner,now,'enabled');
+  res.json(readJournal(owner));
+}));
+
 adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   const u=req.user!;
   res.set('Cache-Control','private, no-store');
@@ -205,20 +253,7 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
     return res.json({profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS,
       ...(counts.length||longRunDays.length||runWeekdays.length?{scheduleDefaults:{sessionsPerWeekOptions:counts,longRunDays,...(runWeekdays.length?{runWeekdays}:{})}}:{})});
   }
-  const date=todayLocal(new Date(now));
-  const training=collect<Run>(u.id,'run',now);
-  const wellness=collect<Wellness>(u.id,'wellness',now);
-  const checkIns=collect<CheckIn>(u.id,'check-in',now);
-  const completedRaces=all<Timed<Goal>>(`SELECT date,distance_m AS distanceM,happened_at AS happenedAt,known_at AS knownAt
-    FROM adaptive_coach_completed_races WHERE runner_id=? AND date>=? AND date<=? AND known_at<=?`,
-    u.id,addDays(date,-30),date,now);
-  const goalRow=get<{race_date:string;distance_m:number;updated_at:string}>('SELECT race_date,distance_m,updated_at FROM goals WHERE runner_id=?',u.id);
-  const goal=goalRow?{date:goalRow.race_date,distanceM:goalRow.distance_m,happenedAt:goalRow.updated_at,knownAt:goalRow.updated_at}:undefined;
-  const avail=all<{date:string;status:string}>('SELECT date,status FROM availability WHERE runner_id=? AND date BETWEEN ? AND ?',u.id,date,addDays(date,6));
-  const plannedRows=collect<Planned>(u.id,'planned',now);
-  const plan=generateAdaptive({asOf:now,date,profile,goal,checkIns,completedRaces,runs:training,wellness,planned:plannedRows,
-    calibrationStartedOn:todayLocal(new Date(profiles[0].knownAt)),
-    blockedDays:avail.filter(a=>a.status==='unavailable').map(a=>a.date),reducedDays:avail.filter(a=>a.status==='low').map(a=>a.date)});
+  const {date,training,checkIns,completedRaces,goal,plannedRows,plan}=buildPrivatePreview(u.id,now,profile,profiles[0].knownAt);
   const from=addDays(date,-30);
   // Existing calendar workouts may contain downstream vendor-derived coaching.
   // Never read that table from this feature; compare owner-authored records only.
@@ -230,13 +265,14 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   });
   const {happenedAt:_,knownAt:__,...prefs}=profile;
   void _;void __;
-  res.json({profile:prefs,automaticHistory:PILOT_AUTO_HISTORY_STATUS,plan,macrocycle:createMacrocycle(plan,goal&&known(goal,now)?{date:goal.date,distanceM:goal.distanceM}:undefined),goal:goal?{date:goal.date,distanceM:goal.distanceM}:null,comparison:comparePlan(past,events),
+  res.json({profile:prefs,automaticHistory:PILOT_AUTO_HISTORY_STATUS,plan,decisionHistory:readJournal(u.id),macrocycle:createMacrocycle(plan,goal&&known(goal,now)?{date:goal.date,distanceM:goal.distanceM}:undefined),goal:goal?{date:goal.date,distanceM:goal.distanceM}:null,comparison:comparePlan(past,events),
     recorded:training.length,historySources:historySources(u.id,date,training),completedRaces:completedRaces.map(({date,distanceM})=>({date,distanceM})),checkIn:checkIns.filter(c=>c.happenedAt.slice(0,10)===now.slice(0,10)).at(-1)??null});
 }));
 adaptiveCoachRouter.put('/adaptive-coach/profile',route((req,res)=>{
   const {consent,...profile}=valid(configured,req.body);void consent;
   const now=new Date().toISOString();
   save(req.user!.id,'profile',profile,now,now);
+  captureDecision(req.user!.id,now,'profile');
   res.json({ok:true});
 }));
 adaptiveCoachRouter.post('/adaptive-coach/completed-race',route((req,res)=>{
@@ -246,6 +282,7 @@ adaptiveCoachRouter.post('/adaptive-coach/completed-race',route((req,res)=>{
   const observed=stamp(result.date,now);
   run(`INSERT OR IGNORE INTO adaptive_coach_completed_races (runner_id,date,distance_m,happened_at,known_at)
        VALUES (?,?,?,?,?)`,u,result.date,result.distanceM,observed,now);
+  captureDecision(u,now,'completed-race');
   res.json({ok:true});
 }));
 // A past benchmark is not a second workout or a prescribed maximal effort.
@@ -268,6 +305,7 @@ adaptiveCoachRouter.post('/adaptive-coach/check-in',route((req,res)=>{
   const now=new Date().toISOString(),u=req.user!.id;
   optIn(u,now);
   save(u,'check-in',valid(check,req.body),now,now);
+  captureDecision(u,now,'check-in');
   res.json({ok:true});
 }));
 adaptiveCoachRouter.post('/adaptive-coach/runs',route((req,res)=>{
@@ -288,6 +326,7 @@ adaptiveCoachRouter.post('/adaptive-coach/runs',route((req,res)=>{
       inserted++;
     }
   });
+  if(inserted)captureDecision(u,now,'run');
   res.json({inserted});
 }));
 adaptiveCoachRouter.post('/adaptive-coach/planned',route((req,res)=>{
@@ -301,6 +340,7 @@ adaptiveCoachRouter.post('/adaptive-coach/planned',route((req,res)=>{
     const id=randomUUID();
     save(u,'planned',{...r,id},now,now,id);
   }});
+  captureDecision(u,now,'planned');
   res.json({inserted:body.plans.length});
 }));
 adaptiveCoachRouter.post('/adaptive-coach/wellness',route((req,res)=>{
@@ -308,5 +348,6 @@ adaptiveCoachRouter.post('/adaptive-coach/wellness',route((req,res)=>{
   optIn(u,now);
   const {ownData,...data}=valid(recovery,req.body);void ownData;
   save(u,'wellness',data,stamp(data.date,now),now);
+  captureDecision(u,now,'wellness');
   res.json({ok:true});
 }));

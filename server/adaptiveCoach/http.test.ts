@@ -175,10 +175,40 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     const otherAfter=((await (await call(path+'/athlete-model?runnerId='+a.id,'GET',undefined,b.cookie)).json()) as {model:ReturnType<typeof athleteEvidence>}).model;
     assert.equal(otherAfter.quality.criticalSpeedStatus,'insufficient-evidence');
     assert.equal(otherAfter.aerobicTrend.eligibleRecent,0);
+    const journal=path+'/decision-history';
+    const readHistory=async(cookie:string)=>((await (await call(path+'?runnerId='+a.id,'GET',undefined,cookie)).json()) as {
+      decisionHistory:{enabledAt:string|null;entries:{change:string;trigger:string;plan:{status:string}}[]}
+    }).decisionHistory;
+    assert.deepEqual(await readHistory(a.cookie),{enabledAt:null,entries:[]});
+    assert.equal((await call(journal,'PUT',{consent:false},b.cookie)).status,400);
+    assert.equal((await call(journal,'PUT',{consent:true},c.cookie)).status,404);
+    assert.equal((await call(journal,'DELETE',undefined)).status,401);
+    const training=Array.from({length:28},(_,i)=>i+1).filter(d=>[1,3].includes(d%7))
+      .map(d=>({kind:'easy',date:addDays(todayLocal(),-d),seconds:3600,distanceM:10000}));
+    assert.equal((await call(path+'/runs','POST',{ownData:true,runs:training},b.cookie)).status,200);
+    assert.equal((await call(journal,'PUT',{consent:true},b.cookie)).status,200);
+    assert.equal((await readHistory(b.cookie)).entries.length,1);
+    assert.equal((await readHistory(b.cookie)).entries[0].change,'first');
+    assert.equal((await readHistory(b.cookie)).entries.length,1,'GET does not write history');
+    assert.equal((await call(path+'/check-in','POST',{fatigue:1,pain:'gait'},b.cookie)).status,200);
+    const bHistory=await readHistory(b.cookie);
+    assert.equal(bHistory.entries.length,2);
+    assert.equal(bHistory.entries[0].plan.status,'hold');
+    assert.equal(bHistory.entries[0].trigger,'check-in');
+    assert.ok(!JSON.stringify(bHistory).includes('gait'));
+    assert.equal((await call(path+'/check-in','POST',{fatigue:1,pain:'gait'},b.cookie)).status,200);
+    assert.equal((await readHistory(b.cookie)).entries.length,2,'unchanged suggestion is not appended');
+    assert.deepEqual(await readHistory(a.cookie),{enabledAt:null,entries:[]},'another owner cannot read the journal');
+    assert.equal((await call(journal,'PUT',{consent:true},a.cookie)).status,200);
+    assert.equal((await readHistory(a.cookie)).entries.length,1);
+
 
     delete process.env[flag];
     assert.equal(await cap(a.cookie),false);
     assert.equal((await call(path,'GET',undefined,a.cookie)).status,404);
+    assert.equal((await call(journal,'DELETE',undefined,b.cookie)).status,200);
+    assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_journal WHERE runner_id=?',b.id)?.n,0);
+    assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_events WHERE runner_id=?',b.id)?.n===0,false);
     // Withdrawal works even when the experiment was paused and does not change Calendar.
     assert.equal((await call(path,'DELETE',undefined,a.cookie)).status,200);
     assert.equal((await call(path+'/athlete-model','GET',undefined,a.cookie)).status,404);
@@ -190,6 +220,9 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_events WHERE runner_id=?',a.id)?.n,0);
     assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_completed_races WHERE runner_id=?',a.id)?.n,0);
     assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_time_trials WHERE runner_id=?',a.id)?.n,0);
+    assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_journal WHERE runner_id=?',a.id)?.n,0);
+    assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_journal_consent WHERE runner_id=?',a.id)?.n,0);
+
     assert.equal(get<{n:number}>('SELECT count(*) AS n FROM workouts WHERE runner_id=?',a.id)?.n,1);
   } finally {
     for(const [i,key] of [flag,list].entries())if(envBefore[i]===undefined)delete process.env[key];else process.env[key]=envBefore[i];

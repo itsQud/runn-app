@@ -7,7 +7,7 @@ import { returnContext } from './returnContext.ts';
 import { goalWindows } from './macrocycle.ts';
 import { eventBlock, raceSpecificity, type TrainingFocus, type RaceBand } from './specificity.ts';
 
-export const VERSION = 'adaptive-0.4.5';
+export const VERSION = 'adaptive-0.4.6';
 export type Method = 'pyramidal' | 'polarized' | 'threshold';
 export type Goal = { date: string; distanceM: number };
 export type CheckIn = { fatigue: number; pain: 'none' | 'mild' | 'worsening' | 'gait' | 'urgent'; breakDays?:number };
@@ -80,20 +80,31 @@ function recentEffort(input:Input, runs:Timed<Run>[], byDate:Map<string,Timed<Ru
 
 type Starter={kind:'easy'|'run_walk';minutes:number;count:number};
 function startingSession(answer:RunningBackground,date:string,runs:Timed<Run>[]):Starter|null{
-  const comparable=runs.filter(r=>r.date<date&&r.date>=addDays(date,-14)&&r.hard!==true&&r.perceivedActual!=='hard'&&(r.rpe??0)<6);
+  const comparable=runs.filter(r=>r.date<=date&&r.date>=addDays(date,-14)&&r.hard!==true&&r.perceivedActual!=='hard'&&(r.rpe??0)<6);
   const recentDates=new Set(comparable.map(r=>r.date)).size;
   const minutes=comparable.length?Math.floor(median(comparable.map(r=>r.seconds!/60))):null;
   // Product starting caps, not inferred fitness. Earlier mileage and personal records never set the load here.
   if(answer.pattern==='regular'){
-    if(recentDates>=2&&minutes!==null&&minutes>=10)return {kind:'easy',minutes:Math.min(25,minutes),count:2};
-    return {kind:'easy',minutes:minutes!==null?Math.min(minutes,15):15,count:1};
+    // An explicitly reported current easy-run duration and frequency are usable
+    // in the first week, but do not become measurements or unlock intensity.
+    const typical=answer.typicalMinutes;
+    const frequency=answer.daysPerWeek;
+    if(typical!==undefined&&frequency!==undefined&&frequency>0){
+      const size=Math.min(typical,60,minutes??Infinity);
+      if(size<10)return null;
+      const supported=runs.length ? Math.max(1,recentDates+1) : 4;
+      return {kind:'easy',minutes:size,count:Math.min(frequency,4,supported)};
+    }
+    if(recentDates>=2&&minutes!==null&&minutes>=10)return {kind:'easy',minutes:Math.min(60,minutes),count:2};
+    if(minutes!==null&&minutes>=10)return {kind:'easy',minutes:Math.min(60,minutes),count:1};
+    return null;
   }
   if(answer.pattern==='occasional'){
-    const recent=answer.lastRun!=null&&answer.lastRun<=date&&answer.lastRun>=addDays(date,-14);
-    return recent&&recentDates>=1&&minutes!==null&&minutes>=12 ? {kind:'easy',minutes:Math.min(18,minutes),count:2}
-      : {kind:'run_walk',minutes:12,count:1};
+    const recent=answer.lastRunWithin==='week'||answer.lastRunWithin==='fortnight'||answer.lastRun!=null&&answer.lastRun<=date&&answer.lastRun>=addDays(date,-14);
+    if(recent&&recentDates>=1&&minutes!==null&&minutes>=12)return {kind:'easy',minutes:Math.min(answer.typicalMinutes??18,30,minutes),count:Math.min(answer.daysPerWeek??2,2)||1};
+    return {kind:'run_walk',minutes:Math.min(answer.typicalMinutes??12,15),count:recent&&(answer.daysPerWeek??0)>=2?2:1};
   }
-  if(answer.pattern==='returning')return {kind:'run_walk',minutes:(answer.breakWeeks??Infinity)<=4?14:12,count:1};
+  if(answer.pattern==='returning')return {kind:'run_walk',minutes:(answer.breakWeeks??Infinity)<=4?14:12,count:2};
   if(answer.activeMinutes!==undefined&&answer.activeMinutes<10)return null;
   return {kind:'run_walk',minutes:Math.min(15,answer.activeMinutes??12),count:2};
 }
@@ -196,7 +207,7 @@ export function generateAdaptive(input: Input): Plan {
     status='conservative';reasons.push('initial-easy-start');
   } else if(background&&status!=='hold'){
     status='hold';
-    reasons.push(staleBackground?'initial-background-stale':!starter?'initial-low-capacity':!todayCheck?'history-calibration-checkin':check?.pain==='mild'?'pain-reduce':
+    reasons.push(staleBackground?'initial-background-stale':!starter?(background.pattern==='regular'?'initial-background-incomplete':'initial-low-capacity'):!todayCheck?'history-calibration-checkin':check?.pain==='mild'?'pain-reduce':
       (check?.fatigue??0)>=3?'fatigue-reduce':'limited-history');
   } else if(historyCalibration){
     status='conservative';reasons.push('limited-history','history-calibration');
@@ -241,7 +252,7 @@ export function generateAdaptive(input: Input): Plan {
     scheduled.length=0;
     for(const d of eligible){
       if(input.reducedDays?.includes(d)||runs.some(r=>r.date<=date&&Math.abs(daysBetween(r.date,d))<2))continue;
-      if(scheduled.length>=Math.min(starter.count,selectedCounts.length?Math.max(...selectedCounts):starter.count))break;
+      if(scheduled.length>=Math.max(0,Math.min(starter.count,selectedCounts.length?Math.max(...selectedCounts):starter.count)-Number(daily.length>0)))break;
       if(scheduled.length&&daysBetween(scheduled.at(-1)!,d)<2)continue;
       scheduled.push(d);
     }

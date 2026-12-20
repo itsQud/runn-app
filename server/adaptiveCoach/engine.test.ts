@@ -350,9 +350,9 @@ test('completed questionnaire differentiates four sparse-history starts without 
     generateAdaptive({...base,initialBackground:timed(today,{answer})}).sessions.filter(s=>s.minutes>0);
   const a=f({pattern:'regular',daysPerWeek:5,months:36}), b=f({pattern:'occasional',daysPerWeek:1}),
     c=f({pattern:'returning',breakWeeks:12,oldWeeklyKm:70}),d=f({pattern:'starting',activeMinutes:15});
-  assert.deepEqual(a.map(s=>[s.kind,s.minutes]),[['easy',15]]);
+  assert.deepEqual(a,[]);
   assert.deepEqual(b.map(s=>[s.kind,s.minutes]),[['run_walk',12]]);
-  assert.deepEqual(c.map(s=>[s.kind,s.minutes]),[['run_walk',12]]);
+  assert.deepEqual(c.map(s=>[s.kind,s.minutes]),[['run_walk',12],['run_walk',12]]);
   assert.deepEqual(d.map(s=>[s.kind,s.minutes]),[['run_walk',15],['run_walk',15]]);
   assert(d.every(s=>s.steps?.some(t=>t.kind==='jog')&&s.steps.reduce((n,t)=>n+t.minutes,0)===s.minutes));
   for(const s of [...a,...b,...c,...d])assert(s.qualityMinutes===0&&!s.pace&&!s.hr);
@@ -369,4 +369,18 @@ test('completed log baseline, safety, and cutoff have priority over declared bac
   assert(generateAdaptive({...sparse,initialBackground:timed(addDays(today,1),{answer:bg.answer})}).sessions.every(s=>s.minutes===0));
   assert(generateAdaptive({...sparse,initialBackground:timed(addDays(today,-14),{answer:bg.answer})}).reasons.includes('initial-background-stale'));
   assert(generateAdaptive({...sparse,initialBackground:timed(today,{answer:{pattern:'starting',activeMinutes:5}})}).reasons.includes('initial-low-capacity'));
+});
+
+test('regular runner gets a measured-in-minutes week from completed current answers, not a 15-minute default',()=>{
+  const base=fixture({runs:[],goal:undefined,
+    profile:timed('2026-07-01',{age:35,experienceMonths:32,method:'pyramidal',minutesByDay:[0,65,0,65,0,0,65],runWeekdays:[1,3,6],sessionsPerWeekOptions:[3],pastInjury:false}),
+    initialBackground:timed(today,{answer:{pattern:'regular',daysPerWeek:4,typicalMinutes:60,months:24}})});
+  const plan=generateAdaptive(base);
+  assert.equal(plan.sessions.length,7);
+  assert.equal(plan.stats.priorWeeklyMinutes,null);
+  assert.deepEqual(plan.sessions.filter(s=>s.minutes>0).map(s=>[s.date,s.minutes]),[['2027-01-12',60],['2027-01-14',60],['2027-01-17',60]]);
+  assert(plan.sessions.every(s=>s.qualityMinutes===0&&!s.pace&&!s.hr));
+  const reduced=generateAdaptive({...base,blockedDays:['2027-01-14']});
+  assert.equal(reduced.sessions.find(s=>s.date==='2027-01-14')?.minutes,0);
+  assert.equal(generateAdaptive({...base,checkIns:[timed(today,{fatigue:1,pain:'worsening'})]}).sessions.filter(s=>s.minutes>0).length,0);
 });

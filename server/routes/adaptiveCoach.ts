@@ -19,7 +19,7 @@ import { route } from './util.ts';
 import { t } from '../i18n.ts';
 import { getProfile } from '../onboarding.ts';
 import { isRunType, type Source } from '../activities.ts';
-import { legacyLongRunDays } from '../../src/lib/schedulePreferences.ts';
+import { legacyLongRunDays, WEEKDAYS_MON0 } from '../../src/lib/schedulePreferences.ts';
 
 let storageReady=false;
 function ensurePilotStorage(){
@@ -214,6 +214,15 @@ adaptiveCoachRouter.get('/adaptive-coach/athlete-model',route((req,res)=>{
   })});
 }));
 
+// A completed wizard may update the opted-in coach's availability. A newer
+// manual coach edit wins; incomplete wizard answers cannot change an active plan.
+function scheduleFromOnboarding(owner:string,profile:Timed<Profile>,now:string):Timed<Profile>{
+  const schedule=getProfile(owner)?.confirmedAdaptiveSchedule;
+  if(!schedule||schedule.knownAt<=profile.knownAt||schedule.knownAt>now)return profile;
+  const {runWeekdays,longRunDays,sessionsPerWeekOptions,minutes}=schedule;
+  return {...profile,knownAt:schedule.knownAt,runWeekdays,longRunDays,sessionsPerWeekOptions,
+    minutesByDay:profile.minutesByDay.map((m,i)=>runWeekdays.some(d=>d===i)?minutes??m:0)};
+}
 function buildPrivatePreview(owner:string,now:string,profile:Timed<Profile>,firstConsentAt:string) {
   const date=todayLocal(new Date(now));
   const training=collect<Run>(owner,'run',now);
@@ -227,7 +236,7 @@ function buildPrivatePreview(owner:string,now:string,profile:Timed<Profile>,firs
   const avail=all<{date:string;status:string}>('SELECT date,status FROM availability WHERE runner_id=? AND date BETWEEN ? AND ?',owner,date,addDays(date,6));
   const plannedRows=collect<Planned>(owner,'planned',now);
   const declared=getProfile(owner)?.confirmedRunningBackground;
-  const plan=generateAdaptive({asOf:now,date,profile,goal,checkIns,completedRaces,runs:training,wellness,planned:plannedRows,
+  const plan=generateAdaptive({asOf:now,date,profile:scheduleFromOnboarding(owner,profile,now),goal,checkIns,completedRaces,runs:training,wellness,planned:plannedRows,
     initialBackground:declared?{answer:declared.answer,happenedAt:declared.knownAt,knownAt:declared.knownAt}:undefined,
     calibrationStartedOn:todayLocal(new Date(firstConsentAt)),
     blockedDays:avail.filter(a=>a.status==='unavailable').map(a=>a.date),reducedDays:avail.filter(a=>a.status==='low').map(a=>a.date)});
@@ -268,7 +277,7 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
     const longRunDays=prefs?.longRunWeekdays??legacyLongRunDays(prefs?.longRunDay);
     const runWeekdays=prefs?.runWeekdays??[];
     return res.json({profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS,
-      ...(counts.length||longRunDays.length||runWeekdays.length?{scheduleDefaults:{sessionsPerWeekOptions:counts,longRunDays,...(runWeekdays.length?{runWeekdays}:{})}}:{})});
+      ...(counts.length||longRunDays.length||runWeekdays.length?{scheduleDefaults:{sessionsPerWeekOptions:counts,longRunDays,...(runWeekdays.length?{runWeekdays,...(prefs?.weekdayTime?{minutesByDay:WEEKDAYS_MON0.map(d=>runWeekdays.includes(d)?Number(prefs.weekdayTime):0)}:{})}:{})}}:{})});
   }
   const {date,training,checkIns,completedRaces,goal,plannedRows,plan}=buildPrivatePreview(u.id,now,profile,profiles[0].knownAt);
   const from=addDays(date,-30);
@@ -280,7 +289,7 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
     const {id,date,seconds,distanceM,avgHr,hard,perceivedActual,rpe,intervals,kind,happenedAt,knownAt}=r;
     return {id,date,seconds,distanceM,avgHr,hard,perceivedActual,rpe,intervals,kind,happenedAt,knownAt};
   });
-  const {happenedAt:_,knownAt:__,...prefs}=profile;
+  const {happenedAt:_,knownAt:__,...prefs}=scheduleFromOnboarding(u.id,profile,now);
   void _;void __;
   const macrocycle=createMacrocycle(plan,goal&&known(goal,now)?{date:goal.date,distanceM:goal.distanceM}:undefined);
   const racePreparation=macrocycle?racePreparationEvidence({outline:macrocycle,date,asOf:now,runs:training,finishes:listVerifiedRaceFinishes(u.id)}):null;

@@ -11,7 +11,7 @@ import { MacrocycleOutline } from './MacrocycleOutline';
 import type { racePreparationEvidence } from '../../../server/adaptiveCoach/racePreparation';
 import type { Macrocycle } from '../../../server/adaptiveCoach/macrocycle';
 import type { returnContext } from '../../../server/adaptiveCoach/returnContext';
-import { formatDate, formatDistance } from '../../lib/format';
+import { addDays, formatDate, formatDistance } from '../../lib/format';
 import './ritmas-today.css';
 import { btn } from '../styles';
 
@@ -20,8 +20,8 @@ type Data={
   macrocycle?:Macrocycle|null;
   racePreparation?:ReturnType<typeof racePreparationEvidence>|null;
   decisionHistory?:CoachJournal;
-  profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'>;recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
-  plan?:{version:string;status:string;phase:string;recoveryEvidence?:RecoveryEvidence;returnEvidence?:ReturnType<typeof returnContext>;reasons:string[];stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;habitual?:{kind:'easy'|'recovery';minutes:number;samples:number;weeks:number;approxDistanceM?:number};pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
+  profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'> & {minutesByDay?:number[]};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
+  plan?:{date:string;version:string;status:string;phase:string;recoveryEvidence?:RecoveryEvidence;returnEvidence?:ReturnType<typeof returnContext>;reasons:string[];stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;habitual?:{kind:'easy'|'recovery';minutes:number;samples:number;weeks:number;approxDistanceM?:number};pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
   comparison?:{status:string;intent?:{status:'harder-than-planned'|'insufficient-evidence'|'no-clear-overrun';reasons:string[]};planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;rpe?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
 };
 const lt={
@@ -61,7 +61,7 @@ const lt={
   confirm:'Ištrinti adaptyvaus trenerio profilį ir įrašus? RUNN kalendorius išliks.',
   sleep:'Miegas (val.)', rhr:'Ramybės pulsas', recovery:'Atsistatymo rodikliai', hrv:'HRV (ms)', source:'Matavimo šaltinis ir kontekstas (visada tas pats)',
   sourceHint:'Pvz., laikrodis A / nakties RMSSD', past:'Planas ir faktas: paskutinės 30 dienų', goal:'Tikslas iš RUNN kalendoriaus',
-  empty:'Treniruotėms palyginti dar trūksta įrašų.', plan:'Artimiausių 7 dienų pasiūlymas', wellness:'Fizinė savijauta svarbiau už laikrodžio įvertį.',
+  empty:'Treniruotėms palyginti dar trūksta įrašų.', plan:'Artimiausios 7 dienos', wellness:'Fizinė savijauta svarbiau už laikrodžio įvertį.',
   concern:'Treniruotės dabar nesiūlomos. Jei skausmas stiprėja arba keičia žingsnį, nesitreniruok ir pasitark su sveikatos specialistu.',
   urgentHint:'Nesitreniruok. Jei dabar jaučiamas krūtinės skausmas, alpimas ar neįprastai stiprus dusulys, kreipkis skubios pagalbos.',
   noAge:'Automatiniai pasiūlymai skirti tik suaugusiesiems.', dayLabels:['Pr','An','Tr','Kt','Pn','Št','Sk'],
@@ -103,7 +103,7 @@ const en:typeof lt={
   confirm:'Delete your adaptive coach profile and entries? Your RUNN calendar will not be changed.',
   sleep:'Sleep (hours)',rhr:'Resting heart rate',recovery:'Recovery signals',hrv:'HRV (ms)',source:'Measurement source and context (keep consistent)',
   sourceHint:'Example: Watch A / overnight RMSSD',past:'Plan vs. actual: past 30 days',goal:'Goal from RUNN calendar',
-  empty:'Not enough entries to compare workouts.', plan:'Suggested next 7 days',wellness:'How you feel matters more than a watch score.',
+  empty:'Not enough entries to compare workouts.', plan:'Next 7 days',wellness:'How you feel matters more than a watch score.',
   concern:'Running suggestions are paused. Do not train if injury pain worsens or changes how you run; seek professional advice.',
   urgentHint:'Do not train. If you have chest pain, fainting, or unusual severe breathlessness now, seek emergency care.',
   noAge:'Automated suggestions are for adults only.',dayLabels:['Mo','Tu','We','Th','Fr','Sa','Su'],
@@ -185,7 +185,7 @@ function RunWeekdayFields({l,profile,schedule}:{l:typeof lt;profile:Profile|null
         {WEEKDAYS_MON0.map(n=><div key={n} className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant px-3 py-2">
           <label className="flex items-center gap-2"><input name="runDay" type="checkbox" value={n} checked={days.includes(n)} onChange={()=>toggleDay(n)} />{l.dayLabels[n]}</label>
           <input type="number" aria-label={l.dayLabels[n]+' · '+l.minutes} placeholder={l.minutes} required={days.includes(n)} disabled={!days.includes(n)}
-            min={10} max={180} step={1} name={'d'+n} defaultValue={(profile?.minutesByDay[n]??0)>=10?profile?.minutesByDay[n]:undefined} className={inputClass+' max-w-24 disabled:opacity-40'}/>
+            min={10} max={180} step={1} name={'d'+n} defaultValue={((profile?.minutesByDay??schedule?.minutesByDay)?.[n]??0)>=10?(profile?.minutesByDay??schedule?.minutesByDay)?.[n]:undefined} className={inputClass+' max-w-24 disabled:opacity-40'}/>
         </div>)}
       </div>
     </fieldset>
@@ -224,6 +224,10 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
   const workout=read.data?.plan;
   const suggestions=workout?.status==='hold'?[]:workout?.sessions.filter(s=>s.minutes>0 || s.kind==='race_review')??[];
   const next=suggestions[0];
+  const week=workout&&workout.status!=='hold' ? Array.from({length:7},(_,i)=>{
+    const date=addDays(workout.date,i);
+    return workout.sessions.find(s=>s.date===date)??{date,kind:'already-recorded',minutes:0};
+  }) : [];
   const reasons=workout?.reasons??[];
   const safetyHold=reasons.includes('urgent-symptoms')||reasons.includes('pain-hold')||reasons.includes('adult-scope');
   const needsCheckin=!next&&!safetyHold&&(reasons.includes('history-calibration-checkin')||reasons.includes('post-race-checkin')||reasons.includes('break-checkin'));
@@ -241,8 +245,8 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     {p&&workout&&<section className="ritmas-plan" aria-busy={read.loading||busy}>
       <div className="ritmas-plan-lead">
         <div><p className="ritmas-kicker">{l.plan}</p>
-          <h2>{next ? item(next.kind) : l.noRun}</h2>
-          {next && <p className="ritmas-overview-hint">{l.nextRun} · {formatDate(next.date,{weekday:'long',month:'short',day:'numeric'})}{next.minutes>0?' · '+next.minutes+' min.':''}</p>}
+          <h2>{workout.status==='hold' ? l.noRun : l===lt?'Savaitės planas':'Weekly plan'}</h2>
+          {week.length>0&&<p className="ritmas-overview-hint">{week.filter(s=>s.minutes>0).length} {l===lt?'tren.':'workouts'} · {week.reduce((n,s)=>n+s.minutes,0)} min.</p>}
         </div>
         <button type="button" className={btn.secondary} disabled={read.loading||busy}
           onClick={()=>{setError(undefined);setPlanRefresh('manual');read.reload();}} aria-label={l.refreshPlan}>{l.update}</button>
@@ -253,17 +257,17 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
       {read.error&&<p role="alert" className="text-error">{read.error}</p>}
       {workout.reasons.includes('urgent-symptoms')?<p className="ritmas-alert" role="alert">{l.urgentHint}</p>:workout.reasons.includes('pain-hold')?<p className="ritmas-alert">{l.concern}</p>:workout.reasons.includes('adult-scope')&&<p>{l.noAge}</p>}
       {!next&&!needsCheckin&&!safetyHold&&visibleReason&&<p>{item(visibleReason)}</p>}
-      {!next&&!needsCheckin&&!safetyHold&&reasons.includes('initial-background-stale')&&
+      {!next&&!needsCheckin&&!safetyHold&&(reasons.includes('initial-background-stale')||reasons.includes('initial-background-incomplete'))&&
         <a className={btn.secondary} href="#/welcome">{l===lt?'Atnaujinti klausimyną':'Update questionnaire'}</a>}
 
       {needsCheckin&&<div className="mt-3"><p>{reasons.includes('post-race-checkin')?item('post-race-checkin'):reasons.includes('break-checkin')?item('break-checkin'):l.checkToStart}</p>{checkinForm}</div>}
-      {suggestions.length>0&&<ol className="ritmas-plan-list">{suggestions.map(s=><li key={s.date}>
+      {week.length>0&&<ol className="ritmas-plan-list">{week.map(s=><li key={s.date}>
         <div className="ritmas-plan-row"><span className="ritmas-plan-date">{formatDate(s.date,{weekday:'short',month:'short',day:'numeric'})}</span>
-          <strong>{item(s.kind)}</strong>{s.minutes>0&&<span className="ritmas-plan-time">{s.minutes} min.</span>}</div>
-        {s.habitual?.approxDistanceM!=null&&<span className="ritmas-overview-hint">
+          <strong>{s.kind==='already-recorded'?(l===lt?'Bėgimas įrašytas':'Run logged'):item(s.kind)}</strong>{s.minutes>0&&<span className="ritmas-plan-time">{s.minutes} min.</span>}</div>
+        {'habitual' in s&&s.habitual?.approxDistanceM!=null&&<span className="ritmas-overview-hint">
           {l===lt?'Apie ':'About '}{formatDistance(s.habitual.approxDistanceM,units)}
         </span>}
-        {(s.pace||s.hr||s.steps)&&<details className="ritmas-session-details"><summary>{l.sessionDetails}</summary>
+        {'qualityMinutes' in s&&(s.pace||s.hr||s.steps)&&<details className="ritmas-session-details"><summary>{l.sessionDetails}</summary>
           {s.pace&&<span>{s.pace.join('–')} s/km </span>}{s.hr&&<span>{s.hr.join('–')} bpm</span>}
           {s.steps&&<p>{s.steps.map(x=>item(x.kind)+' '+x.minutes+' min.').join(' · ')}</p>}
         </details>}

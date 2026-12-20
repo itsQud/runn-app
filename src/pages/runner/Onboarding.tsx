@@ -184,7 +184,7 @@ function Wizard() {
     raceForm: Boolean(x.race?.name.trim() && x.race.date && acceptsRaceDistance(selectedRace, x.race.distanceM) && x.race.surface && (x.race.targetTimeS != null || timeText === '')),
     aim: Boolean(x.aim),
     load: Boolean(x.weeklyKm && (x.weeklyKm === 'none' || x.longest)),
-    schedule: Boolean(runningDaysFor(x).length && (countsFor(x).length || runningDaysFor(x).length===1) && (adaptiveEligible || x.weekdayTime)),
+    schedule: Boolean(runningDaysFor(x).length && (countsFor(x).length || runningDaysFor(x).length===1) && x.weekdayTime),
     injury: Boolean(x.injury),
     watch: Boolean(x.watch),
     garmin: garmin.connected,
@@ -321,7 +321,7 @@ function Wizard() {
         const runningBackground=readRunningBackground(a.runningBackground,todayIso());
         forward({...a,runningBackground});
       }}>
-        <RunningBackgroundFields value={a.runningBackground} lt={lt} today={todayIso()} inputClass={inputClass}
+        <RunningBackgroundFields value={a.runningBackground} lt={lt} inputClass={inputClass}
           onChange={runningBackground=>setA(x=>({...x,runningBackground}))}/>
         <button type="submit" className="ritmas-onboard__continue h-12 w-full rounded-2xl font-semibold" disabled={busy}>{t('Continue')}</button>
       </form>:null;
@@ -533,19 +533,19 @@ function Wizard() {
             onChange={(v: Weekday) => pick({ longRunWeekdays: toggleChoice(longDaysFor(a), v) }, false)}
             options={weekdayOptions.map(o=>({...o,disabled:!runningDaysFor(a).includes(o.value)}))}
           />
-          {!adaptiveEligible && <Question
-            label={t('Time for a run on a weekday?')}
+          <Question
+            label={adaptiveEligible?(lt?'Kiek laiko gali skirti vienam bėgimui?':'How much time can you spend on one run?'):t('Time for a run on a weekday?')}
             value={a.weekdayTime}
             cols={4}
             delay={0.16}
-            onChange={(v) => pick({ weekdayTime: v })}
+            onChange={(v) => pick({ weekdayTime: v }, false)}
             options={[
               { value: '30', label: t('30 min') },
               { value: '45', label: t('45 min') },
               { value: '60', label: t('1 h') },
-              { value: '90', label: t('More') },
+              { value: '90', label: adaptiveEligible?'90 min':t('More') },
             ]}
-          />}
+          />
           {continueButton}
         </>
       );

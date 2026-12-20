@@ -296,6 +296,19 @@ test('future runner rollout defaults to consent-first adaptive setup, not legacy
     assert.deepEqual((await bodyOf(await call('/adaptive-coach','GET',undefined,recent.cookie))).profile,prof);
     const start=await bodyOf(await call('/adaptive-coach','GET',undefined,recent.cookie));
     assert(start.plan?.reasons.includes('first-week-calibration'));
+    const completeAnswers={coaching:'runn',daysOptions:[3],runWeekdays:[0,1,2,3,4,5,6],longRunWeekdays:[6],
+      weekdayTime:'60',runningBackground:{pattern:'regular',daysPerWeek:4,typicalMinutes:45}};
+    assert.equal((await call('/me/onboarding/finish','POST',{answers:completeAnswers},recent.cookie)).status,200);
+    assert.equal((await call('/adaptive-coach/check-in','POST',{fatigue:1,pain:'none'},recent.cookie)).status,200);
+    const week=await (await call('/adaptive-coach','GET',undefined,recent.cookie)).json() as {
+      profile:{minutesByDay:number[]};plan:{sessions:{minutes:number}[]};
+    };
+    assert.deepEqual(week.profile.minutesByDay,[60,60,60,60,60,60,60]);
+    assert.equal(week.plan.sessions.length,7);
+    assert.deepEqual(week.plan.sessions.filter(s=>s.minutes>0).map(s=>s.minutes),[45,45,45]);
+    assert.equal((await call('/me/onboarding','PUT',{answers:{...completeAnswers,weekdayTime:'30'}},recent.cookie)).status,200);
+    const untouched=await bodyOf(await call('/adaptive-coach','GET',undefined,recent.cookie));
+    assert.deepEqual(untouched.profile,week.profile);
     const completedDay=todayLocal();
     const bad=await call('/adaptive-coach/runs','POST',{ownData:true,runs:[{date:completedDay,seconds:1200,rpe:11}]},recent.cookie);
     assert.equal(bad.status,400);

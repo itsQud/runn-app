@@ -7,6 +7,8 @@ import { Card, ErrorNote, Loading } from '../ui';
 import { InfoDetails, MetricTile } from '../VisualEvidence';
 import { ComparableAerobicPanel, type ComparableAerobicTrend } from './ComparableAerobicPanel';
 import { ObservedLoadPanel, type ObservedLoad } from './ObservedLoadPanel';
+import { SpeedProfilePanel } from './SpeedProfilePanel';
+import type { ownerSpeedProfile } from '../../../server/adaptiveCoach/speedProfile';
 
 type Assessment = {
   key: 'aerobic'|'recovery'|'speed'|'endurance'|'loadTolerance';
@@ -26,6 +28,7 @@ type Response = {model: null | {
   assessments: Assessment[];
   load?:ObservedLoad;
   aerobicTrend?:ComparableAerobicTrend;
+  speedProfile?:ReturnType<typeof ownerSpeedProfile>;
 }};
 const periods = [7,14,28,42,90,180,365,null] as const;
 const assessments = {
@@ -156,6 +159,8 @@ export function AthleteEvidencePanel() {
           </details>;
         })}
       </div>
+      {model.speedProfile&&<SpeedProfilePanel profile={model.speedProfile}
+        critical={model.assessments.find(a=>a.key==='speed')?.metrics.find(m=>m.key==='criticalSpeedPace')?.value??null}/>}
       <section className="space-y-3 rounded-xl border border-outline-variant bg-surface-container p-3 sm:p-4">
         <h4 className="font-headline text-lg text-on-surface">{label('Bėgimų istorija','Running history')}</h4>
         <div className="flex flex-wrap gap-2" aria-label={label('Istorijos laikotarpis','History period')}>

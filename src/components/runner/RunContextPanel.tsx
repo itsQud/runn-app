@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { formatDistance } from '../../lib/format';
 import { num } from '../../i18n/i18n';
-import { InfoDetails, MetricTile } from '../VisualEvidence';
+import { MetricTile } from '../VisualEvidence';
 import type { ownerRunContext } from '../../../server/adaptiveCoach/runContext';
 
 const labels={
@@ -85,8 +85,6 @@ export function RunContextPanel({context:c,lt,units}:{context:Quality;lt:boolean
         </ul>}
       </div>
     </div>
-    <InfoDetails label={l('Apie šiuos duomenis','About these data')}>{l(
-      'Tik paties pateikti duomenys. Oro rodikliai – įrašytų reikšmių medianos. Bateliams sumuojama tik priskirta distancija. RUNN pagal šiuos duomenis nenustato batelių efektyvumo ir nekoreguoja tempo, plano ar prognozės.',
-      'Owner-entered only. Weather figures are medians of recordings. Shoe totals include tagged distance only. RUNN does not infer shoe effectiveness or adjust pace, plans or forecasts from these observations.')}</InfoDetails>
+
   </section>;
 }

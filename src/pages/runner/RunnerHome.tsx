@@ -54,9 +54,6 @@ function AdaptiveToday({ data, loading, error, today, retry }: {
             : !data?.profile ? (lt?'Nustatyk trenerį':'Set up your coach')
             : (lt?'Naujas bėgimas kol kas nesiūlomas':'No new run suggested yet')}</h2>
           {next && <div className="ritmas-today-hero-facts"><span>{formatDate(next.date,{weekday:'short',month:'short',day:'numeric'})}</span><span>{next.minutes} min.</span></div>}
-          <p className="ritmas-today-hero-notes">{next
-            ? (lt?'Tai pasiūlymas, ne į kalendorių įrašyta treniruotė.':'This is a suggestion, not a saved calendar workout.')
-            : (lt?'Atverk trenerį ir pamatyk, kokių duomenų trūksta arba kodėl pasiūlymas pristabdytas.':'Open the coach to see what is missing or why it has paused suggestions.')}</p>
         </>}
         <a className="ritmas-today-hero-action mt-3" href={href.adaptiveCoach}>
           {lt?'Atverti adaptyvų trenerį':'Open adaptive coach'} <Icon name="arrow_outward" className="text-base" />

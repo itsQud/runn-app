@@ -66,9 +66,9 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
             <Stat label={t('Longest run')} value={`${num(metresToUnit(data.longestRunKm * 1000, u), 1)} ${unitLabel(u)}`} hint={t('last 6 weeks')} />
             <Stat label={t('Unplanned runs')} value={a.unplanned} hint={t('last 6 weeks')} />
             <Stat
-              label={lithuanian ? 'VDOT įvertis' : 'Estimated VDOT'}
+              label={lithuanian ? 'Bėgimo pajėgumo įvertis' : 'Estimated running fitness'}
               value={data.fitness ? num(data.fitness.vdot, 1) : '–'}
-              hint={data.fitness ? `VDOT · ${data.fitness.method === 'heart_rate' ? t('from heart rate') : t('from pace')}` : t('needs runs of 20+ min')}
+              hint={data.fitness ? undefined : t('needs runs of 20+ min')}
             />
           </dl>
         </div>
@@ -103,21 +103,20 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
 
         {show.fitness && (
         <Card className="ritmas-progress-panel">
-          <CardTitle>{lithuanian ? 'VDOT įverčio tendencija' : 'Estimated VDOT trend'}</CardTitle>
+          <CardTitle>{lithuanian ? 'Bėgimo pajėgumo tendencija' : 'Estimated running fitness trend'}</CardTitle>
           {data.vdotTrend.some((p) => p.vdot != null) ? (
             <LineChart
-              ariaLabel={lithuanian ? 'Savaitiniai VDOT įverčiai per 12 savaičių' : 'Estimated weekly VDOT over 12 weeks'}
+              ariaLabel={lithuanian ? 'Bėgimo pajėgumo įverčiai per 12 savaičių' : 'Estimated running fitness over 12 weeks'}
               points={data.vdotTrend.map((p) => ({
                 label: weekLabel(p.weekStart),
                 value: p.vdot,
                 tooltip: (
                   <>
                     <p className="font-semibold">{t('Week of {date}', { date: weekLabel(p.weekStart) })}</p>
-                    <p>{(lithuanian ? 'VDOT įvertis: ' : 'Estimated VDOT: ') + (p.vdot != null ? num(p.vdot, 1) : '–')}</p>
+                    <p>{(lithuanian ? 'Bėgimo pajėgumo įvertis: ' : 'Estimated running fitness: ') + (p.vdot != null ? num(p.vdot, 1) : '–')}</p>
                   </>
                 ),
               }))}
-              reference={data.prediction ? { value: data.prediction.requiredVdot, label: t('Needed for goal {vdot}', { vdot: num(data.prediction.requiredVdot, 1) }) } : undefined}
             />
           ) : (
             <p className="text-sm font-body text-on-surface-variant py-10 text-center">{t('Not enough runs of 20+ minutes yet to show a trend.')}</p>

@@ -48,7 +48,6 @@ function Nav() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
   const links: [string, string][] = [
-    ['how', t('How it works')],
     ['features', t('Features')],
     ['pricing', t('Pricing')],
     ['faq', t('FAQ')],
@@ -107,31 +106,6 @@ function Hero() {
   );
 }
 
-function StartingPoints() {
-  const lt = getLang() === 'lt';
-  const navigation = [
-    { id: 'how', n: '01', en: ['Today', 'Open the day with one clear next step.'], lt: ['Šiandien', 'Viena aiški treniruotė ir vietos poilsiui.'] },
-    { id: 'features', n: '02', en: ['Your coach', 'A plan that can change when your week does.'], lt: ['Tavo treneris', 'Planas prisitaiko, kai pasikeičia tavo savaitė.'] },
-    { id: 'features', n: '03', en: ['Your progress', 'See what is changing, without chasing every number.'], lt: ['Tavo progresas', 'Matyk pokytį, o ne vien skaičius.'] },
-  ];
-  return <section className="ritmas-start" aria-labelledby="ritmas-start-title">
-    <div className="ritmas-start__intro">
-      <p>{lt ? 'Nuo pirmo žingsnio' : 'From the first step'}</p>
-      <h2 id="ritmas-start-title">{lt ? 'Pirmiausia bėgimas. Skaičiai palauks.' : 'The run comes first. The numbers can wait.'}</h2>
-    </div>
-    <div className="ritmas-start__cards">
-      {navigation.map(({id,n,en,lt:textLt}) => {
-        const [title, body] = lt ? textLt : en;
-        return <button key={n} type="button" onClick={() => scrollToId(id)}>
-          <span className="ritmas-start__number">{n} <Icon name="arrow_downward" className="text-lg" /></span>
-          <h3>{title}</h3>
-          <p>{body}</p>
-        </button>;
-      })}
-    </div>
-  </section>;
-}
-
 function WorksWith() {
   const items = [
     { icon: 'watch', name: 'Garmin Connect' },
@@ -156,41 +130,6 @@ function WorksWith() {
   );
 }
 
-function HowItWorks() {
-  const lt = getLang() === 'lt';
-  const steps = [
-    { icon: 'sync', title: lt ? 'Visa istorija vienoje vietoje' : 'Keep your runs together', text: lt ? 'Peržiūrėk RUNN išsaugotus bėgimus. Adaptyvus treneris analizuoja jo skiltyje tavo įrašytas veiklas.' : 'See runs already saved in RUNN. The adaptive coach uses the runs you log in its own workspace.' },
-    { icon: 'calendar_month', title: lt ? 'Matyk savo savaitę' : 'See the week ahead', text: lt ? 'Atverk kitą treniruotę, peržiūrėk savaitę ir planuok aplink savo laisvas dienas.' : 'Open the next workout, look ahead or plan around your available days.' },
-    { icon: 'monitor_heart', title: lt ? 'Papasakok, kaip jautiesi' : 'Check in with yourself', text: lt ? 'Pridėk savijautą ir turimus atsistatymo rodiklius. Ko nėra, RUNN nelaiko nuliu.' : 'Log how you feel and any available recovery data. Missing values are not treated as zero.' },
-    { icon: 'trending_up', title: lt ? 'Pastebėk pokytį' : 'Notice the progress', text: lt ? 'Pradėk nuo savaitės ir savo tikslo. Atskirame ekrane rasi detalius rodiklius.' : 'Start with the week and your goal. Open the detailed metrics when you need them.' },
-  ];
-  const [active, setActive] = useState(0);
-
-  return <section id="how" className="ritmas-how" aria-labelledby="ritmas-how-title">
-    <div>
-      <Eyebrow>{t('How it works')}</Eyebrow>
-      <h2 id="ritmas-how-title">{t('From first run to race day')}</h2>
-      <ol className="ritmas-how__steps">
-        {steps.map((s, i) => <li key={s.icon}>
-          <button type="button" aria-expanded={active === i} aria-controls={'ritmas-step-'+i} onClick={() => setActive(i)}>
-            <Icon name={s.icon} />
-            <span>{s.title}</span>
-            <Icon name={active === i ? 'remove' : 'add'} />
-          </button>
-          <p id={'ritmas-step-'+i} hidden={active !== i}>{s.text}</p>
-        </li>)}
-      </ol>
-    </div>
-    <div aria-hidden="true" className="ritmas-how__visual">
-      <div className="grid w-full max-w-sm grid-cols-2 gap-3 p-4">
-        {steps.map((s,i)=><div key={s.icon} className={'flex min-h-24 flex-col justify-center gap-2 rounded-2xl border p-3 '+(active===i?'border-primary bg-primary text-on-primary':'border-outline-variant bg-surface-container text-on-surface-variant')}>
-          <Icon name={s.icon} className="text-xl" /><span className="text-sm font-semibold">{s.title}</span>
-        </div>)}
-      </div>
-    </div>
-  </section>;
-}
-
 function Features() {
   return (
     <section id="features" className="bg-surface py-24 md:py-32">
@@ -208,35 +147,27 @@ function Features() {
               <div className="relative">
                 <Icon name="neurology" className="text-4xl text-brand-soft" />
                 <h3 className="mt-6 font-headline text-3xl md:text-4xl font-semibold">{t('A coach in your pocket')}</h3>
-                <p className="mt-3 max-w-lg font-body text-white/80 text-lg leading-relaxed">
-                  {getLang() === 'lt' ? 'Pamatyk savaitės pasiūlymą pagal tavo įrašytus bėgimus ir savijautą. Rekomendaciją spręsti paliekame tau.' : 'See a weekly suggestion based on the runs and check-ins you log. You decide what to do next.'}
-                </p>
-                <div className="mt-8 flex flex-wrap gap-3">
-                  <span className="rounded-full bg-white/15 px-4 py-2 font-label text-sm">{t('Daily recommendation · Auto mode')}</span>
-                  <span className="rounded-full bg-white/15 px-4 py-2 font-label text-sm">{t('Insights on every run')}</span>
-                  <span className="rounded-full bg-white/15 px-4 py-2 font-label text-sm">{t('You approve every plan')}</span>
-                </div>
               </div>
               <MiniWeek />
             </div>
           </Reveal>
           <Reveal className="md:col-span-2" delay={0.1}>
-            <FeatureCard icon="flag" title={t('Goal prediction')} text={(getLang()==='lt'?'Finišo įvertis ir orientacinis intervalas.':'Finish estimate and indicative range.')}>
+            <FeatureCard icon="flag" title={t('Goal prediction')}>
               <MiniGoal />
             </FeatureCard>
           </Reveal>
           <Reveal className="md:col-span-2">
-            <FeatureCard icon="event_available" title={t('Plan adherence')} text={t('Every run is matched to the plan: completed, partly, missed or excused.')}>
+            <FeatureCard icon="event_available" title={t('Plan adherence')}>
               <MiniAdherence />
             </FeatureCard>
           </Reveal>
           <Reveal className="md:col-span-2" delay={0.08}>
-            <FeatureCard icon="monitoring" title={getLang()==='lt'?'Bėgimo rodikliai':'Running evidence'} text={getLang()==='lt'?'Tempas, pulsas ir krūvio eiga.':'Pace, heart rate and training load.'}>
+            <FeatureCard icon="monitoring" title={getLang()==='lt'?'Bėgimo rodikliai':'Running evidence'}>
               <MiniFitness />
             </FeatureCard>
           </Reveal>
           <Reveal className="md:col-span-2" delay={0.16}>
-            <FeatureCard icon="battery_3_bar" title={t('Bad day? Say so')} text={t('Mark can’t-train or low-intensity days; plans move around them.')}>
+            <FeatureCard icon="battery_3_bar" title={t('Bad day? Say so')}>
               <MiniBadDay />
             </FeatureCard>
           </Reveal>
@@ -246,14 +177,13 @@ function Features() {
   );
 }
 
-function FeatureCard({ icon, title, text, children }: { icon: string; title: string; text: string; children: ReactNode }) {
+function FeatureCard({ icon, title, children }: { icon: string; title: string; children: ReactNode }) {
   return (
     <div className="group flex h-full flex-col rounded-[32px] bg-brand-mist p-7 transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_30px_60px_-30px_rgba(47,28,106,0.35)]">
       <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-surface-container-lowest text-primary shadow-sm">
         <Icon name={icon} />
       </span>
       <h3 className="mt-5 font-headline text-xl font-semibold text-ink">{title}</h3>
-      <p className="mt-2 font-body text-[15px] leading-relaxed text-on-surface-variant">{text}</p>
       <div className="mt-auto pt-6">
         <div className="rounded-2xl bg-surface-container-lowest p-4 shadow-[0_12px_30px_-20px_rgba(47,28,106,0.4)]">{children}</div>
       </div>
@@ -520,9 +450,7 @@ export function Landing() {
       <Nav />
       <main>
         <Hero />
-        <StartingPoints />
         <WorksWith />
-        <HowItWorks />
         <Features />
         <ForWho />
         <Numbers />

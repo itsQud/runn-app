@@ -1,5 +1,5 @@
 import { useMe } from '../../auth/AuthContext';
-import { DataSegments, InfoDetails, MetricTile } from '../VisualEvidence';
+import { DataSegments, MetricTile } from '../VisualEvidence';
 import { num, useLang } from '../../i18n/i18n';
 import { formatDistance,formatPace } from '../../lib/format';
 import type { comparableAerobicTrend } from '../../../server/adaptiveCoach/aerobicTrend';
@@ -25,9 +25,6 @@ export function ComparableAerobicPanel({trend}:{trend:ComparableAerobicTrend}) {
           {key:'missing',amount:Math.max(0,trend.minPairs-trend.matched),label:label('Trūksta','Missing'),variant:'empty'}]}/>
       <a href="#/adaptive-coach" className="text-xs underline underline-offset-2">{label('Įrašyti tolygų bėgimą','Log a steady run')}</a>
     </div>}
-    <InfoDetails label={label('Kaip lyginama','How runs are matched')}>
-      <p>{label('Pastarųjų 28 dienų įrašai lyginami su ankstesniais tos pačios grupės bėgimais iki 90 dienų. Reikia tos pačios trasos, panašių sąlygų ir tolygių kilometro atkarpų su pulsu. Panašiu tempu mažesnis pulsas yra stebimas pokytis, ne savaiminis geresnės formos įrodymas.',
-        'Runs from the last 28 days are matched to earlier runs up to 90 days back in the same group. Matching requires the same route, similar conditions and steady kilometre splits with heart rate. A lower heart rate at a similar pace is an observation, not proof of improved fitness.')}</p>
-    </InfoDetails>
+
   </section>;
 }

@@ -23,7 +23,6 @@ function GarminConnectLine() {
   return (
     <Card className="p-3 pl-4 flex items-center gap-3">
       <Icon name="watch" className="text-xl text-primary" />
-      <p className="flex-1 min-w-0 text-sm font-label text-on-surface">{t('Get the plan on your Garmin watch.')}</p>
       <a href={href.dataSources} className={`${btn.secondary} shrink-0`}>
         {t('Connect Garmin')}
       </a>
@@ -89,7 +88,6 @@ export function RunnerActivitiesPage() {
         runnerId={me.id}
         emptyHint={
           <>
-            <p>{t('Connect Garmin or Strava and your runs will show up here.')}</p>
             <a className={btn.primary} href={href.dataSources}>
               {t('Connect a data source')}
             </a>

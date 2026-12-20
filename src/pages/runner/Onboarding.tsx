@@ -645,12 +645,10 @@ function Wizard() {
     <div className="ritmas-onboard fixed inset-0 z-50 font-body text-base md:text-lg text-on-surface">
       <aside className="ritmas-onboard__photo" aria-hidden="true">
         <p>RUNN<span> / </span>01</p>
-        <p>{lt ? 'Tavo ritmas. Tavo kelias.' : 'Your rhythm. Your way.'}</p>
       </aside>
       <div className="ritmas-onboard__form">
         <header className="ritmas-onboard__header">
           <div className="min-w-0">
-            <p className="ritmas-onboard__eyebrow">{lt ? 'Tavo bėgimo profilis' : 'Your running profile'}</p>
             <p className="ritmas-onboard__step">{lt ? 'Žingsnis' : 'Step'} {currentStep + 1} / {screens.length}</p>
           </div>
           <button type="button" onClick={() => void close()} aria-label={t('Close')} className="ritmas-onboard__control">

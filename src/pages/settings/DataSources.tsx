@@ -165,14 +165,11 @@ export const DataSources = () => {
             legacy
           >
             <div className="space-y-2 rounded-lg bg-surface-container-low p-4 text-sm">
-              <p>{t('New Garmin connections require the official Garmin integration.')}</p>
               <p>{t('Garmin history is not available in the adaptive coach.')}</p>
               {Boolean(garmin.storedRuns) && <p>{t('Stored Garmin runs: {count}', {count:garmin.storedRuns??0})} · {garmin.firstRunDate} – {garmin.lastRunDate}</p>}
-              {garmin.lastAttempt === 'responded' && <p>{t('Garmin responded to the last request; that alone does not confirm new runs.')}</p>}
               {garmin.lastAttempt === 'not-authorized' && <p>{t('Garmin did not authorize the last activity request.')}</p>}
               {garmin.lastAttempt === 'rate-limited' && <p>{t('Garmin rate-limited the last activity request.')}</p>}
               {garmin.lastAttempt === 'failed' && <p>{t('The last Garmin activity request failed.')}</p>}
-              {garmin.lastAttemptAt && <p>{t('Last checked {ago}', {ago:timeAgo(garmin.lastAttemptAt)})}</p>}
             </div>
             {garmin.connected ? (
               <>

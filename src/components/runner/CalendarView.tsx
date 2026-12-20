@@ -6,7 +6,7 @@ import { addDays, formatDate, formatDistance, formatMonth, KIND_META, metresToUn
 import { useApi } from '../../lib/useApi';
 import { ErrorNote, Icon, Loading } from '../ui';
 import { btn } from '../styles';
-import { InfoDetails, MeasuredBars } from '../VisualEvidence';
+import { MeasuredBars } from '../VisualEvidence';
 import { DayModal } from './DayModal';
 import { GeneratePlanModal } from './GeneratePlanModal';
 import { StatusIcon } from './status';
@@ -177,9 +177,6 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
         </div>
       </div>
 
-      {(canEditAvailability||canEditPlan)&&<InfoDetails label={lithuanian?'Kaip naudoti kalendorių':'Calendar help'}>
-        {canEditAvailability?t('Tap a day to mark it as low intensity or can’t train.'):t('Click a day to plan or edit a workout.')}
-      </InfoDetails>}
 
       {toast && (
         <p role="status" className="text-sm font-label bg-secondary-container text-on-secondary-container rounded-xl p-3 flex items-center gap-2">

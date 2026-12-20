@@ -162,7 +162,6 @@ export function CoachCard() {
   const adaptive=canOpenAdaptiveCoach(me);
   return (
     <Card className="p-6">
-      <p className="mb-4 text-sm font-body text-on-surface-variant">{adaptive?t('The adaptive coach offers a private preview and does not change your calendar or a personal trainer’s plan.'):t('Train with a personal trainer, with the Runn trainer, or with both: the Runn trainer works next to your trainer as an extra.')}</p>
       <div id="runn-trainer" className="space-y-4">
         {adaptive && <a className={defaultsToAdaptiveCoach(me)?btn.primary:btn.secondary} href={href.adaptiveCoach}>{t('Adaptive coach')}</a>}
         {(!adaptive || me.runnTrainer?.active) && <RunnTrainerSettings />}

@@ -20,8 +20,7 @@ type Data={
   macrocycle?:Macrocycle|null;
   racePreparation?:ReturnType<typeof racePreparationEvidence>|null;
   decisionHistory?:CoachJournal;
-  profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'>;automaticHistory?:{status:'unavailable';required:'authorized-provider';policyVersion:string;targetCompletedRunDays:number;direction:'read-only'};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
-  historySources?:{lookbackDays:number;ownerRecordedRuns:number;excludedProviderRunRows:number;excludedUnverifiedRunRows:number;excludedDemoRunRows:number};
+  profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'>;recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
   plan?:{version:string;status:string;phase:string;recoveryEvidence?:RecoveryEvidence;returnEvidence?:ReturnType<typeof returnContext>;reasons:string[];stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;habitual?:{kind:'easy'|'recovery';minutes:number;samples:number;weeks:number;approxDistanceM?:number};pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
   comparison?:{status:string;intent?:{status:'harder-than-planned'|'insufficient-evidence'|'no-clear-overrun';reasons:string[]};planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;rpe?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
 };
@@ -226,7 +225,6 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
   const reasons=workout?.reasons??[];
   const safetyHold=reasons.includes('urgent-symptoms')||reasons.includes('pain-hold')||reasons.includes('adult-scope');
   const needsCheckin=!next&&!safetyHold&&(reasons.includes('history-calibration-checkin')||reasons.includes('post-race-checkin')||reasons.includes('break-checkin'));
-  const calibration=reasons.includes('history-calibration');
   const visibleReason=['post-race-protection','break-no-load-baseline','recovery-signals','distance-and-effort','effort-and-recovery','session-effort','recent-load','limited-history'].find(k=>reasons.includes(k));
   if(!read.data) return <p className="mt-3" role={read.error?'alert':'status'}>{read.error??'…'}</p>;
   const checkinForm=<form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={submit(f=>{
@@ -247,7 +245,6 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         <button type="button" className={btn.secondary} disabled={read.loading||busy}
           onClick={()=>{setError(undefined);setPlanRefresh('manual');read.reload();}} aria-label={l.refreshPlan}>{l.update}</button>
       </div>
-      {calibration&&next&&<p className="ritmas-plan-badge">{l.calibration}</p>}
       {next&&workout.returnEvidence?.confirmed?.active&&<p className="ritmas-plan-badge">{item('reported-break-return')}</p>}
       <p role="status" className="sr-only">{planRefresh&&(planRefresh==='run'?l.runSaved+' ':planRefresh==='duplicate'?l.runDuplicate+' ':planRefresh==='trial'?l.trialSaved+' ':planRefresh==='trial-duplicate'?l.trialDupe+' ':'')}
         {read.loading?l.pendingPlan:!read.error&&planRefresh?l.updatedPlan:''}</p>
@@ -258,10 +255,9 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
       {suggestions.length>0&&<ol className="ritmas-plan-list">{suggestions.map(s=><li key={s.date}>
         <div className="ritmas-plan-row"><span className="ritmas-plan-date">{formatDate(s.date,{weekday:'short',month:'short',day:'numeric'})}</span>
           <strong>{item(s.kind)}</strong>{s.minutes>0&&<span className="ritmas-plan-time">{s.minutes} min.</span>}</div>
-        {s.habitual&&<p className="ritmas-overview-hint">
-          {l===lt?'Pagal tavo ankstesnius lengvus bėgimus':'From your previous easy runs'}
-          {s.habitual.approxDistanceM!=null?' · '+(l===lt?'apie ':'about ')+formatDistance(s.habitual.approxDistanceM,units):''}
-        </p>}
+        {s.habitual?.approxDistanceM!=null&&<span className="ritmas-overview-hint">
+          {l===lt?'Apie ':'About '}{formatDistance(s.habitual.approxDistanceM,units)}
+        </span>}
         {(s.pace||s.hr||s.steps)&&<details className="ritmas-session-details"><summary>{l.sessionDetails}</summary>
           {s.pace&&<span>{s.pace.join('–')} s/km </span>}{s.hr&&<span>{s.hr.join('–')} bpm</span>}
           {s.steps&&<p>{s.steps.map(x=>item(x.kind)+' '+x.minutes+' min.').join(' · ')}</p>}
@@ -277,37 +273,16 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     <details className="ritmas-editor" open={!p || undefined}>
       <summary className="font-semibold">{l.settings}</summary>
       <div className="mt-3 space-y-3">
-      {workout&&<details className="ritmas-subdetails">
-        <summary>{l.why}</summary>
-        {read.data.goal&&<p>{l.goal}: {read.data.goal.distanceM/1000} km · {formatDate(read.data.goal.date,{month:'short',day:'numeric'})}</p>}
-        <ul className="list-disc space-y-1 pl-5">{reasons.map(k=>item(k)&&<li key={k}>{item(k)}</li>)}</ul>
-        <p className="mt-1 text-xs text-on-surface-variant">{l.private} · {workout.version}</p>
-      </details>}
-    <details className="ritmas-editor">
-      <summary><Icon name="sensors_off" className="!text-base" /> {l.automaticTitle}</summary>
-      <p>{l.automaticUnavailable}</p>
-      {read.data.historySources && <ul className="mt-2 space-y-1">
-        <li>{l.usedHistory.replace('{n}',String(read.data.historySources.ownerRecordedRuns)).replace('{days}',String(read.data.historySources.lookbackDays))}</li>
-        {read.data.historySources.excludedProviderRunRows>0 && <li>{l.providerOnly.replace('{n}',String(read.data.historySources.excludedProviderRunRows))}</li>}
-        {read.data.historySources.excludedUnverifiedRunRows+read.data.historySources.excludedDemoRunRows>0 && <li>{l.otherOnly.replace('{n}',String(read.data.historySources.excludedUnverifiedRunRows+read.data.historySources.excludedDemoRunRows))}</li>}
-      </ul>}
-      <p className="mt-2">{l.minimumHistory}</p>
-      {p && (p.experienceMonths??0)>=6 && read.data.plan?.stats?.priorWeeklyMinutes===null &&
-        <p className="mt-2">{l===lt
-          ? `Dabartinei bazei reikia bent 6 atliktų bėgimų per pastarąsias 30 d., bent 3 savaitėse iš paskutinių 4 ir bent vieno per pastarąsias 7 dienas iki šiandien. Dabar: ${read.data.plan.stats.runs} bėgimų, ${read.data.plan.stats.weeksWithRuns} savaitės su bėgimų įrašais.`
-          : `The current baseline needs at least 6 completed runs in the last 30 days, runs in at least 3 of the last 4 weeks, and one in the preceding 7 days. Right now: ${read.data.plan.stats.runs} runs, ${read.data.plan.stats.weeksWithRuns} weeks with runs.`}</p>}
-    </details>
     <details className="ritmas-editor" open={!p}>
       <summary className="font-semibold">{l.options}</summary>
       <form key={p?'saved':'setup'} className="mt-2 space-y-3" onSubmit={submit(f=>{
         const runWeekdays=selectedNumbers(f,'runDay',WEEKDAYS_MON0);
         if(!runWeekdays.length){setError(l.pickAtLeastOneDay);return;}
-        void perform('/profile','PUT',{consent:f.has('consent'),age:field(f,'age'),experienceMonths:field(f,'xp'),pastInjury:f.has('injury'),method:f.get('method'),focus:f.get('focus'),runWeekdays,minutesByDay:Array.from({length:7},(_,i)=>runWeekdays.includes(i)?field(f,'d'+i):0),sessionsPerWeekOptions:selectedNumbers(f,'weekly',PLAN_COUNTS),longRunDays:selectedNumbers(f,'longDay',WEEKDAYS_MON0).filter(n=>runWeekdays.includes(n)),easyPace:range(f,'pace'),easyHr:range(f,'hr')});
+        void perform('/profile','PUT',{consent:f.has('consent'),age:field(f,'age'),experienceMonths:field(f,'xp'),pastInjury:f.has('injury'),method:p?.method??'pyramidal',focus:f.get('focus'),runWeekdays,minutesByDay:Array.from({length:7},(_,i)=>runWeekdays.includes(i)?field(f,'d'+i):0),sessionsPerWeekOptions:selectedNumbers(f,'weekly',PLAN_COUNTS),longRunDays:selectedNumbers(f,'longDay',WEEKDAYS_MON0).filter(n=>runWeekdays.includes(n)),easyPace:range(f,'pace'),easyHr:range(f,'hr')});
       })}>
         <div className="grid gap-2 sm:grid-cols-3">
           <label>{l.age}<input required type="number" min={18} max={100} name="age" defaultValue={p?.age} className={inputClass}/></label>
           <label>{l.xp}<input required type="number" min={0} max={1000} name="xp" defaultValue={p?.experienceMonths} className={inputClass}/></label>
-          <label>{l.method}<select name="method" defaultValue={p?.method??'pyramidal'} className={inputClass}><option value="pyramidal">{l.pyramid}</option><option value="polarized">{l.polarized}</option><option value="threshold">{l.threshold}</option></select></label>
         </div>
         <label className="block">{l.priority}<select name="focus" defaultValue={p?.focus??'balanced'} className={inputClass}><option value="balanced">{l.balanced}</option><option value="speed">{l.speed}</option><option value="endurance">{l.endurance}</option></select></label>
         <RunWeekdayFields l={l} profile={p} schedule={read.data.scheduleDefaults} />
@@ -406,7 +381,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
       </form></details>
       <details className="ritmas-editor"><summary className="font-semibold">{l.past}</summary>{!read.data.comparison?.length?<p>{l.empty}</p>:<ul className="space-y-2 pt-2">{read.data.comparison.map(c=><li key={(c.planned?.id??'')+':'+(c.actual?.id??'')} className="rounded-lg border border-outline-variant p-2">
         <p>{c.planned?.date??c.actual?.date} · {item(c.status)}{c.status==='possible_move'&&c.actual?' → '+c.actual.date:''}{c.actual?.rpe!=null?' · RPE '+c.actual.rpe+'/10':''}</p>
-        {c.intent&&<p className="text-sm">{item(c.intent.status)} {c.intent.status==='insufficient-evidence'&&c.intent.reasons.map(item).filter(Boolean).join(' ')}</p>}
+        {c.intent&&<p className="text-sm">{item(c.intent.status)}</p>}
         {c.delta&&<p>Δ {diff(c.delta.distanceM,1000,'km')} · {diff(c.delta.durationS,60,'min.')} · {diff(c.delta.paceSPerKm,1,'s/km')} · {diff(c.delta.avgHr,1,'bpm')}{c.delta.intervalCount!=null&&<> · Δ {c.delta.intervalCount} × {c.delta.intervalDurationS?.join(', ')} s</>}</p>}
       </li>)}</ul>}</details>
       <button className={btn.secondary} type="button" disabled={busy} onClick={()=>{if(window.confirm(l.confirm))void perform('','DELETE')}}>{l.delete}</button>

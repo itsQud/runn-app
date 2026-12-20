@@ -7,7 +7,7 @@ import { Card } from '../ui';
 import { CoachDecisionJournal, type CoachJournal } from './CoachDecisionJournal';
 import { RecoveryDecisionPanel, type RecoveryEvidence } from './RecoveryDecisionPanel';
 import { RunContextFields, readRunContext } from './RunContextPanel';
-import { MacrocycleOutline } from './MacrocycleOutline';
+import { MacrocycleOutline, PreparationEvidence } from './MacrocycleOutline';
 import type { racePreparationEvidence } from '../../../server/adaptiveCoach/racePreparation';
 import type { Macrocycle } from '../../../server/adaptiveCoach/macrocycle';
 import type { returnContext } from '../../../server/adaptiveCoach/returnContext';
@@ -49,7 +49,7 @@ const lt={
   intendedLoad:'Kaip iš tikrųjų jauteisi bėgdamas? (neprivaloma)', unknownLoad:'Nežinau', easyLoad:'Lengvas', hardLoad:'Intensyvus',
   rpe:'Pastangos po bėgimo (1–10, neprivaloma)', rpeHint:'1 – labai lengva, 10 – didžiausios pastangos.',
   weeklyOptions:'Kiek kartų per savaitę gali bėgti?', longOptions:'Kuriomis dienomis tinka ilgasis bėgimas?', pickHint:'Gali pažymėti kelis variantus. Jei nieko nepažymėsi, šiame klausime pirmenybės nebus.',
-  coachLabel:'RUNN treneris', intro:'Kitas žingsnis, tavo ritmu.', why:'Kodėl toks pasiūlymas?', sessionDetails:'Treniruotės detalės', nextRun:'Kitas bėgimas', noRun:'Bėgimas dar nesiūlomas', extra:'Papildomi treniruočių nustatymai',
+  coachLabel:'RUNN planas', intro:'Kitas žingsnis, tavo ritmu.', why:'Kodėl toks pasiūlymas?', sessionDetails:'Treniruotės detalės', nextRun:'Kitas bėgimas', noRun:'Bėgimas dar nesiūlomas', extra:'Papildomi treniruočių nustatymai',
   title:'Adaptyvus treneris (bandomoji versija)', show:'Atverti', options:'Profilis ir sutikimas', age:'Amžius', xp:'Bėgimo patirtis (mėn.)', method:'Metodika',
   pyramid:'Piramidinė', polarized:'Poliarizuota', threshold:'Slenkstinė (ribota)', injured:'Anksčiau patyriau bėgimo traumą',
   consent:'Sutinku, kad RUNN naudotų čia įvestus duomenis mano asmeniniams pasiūlymams. Duomenis galiu ištrinti.', save:'Išsaugoti',
@@ -92,7 +92,7 @@ const en:typeof lt={
   intendedLoad:'How hard did the run actually feel? (optional)', unknownLoad:'Not sure', easyLoad:'Easy', hardLoad:'Hard',
   rpe:'Effort after the run (1–10, optional)', rpeHint:'1 = very easy, 10 = maximal effort.',
   weeklyOptions:'How many runs per week work for you?', longOptions:'Which days work for a long run?', pickHint:'Select multiple options if they work for you. Leave blank for no preference.',
-  coachLabel:'RUNN coach', intro:'Your next step, at your pace.', why:'Why this suggestion?', sessionDetails:'Workout details', nextRun:'Next run', noRun:'No run suggested yet', extra:'Additional training preferences',
+  coachLabel:'RUNN plan', intro:'Your next step, at your pace.', why:'Why this suggestion?', sessionDetails:'Workout details', nextRun:'Next run', noRun:'No run suggested yet', extra:'Additional training preferences',
   title:'Adaptive coach (beta)',show:'Open',options:'Profile and consent',age:'Age',xp:'Running experience (months)',method:'Method',
   pyramid:'Pyramidal',polarized:'Polarized',threshold:'Threshold (limited)',injured:'I have had a running injury',
   consent:'Allow RUNN to use these entries for my private suggestions. I can delete them.',save:'Save',
@@ -242,6 +242,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     <button className={btn.secondary} disabled={busy}>{l.save}</button>
   </form>;
   return <div className="ritmas-adaptive-body">
+    <MacrocycleOutline outline={read.data.macrocycle} lang={l===lt?'lt':'en'} daysToRace={read.data.racePreparation?.daysToRace}/>
     {p&&workout&&<section className="ritmas-plan" aria-busy={read.loading||busy}>
       <div className="ritmas-plan-lead">
         <div><p className="ritmas-kicker">{l.plan}</p>
@@ -277,7 +278,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     {p&&workout?.recoveryEvidence&&<RecoveryDecisionPanel evidence={workout.recoveryEvidence} returnEvidence={workout.returnEvidence} reasons={workout.reasons} status={workout.status} lt={l===lt} reasonLabel={item}/>}
     {p&&read.data.decisionHistory&&<CoachDecisionJournal history={read.data.decisionHistory} lt={l===lt} busy={busy} item={item}
       act={on=>void perform('/decision-history',on?'PUT':'DELETE',on?{consent:true}:undefined)}/>}
-    {p&&read.data.macrocycle&&<MacrocycleOutline outline={read.data.macrocycle} evidence={read.data.racePreparation} lang={l===lt?'lt':'en'}/>}
+    {p&&read.data.racePreparation&&<PreparationEvidence e={read.data.racePreparation} lang={l===lt?'lt':'en'}/>}
     {error&&<p role="alert" className="text-error">{error}</p>}
     <details className="ritmas-editor" open={!p || undefined}>
       <summary className="font-semibold">{l.settings}</summary>

@@ -318,6 +318,21 @@ test('future runner rollout defaults to consent-first adaptive setup, not legacy
     assert.equal(update.recorded,1);
     assert(update.plan?.reasons.includes('session-effort'));
     assert.equal(get<{n:number}>('SELECT count(*) AS n FROM workouts WHERE runner_id=?',recent.id)?.n,0);
+    const dated=await signup('rollout-dated-route');
+    const raceDate=addDays(todayLocal(),125);
+    const datedFinish=await call('/me/onboarding/finish','POST',{answers:{...completeAnswers,hasRace:true,
+      race:{date:raceDate,name:'Test marathon',distanceM:42195,surface:'road',targetTimeS:null}}},dated.cookie);
+    assert.equal(datedFinish.status,200,await datedFinish.clone().text());
+    const outline=await (await call('/adaptive-coach','GET',undefined,dated.cookie)).json() as TestResponse & {
+      macrocycle:{phases:{phase:string;from:string;to:string}[]};
+    };
+    assert.equal(outline.profile,null);
+    assert.equal(outline.plan,undefined);
+    assert.equal(outline.racePreparation,undefined);
+    assert.deepEqual(outline.macrocycle?.goal,{date:raceDate,distanceM:42195});
+    assert.equal(outline.macrocycle?.phases.find(x=>x.phase==='race')?.from,raceDate);
+    assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_events WHERE runner_id=?',dated.id)?.n,0);
+
   } finally {
     [flag,cut,owners].forEach((k,i)=>env[i]===undefined?delete process.env[k]:process.env[k]=env[i]);
     server.closeAllConnections();server.close();await once(server,'close');

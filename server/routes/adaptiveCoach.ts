@@ -171,7 +171,7 @@ const sourceLookbackDays = 365;
 const importedSources = new Set<string>(['garmin','strava']);
 
 /** Counts only date-bounded metadata. No activity IDs, measurements, or day-level details leave the query. */
-function historySources(runnerId: string, today: string, training: Timed<Run>[]) {
+function historySources(runnerId: string, today: string, training: Timed<Run>[], importedHistoryConsent:boolean) {
   const from = addDays(today,1-sourceLookbackDays);
   const counts = {
     lookbackDays:sourceLookbackDays,
@@ -181,6 +181,7 @@ function historySources(runnerId: string, today: string, training: Timed<Run>[])
     excludedUnverifiedRunRows:0,
     excludedDemoRunRows:0,
   };
+  if(!importedHistoryConsent)return counts;
   // Only ids written by the Garmin/Strava import paths count as verified imports.
   // Source labels alone do not prove a row came through those paths.
   const groups = all<{source:string;type:string;demo:number;verified:number;n:number}>(`
@@ -308,7 +309,7 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   const decisionHistory=journal.enabledAt
     ? {...journal,observations:decisionObservations(journal,training,date,now)} : journal;
   res.json({profile:prefs,automaticHistory:PILOT_AUTO_HISTORY_STATUS,plan,weeklyMix:weeklyTrainingMix(plan,training,plannedRows),decisionHistory,macrocycle,racePreparation,goal:goal?{date:goal.date,distanceM:goal.distanceM}:null,comparison:comparePlan(past,events),
-    recorded:training.length,historySources:historySources(u.id,date,training),completedRaces:completedRaces.map(({date,distanceM})=>({date,distanceM})),checkIn:checkIns.filter(c=>c.happenedAt.slice(0,10)===now.slice(0,10)).at(-1)??null});
+    recorded:training.length,historySources:historySources(u.id,date,training,profile.importedHistoryConsent===true),completedRaces:completedRaces.map(({date,distanceM})=>({date,distanceM})),checkIn:checkIns.filter(c=>c.happenedAt.slice(0,10)===now.slice(0,10)).at(-1)??null});
 }));
 adaptiveCoachRouter.put('/adaptive-coach/profile',route((req,res)=>{
   const {consent,...profile}=valid(configured,req.body);void consent;

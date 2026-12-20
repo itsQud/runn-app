@@ -94,3 +94,30 @@ test('split coverage separates a usable run, noisy pulse, wrong intent and unkno
   assert.deepEqual(q.cadenceLock,{possible:1,checkedNoMatch:0,unknown:2});
   assert.deepEqual(q.flags,[{key:'abrupt-hr-change',count:1},{key:'possible-cadence-lock',count:1}]);
 });
+
+test('context uses only eligible owners and known-at observations; no missing-gear distance is attributed',()=>{
+  const context={surface:'road' as const,shoe:'  Evo   A ',temperatureC:0,humidityPct:70,windKph:0,climbM:0,device:'Device A',cadenceSpm:170};
+  const r=athleteEvidence({...base,runs:[
+    {...completed(2),context},{...completed(3),context:{surface:'trail' as const,shoe:'evo a',temperatureC:12,climbM:110}},
+    {...completed(400),context:{shoe:'Old pair'}},completed(4),
+    {...completed(5),context:{surface:'treadmill' as const,temperatureC:36,cadenceSpm:180}},
+    {...completed(8,{sources:['garmin']}),context:{shoe:'Do not expose',temperatureC:100}},
+    {...completed(9),knownAt:'2026-12-21T11:00:00.000Z',context:{shoe:'Future knowledge'}},
+  ]}).runContext;
+  assert.equal(r.runs,4);
+  assert.deepEqual(r.weather.map(w=>[w.median,w.samples]),[[6,2],[70,1],[0,1]]);
+  assert.deepEqual(r.climb,{metres:110,samples:2});
+  assert.equal(r.shoes.withDistance,5);
+  assert.equal(r.shoes.tagged,3);
+  assert.deepEqual(r.shoes.items.map(x=>[x.name.toLowerCase(),x.metres]),[['evo a',20000],['old pair',10000]]);
+  assert.equal(r.dynamics.samples,1);
+  assert.equal(r.dynamics.latest[0].cadenceSpm,170);
+});
+test('absent context stays unknown, and measured zero stays distinct from a missing observation',()=>{
+  const empty=athleteEvidence({...base,runs:[completed(1)]}).runContext;
+  assert.equal(empty.climb.metres,null);
+  assert(empty.weather.every(w=>w.samples===0&&w.median===null));
+  assert.deepEqual(empty.surfaces,[]);
+  assert.deepEqual(empty.shoes.items,[]);
+  assert.equal(empty.dynamics.samples,0);
+});

@@ -2,7 +2,9 @@ import { addDays, isDate } from '../analytics/dates.ts';
 import { known, type Run, type Timed } from './engine.ts';
 import { assessSteadyRun, type SteadyRunFlag, type SteadyRunInput } from './steadyRun.ts';
 
-type OwnerRun=Timed<Run & {steadyMeasurement?:SteadyRunInput}>;
+import type { OwnerRunContext } from './runContext.ts';
+
+type OwnerRun=Timed<Run & {steadyMeasurement?:SteadyRunInput;context?:OwnerRunContext}>;
 const valid=(value:unknown,min:number,max:number):value is number=>
   typeof value==='number'&&Number.isFinite(value)&&value>=min&&value<=max;
 const latestBy=<T>(rows:T[],key:(r:T)=>string)=>[...new Map(rows.map(r=>[key(r),r])).values()];

@@ -7,6 +7,8 @@ import { Card, ErrorNote, Loading } from '../ui';
 import { InfoDetails, MetricTile } from '../VisualEvidence';
 import { ComparableAerobicPanel, type ComparableAerobicTrend } from './ComparableAerobicPanel';
 import { ObservedLoadPanel, type ObservedLoad } from './ObservedLoadPanel';
+import { RunContextPanel } from './RunContextPanel';
+import type { ownerRunContext } from '../../../server/adaptiveCoach/runContext';
 import { RunQualityPanel } from './RunQualityPanel';
 import type { summarizeRunQuality } from '../../../server/adaptiveCoach/runQuality';
 import { SpeedProfilePanel } from './SpeedProfilePanel';
@@ -30,6 +32,7 @@ type Response = {model: null | {
   assessments: Assessment[];
   load?:ObservedLoad;
   aerobicTrend?:ComparableAerobicTrend;
+  runContext?:ReturnType<typeof ownerRunContext>;
   runQuality?:ReturnType<typeof summarizeRunQuality>['quality'];
   speedProfile?:ReturnType<typeof ownerSpeedProfile>;
 }};
@@ -162,6 +165,7 @@ export function AthleteEvidencePanel() {
           </details>;
         })}
       </div>
+      {model.runContext&&<RunContextPanel context={model.runContext} lt={lt} units={u} />}
       {model.runQuality&&<RunQualityPanel quality={model.runQuality} lt={lt} />}
       {model.speedProfile&&<SpeedProfilePanel profile={model.speedProfile}
         critical={model.assessments.find(a=>a.key==='speed')?.metrics.find(m=>m.key==='criticalSpeedPace')?.value??null}/>}

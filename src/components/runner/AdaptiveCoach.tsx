@@ -6,6 +6,7 @@ import { useMe } from '../../auth/AuthContext';
 import { Card, Icon } from '../ui';
 import { CoachDecisionJournal, type CoachJournal } from './CoachDecisionJournal';
 import { RecoveryDecisionPanel, type RecoveryEvidence } from './RecoveryDecisionPanel';
+import { RunContextFields, readRunContext } from './RunContextPanel';
 import { MacrocycleOutline } from './MacrocycleOutline';
 import type { racePreparationEvidence } from '../../../server/adaptiveCoach/racePreparation';
 import type { Macrocycle } from '../../../server/adaptiveCoach/macrocycle';
@@ -330,8 +331,10 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
           return m?{km:i+1,elapsedS:Number(m[1]),avgHr:Number(m[2])}:null;
         });
         if(lines.length&&(!f.has('steadyConfirm')||measurements.some(x=>x===null)||lines.length!==Math.floor(km??0))){setError(l.steadyError);return;}
+        const {context,missingDevice}=readRunContext(f);
+        if(missingDevice){setError(l===lt?'Įrašyk dinamikos matavimo įrenginį.':'Enter the device used to measure running dynamics.');return;}
         const steadyMeasurement=lines.length?{originalMeasurement:true,steady:true,flat:true,continuous:true,comparableConditions:true,comparisonGroup:field(f,'steadyGroup'),splits:measurements}:undefined;
-        void perform('/runs','POST',{ownData:f.has('owned'),runs:[{date:f.get('date'),kind:f.get('kind')||undefined,seconds:Math.round((field(f,'time')??0)*60),distanceM:km==null?undefined:km*1000,avgHr:field(f,'hr'),rpe:field(f,'rpe'),perceivedActual:intended==='easy'||intended==='hard'?intended:undefined,hard:intended==='easy'?false:intended==='hard'?true:undefined,intervals:split(f),steadyMeasurement}]});})}>
+        void perform('/runs','POST',{ownData:f.has('owned'),runs:[{date:f.get('date'),kind:f.get('kind')||undefined,seconds:Math.round((field(f,'time')??0)*60),distanceM:km==null?undefined:km*1000,avgHr:field(f,'hr'),rpe:field(f,'rpe'),perceivedActual:intended==='easy'||intended==='hard'?intended:undefined,hard:intended==='easy'?false:intended==='hard'?true:undefined,intervals:split(f),steadyMeasurement,context}]});})}>
         <label>{l.date}<input name="date" type="date" required max={localDay()} defaultValue={localDay()} className={inputClass}/></label>
         <label>{l.plannedKind}<select name="kind" className={inputClass}><option value="">{l.unknownLoad}</option>{(['recovery','easy','long','tempo','intervals'] as const).map(k=><option key={k} value={k}>{item(k)}</option>)}</select></label>
         <label>{l.time}<input name="time" type="number" required min={1} max={1080} step={0.1} className={inputClass}/></label>
@@ -350,6 +353,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
             <option value="">{l.steadyGroupNone}</option>{Array.from({length:8},(_,i)=><option key={i+1} value={i+1}>{l.steadyGroupOption} {i+1}</option>)}
           </select><span className="text-on-surface-variant">{l.steadyGroupHint}</span></label>
         </details>
+        <RunContextFields lt={l===lt} inputClass={inputClass}/>
         <label className="sm:col-span-3"><input name="owned" type="checkbox" required/> {l.owned}</label>
         <button className={btn.secondary} disabled={busy}>{l.save}</button>
       </form></details>

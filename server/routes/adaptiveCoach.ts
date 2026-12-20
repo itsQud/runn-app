@@ -10,6 +10,7 @@ import { all, db, get, run, tx } from '../db.ts';
 import { addDays, todayLocal } from '../analytics/dates.ts';
 import { comparePlan, generateAdaptive, known, type CheckIn, type Goal, type Planned, type Profile, type Run, type Timed, type Wellness } from '../adaptiveCoach/engine.ts';
 import { adaptiveCoachAllowed } from '../adaptiveCoach/access.ts';
+import { runSurfaces } from '../adaptiveCoach/runContext.ts';
 import { athleteEvidence } from '../adaptiveCoach/athleteEvidence.ts';
 import type { OwnerCriticalSpeedEffort } from '../adaptiveCoach/criticalSpeed.ts';
 import { listVerifiedRaceFinishes } from '../raceForecastData.ts';
@@ -109,9 +110,20 @@ const steadyMeasurement=z.object({
   comparisonGroup:z.number().int().min(1).max(8).optional(),
   splits:z.array(z.object({km:z.number().int().min(1).max(100),elapsedS:z.number().int().min(120).max(1200),avgHr:z.number().min(40).max(240),warmup:z.boolean().optional()}).strict()).min(1).max(100),
 }).strict();
+const runContext=z.object({
+  surface:z.enum(runSurfaces).optional(), temperatureC:z.number().min(-50).max(60).optional(),
+  humidityPct:z.number().min(0).max(100).optional(), windKph:z.number().min(0).max(150).optional(),
+  climbM:z.number().min(0).max(20000).optional(), shoe:z.string().trim().min(1).max(48).optional(),
+  device:z.string().trim().min(1).max(48).optional(), cadenceSpm:z.number().min(80).max(260).optional(),
+  contactMs:z.number().min(80).max(600).optional(),
+}).strict().refine(c=>{
+  const weather=c.temperatureC!=null||c.humidityPct!=null||c.windKph!=null;
+  return (!weather||(c.surface!=null&&c.surface!=='treadmill'))&&
+    (c.surface!=='treadmill'||c.climbM==null)&&((c.cadenceSpm==null&&c.contactMs==null)||c.device!=null);
+});
 const record = z.object({date:dates, kind:z.enum(['recovery','easy','long','tempo','intervals']).optional(), seconds:z.number().int().positive().max(18*3600),distanceM:z.number().positive().max(200000).optional(),
   avgHr:z.number().min(40).max(240).optional(),hard:z.boolean().optional(),perceivedActual:z.enum(['easy','hard']).optional(),rpe:z.number().int().min(1).max(10).optional(),intervals:intervals.optional(),
-  steadyMeasurement:steadyMeasurement.optional()}).strict().refine(r=>{
+  steadyMeasurement:steadyMeasurement.optional(),context:runContext.optional()}).strict().refine(r=>{
     const a=r.steadyMeasurement?.splits;
     if(!a)return true;
     return (r.kind==='easy'||r.kind==='recovery'||r.kind==='long')&&r.hard!==true&&r.perceivedActual!=='hard'&&(r.rpe??0)<6&&r.intervals===undefined&&
@@ -191,7 +203,7 @@ adaptiveCoachRouter.get('/adaptive-coach/athlete-model',route((req,res)=>{
   if(!ownerProfile)return res.json({model:null});
   const r=get<{race_date:string;distance_m:number;updated_at:string}>('SELECT race_date,distance_m,updated_at FROM goals WHERE runner_id=?',u.id);
   return res.json({model:athleteEvidence({asOf:now,date:todayLocal(new Date(now)),configuredEasyPace:ownerProfile.easyPace,
-    runs:collect<Run & {steadyMeasurement?:z.infer<typeof steadyMeasurement>}>(u.id,'run',now), wellness:collect<Wellness>(u.id,'wellness',now),
+    runs:collect<Run & {steadyMeasurement?:z.infer<typeof steadyMeasurement>;context?:z.infer<typeof runContext>}>(u.id,'run',now), wellness:collect<Wellness>(u.id,'wellness',now),
     checkIns:collect<CheckIn>(u.id,'check-in',now), races:listVerifiedRaceFinishes(u.id),
     trials:all<Omit<OwnerCriticalSpeedEffort,'source'|'ownerAttested'|'continuous'|'maximal'>>(`
       SELECT id,ended_at AS endedAt,known_at AS knownAt,elapsed_s AS elapsedS,distance_m AS distanceM,measurement,conditions_key AS conditionsKey

@@ -6,9 +6,10 @@ import { comparableAerobicTrend } from './aerobicTrend.ts';
 import { assessSteadyRun } from './steadyRun.ts';
 import { selectOwnerRuns, summarizeRunQuality } from './runQuality.ts';
 import { ownerRunContext, type OwnerRunContext } from './runContext.ts';
+import { assessmentTrends } from './assessmentTrends.ts';
 import { ownerSpeedProfile } from './speedProfile.ts';
 
-export const EVIDENCE_VERSION = 'athlete-evidence-0.6.0';
+export const EVIDENCE_VERSION = 'athlete-evidence-0.7.0';
 const windows = [7,14,28,42,90,180,365,null] as const;
 type Axis = 'aerobic'|'recovery'|'speed'|'endurance'|'loadTolerance';
 type Unit = 'seconds'|'minutes'|'metres'|'bpm'|'ms'|'count'|'points'|'sPerKm'|'mPerBeat'|'percent';
@@ -47,6 +48,11 @@ export function athleteEvidence(input:Input){
   const counts=windows.map(days=>{const a=inWindow(days);return {days,runs:a.length,distanceM:dist(a),
     distanceSamples:a.filter(r=>r.distanceM!=null).length,durationMin:a.length?round(sum(a.map(r=>r.seconds))/60):null};});
   const recent28=inWindow(28), recent90=inWindow(90);
+  const trendWeeks=weekly.map(w=>{
+    const records=groups.get(w.weekStart)!;
+    return {...w,longestM:w.distanceSamples?records.reduce((m,r)=>Math.max(m,r.distanceM??0),0):null,
+      lastKnownAt:records.reduce((last,r)=>r.knownAt>last?r.knownAt:last,'')};
+  });
   const easyMarked=recent90.filter(r=>r.hard!==true&&r.perceivedActual!=='hard'&&(r.rpe??0)<6&&(r.perceivedActual==='easy'||r.hard===false||r.kind==='easy'||r.kind==='recovery'));
   const easy=easyMarked.filter(r=>r.seconds>=25*60&&r.seconds<=90*60&&
     valid(r.distanceM,1,200000)&&valid(r.avgHr,40,240)&&valid(r.seconds/(r.distanceM/1000),150,1200));
@@ -81,9 +87,10 @@ export function athleteEvidence(input:Input){
       }
     }
   }
-  const eligibleRaces=input.races.filter(r=>closedDate(r)&&r.date>=addDays(input.date,-180)&&Number.isFinite(Date.parse(r.knownAt))&&
+  const knownRaces=input.races.filter(r=>closedDate(r)&&Number.isFinite(Date.parse(r.knownAt))&&
     Date.parse(r.knownAt)<=nowMs&&r.knownAt.slice(0,10)>=r.date&&valid(r.distanceM,800,200000)&&
     valid(r.seconds/r.distanceM,.145,.95)).sort((a,b)=>b.date.localeCompare(a.date)||b.knownAt.localeCompare(a.knownAt));
+  const eligibleRaces=knownRaces.filter(r=>r.date>=addDays(input.date,-180));
   const race=eligibleRaces[0];
   const speed=race?[
     metric('raceTime','seconds','owner-confirmed-result','reported',race.seconds,[race]),
@@ -139,6 +146,7 @@ export function athleteEvidence(input:Input){
     load:observedLoadBaseline(input.date,runs),
     aerobicTrend:comparableAerobicTrend(input.date,attempts.map(({r,result})=>({run:r,result}))),
     speedProfile:ownerSpeedProfile({date:input.date,asOf:input.asOf,runs,results:eligibleRaces,trials,configuredEasyPace:input.configuredEasyPace}),
+    assessmentTrends:assessmentTrends({date:input.date,asOf:input.asOf,attempts,weeks:trendWeeks,checkIns:input.checkIns,races:knownRaces}),
     runQuality,
     runContext:ownerRunContext(input.date,runs),
     quality:{steadyLogged:attempts.length,steadyUsable:steady.length,criticalSpeedStatus:model.status},

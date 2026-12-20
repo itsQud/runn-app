@@ -7,6 +7,8 @@ import { Card, ErrorNote, Loading } from '../ui';
 import { InfoDetails, MetricTile } from '../VisualEvidence';
 import { ComparableAerobicPanel, type ComparableAerobicTrend } from './ComparableAerobicPanel';
 import { ObservedLoadPanel, type ObservedLoad } from './ObservedLoadPanel';
+import { AssessmentTrend } from './AssessmentTrend';
+import type { assessmentTrends } from '../../../server/adaptiveCoach/assessmentTrends';
 import { RunContextPanel } from './RunContextPanel';
 import type { ownerRunContext } from '../../../server/adaptiveCoach/runContext';
 import { RunQualityPanel } from './RunQualityPanel';
@@ -32,6 +34,7 @@ type Response = {model: null | {
   assessments: Assessment[];
   load?:ObservedLoad;
   aerobicTrend?:ComparableAerobicTrend;
+  assessmentTrends?:ReturnType<typeof assessmentTrends>;
   runContext?:ReturnType<typeof ownerRunContext>;
   runQuality?:ReturnType<typeof summarizeRunQuality>['quality'];
   speedProfile?:ReturnType<typeof ownerSpeedProfile>;
@@ -131,8 +134,16 @@ export function AthleteEvidencePanel() {
     {data?.model===null&&<p className="text-sm text-on-surface-variant">{label('Rodikliai atsiras įjungus adaptyvų trenerį ir davus sutikimą.',
       'Enable and consent to the adaptive coach to see these assessments.')} <a className="underline underline-offset-2" href="#/adaptive-coach">{label('Atverti trenerį','Open coach')}</a></p>}
     {model&&<>
+      <fieldset className="flex flex-wrap items-center gap-2">
+        <legend className="sr-only">{label('Tendencijų laikotarpis','Trend period')}</legend>
+        {periods.map(days=><button key={days??'all'} type="button" aria-pressed={period===days} onClick={()=>setPeriod(days)}
+          className={'rounded-full border px-3 py-1.5 text-xs '+(period===days?'border-primary bg-primary-container text-on-primary-container':'border-outline-variant text-on-surface-variant')}>
+          {days==null?label('Visa istorija','All time'):days+' '+label('d.','d')}
+        </button>)}
+      </fieldset>
       <div className="grid items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {model.assessments.map(a=>{
+          const series=model.assessmentTrends?.series.find(s=>s.key===a.key);
           const leadKeys = {
             aerobic:['easyPace','easyEff','observedDrift'], recovery:['hrv','rhr','sleep','fatigue'],
             speed:['raceTime','criticalSpeedPace','latestRacePace'], endurance:['longest','target','frequency'],
@@ -157,7 +168,11 @@ export function AthleteEvidencePanel() {
               </span>
             </summary>
             {lead&&<dl className="grid grid-cols-2 gap-2 pb-2">{a.metrics.map(m=><MetricTile key={m.key} label={captions(metrics,m.key)} value={metricValue(m.value,m.unit)} extra={m.samples+' '+label('įr.','obs.')} />)}</dl>}
+            {series&&model.assessmentTrends&&<AssessmentTrend series={series} through={model.assessmentTrends.throughDate}
+              period={period} lt={lt} units={u}/>}
             <InfoDetails label={label('Duomenų pagrindas','Evidence details')}>
+              {series&&<p>{label('Taškai rodo įrašytus matavimus, ne sportinės formos balą. Pokytis rodomas tik nuo trijų taškų.',
+                'Points show recorded evidence, not a fitness score. Change is shown only with at least three points.')}</p>}
               {a.status==='observed'&&<p>{label('Yra duomenų · vertinimas ribotas','Evidence available · limited assessment')}</p>}
               {a.metrics.length>0&&<ul>{a.metrics.map(m=><li key={m.key}>{captions(metrics,m.key)} · {m.provenance.type==='derived'?label('apskaičiuota','derived'):label('pateikta','reported')} · {m.provenance.lastDate}</li>)}</ul>}
               {a.missing.length>0&&<p>{label('Trūksta:','Missing:')} {a.missing.map(s=>captions(gaps,s)).join(', ')}</p>}
@@ -171,12 +186,6 @@ export function AthleteEvidencePanel() {
         critical={model.assessments.find(a=>a.key==='speed')?.metrics.find(m=>m.key==='criticalSpeedPace')?.value??null}/>}
       <section className="space-y-3 rounded-xl border border-outline-variant bg-surface-container p-3 sm:p-4">
         <h4 className="font-headline text-lg text-on-surface">{label('Bėgimų istorija','Running history')}</h4>
-        <div className="flex flex-wrap gap-2" aria-label={label('Istorijos laikotarpis','History period')}>
-          {periods.map(n=><button type="button" key={n??'all'} aria-pressed={period===n} onClick={()=>setPeriod(n)}
-            className={`rounded-full border px-3 py-1 text-sm ${period===n?'border-primary bg-primary text-on-primary':'border-outline-variant text-on-surface'}`}>
-            {n===null?label('Visa','All'):label(`${n} d.`,`${n} days`)}
-          </button>)}
-        </div>
         <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
           <div><dt className="text-on-surface-variant">{label('Įrašyti bėgimai','Recorded runs')}</dt><dd className="font-semibold">{window?.runs??'—'}</dd></div>
           <div><dt className="text-on-surface-variant">{label('Atstumas','Distance')}</dt><dd className="font-semibold">{window?.distanceM==null?'—':formatDistance(window.distanceM,u)}</dd></div>

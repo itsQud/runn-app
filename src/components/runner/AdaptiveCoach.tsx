@@ -241,7 +241,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     const date=addDays(workout.date,i);
     return workout.sessions.find(s=>s.date===date)??{date,kind:'already-recorded',minutes:0};
   }) : [];
-  const selectedSession=week.find(s=>s.date===selectedSessionDate&&s.minutes>0)??week.find(s=>s.minutes>0);
+  const selectedSession=workout?.sessions.find(s=>s.date===selectedSessionDate&&s.minutes>0)??workout?.sessions.find(s=>s.minutes>0);
   const initialEasyWeek=Boolean(workout?.basis?.questionnaire&&workout.basis.recordedRuns===0&&
     workout.sessions.filter(s=>s.minutes>0).length>=2&&workout.sessions.filter(s=>s.minutes>0).every(s=>s.kind==='easy'));
   const reasons=workout?.reasons??[];

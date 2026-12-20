@@ -309,3 +309,37 @@ test('easy execution effort is assessed separately from matching and only with p
   assert.equal(comparePlan([plan],[run,{...run,id:'r2'}])[0].intent,undefined);
   assert.equal(comparePlan([plan,{...plan,id:'p2'}],[run])[0].intent,undefined);
 });
+
+test('reported break caps proposals to spaced easy sessions without raising volume',()=>{
+  const base=fixture({profile:timed('2026-07-01',{age:35,experienceMonths:32,method:'pyramidal',minutesByDay:[90,90,90,90,90,90,90],pastInjury:false})});
+  const result=generateAdaptive({...base,checkIns:[timed(today,{fatigue:1,pain:'none',breakDays:9})]});
+  assert.equal(result.status,'reduced');
+  assert.equal(result.returnEvidence?.confirmed?.days,9);
+  const runs=result.sessions.filter(s=>s.minutes>0);
+  assert(runs.length>0&&runs.length<=2);
+  assert(runs.every(s=>s.kind==='easy'&&s.qualityMinutes===0&&s.minutes<=39));
+  if(runs.length===2)assert(Date.parse(runs[1].date)-Date.parse(runs[0].date)>=2*86400000);
+  assert(runs.reduce((a,s)=>a+s.minutes,0)<=generateAdaptive(base).sessions.reduce((a,s)=>a+s.minutes,0));
+  assert.equal(result.sessions.find(s=>s.date===today)?.minutes,0,'avoid the day after a logged run');
+});
+test('reported break does not invent a baseline or lift another safety hold',()=>{
+  const beginner=fixture({runs:[],checkIns:[timed(today,{fatigue:1,pain:'none',breakDays:9})]});
+  beginner.profile.experienceMonths=1;
+  const noBaseline=generateAdaptive(beginner);
+  assert(noBaseline.reasons.includes('break-no-load-baseline'));
+  assert(noBaseline.sessions.every(s=>s.minutes===0));
+  const injury=generateAdaptive(fixture({checkIns:[timed(today,{fatigue:1,pain:'gait',breakDays:9})]}));
+  assert(injury.reasons.includes('pain-hold'));
+  assert(injury.sessions.every(s=>s.minutes===0));
+  const stale=generateAdaptive(fixture({checkIns:[timed(addDays(today,-3),{fatigue:1,pain:'none',breakDays:10})]}));
+  assert(stale.reasons.includes('break-checkin'));
+});
+test('missing history and future check-ins cannot start a break-return restriction',()=>{
+  const base=fixture();
+  const events=[...base.checkIns,timed(addDays(today,1),{fatigue:1,pain:'none',breakDays:14})] as Input['checkIns'];
+  assert.equal(generateAdaptive({...base,checkIns:events}).status,generateAdaptive(base).status);
+  const sparse=generateAdaptive({...base,runs:base.runs.filter(r=>r.date<=addDays(today,-10)),checkIns:base.checkIns});
+  assert.equal(sparse.returnEvidence?.noRecentLogs,true);
+  assert.equal(sparse.returnEvidence?.confirmed,null);
+  assert(!sparse.reasons.includes('reported-break-return'));
+});

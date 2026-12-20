@@ -9,6 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
+- Compare recently logged load and fatigue with personal context, and report a break for a more cautious return.
 - Compare a previously saved coaching suggestion with the duration of a uniquely logged run on that day.
 - See recorded distance-relevant sessions, preparation phase and past same-distance finishes beside the chosen race.
 - Compare already saved pre-race current-form estimates with confirmed finishes, without reconstructing missing forecasts.

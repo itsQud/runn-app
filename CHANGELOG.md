@@ -9,6 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
+- Running progress separates recorded time, distance and effort from personal reference weeks and missing logs.
 - The private adaptive coach shows training phases through the chosen race without assigning future workouts or implying race readiness.
 - The private coach shows observed steady-run decoupling and experimental critical speed for qualified owner entries, and separates easier-plan execution from raw speed differences.
 - The opt-in adaptive coach shows five distinct progress evidence views and historical running totals without unvalidated fitness scores.

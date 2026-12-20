@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, api } from '../../lib/api';
 import { newNativeRecordingId,nativeCall,nativeReadyEvent,nativeUploadEvent,withNativeRecordingLock,type NativeStatus,type NativeRecording,type NativeSummary } from '../../lib/nativeRecording';
 import { isGpsPoint,summarizeTrack,type GpsPoint,type Sport } from '../../lib/activityRecorder';
-import { Icon } from '../../components/ui';
+import { RecordingGlyph } from './RecordingGlyph';
 import { RecordingMap } from './RecordingMap';
 
 const clock=(ms:number)=>{
@@ -115,7 +115,7 @@ export function NativeRecordActivity({ownerId,lt,visible}:{ownerId:string;lt:boo
   return <section className="runn-rec">
     <header className="runn-rec-head"><div className="runn-rec-eyebrow"><span aria-hidden="true"/>{l.title}</div><h1>{detail?l.saved:l[session?(status.sport??sport):sport]}</h1></header>
     <div className="runn-rec-body"><section className="runn-rec-console">
-      {!session&&!detail&&<div className="runn-rec-sports" role="group" aria-label={lt?'Veikla':'Activity'}>{(['run','walk'] as const).map(s=><button type="button" key={s} onClick={()=>setSport(s)} aria-pressed={sport===s}><Icon name={s==='run'?'directions_run':'directions_walk'}/>{l[s]}</button>)}</div>}
+      {!session&&!detail&&<div className="runn-rec-sports" role="group" aria-label={lt?'Veikla':'Activity'}>{(['run','walk'] as const).map(s=><button type="button" key={s} onClick={()=>setSport(s)} aria-pressed={sport===s}><RecordingGlyph name={s}/>{l[s]}</button>)}</div>}
       <p className="runn-rec-status" role="status" data-active={active&&!!quality}><span aria-hidden="true"/>{detail?latest:paused?l.paused:active?seen?quality?l.good:l.weak:l.wait:l.idle}{session&&seen&&Number.isFinite(seen.accuracy)?' · ±'+Math.round(seen.accuracy)+' m':''}</p>
       <RecordingMap points={view} fit={!!detail} lt={lt}/>
       <dl className="runn-rec-stats">
@@ -127,12 +127,12 @@ export function NativeRecordActivity({ownerId,lt,visible}:{ownerId:string;lt:boo
       </dl>
       {error&&<p className="runn-rec-alert" role="alert">{error}</p>}
       {!detail&&!session&&<><label className="runn-rec-hint"><input type="checkbox" checked={autoPause} onChange={e=>setAutoPause(e.currentTarget.checked)}/> {l.auto}</label>
-        <button className="runn-rec-start" type="button" disabled={busy} onClick={()=>void cmd('start',{sport,id:newNativeRecordingId(),autoPause})}><Icon name="fiber_manual_record"/>{l.start}</button></>}
+        <button className="runn-rec-start" type="button" disabled={busy} onClick={()=>void cmd('start',{sport,id:newNativeRecordingId(),autoPause})}><RecordingGlyph name="record"/>{l.start}</button></>}
       {!detail&&session&&<div className="runn-rec-actions"><button className="runn-rec-start" type="button" disabled={busy} onClick={()=>void cmd(paused?'resume':'pause')}>{paused?l.resume:l.pause}</button><button className="runn-rec-secondary" type="button" disabled={busy} onClick={()=>void cmd('finish')}>{l.finish}</button></div>}
       {detail&&<div className="runn-rec-actions"><button className="runn-rec-start" type="button" disabled={busy} onClick={()=>setDetail(undefined)}>{l.back}</button><button className="runn-rec-secondary" type="button" disabled={busy} onClick={()=>void remove()}>{l.remove}</button></div>}
     </section>
     {detail&&stats.splits.length>0&&<section className="runn-rec-splits"><h2>{l.splits}</h2><ol>{stats.splits.map((s,i)=><li key={i}><span>{fmt(s.distanceM/1000)} km</span><meter min={0} max={splitLimit} value={1/s.paceSecondsPerKm} aria-label={l.splits+' '+(i+1)}/><b>{clock(s.paceSecondsPerKm*1000)} /km</b></li>)}</ol></section>}
     </div>
-    {!session&&!detail&&history.length>0&&<section className="runn-rec-history"><h2>{l.history}</h2><ul>{history.map(row=><li key={row.id}><button type="button" disabled={busy} onClick={()=>void select(row.id)}><Icon name={row.sport==='run'?'directions_run':'directions_walk'}/><strong>{l[row.sport]}</strong><time>{new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(row.startedAt)}</time><span>{clock(row.activeMs)}</span><Icon name="chevron_right"/></button></li>)}</ul></section>}
+    {!session&&!detail&&history.length>0&&<section className="runn-rec-history"><h2>{l.history}</h2><ul>{history.map(row=><li key={row.id}><button type="button" disabled={busy} onClick={()=>void select(row.id)}><RecordingGlyph name={row.sport}/><strong>{l[row.sport]}</strong><time>{new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(row.startedAt)}</time><span>{clock(row.activeMs)}</span><RecordingGlyph name="next"/></button></li>)}</ul></section>}
   </section>;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Icon } from '../../components/ui';
+import { RecordingGlyph } from './RecordingGlyph';
 import { useMe } from '../../auth/AuthContext';
 import { api } from '../../lib/api';
 import { acceptPosition, isGpsPoint, summarizeTrack, type GpsPoint, type Sport, type TrackSummary } from '../../lib/activityRecorder';
@@ -204,7 +204,7 @@ function Recorder({owner,lt,visible}:{owner:string;lt:boolean;visible:boolean}){
       <section className="runn-rec-console">
         {mode==='idle'&&<div className="runn-rec-sports" role="group" aria-label={lt?'Veiklos tipas':'Activity type'}>
           {(['run','walk'] as const).map(s=><button type="button" key={s} aria-pressed={rec.sport===s} onClick={()=>put({...rec,sport:s})}>
-            <Icon name={s==='run'?'directions_run':'directions_walk'}/>{l[s]}</button>)}
+            <RecordingGlyph name={s}/>{l[s]}</button>)}
         </div>}
         {mode!=='review'&&<p className="runn-rec-status" role="status" data-active={mode==='active'&&!poor}><span aria-hidden="true"/>{status}
           {accuracy!==null&&mode==='active'?' · ±'+accuracy+' m':''}</p>}
@@ -213,11 +213,11 @@ function Recorder({owner,lt,visible}:{owner:string;lt:boolean;visible:boolean}){
         {review&&rec.points.some((p,i)=>i>0&&p.breakBefore)&&<p className="runn-rec-hint">{l.gap}</p>}
         {notice&&<p className="runn-rec-alert" role="status">{notice}</p>}
         {!backup&&!review&&<p className="runn-rec-alert" role="status">{l.noDraft}</p>}
-        {mode==='idle'&&<><p className="runn-rec-hint">{l.foreground}</p><button className="runn-rec-start" type="button" onClick={resume}><Icon name="fiber_manual_record"/>{l.start}</button></>}
+        {mode==='idle'&&<><p className="runn-rec-hint">{l.foreground}</p><button className="runn-rec-start" type="button" onClick={resume}><RecordingGlyph name="record"/>{l.start}</button></>}
         {mode==='fixing'&&<button className="runn-rec-secondary" type="button" onClick={()=>recRef.current.id?park('paused'):fresh(false)}>{l.cancel}</button>}
-        {mode==='active'&&<button className="runn-rec-start" type="button" onClick={()=>park('paused')}><Icon name="pause"/>{l.pause}</button>}
+        {mode==='active'&&<button className="runn-rec-start" type="button" onClick={()=>park('paused')}><RecordingGlyph name="pause"/>{l.pause}</button>}
         {mode==='paused'&&<div className="runn-rec-actions">
-          <button type="button" className="runn-rec-start" onClick={resume}><Icon name="play_arrow"/>{l.resume}</button>
+          <button type="button" className="runn-rec-start" onClick={resume}><RecordingGlyph name="resume"/>{l.resume}</button>
           <button type="button" className="runn-rec-secondary" onClick={()=>rec.id?park('review'):fresh(false)}>{rec.id?l.finish:l.back}</button>
         </div>}
         {mode==='review'&&<>
@@ -242,8 +242,8 @@ function Recorder({owner,lt,visible}:{owner:string;lt:boolean;visible:boolean}){
     {(mode==='idle'||mode==='saved')&&<section className="runn-rec-history"><h2>{l.history}</h2>
       {listError?<p role="status">{l.readErr} <button type="button" className="runn-rec-text" onClick={()=>void list()}>{lt?'Bandyti dar kartą':'Retry'}</button></p>:
         !saved?<p>{l.loading}</p>:saved.length===0?<p>{l.none}</p>:<ul>{saved.map(r=><li key={r.id}>
-          <button type="button" onClick={()=>void show(r.id)} disabled={busy||deleting}><Icon name={r.sport==='run'?'directions_run':'directions_walk'}/>
-          <strong>{l[r.sport]}</strong><time dateTime={new Date(r.startedAt).toISOString()}>{new Intl.DateTimeFormat(lt?'lt-LT':'en-GB',{dateStyle:'medium'}).format(r.startedAt)}</time><span>{clock(r.activeMs/1000)}</span><Icon name="chevron_right"/></button>
+          <button type="button" onClick={()=>void show(r.id)} disabled={busy||deleting}><RecordingGlyph name={r.sport}/>
+          <strong>{l[r.sport]}</strong><time dateTime={new Date(r.startedAt).toISOString()}>{new Intl.DateTimeFormat(lt?'lt-LT':'en-GB',{dateStyle:'medium'}).format(r.startedAt)}</time><span>{clock(r.activeMs/1000)}</span><RecordingGlyph name="next"/></button>
         </li>)}</ul>}
       {nextPage&&!listError&&<button type="button" className="runn-rec-text" onClick={()=>void list(undefined,nextPage)}>{lt?'Senesni įrašai':'Older recordings'}</button>}
     </section>}

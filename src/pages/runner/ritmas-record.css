@@ -53,3 +53,6 @@
 .runn-rec-splits meter::-webkit-meter-bar { background:var(--rec-panel); border:0; border-radius:999px; }
 .runn-rec-splits meter::-webkit-meter-optimum-value { background:var(--rec-accent); border-radius:999px; }
 @media (min-width:860px){.runn-rec-body:has(.runn-rec-splits){grid-template-columns:minmax(0,1.5fr) minmax(17rem,1fr)}}
+.runn-rec-glyph { flex:none; }
+.runn-rec-sports button,.runn-rec-start,.runn-rec-secondary,.runn-rec-map-tools button { min-width:0; overflow-wrap:anywhere; }
+.runn-rec-stats dd { white-space:normal; overflow-wrap:anywhere; }

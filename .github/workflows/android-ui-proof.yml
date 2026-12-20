@@ -4,9 +4,10 @@ on:
     paths:
       - '.github/workflows/android-ui-proof.yml'
       - 'scripts/android-ui-proof/**'
+      - 'src/pages/runner/*Record*.tsx'
+      - 'src/pages/runner/ritmas-record.css'
 permissions:
   contents: read
-  actions: read
 jobs:
   preview:
     runs-on: ubuntu-24.04
@@ -15,19 +16,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - uses: actions/download-artifact@v4
-        with:
-          name: runn-android-debug
-          run-id: 50628165566
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/runn-preview-apk
-      - name: Validate exact APK and render local demo
+      - run: npm ci && npm run build
+      - name: Render both mobile states with local fixtures
         run: |
           set -euo pipefail
-          export RUNN_PREVIEW_APK
-          RUNN_PREVIEW_APK="$(find "$RUNNER_TEMP/runn-preview-apk" -type f -name app-debug.apk -print -quit)"
-          test -n "$RUNN_PREVIEW_APK"
-          printf '%s  %s\n' 7d775c98b3d7395b1292bbc00238349bf2251d82e8b1e9a2d7527476b9184bca "$RUNN_PREVIEW_APK" | sha256sum -c
+          export RUNN_PREVIEW_ROOT="$PWD/dist"
           npm install --prefix "$RUNNER_TEMP/runn-preview-tools" --no-save playwright@1.58.2
           "$RUNNER_TEMP/runn-preview-tools/node_modules/.bin/playwright" install --with-deps chromium
           export RUNN_PREVIEW_PLAYWRIGHT="$RUNNER_TEMP/runn-preview-tools/node_modules/playwright/index.mjs"

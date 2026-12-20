@@ -1,8 +1,13 @@
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 import mimetypes,os,zipfile
+from pathlib import Path
 from urllib.parse import urlsplit
-a=zipfile.ZipFile(os.environ['RUNN_PREVIEW_APK'])
-idx=a.read("assets/public/index.html").decode()
+root=Path(os.environ['RUNN_PREVIEW_ROOT']).resolve()
+def read(path):
+ src=(root/path.lstrip('/')).resolve()
+ if not src.is_relative_to(root): raise ValueError('invalid asset')
+ return src.read_bytes()
+idx=read('index.html').decode()
 sample="""
 <script>
 const example=new URLSearchParams(location.search).has('example');
@@ -33,8 +38,8 @@ class Preview(BaseHTTPRequestHandler):
   if p=="/":
    self.emit(b"""<!doctype html><meta charset=utf-8><title>RUNN Android UI</title><style>*{box-sizing:border-box}body{margin:0;background:#0a110e;display:flex;justify-content:center;align-items:flex-start;gap:18px;padding:8px}article{width:391px}header{font:650 13px system-ui;color:#d4dfd4;padding:6px 6px 8px}iframe{display:block;width:391px;height:754px;border:0;border-radius:20px;outline:1px solid #536359;background:#101712}</style><article><header>PRIE\xc5\xa0 START\xc4\x84</header><iframe title="RUNN prie\xc5\xa1 start\xc4\x85" src="/app#/record"></iframe></article><article><header>VAIZDO PAVYZDYS \xc2\xb7 NE TIKRAS GPS \xc4\xaeRA\xc5\xa0AS</header><iframe title="RUNN pavyzdys" src="/app?example=1#/record"></iframe></article>""","text/html; charset=utf-8");return
   if p=="/app": self.emit(idx.replace("</head>",sample+"</head>").encode(),"text/html; charset=utf-8");return
-  try: data=a.read('assets/public'+p)
-  except (KeyError,ValueError): self.send_error(404);return
+  try: data=read(p)
+  except (OSError,ValueError): self.send_error(404);return
   self.emit(data,mimetypes.guess_type(p)[0] or 'application/octet-stream')
  def emit(self,data,kind):
   self.send_response(200);self.send_header("Content-Type",kind);self.send_header("Content-Length",str(len(data)));self.end_headers();self.wfile.write(data)

@@ -17,6 +17,8 @@ try {
     const link=frame.locator('.ritmas-shell-tabs').getByRole('link',{name:'Įrašyti',exact:true});
     await link.waitFor({state:'visible'});
     if((await link.innerText()).trim())throw new Error('Record link unexpectedly displays a text label');
+    const widths=await frame.locator('html').evaluate(el=>({page:el.scrollWidth,screen:el.clientWidth}));
+    if(widths.page>widths.screen+1)throw new Error('Horizontal overflow: '+JSON.stringify(widths));
   }
   await page.locator('iframe').nth(0).screenshot({path:'RUNN-Android-pries-starta.png'});
   await page.locator('iframe').nth(1).screenshot({path:'RUNN-Android-irasymo-pavyzdys.png'});

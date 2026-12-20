@@ -20,6 +20,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
 import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
 import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
@@ -398,6 +399,8 @@ public final class RunnTrackingService extends Service {
     }
     private void refreshNotice(){
         NotificationManager nm=getSystemService(NotificationManager.class);
-        if(nm!=null&&startedForeground&&session!=null)nm.notify(NOTICE,notice());
+        if(nm!=null&&startedForeground&&session!=null&&NotificationManagerCompat.from(this).areNotificationsEnabled()){
+            nm.notify(NOTICE,notice());
+        }
     }
 }

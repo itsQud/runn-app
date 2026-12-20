@@ -38,6 +38,8 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Privacy policy page (LT/EN) at `/privacy`, linked from the footer, sign-in page and app; needed to open Google sign-in to everyone.
 
 ### Changed
+- Pažangoje atskirai rodomi bėgimo forma, pasirengimas, krūvio ir nuovargio balansas, perkrovos signalai ir varžybų prognozė.
+- Savaitės struktūroje atlikti bėgimai, išsaugotas planas ir likę pasiūlymai rodomi atskirai. Pulso zonos nerodomos be pakankamų matavimų.
 - Pradinis planas atsižvelgia į dabartinį kilometražą, paskutinį bėgimą ir įprastą trukmę. Palyginami lengvi bėgimai gali pagrįsti orientacinį tempą.
 - Lengvų ir ilgųjų bėgimų atstumas siūlomas pagal pakartotinai lengvai įveiktus bėgimus.
 - Treneris remiasi jau atliktais panašiais intervalais, nedidina jų kartu su savaitės krūviu ir palieka daugiau vietos atsistatymui.

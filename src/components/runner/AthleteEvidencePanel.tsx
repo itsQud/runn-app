@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useMe } from '../../auth/AuthContext';
 import { formatDate, formatDistance, formatPace, formatRaceTime } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { num, useLang } from '../../i18n/i18n';
 import { Card, ErrorNote, Loading } from '../ui';
-import { MetricTile } from '../VisualEvidence';
+import { EstimateRange, MetricTile } from '../VisualEvidence';
+import type { RaceForecast } from '../../lib/api';
+import type { ProgressSignals } from '../../../server/adaptiveCoach/progressSignals';
 import { ComparableAerobicPanel, type ComparableAerobicTrend } from './ComparableAerobicPanel';
 import { ObservedLoadPanel, type ObservedLoad } from './ObservedLoadPanel';
 import { AssessmentTrend } from './AssessmentTrend';
@@ -27,6 +29,7 @@ type Response = {model: null | {
     weekly:{weekStart:string;runs:number;distanceM:number|null}[];
   };
   assessments: Assessment[];
+  progressSignals?: ProgressSignals;
   load?:ObservedLoad;
   aerobicTrend?:ComparableAerobicTrend;
   assessmentTrends?:ReturnType<typeof assessmentTrends>;
@@ -63,7 +66,7 @@ const metrics: Record<string,[string,string]> = {
   typicalRecovery:['Tipinis atsistatomojo bėgimo atstumas','Typical recovery-run distance'],
   typicalLong:['Tipinis ilgojo bėgimo atstumas','Typical long-run distance'],
 };
-export function AthleteEvidencePanel() {
+export function AthleteEvidencePanel({forecast,forecastDetails,targetM}: {forecast?:RaceForecast;forecastDetails?:ReactNode;targetM?:number} = {}) {
   const lt=useLang()==='lt', u=useMe().units;
   const [period,setPeriod]=useState<number|null>(28);
   const {data,error,loading,reload}=useApi<Response>('/api/adaptive-coach/athlete-model');
@@ -78,6 +81,7 @@ export function AthleteEvidencePanel() {
     return [num(value,1),suffix[unit]??unit].filter(Boolean).join(' ');
   };
   const heading=label('Bėgimo rodikliai','Running evidence');
+  const insufficient=label('Trūksta duomenų','Insufficient data');
   const model=data?.model;
   const window=model?.history.windows.find(w=>w.days===period);
   const cutoff=new Date(model?model.throughDate+'T00:00:00Z':'');
@@ -102,6 +106,21 @@ export function AthleteEvidencePanel() {
     }
   }
   const peak=weeks.reduce((n,w)=>Math.max(n,w.distanceM??0),1);
+  const status=model?.progressSignals;
+  const time=(minutes:number)=>{
+    const total=Math.round(minutes),hours=Math.floor(total/60),rest=total%60;
+    return [hours?hours+label(' val.',' h'):'',rest||!hours?rest+label(' min.',' min'):''].filter(Boolean).join(' ');
+  };
+  const formDelta=model?.aerobicTrend?.comparison?.heartRateDeltaBpm;
+  const pace=model?.assessments.find(a=>a.key==='aerobic')?.metrics.find(m=>m.key==='easyPace')?.value;
+  const liveForecast=forecast?.deviceHistoryEnabled===false?forecast:undefined;
+  const rows=liveForecast?.distances??[];
+  const row=rows.find(x=>targetM!=null&&Math.abs(x.distanceM-targetM)<=1)??rows.find(x=>x.today!=null);
+  const estimate=row?.today;
+  const canShowEstimate=estimate!=null&&[estimate.lowerSeconds,estimate.seconds,estimate.upperSeconds].every(Number.isFinite)&&
+    estimate.lowerSeconds>0&&estimate.lowerSeconds<=estimate.seconds&&estimate.seconds<=estimate.upperSeconds;
+
+
   return <Card className="mb-4 space-y-4">
     <div>
       <h3 className="font-headline text-2xl text-on-surface">{heading}</h3>
@@ -112,6 +131,39 @@ export function AthleteEvidencePanel() {
     {data?.model===null&&<p className="text-sm text-on-surface-variant">{label('Rodikliai atsiras įjungus adaptyvų trenerį ir davus sutikimą.',
       'Enable and consent to the adaptive coach to see these assessments.')} <a className="underline underline-offset-2" href="#/adaptive-coach">{label('Atverti trenerį','Open coach')}</a></p>}
     {model&&<>
+      <dl className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        <MetricTile label={label('Bėgimo forma','Running form')}
+          value={formDelta!=null?(formDelta>0?'+':'')+num(formDelta,1)+' bpm':pace!=null?formatPace(pace,u):insufficient}
+          extra={formDelta!=null?label('Pulsas panašiu tempu','Heart rate at similar pace'):pace!=null?label('Stebėtas lengvas tempas','Observed easy pace'):undefined}/>
+        <MetricTile label={label('Pasirengimas','Readiness')}
+          value={status?.readiness.status==='pain-reported'?label('Pranešta apie skausmą','Pain reported'):
+            status?.readiness.status==='review'?label('Verta peržiūrėti krūvį','Review today’s load'):
+            status?.readiness.status==='usual-reported'?label('Savijauta įprasta','Usual feeling reported'):insufficient}
+          extra={status?.readiness.fatigue!=null?label('Nuovargis ','Fatigue ')+status.readiness.fatigue+'/5':undefined}/>
+        <MetricTile label={label('Krūvio ir nuovargio balansas','Load & fatigue balance')}
+          value={status?.balance.currentMinutes!=null&&status.balance.typicalMinutes!=null?
+            time(status.balance.currentMinutes)+' / '+time(status.balance.typicalMinutes):insufficient}
+          extra={status?.balance.typicalMinutes!=null?label('7 d. / įprasta','7 d / typical')+
+            (status.balance.fatigue!=null?' · '+label('Nuovargis ','Fatigue ')+status.balance.fatigue+'/5':''):undefined}/>
+        <MetricTile label={label('Perkrovos rizika','Overload risk')}
+          value={status?.overload.status==='multiple-signals'?label('Keli įspėjamieji signalai','Multiple warning signals'):
+            status?.overload.status==='load-signal'?label('Neįprastai didelis krūvis','Unusually high load'):
+            status?.overload.status==='no-combined-signal'?label('Kelių signalų derinio nėra','No combined signal'):insufficient}
+          extra={status?.overload.status==='multiple-signals'?label('Krūvis ir atsistatymas','Load and recovery'):undefined}/>
+        <div className="min-w-0 rounded-xl border border-outline-variant bg-surface-container p-3">
+          <dt className="text-sm font-semibold">{label('Varžybų prognozė','Race forecast')}</dt>
+          {canShowEstimate&&estimate&&row?<dd className="mt-1">
+            <strong className="font-headline text-lg tabular-nums">{formatRaceTime(estimate.seconds)}</strong>
+            <span className="ml-2 text-xs text-on-surface-variant">{formatDistance(row.distanceM,u)} · {label('šiandien','today')}</span>
+            <EstimateRange lower={estimate.lowerSeconds} upper={estimate.upperSeconds} estimate={estimate.seconds}
+              optimistic={null} domain={[Math.max(0,estimate.lowerSeconds-15),estimate.upperSeconds+15]}
+              label={label('Prognozės intervalas','Forecast interval')}/>
+            <span className="block text-xs tabular-nums text-on-surface-variant">{formatRaceTime(estimate.lowerSeconds)} – {formatRaceTime(estimate.upperSeconds)}</span>
+          </dd>:<dd className="mt-1 text-on-surface-variant">{insufficient}</dd>}
+        </div>
+      </dl>
+      <details className="space-y-3">
+        <summary className="cursor-pointer text-sm font-semibold">{label('Išsamūs rodikliai','Detailed metrics')}</summary>
       <fieldset className="flex flex-wrap items-center gap-2">
         <legend className="sr-only">{label('Tendencijų laikotarpis','Trend period')}</legend>
         {periods.map(days=><button key={days??'all'} type="button" aria-pressed={period===days} onClick={()=>setPeriod(days)}
@@ -188,6 +240,11 @@ export function AthleteEvidencePanel() {
       </section>
       {model.load&&<ObservedLoadPanel load={model.load}/>}
       {model.aerobicTrend&&<ComparableAerobicPanel trend={model.aerobicTrend}/>}
+      </details>
     </>}
+      {forecastDetails&&<details className="space-y-2">
+        <summary className="cursor-pointer text-sm font-semibold">{label('Varžybų prognozės ir finišai','Race forecasts and finishes')}</summary>
+        {forecastDetails}
+      </details>}
   </Card>;
 }

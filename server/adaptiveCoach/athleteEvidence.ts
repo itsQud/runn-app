@@ -8,6 +8,8 @@ import { selectOwnerRuns, summarizeRunQuality } from './runQuality.ts';
 import { ownerRunContext, type OwnerRunContext } from './runContext.ts';
 import { assessmentTrends } from './assessmentTrends.ts';
 import { ownerSpeedProfile } from './speedProfile.ts';
+import { recoveryContext } from './recoveryContext.ts';
+import { progressSignals } from './progressSignals.ts';
 
 export const EVIDENCE_VERSION = 'athlete-evidence-0.7.0';
 const windows = [7,14,28,42,90,180,365,null] as const;
@@ -139,11 +141,14 @@ export function athleteEvidence(input:Input){
   for(const [key,a] of [['typicalEasy',easyDistance],['typicalRecovery',recoveryDistance],['typicalLong',longDistance]] as const){
     if(new Set(a.map(r=>r.date)).size>=3)tolerance.push(metric(key,'metres','owner-run','derived',median(a.map(r=>r.distanceM!)),a));
   }
+  const load=observedLoadBaseline(input.date,runs);
+  const recoveryState=recoveryContext(wellness,input.date);
   return {
     version:EVIDENCE_VERSION,asOf:input.asOf,throughDate:closed,sourceCoverage:'owner-recorded-only' as const,
     history:{windows:counts,weekly,firstDate:runs[0]?.date??null,lastDate:runs.at(-1)?.date??null,observedWeeks:weekly.length,
       eligibleRunCount:eligibleCount,rejectedOrDuplicate:eligibleCount-runs.length},
-    load:observedLoadBaseline(input.date,runs),
+    load,
+    progressSignals:progressSignals({checkIn:fresh,load,recentRecoveryDeviations:recoveryState.bad}),
     aerobicTrend:comparableAerobicTrend(input.date,attempts.map(({r,result})=>({run:r,result}))),
     speedProfile:ownerSpeedProfile({date:input.date,asOf:input.asOf,runs,results:eligibleRaces,trials,configuredEasyPace:input.configuredEasyPace}),
     assessmentTrends:assessmentTrends({date:input.date,asOf:input.asOf,attempts,weeks:trendWeeks,checkIns:input.checkIns,races:knownRaces}),

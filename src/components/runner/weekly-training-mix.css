@@ -61,3 +61,10 @@
 .runn-mix__quality { background:var(--mix-quality); }
 .runn-mix__long { background:var(--mix-long); }
 .runn-mix__other { background:var(--mix-other); }
+
+.runn-mix__zone1 { background:#9c9b9f; }
+.runn-mix__zone2 { background:#7294e4; }
+.runn-mix__zone3 { background:#45ac91; }
+.runn-mix__zone4 { background:#ea8c4a; }
+.runn-mix__zone5 { background:#e78592; }
+

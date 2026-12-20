@@ -1,6 +1,6 @@
 # Adaptive session rhythm in the existing planner
 
-Engine version: `adaptive-0.4.8`. This is a rule-based calibration, not a trained
+Session rhythm introduced in `adaptive-0.4.8`; retained by `adaptive-0.4.9`. This is a rule-based calibration, not a trained
 statistical model. There is no new coach, schema, integration or user interface.
 The private source document, activity records and numeric prescriptions are
 not shipped in the repository or included in test fixtures.
@@ -90,9 +90,17 @@ The private coach shows whole-session time by purpose, on local Monday–Sunday
 weeks. Completed activity and the remaining preview are separate denominators.
 A long run can be easy by effort and still count as long by purpose. Known work
 intervals remain a separate calculation, not added to weekly time. The visible
-chart shows one total in hours and minutes. Planned and completed activity keep
+chart shows one total in hours and minutes per selected view (completed,
+saved plan, or remaining preview). No view combines actual and planned time. Planned and completed activity keep
 minute precision. Percentages use exact seconds and any rounding of a
 sub-minute remainder is marked as approximate. Only questionnaires use
 quarter-hour availability tiers. Untyped RUNN
 records stay unclassified. Neither average pulse nor pace is converted to
 time-in-zone; that would require qualifying samples and personal zones.
+
+A separate zone view remains empty unless it is given authorized first-party
+moving HR samples and personal boundaries. The pure calculation rejects
+repeated/out-of-order times, unreliable or immobile points, gaps over ten seconds
+and weekly coverage below 80%. It never derives zonal time from mean HR. No
+eligible stream is wired on this deployment; existing thin GPS aggregates and
+provider or split means are not substitutes.

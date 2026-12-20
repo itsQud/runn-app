@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { t } from '../../i18n/i18n';
+import { num, t, useLang } from '../../i18n/i18n';
 import { api, errorText, type RaceForecast, type RaceForecastDistance, type RaceForecastEstimate } from '../../lib/api';
 import { formatDate, formatRaceTime, parseTime } from '../../lib/format';
 import { btn, inputClass } from '../styles';
@@ -67,6 +67,8 @@ export function ForecastEstimatePair({ row, goalDate, compact }: { row: RaceFore
 }
 
 export function RaceForecastPanel({ data, runnerId, reload }: { data: RaceForecast; runnerId: string; reload: () => void }) {
+  const lt=useLang()==='lt';
+  const label=(a:string,b:string)=>lt?a:b;
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState<string>();
   const path = '/api/runners/' + runnerId + '/race-forecast/finishes';
@@ -121,6 +123,22 @@ export function RaceForecastPanel({ data, runnerId, reload }: { data: RaceForeca
           })}</div>
         </li>)}
       </ul>
+    </details>
+    <details className="mt-4 border-t border-outline-variant pt-3">
+      <summary className="cursor-pointer font-semibold">{label('Užfiksuotos prognozės ir finišai','Saved estimates and finishes')}</summary>
+      <p className="my-2 text-sm text-on-surface-variant">{label(
+        'Lyginamas 7–14 dienų iki starto išsaugotas tos pačios distancijos „Jei bėgtum šiandien“ įvertis, ne varžybų dienos prognozė. Senų įverčių iš naujo neskaičiuojame.',
+        'This compares the same-distance “If you raced today” estimate saved 7–14 days before the race, not a race-day forecast. Old estimates are never reconstructed.')}</p>
+      {!data.savedComparisons?.length?<p className="text-sm">{label('Per pastarąsias 90 dienų nėra patvirtintų finišų palyginimui.',
+        'No confirmed finishes in the last 90 days are available for comparison.')}</p>:
+        <ul className="space-y-2 text-sm">{data.savedComparisons.map(r=><li key={r.finishId} className="rounded-lg border border-outline-variant p-2.5">
+          <strong>{longDate(r.raceDate)} · {distanceLabel(r.distanceM)}</strong>
+          <div>{label('Faktinis finišas:','Actual finish:')} {formatRaceTime(r.actualSeconds)}</div>
+          {r.snapshot?<><div>{label('Išsaugotas įvertis:','Saved estimate:')} {formatRaceTime(r.snapshot.seconds)} · {longDate(r.snapshot.date)} ({r.snapshot.daysBefore} {label('d. iki starto','days before')})</div>
+            <div>{label('Paklaida:','Error:')} {r.snapshot.errorSeconds===0?label('sutapo','exact match'):
+              <>{formatRaceTime(Math.abs(r.snapshot.errorSeconds))} {r.snapshot.errorSeconds>0?label('lėčiau','slower'):label('greičiau','faster')} · {num(r.snapshot.absErrorPct,1)}%</>}</div>
+          </>:<div className="text-on-surface-variant">{label('Šiam finišui tinkamo ankstesnio įverčio nėra.','No eligible earlier estimate for this finish.')}</div>}
+        </li>)}</ul>}
     </details>
     <details className="mt-4 border-t border-outline-variant pt-3">
       <summary className="cursor-pointer font-semibold">{t('Manage confirmed race finishes')}</summary>

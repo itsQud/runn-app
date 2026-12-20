@@ -1,3 +1,4 @@
+import { compareSavedForecasts, type SavedForecastDay } from './analytics/savedForecastComparison.ts';
 import { mergeRows } from './activities.ts';
 import { RACE_DISTANCES, forecastRaceResults } from './analytics/raceForecast.ts';
 import { addDays, isDate } from './analytics/dates.ts';
@@ -55,8 +56,12 @@ export function ownerRaceForecast(ownerId: string, asOf: string, goalDate?: stri
   const previous = deviceHistoryEnabled ? [] : all<{ distance_m:number; time_s:number }>(`
     SELECT distance_m,time_s FROM race_forecast_observations
     WHERE user_id=? AND date=? AND version=?`, ownerId, addDays(asOf,-7), current.version);
+  const saved=finishes.some(f=>f.date<=asOf&&f.date>=addDays(asOf,-90))?all<SavedForecastDay>(`
+    SELECT date,distance_m AS distanceM,version,time_s AS seconds,created_at AS createdAt
+    FROM race_forecast_observations WHERE user_id=? AND date BETWEEN ? AND ?`,
+  ownerId,addDays(asOf,-90),asOf):[];
   return {
-    ...current, finishes, cacheRuns:runs.length, deviceHistoryEnabled,
+    ...current, finishes, savedComparisons:compareSavedForecasts(asOf,finishes,saved), cacheRuns:runs.length, deviceHistoryEnabled,
     distances:current.distances.map((d) => {
       const earlier = previous.find((old) => old.distance_m === d.distanceM);
       return {...d, change7dS:earlier && d.today ? d.today.seconds-earlier.time_s : null};

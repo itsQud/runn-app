@@ -3,7 +3,7 @@ import { useApi } from '../../lib/useApi';
 import { api, errorText } from '../../lib/api';
 import { PLAN_COUNTS, toggleChoice, WEEKDAYS_MON0 } from '../../lib/schedulePreferences';
 import { useMe } from '../../auth/AuthContext';
-import { Card, Icon } from '../ui';
+import { Card } from '../ui';
 import { CoachDecisionJournal, type CoachJournal } from './CoachDecisionJournal';
 import { RecoveryDecisionPanel, type RecoveryEvidence } from './RecoveryDecisionPanel';
 import { RunContextFields, readRunContext } from './RunContextPanel';

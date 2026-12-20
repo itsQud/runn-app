@@ -1,0 +1,53 @@
+name: RUNN native build
+on:
+  pull_request:
+    paths:
+      - 'native/**'
+      - '.github/workflows/native-gps.yml'
+      - 'src/lib/nativeRecording.ts'
+      - 'src/lib/nativeApi.ts'
+      - 'src/pages/runner/NativeRecordActivity.tsx'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci && npm run build
+      - working-directory: native
+        run: npm install --ignore-scripts --no-audit --no-fund && npm run prepare:android
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - working-directory: native/android
+        run: bash gradlew --no-daemon testDebugUnitTest :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runn-android-debug
+          path: native/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+  ios:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm run build
+      - working-directory: native
+        run: npm install --ignore-scripts --no-audit --no-fund && npm run prepare:ios
+      - run: xcodebuild -project native/ios/App/App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' -configuration Debug -derivedDataPath "$RUNNER_TEMP/runn-ios" CODE_SIGNING_ALLOWED=NO build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runn-ios-simulator
+          path: ${{ runner.temp }}/runn-ios/Build/Products/Debug-iphonesimulator/App.app
+          if-no-files-found: error

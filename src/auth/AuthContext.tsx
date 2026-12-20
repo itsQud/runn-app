@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError, type Me, type Role } from '../lib/api';
+import { nativeCall, isNativeRecordingPlatform, type NativeStatus } from '../lib/nativeRecording';
+import { cacheOfflineNativeRunner } from '../lib/offlineNativeRunner';
 import { getLang, setLang } from '../i18n/i18n';
 
 interface Coach {
@@ -38,6 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const apply = useCallback((r: MeResponse) => {
     // The account remembers its language across devices.
     if (r.user.language && r.user.language !== getLang()) setLang(r.user.language);
+    cacheOfflineNativeRunner(r.user);
     setMe(r.user);
     setCoach(r.coach);
     setStatus('signed_in');
@@ -49,7 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((r) => !cancelled && apply(r))
       .catch((err: unknown) => {
         if (cancelled) return;
-        if (err instanceof ApiError && err.status === 401) setStatus('signed_out');
+        if (err instanceof ApiError && err.status === 401) {cacheOfflineNativeRunner(null);setStatus('signed_out');}
         else {
           setError(err instanceof Error ? err.message : String(err));
           setStatus('offline');
@@ -68,7 +71,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     login: async (email, password) => apply(await api<MeResponse>('/api/auth/login', { method: 'POST', json: { email, password } })),
     signup: async (input) => apply(await api<MeResponse>('/api/auth/signup', { method: 'POST', json: { ...input, language: getLang() } })),
     logout: async () => {
+      if(me?.role==='runner'&&isNativeRecordingPlatform()){
+        const ownerId=me.id;
+        const state=await nativeCall<NativeStatus>('status',{ownerId});
+        if(state.state==='recording')await nativeCall('pause',{ownerId});
+      }
       await api('/api/auth/logout', { method: 'POST' });
+      cacheOfflineNativeRunner(null);
       setMe(null);
       setCoach(null);
       setStatus('signed_out');

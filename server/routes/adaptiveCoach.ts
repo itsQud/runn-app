@@ -10,6 +10,8 @@ import { all, db, get, run, tx } from '../db.ts';
 import { addDays, todayLocal } from '../analytics/dates.ts';
 import { comparePlan, generateAdaptive, known, type CheckIn, type Goal, type Planned, type Profile, type Run, type Timed, type Wellness } from '../adaptiveCoach/engine.ts';
 import { adaptiveCoachAllowed } from '../adaptiveCoach/access.ts';
+import { addConsentedRecordedRuns } from '../adaptiveCoach/recordedRuns.ts';
+import { gpsRunSource } from '../adaptiveCoach/recordedRunSummary.ts';
 import { runSurfaces } from '../adaptiveCoach/runContext.ts';
 import { athleteEvidence } from '../adaptiveCoach/athleteEvidence.ts';
 import type { OwnerCriticalSpeedEffort } from '../adaptiveCoach/criticalSpeed.ts';
@@ -87,7 +89,7 @@ adaptiveCoachRouter.use('/adaptive-coach',requireUser,(req,res,next)=>{
 const ranges=(a: number,b: number)=>z.tuple([z.number().min(a).max(b),z.number().min(a).max(b)]).refine(([lo,hi])=>lo<=hi);
 const dates = z.iso.date();
 const configured = z.object({
-  consent: z.literal(true), age: z.number().int().min(18).max(100), experienceMonths: z.number().int().min(0).max(1000),
+  consent: z.literal(true), useGpsRecordings:z.boolean().optional(), age: z.number().int().min(18).max(100), experienceMonths: z.number().int().min(0).max(1000),
   method: z.enum(['pyramidal','polarized','threshold']), focus:z.enum(['balanced','speed','endurance']).optional(), pastInjury: z.boolean(),
   minutesByDay: z.array(z.number().int().min(0).max(180)).length(7).refine(d=>d.some(x=>x>=10)),
   easyPace: ranges(150,900).optional(), easyHr: ranges(55,220).optional(),
@@ -172,7 +174,8 @@ function historySources(runnerId: string, today: string, training: Timed<Run>[])
   const from = addDays(today,1-sourceLookbackDays);
   const counts = {
     lookbackDays:sourceLookbackDays,
-    ownerRecordedRuns:training.filter(r=>r.date>=from&&r.date<=today).length,
+    ownerRecordedRuns:training.filter(r=>r.date>=from&&r.date<=today&&!r.sources?.includes(gpsRunSource)).length,
+    ...(training.some(r=>r.sources?.includes(gpsRunSource))?{ownerGpsRuns:training.filter(r=>r.sources?.includes(gpsRunSource)&&r.date>=from&&r.date<=today).length}:{}),
     excludedProviderRunRows:0,
     excludedUnverifiedRunRows:0,
     excludedDemoRunRows:0,
@@ -203,7 +206,7 @@ adaptiveCoachRouter.get('/adaptive-coach/athlete-model',route((req,res)=>{
   if(!ownerProfile)return res.json({model:null});
   const r=get<{race_date:string;distance_m:number;updated_at:string}>('SELECT race_date,distance_m,updated_at FROM goals WHERE runner_id=?',u.id);
   return res.json({model:athleteEvidence({asOf:now,date:todayLocal(new Date(now)),configuredEasyPace:ownerProfile.easyPace,
-    runs:collect<Run & {steadyMeasurement?:z.infer<typeof steadyMeasurement>;context?:z.infer<typeof runContext>}>(u.id,'run',now), wellness:collect<Wellness>(u.id,'wellness',now),
+    runs:addConsentedRecordedRuns(u.id,collect<Run & {steadyMeasurement?:z.infer<typeof steadyMeasurement>;context?:z.infer<typeof runContext>}>(u.id,'run',now),ownerProfile,now), wellness:collect<Wellness>(u.id,'wellness',now),
     checkIns:collect<CheckIn>(u.id,'check-in',now), races:listVerifiedRaceFinishes(u.id),
     trials:all<Omit<OwnerCriticalSpeedEffort,'source'|'ownerAttested'|'continuous'|'maximal'>>(`
       SELECT id,ended_at AS endedAt,known_at AS knownAt,elapsed_s AS elapsedS,distance_m AS distanceM,measurement,conditions_key AS conditionsKey
@@ -225,7 +228,7 @@ function scheduleFromOnboarding(owner:string,profile:Timed<Profile>,now:string):
 }
 function buildPrivatePreview(owner:string,now:string,profile:Timed<Profile>,firstConsentAt:string) {
   const date=todayLocal(new Date(now));
-  const training=collect<Run>(owner,'run',now);
+  const training=addConsentedRecordedRuns(owner,collect<Run>(owner,'run',now),profile,now);
   const wellness=collect<Wellness>(owner,'wellness',now);
   const checkIns=collect<CheckIn>(owner,'check-in',now);
   const completedRaces=all<Timed<Goal>>(`SELECT date,distance_m AS distanceM,happened_at AS happenedAt,known_at AS knownAt

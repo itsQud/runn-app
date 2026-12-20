@@ -3,6 +3,8 @@ import { Icon } from '../../components/ui';
 import { useMe } from '../../auth/AuthContext';
 import { api } from '../../lib/api';
 import { acceptPosition, isGpsPoint, summarizeTrack, type GpsPoint, type Sport, type TrackSummary } from '../../lib/activityRecorder';
+import { NativeRecordActivity } from './NativeRecordActivity';
+import { isNativeRecordingPlatform } from '../../lib/nativeRecording';
 import { RecordingMap } from './RecordingMap';
 import './ritmas-record.css';
 
@@ -36,6 +38,7 @@ function readDraft(key:string):Draft|null{
 
 export default function RecordActivity({visible=true}:{visible?:boolean}={}){
   const me=useMe();
+  if(isNativeRecordingPlatform())return <NativeRecordActivity key={me.id} ownerId={me.id} lt={me.language==='lt'} visible={visible} />;
   return <Recorder key={me.id} owner={me.id} lt={me.language==='lt'} visible={visible} />;
 }
 
@@ -192,7 +195,7 @@ function Recorder({owner,lt,visible}:{owner:string;lt:boolean;visible:boolean}){
   };
   const review=mode==='review'||mode==='saved';
   const status=mode==='fixing'?l.waiting:mode==='active'?poor?l.weak:l.recording:mode==='paused'?l.paused:mode==='saved'?l.saved:l.ready;
-  return <main className="runn-rec">
+  return <section className="runn-rec">
     <header className="runn-rec-head"><div className="runn-rec-eyebrow"><span aria-hidden="true"/> RUNN GPS</div>
       <h1>{review?l.summary:l.title}</h1>
       {review&&<p>{l[rec.sport]} · {new Intl.DateTimeFormat(lt?'lt-LT':'en-GB',{dateStyle:'medium',timeStyle:'short'}).format(rec.startedAt)}</p>}
@@ -244,7 +247,7 @@ function Recorder({owner,lt,visible}:{owner:string;lt:boolean;visible:boolean}){
         </li>)}</ul>}
       {nextPage&&!listError&&<button type="button" className="runn-rec-text" onClick={()=>void list(undefined,nextPage)}>{lt?'Senesni įrašai':'Older recordings'}</button>}
     </section>}
-  </main>;
+  </section>;
 }
 const km=(m:number,lt:boolean)=>new Intl.NumberFormat(lt?'lt-LT':'en-GB',{maximumFractionDigits:2,minimumFractionDigits:2}).format(m/1000);
 function RecStats({s,known,l,lt}:{s:TrackSummary;known:boolean;l:typeof copy.lt;lt:boolean}){

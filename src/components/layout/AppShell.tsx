@@ -127,8 +127,8 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
         <ul className="ritmas-shell-rail-list">
           {items.map((item) => (
             <li key={item.href}>
-              <a href={item.href} aria-current={item.active ? 'page' : undefined} className="ritmas-shell-rail-link" data-record={item.href === href.record || undefined}>
-                <RitmasIcon name={item.icon} filled={item.active} /> <span>{item.label}</span>
+              <a href={item.href} aria-current={item.active ? 'page' : undefined} className="ritmas-shell-rail-link" data-record={item.href === href.record || undefined} aria-label={item.href===href.record?item.label:undefined}>
+                <RitmasIcon name={item.icon} filled={item.active} /> {item.href!==href.record&&<span>{item.label}</span>}
               </a>
             </li>
           ))}
@@ -167,9 +167,9 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
         <ul>
           {mobileItems.map((item) => (
             <li key={item.href}>
-              <a href={item.href} aria-current={item.active ? 'page' : undefined} data-record={item.href === href.record || undefined}>
+              <a href={item.href} aria-current={item.active ? 'page' : undefined} data-record={item.href === href.record || undefined} aria-label={item.href===href.record?item.label:undefined}>
                 <span className="ritmas-shell-tab-icon"><RitmasIcon name={item.icon} filled={item.active} className="!text-[21px]" /></span>
-                <span>{item.label}</span>
+                {item.href!==href.record&&<span>{item.label}</span>}
               </a>
             </li>
           ))}

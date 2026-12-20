@@ -1,7 +1,8 @@
-import express, { Router, type ErrorRequestHandler } from 'express';
+import express, { Router, type ErrorRequestHandler, type RequestHandler } from 'express';
 import { z } from 'zod';
 import { HttpError, requireRole, requireUser } from '../auth.ts';
 import { all, get, run, tx } from '../db.ts';
+import { recordedRunSummary } from '../adaptiveCoach/recordedRunSummary.ts';
 import { param, route } from './util.ts';
 
 const DAY_MS = 86_400_000;
@@ -24,16 +25,25 @@ const recording = z.strictObject({
   id: idSchema,
   sport: z.enum(['run', 'walk']),
   startedAt: timestamp,
+  startedOffsetMinutes: z.number().int().min(-840).max(840).optional(),
   activeMs: z.number().int().gt(0).max(DAY_MS),
   points: z.array(point).min(2).max(16_000),
 });
 type Recording = z.infer<typeof recording>;
-type Summary = Omit<Recording, 'points'> & { pointCount: number };
+type Summary = Omit<Recording, 'points'|'startedOffsetMinutes'> & { pointCount: number };
 type Stored = Summary & { pointsJson: string };
 const columns = 'id, sport, started_at AS startedAt, active_ms AS activeMs, point_count AS pointCount';
 const invalid = () => new HttpError(400, 'Invalid GPS recording.');
 const notFound = () => new HttpError(404, 'Recording not found.');
-const ownerGuards = [requireUser, requireRole('runner')];
+const matchRequestOwner:RequestHandler=(req,res,next)=>{
+  const expected=req.get('x-runn-recording-owner');
+  if(expected!==undefined&&expected!==req.user!.id){
+    res.status(403).json({error:'Recording account changed.'});
+    return;
+  }
+  next();
+};
+const ownerGuards = [requireUser, requireRole('runner'), matchRequestOwner];
 
 function validRecording(value: unknown, now: number): Recording {
   const result = recording.safeParse(value);
@@ -95,7 +105,9 @@ recordingsRouter.get('/:id', ...ownerGuards, route((req, res) => {
 // body-parser errors can carry the caller's raw request, including the route.
 recordingsRouter.post('/', ...ownerGuards, express.json({ limit: '2500kb', inflate: false }), route((req, res) => {
   const owner = req.user!.id;
-  const { id, sport, startedAt, activeMs, points } = validRecording(req.body, Date.now());
+  const savedAt=Date.now();
+  const recording=validRecording(req.body,savedAt);
+  const { id, sport, startedAt, activeMs, points } = recording;
   const pointsJson = JSON.stringify(points);
   const created = tx(() => {
     const row = get<Stored>(`SELECT ${columns}, points_json AS pointsJson FROM activity_recordings
@@ -110,6 +122,10 @@ recordingsRouter.post('/', ...ownerGuards, express.json({ limit: '2500kb', infla
     if (count && count.n >= MAX_RECORDINGS) throw new HttpError(409, 'Recording limit reached.');
     run(`INSERT INTO activity_recordings (owner_id, id, sport, started_at, active_ms, point_count, points_json)
       VALUES (?, ?, ?, ?, ?, ?, ?)`, owner, id, sport, startedAt, activeMs, points.length, pointsJson);
+    const summary=recordedRunSummary(recording);
+    if(summary&&summary.observedThrough<=savedAt)run(`
+      INSERT INTO activity_recording_load (owner_id,id,day,started_at,observed_through,saved_at,seconds,distance_m)
+      VALUES (?,?,?,?,?,?,?,?)`,owner,id,summary.day,summary.startedAt,summary.observedThrough,savedAt,summary.seconds,summary.distanceM);
     return true;
   });
   res.status(created ? 201 : 200).json({ id });

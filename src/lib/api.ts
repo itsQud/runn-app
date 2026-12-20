@@ -2,6 +2,7 @@
 // and the current language, so server messages come back translated.
 
 import { getLang, t } from '../i18n/i18n';
+import { nativePlatform, nativeApiRequest } from './nativeApi';
 
 export class ApiError extends Error {
   status: number;
@@ -13,19 +14,27 @@ export class ApiError extends Error {
 
 export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const { json, ...rest } = init;
-  let res: Response;
+  const headers=new Headers(rest.headers);
+  headers.set('X-Runn-Lang',getLang());
+  if (json!==undefined&&!headers.has('content-type')) headers.set('Content-Type','application/json');
+  const request:RequestInit={credentials:'same-origin',...rest,headers,
+    body:json!==undefined?JSON.stringify(json):rest.body};
+  let status:number,raw:unknown;
   try {
-    res = await fetch(path, {
-      credentials: 'same-origin',
-      ...rest,
-      headers: { 'X-Runn-Lang': getLang(), ...(json !== undefined ? { 'Content-Type': 'application/json' } : {}), ...rest.headers },
-      body: json !== undefined ? JSON.stringify(json) : rest.body,
-    });
+    if(nativePlatform()){
+      const response=await nativeApiRequest(path,request);
+      status=response.status;
+      try{raw=JSON.parse(response.body)}catch{raw={}}
+    }else{
+      const response=await fetch(path,request);
+      status=response.status;
+      raw=await response.json().catch(()=>({}));
+    }
   } catch {
-    throw new ApiError(0, t('Cannot reach the app server. Is it running (npm run dev)?'));
+    throw new ApiError(0,t('Cannot reach the app server. Is it running (npm run dev)?'));
   }
-  const body = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new ApiError(res.status, body.error ?? t('Request failed ({status}).', { status: res.status }));
+  const body=(raw??{}) as T & {error?:string};
+  if(status<200||status>=300)throw new ApiError(status,typeof body.error==='string'?body.error:t('Request failed ({status}).',{status}));
   return body;
 }
 

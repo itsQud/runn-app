@@ -9,7 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
-- Apatinės juostos „Įrašyti“ atveria bėgimo ir ėjimo GPS įrašymą naršyklėje, su privačia trasa, trukme, tempu ir atkarpomis.
+- Apatinės juostos įrašymo simbolis atveria GPS bėgimo ir ėjimo ekraną su privačia trasa ir atkarpomis. Bandomosios telefono versijos naudoja vietines GPS paslaugas.
 - Registracijos klausimynas prasideda klausimu, ar šiuo metu bėgioji, ir rodo tik tavo atsakymui aktualius patirties klausimus.
 - Penki „Pažangos“ vertinimai turi atskirus istorijos grafikus ir matavimų skaičių. Nežinomi laikotarpiai nepildomi nuliais.
 - Bėgimams galima priskirti batelių porą ir įrašyti sąlygas bei dinamiką. „Pažangoje“ matyti užfiksuoti matavimai ir porų kilometražas.

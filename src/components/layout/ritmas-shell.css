@@ -189,3 +189,6 @@ html[data-theme='dark'] .ritmas-shell-period { color: var(--color-primary); }
 }
 .ritmas-shell-tabs a[data-record][aria-current=page] { background: #364633; }
 .ritmas-shell-rail-link[data-record] { color: var(--ritmas-ink); font-weight: 760; }
+
+/* Record is a symbol-only destination, with a persistent accessible name. */
+.ritmas-shell-tabs a[data-record] .ritmas-shell-tab-icon{width:2.55rem;height:2.55rem;border-radius:50%;}

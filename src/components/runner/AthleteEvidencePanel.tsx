@@ -36,6 +36,10 @@ const metrics: Record<string,[string,string]> = {
   easyEff:['Metrai per dūžį (be sąlygų korekcijos)','Metres per beat (unadjusted)'], sleep:['Miegas','Sleep'],
   hrv:['Pulso variabilumas','HRV'], rhr:['Ramybės pulsas','Resting heart rate'],
   fatigue:['Nuovargis','Fatigue'],
+  observedDrift:['Paskutinio tolygaus bėgimo pulso ir tempo atsiskyrimas','Latest steady-run pace–HR decoupling'],
+  observedDriftMedian:['Tolygiais bėgimais stebėtas atsiskyrimas (mediana)','Observed steady-run decoupling (median)'],
+  criticalSpeedPace:['Eksperimentinis kritinio greičio tempas','Experimental critical-speed pace'],
+  criticalSpeedReserve:["Eksperimentinė D′ modelio reikšmė","Experimental D′ model parameter"],
   sleepDelta:['Miego pokytis nuo asmeninės medianos','Sleep change from personal median'],
   hrvDelta:['HRV pokytis nuo asmeninės medianos','HRV change from personal median'],
   rhrDelta:['Ramybės pulso pokytis nuo asmeninės medianos','Resting HR change from personal median'], raceTime:['Varžybų laikas','Race time'],
@@ -71,6 +75,7 @@ export function AthleteEvidencePanel() {
     if(unit==='m'||unit==='metres')return formatDistance(value,u);
     if(unit==='sPerKm')return formatPace(value,u);
     if(unit==='seconds'||unit==='s')return formatRaceTime(value);
+    if(unit==='percent')return `${value>0?'+':''}${num(value,1)} %`;
     const suffix:Record<string,string>={bpm:label('k./min.','bpm'),ms:'ms',minutes:'min',min:'min',mPerBeat:label('m/dūž.','m/beat'),points:label('sRPE vnt.','sRPE units'),count:''};
     return [num(value,1),suffix[unit]??unit].filter(Boolean).join(' ');
   };

@@ -13,10 +13,19 @@ type Data={
   profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'>;automaticHistory?:{status:'unavailable';required:'authorized-provider';policyVersion:string;targetCompletedRunDays:number;direction:'read-only'};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
   historySources?:{lookbackDays:number;ownerRecordedRuns:number;excludedProviderRunRows:number;excludedUnverifiedRunRows:number;excludedDemoRunRows:number};
   plan?:{version:string;status:string;phase:string;reasons:string[];stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
-  comparison?:{status:string;planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;rpe?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
+  comparison?:{status:string;intent?:{status:'harder-than-planned'|'insufficient-evidence'|'no-clear-overrun';reasons:string[]};planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;rpe?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
 };
 const lt={
   priority:'Treniruočių prioritetas',balanced:'Subalansuotas',speed:'Greitėti',endurance:'Didinti ištvermę',
+  trialTitle:'Įrašyti jau atliktą kontrolinį bėgimą',
+  trialHint:'Tik jau atlikta vientisa maksimali 2–15 min. pastanga su patikimai išmatuotu atstumu. Tai nėra pasiūlymas atlikti testą. Ta pati sąlygų žyma tik iš tikrųjų palyginamiems bandymams.',
+  trialConfirm:'Tai mano paties jau atlikta vientisa maksimali pastanga, ne tiekėjo API ar planas.',
+  trialSeconds:'Trukmė (sekundėmis)', trialMetres:'Atstumas (metrais)', trialDate:'Finišo laikas', trialMethod:'Atstumo matavimas', trialKey:'Sąlygų žyma (pvz. Takas A)',
+  trialTrack:'Pažymėtas stadiono takas', trialCourse:'Išmatuota trasa', trialTreadmill:'Kalibruotas takelis', trialSaved:'Kontrolinis bėgimas išsaugotas.',trialDupe:'Tokio finišo laiko įrašas jau yra.',
+  steadyTitle:'Tik tolygaus bėgimo kilometrai (neprivaloma)',
+  steadyHelp:'Kiekvienoje eilutėje įrašyk kilometro sekundes ir vidutinį pulsą, pvz. 360;145. Visus pilnus kilometrus paeiliui, nuo pirmojo. Pirmas kilometras nevertinamas kaip apšilimas.',
+  steadyConfirm:'Tai mano paties tolygaus lengvo arba ilgo bėgimo be intervalų matavimai: lygi trasa, be sustojimų.',
+  steadyError:'Įvesk visų pilnų kilometrų duomenis formatu sekundės;pulsas ir patvirtink sąlygas.',
   settings:'Trenerio nustatymai', update:'Atnaujinti', calibration:'Pradinis kalibravimas', select:'Pasirink',
   checkToStart:'Įvesk šiandienos savijautą, kad treneris galėtų pasiūlyti lengvą pradžią.',
   automaticTitle:'Kokius bėgimus naudoja treneris?', automaticUnavailable:'Naudojami tavo paties čia įrašyti, tikrai atlikti bėgimai. Senos integracijų ar neaiškios kilmės eilutės į pasiūlymą nepatenka.', usedHistory:'Naudojami: {n} tavo įrašų per paskutines {days} d.', providerOnly:'Nenaudojami: {n} integracijų istorijos įrašų (prieš dublikatų patikrą).', otherOnly:'Nenaudojami: {n} bandomųjų ar neaiškios kilmės įrašų.', minimumHistory:'Apimčiai nustatyti reikia atliktų bėgimų datų ir trukmės. Atstumas, pulsas ir pastangos padeda, jei yra.',
@@ -24,7 +33,7 @@ const lt={
   minutes:'Minutės', pickAtLeastOneDay:'Pažymėk bent vieną savaitės dieną, kurią gali bėgti.',
   refreshPlan:'Perskaičiuoti pasiūlymą', pendingPlan:'Perskaičiuojamas pasiūlymas…', updatedPlan:'Pasiūlymas atnaujintas.',
   runSaved:'Treniruotė išsaugota.', runDuplicate:'Tokia treniruotė jau įrašyta.',
-  intendedLoad:'Planuotas bėgimo intensyvumas (neprivaloma)', unknownLoad:'Nežinau', easyLoad:'Lengvas', hardLoad:'Intensyvus',
+  intendedLoad:'Kaip iš tikrųjų jauteisi bėgdamas? (neprivaloma)', unknownLoad:'Nežinau', easyLoad:'Lengvas', hardLoad:'Intensyvus',
   rpe:'Pastangos po bėgimo (1–10, neprivaloma)', rpeHint:'1 – labai lengva, 10 – didžiausios pastangos.',
   weeklyOptions:'Kiek kartų per savaitę gali bėgti?', longOptions:'Kuriomis dienomis tinka ilgasis bėgimas?', pickHint:'Gali pažymėti kelis variantus. Jei nieko nepažymėsi, šiame klausime pirmenybės nebus.',
   coachLabel:'RUNN treneris', intro:'Kitas žingsnis, tavo ritmu.', why:'Kodėl toks pasiūlymas?', sessionDetails:'Treniruotės detalės', nextRun:'Kitas bėgimas', noRun:'Bėgimas dar nesiūlomas', extra:'Papildomi treniruočių nustatymai',
@@ -47,6 +56,15 @@ const lt={
 };
 const en:typeof lt={
   priority:'Training priority',balanced:'Balanced',speed:'Improve speed',endurance:'Build endurance',
+  trialTitle:'Log a completed time trial',
+  trialHint:'Only a completed, continuous maximal 2–15 min effort on a measured distance. This does not recommend doing a test. Use one conditions label only for genuinely comparable trials.',
+  trialConfirm:'This is my original completed continuous maximal effort, not a provider API record or plan.',
+  trialSeconds:'Elapsed seconds',trialMetres:'Measured metres',trialDate:'Finish date and time',trialMethod:'Distance measurement',trialKey:'Conditions label (e.g. Track A)',
+  trialTrack:'Marked track',trialCourse:'Measured course',trialTreadmill:'Calibrated treadmill',trialSaved:'Time trial saved.',trialDupe:'A trial with this finish time already exists.',
+  steadyTitle:'Steady-run kilometre splits (optional)',
+  steadyHelp:'One full kilometre per line, seconds and mean heart rate, e.g. 360;145. Include every full kilometre from the start. The first is excluded as warm-up.',
+  steadyConfirm:'These are my original measurements from a steady, flat, continuous run in comparable conditions.',
+  steadyError:'Enter every full kilometre as seconds;heart rate and confirm the conditions.',
   settings:'Coach settings', update:'Refresh', calibration:'Initial calibration', select:'Select',
   checkToStart:'Log how you feel today so the coach can suggest a gentle start.',
   automaticTitle:'Which runs does the coach use?', automaticUnavailable:'The coach uses completed runs you enter here. Older integration rows and records of unknown origin do not feed a suggestion.', usedHistory:'Used: {n} runs you logged in the last {days} days.', providerOnly:'Not used: {n} integration history rows (before deduplication).', otherOnly:'Not used: {n} test or unverified rows.', minimumHistory:'Dates and durations of completed runs are needed to set volume. Distance, heart rate and perceived effort help if available.',
@@ -54,7 +72,7 @@ const en:typeof lt={
   minutes:'Minutes', pickAtLeastOneDay:'Select at least one weekday you can run.',
   refreshPlan:'Recalculate suggestion', pendingPlan:'Updating the suggestion…', updatedPlan:'Suggestion updated.',
   runSaved:'Run saved.', runDuplicate:'This run is already logged.',
-  intendedLoad:'Intended run intensity (optional)', unknownLoad:'Not sure', easyLoad:'Easy', hardLoad:'Hard',
+  intendedLoad:'How hard did the run actually feel? (optional)', unknownLoad:'Not sure', easyLoad:'Easy', hardLoad:'Hard',
   rpe:'Effort after the run (1–10, optional)', rpeHint:'1 = very easy, 10 = maximal effort.',
   weeklyOptions:'How many runs per week work for you?', longOptions:'Which days work for a long run?', pickHint:'Select multiple options if they work for you. Leave blank for no preference.',
   coachLabel:'RUNN coach', intro:'Your next step, at your pace.', why:'Why this suggestion?', sessionDetails:'Workout details', nextRun:'Next run', noRun:'No run suggested yet', extra:'Additional training preferences',
@@ -94,6 +112,11 @@ const statusLabels:Record<string,[string,string]>={
   'effort-and-recovery':['Didelės pastangos ir atsistatymo signalai rodo, kad verta lengvinti.','Recent effort and recovery signals support easing off.'],
   'distance-and-effort':['Ilgesnis nei įprasta ir sunkus bėgimas mažina artimiausią krūvį.','A longer-than-usual, difficult run reduces upcoming load.'],
   'missing-comparable-effort':['Kol kas trūksta palyginamų pastangų įverčių.','There are not enough comparable effort ratings yet.'],
+  'harder-than-planned':['Lengva treniruotė pagal tavo nurodytas pastangas buvo sunkesnė nei planuota.','Reported effort made this easy session harder than planned.'],
+  'insufficient-evidence':['Pastangų palyginti negalima.','Not enough evidence to compare the effort.'],
+  'no-clear-overrun':['Pagal įrašytas pastangas nėra aiškaus viršijimo.','No clear effort overrun in the reported evidence.'],
+  'plan-not-known-before-run':['Planas nebuvo užfiksuotas iki bėgimo dienos.','The plan was not recorded before the activity date.'],
+  'missing-effort-evidence':['Trūksta aiškaus pastangų įrašo.','No clear actual effort was recorded.'],
   'event-specific':['Artėjant startui treniruotės pritaikomos varžybų distancijai.','Sessions become specific to the race distance as race day approaches.'],
   'recent-load':['Pastarųjų dienų krūvis riboja naujas treniruotes.','Recent training constrains upcoming load.'],
   'single-recovery-signal':['Vienas rodiklis nėra diagnozė; krūvio nedidiname.','One signal is not a diagnosis; load is not increased.'],
@@ -155,11 +178,12 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
   const read=useApi<Data>('/api/adaptive-coach');
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState<string>();
-  const [planRefresh,setPlanRefresh]=useState<'manual'|'run'|'duplicate'|null>(null);
+  const [planRefresh,setPlanRefresh]=useState<'manual'|'run'|'duplicate'|'trial'|'trial-duplicate'|null>(null);
   const perform=async(path:string,method:string,json?:unknown)=>{
     setBusy(true);setError(undefined);setPlanRefresh(null);
     try {
       const result=await api<{inserted?:number}>('/api/adaptive-coach'+path,{method,json});
+      if(path==='/time-trial')setPlanRefresh(result?.inserted===0?'trial-duplicate':'trial');
       if(path==='/runs')setPlanRefresh(result?.inserted===0?'duplicate':'run');
       read.reload();
     }
@@ -200,7 +224,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
           onClick={()=>{setError(undefined);setPlanRefresh('manual');read.reload();}} aria-label={l.refreshPlan}>{l.update}</button>
       </div>
       {calibration&&next&&<p className="ritmas-plan-badge">{l.calibration}</p>}
-      <p role="status" className="sr-only">{planRefresh&&(planRefresh==='run'?l.runSaved+' ':planRefresh==='duplicate'?l.runDuplicate+' ':'')}
+      <p role="status" className="sr-only">{planRefresh&&(planRefresh==='run'?l.runSaved+' ':planRefresh==='duplicate'?l.runDuplicate+' ':planRefresh==='trial'?l.trialSaved+' ':planRefresh==='trial-duplicate'?l.trialDupe+' ':'')}
         {read.loading?l.pendingPlan:!read.error&&planRefresh?l.updatedPlan:''}</p>
       {read.error&&<p role="alert" className="text-error">{read.error}</p>}
       {workout.reasons.includes('urgent-symptoms')?<p className="ritmas-alert" role="alert">{l.urgentHint}</p>:workout.reasons.includes('pain-hold')?<p className="ritmas-alert">{l.concern}</p>:workout.reasons.includes('adult-scope')&&<p>{l.noAge}</p>}
@@ -266,7 +290,16 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     </details>
     {p&&<>
       {!needsCheckin&&<details className="ritmas-editor"><summary className="font-semibold">{l.check}</summary>{checkinForm}</details>}
-      <details className="ritmas-editor"><summary className="font-semibold">{l.add} · {read.data.recorded??0}</summary><form className="mt-2 grid gap-2 sm:grid-cols-4" onSubmit={submit(f=>{const km=field(f,'km'),intended=f.get('intended');void perform('/runs','POST',{ownData:f.has('owned'),runs:[{date:f.get('date'),kind:f.get('kind')||undefined,seconds:Math.round((field(f,'time')??0)*60),distanceM:km==null?undefined:km*1000,avgHr:field(f,'hr'),rpe:field(f,'rpe'),hard:intended==='easy'?false:intended==='hard'?true:undefined,intervals:split(f)}]});})}>
+      <details className="ritmas-editor"><summary className="font-semibold">{l.add} · {read.data.recorded??0}</summary><form className="mt-2 grid gap-2 sm:grid-cols-4" onSubmit={submit(f=>{const km=field(f,'km'),intended=f.get('intended');
+        const text=String(f.get('steadySplits')??'').trim();
+        const lines=text?text.split(/\r?\n/):[];
+        const measurements=lines.map((line,i)=>{
+          const m=/^\s*(\d{3,4})\s*;\s*(\d{2,3})\s*$/.exec(line);
+          return m?{km:i+1,elapsedS:Number(m[1]),avgHr:Number(m[2])}:null;
+        });
+        if(lines.length&&(!f.has('steadyConfirm')||measurements.some(x=>x===null)||lines.length!==Math.floor(km??0))){setError(l.steadyError);return;}
+        const steadyMeasurement=lines.length?{originalMeasurement:true,steady:true,flat:true,continuous:true,comparableConditions:true,splits:measurements}:undefined;
+        void perform('/runs','POST',{ownData:f.has('owned'),runs:[{date:f.get('date'),kind:f.get('kind')||undefined,seconds:Math.round((field(f,'time')??0)*60),distanceM:km==null?undefined:km*1000,avgHr:field(f,'hr'),rpe:field(f,'rpe'),perceivedActual:intended==='easy'||intended==='hard'?intended:undefined,hard:intended==='easy'?false:intended==='hard'?true:undefined,intervals:split(f),steadyMeasurement}]});})}>
         <label>{l.date}<input name="date" type="date" required max={localDay()} defaultValue={localDay()} className={inputClass}/></label>
         <label>{l.plannedKind}<select name="kind" className={inputClass}><option value="">{l.unknownLoad}</option>{(['recovery','easy','long','tempo','intervals'] as const).map(k=><option key={k} value={k}>{item(k)}</option>)}</select></label>
         <label>{l.time}<input name="time" type="number" required min={1} max={1080} step={0.1} className={inputClass}/></label>
@@ -277,9 +310,31 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         </select></label>
         <label className="sm:col-span-2">{l.rpe}<input name="rpe" type="number" min={1} max={10} step={1} className={inputClass}/><span className="block text-xs text-on-surface-variant">{l.rpeHint}</span></label>
         <label className="sm:col-span-2">{l.steps}<input name="steps" maxLength={150} className={inputClass}/></label>
+        <details className="ritmas-subdetails sm:col-span-4">
+          <summary>{l.steadyTitle}</summary>
+          <label className="block text-xs">{l.steadyHelp}<textarea name="steadySplits" rows={4} maxLength={1000} className={inputClass}/></label>
+          <label className="mt-2 block text-xs"><input type="checkbox" name="steadyConfirm"/> {l.steadyConfirm}</label>
+        </details>
         <label className="sm:col-span-3"><input name="owned" type="checkbox" required/> {l.owned}</label>
         <button className={btn.secondary} disabled={busy}>{l.save}</button>
       </form></details>
+      <details className="ritmas-editor"><summary className="font-semibold">{l.trialTitle}</summary>
+        <p className="mt-1 text-sm">{l.trialHint}</p>
+        <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={submit(f=>{
+          const end=new Date(String(f.get('trialEnd')??''));
+          if(!Number.isFinite(end.getTime()))return;
+          void perform('/time-trial','POST',{ownData:f.has('trialConfirm'),continuous:f.has('trialConfirm'),maximal:f.has('trialConfirm'),
+            endedAt:end.toISOString(),elapsedS:field(f,'trialSeconds'),distanceM:field(f,'trialDistance'),measurement:f.get('trialMeasurement'),conditionsKey:f.get('trialKey')});
+        })}>
+          <label>{l.trialDate}<input name="trialEnd" type="datetime-local" required className={inputClass}/></label>
+          <label>{l.trialSeconds}<input name="trialSeconds" type="number" min={120} max={900} required className={inputClass}/></label>
+          <label>{l.trialMetres}<input name="trialDistance" type="number" min={200} max={8000} step={0.1} required className={inputClass}/></label>
+          <label>{l.trialMethod}<select name="trialMeasurement" required className={inputClass} defaultValue=""><option value="" disabled>{l.select}</option><option value="marked-track">{l.trialTrack}</option><option value="measured-course">{l.trialCourse}</option><option value="calibrated-treadmill">{l.trialTreadmill}</option></select></label>
+          <label className="sm:col-span-2">{l.trialKey}<input name="trialKey" required maxLength={32} className={inputClass}/></label>
+          <label className="sm:col-span-2"><input name="trialConfirm" type="checkbox" required/> {l.trialConfirm}</label>
+          <button className={btn.secondary} disabled={busy}>{l.save}</button>
+        </form>
+      </details>
       <details className="ritmas-editor"><summary className="font-semibold">{l.completedRace}</summary>
         <p className="mt-1">{l.completedNote}</p>
         <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={submit(f=>{void perform('/completed-race','POST',{ownData:f.has('owned'),date:f.get('date'),distanceM:Math.round((field(f,'raceKm')??0)*1000)});})}>
@@ -312,6 +367,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
       </form></details>
       <details className="ritmas-editor"><summary className="font-semibold">{l.past}</summary>{!read.data.comparison?.length?<p>{l.empty}</p>:<ul className="space-y-2 pt-2">{read.data.comparison.map(c=><li key={(c.planned?.id??'')+':'+(c.actual?.id??'')} className="rounded-lg border border-outline-variant p-2">
         <p>{c.planned?.date??c.actual?.date} · {item(c.status)}{c.status==='possible_move'&&c.actual?' → '+c.actual.date:''}{c.actual?.rpe!=null?' · RPE '+c.actual.rpe+'/10':''}</p>
+        {c.intent&&<p className="text-sm">{item(c.intent.status)} {c.intent.status==='insufficient-evidence'&&c.intent.reasons.map(item).filter(Boolean).join(' ')}</p>}
         {c.delta&&<p>Δ {diff(c.delta.distanceM,1000,'km')} · {diff(c.delta.durationS,60,'min.')} · {diff(c.delta.paceSPerKm,1,'s/km')} · {diff(c.delta.avgHr,1,'bpm')}{c.delta.intervalCount!=null&&<> · Δ {c.delta.intervalCount} × {c.delta.intervalDurationS?.join(', ')} s</>}</p>}
       </li>)}</ul>}</details>
       <button className={btn.secondary} type="button" disabled={busy} onClick={()=>{if(window.confirm(l.confirm))void perform('','DELETE')}}>{l.delete}</button>

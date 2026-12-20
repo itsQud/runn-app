@@ -9,6 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
+- The private coach shows observed steady-run decoupling and experimental critical speed for qualified owner entries, and separates easier-plan execution from raw speed differences.
 - The opt-in adaptive coach shows five distinct progress evidence views and historical running totals without unvalidated fitness scores.
 - Personal 5 km, 10 km, half marathon and marathon estimates separate today from a race-day scenario and explain the evidence and uncertainty. Confirmed race finishes can be entered privately on the Goal page.
 - Switching plans: the Calendar shows your plan (week 3 of 8) and an Explore plans button. Try a plan on to see your own next weeks in it next to what you have now, then switch from tomorrow or next Monday. Settings → Trainer uses the same flow.

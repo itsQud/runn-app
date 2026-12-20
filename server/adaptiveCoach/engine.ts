@@ -12,7 +12,7 @@ export type Profile = {
   pastInjury: boolean; focus?: TrainingFocus; easyPace?: [number, number]; easyHr?: [number, number];
 };
 export type Timed<T> = T & { happenedAt: string; knownAt: string };
-export type Run = { kind?: 'recovery'|'easy'|'long'|'tempo'|'intervals'; id: string; date: string; seconds?: number; distanceM?: number; avgHr?: number; sources?: string[]; hard?: boolean; rpe?: number; intervals?: number[] };
+export type Run = { kind?: 'recovery'|'easy'|'long'|'tempo'|'intervals'; id: string; date: string; seconds?: number; distanceM?: number; avgHr?: number; sources?: string[]; perceivedActual?:'easy'|'hard'; hard?: boolean; rpe?: number; intervals?: number[] };
 export type Wellness = { date: string; source: string; hrvMs?: number; restingHr?: number; sleepS?: number };
 export type PlanKind = 'rest' | 'run_walk' | 'easy' | 'long' | 'tempo' | 'intervals' | 'race_review';
 export type Session = { date: string; kind: PlanKind; minutes: number; qualityMinutes: number; rpe?: [number,number]; pace?: [number,number]; hr?: [number,number]; steps?: {kind: 'warmup'|'work'|'recovery'|'cooldown'; minutes: number}[] };
@@ -250,14 +250,44 @@ export function generateAdaptive(input: Input): Plan {
 }
 
 export type Planned = { id: string; date: string; kind: string; seconds?: number; distanceM?: number; pace?: number; avgHr?: number; intervals?: number[] };
+type ExecutionReason = 'plan-not-known-before-run'|'missing-effort-evidence'|'reported-hard'|'high-rpe'|'no-clear-overrun';
+export type ExecutionIntent = {
+  status:'harder-than-planned'|'insufficient-evidence'|'no-clear-overrun';
+  reasons:ExecutionReason[];
+};
+type Comparable<T> = T & Partial<Pick<Timed<T>,'happenedAt'|'knownAt'>>;
+function executionIntent(plan:Comparable<Planned>,actual:Comparable<Run>):ExecutionIntent|undefined {
+  if(plan.kind!=='easy'&&plan.kind!=='recovery')return undefined;
+  const startOfRunDay=Date.parse(actual.date+'T00:00:00.000Z');
+  const happened=Date.parse(actual.happenedAt??'');
+  const recorded=Date.parse(actual.knownAt??'');
+  const planned=Date.parse(plan.happenedAt??'');
+  const knownBy=Date.parse(plan.knownAt??'');
+  // Manual history has day resolution, not a defensibly exact start time.
+  // Never use a same-day or later retrospective plan for an intent judgment.
+  if(!(planned<=knownBy&&knownBy<startOfRunDay&&startOfRunDay<=happened&&happened<=recorded)){
+    return {status:'insufficient-evidence',reasons:['plan-not-known-before-run']};
+  }
+  const reasons:ExecutionReason[]=[];
+  if(actual.perceivedActual==='hard')reasons.push('reported-hard');
+  if(typeof actual.rpe==='number'&&Number.isInteger(actual.rpe)&&actual.rpe>=6&&actual.rpe<=10)reasons.push('high-rpe');
+  if(reasons.length)return {status:'harder-than-planned',reasons};
+  // Faster pace or higher mean HR alone is not comparable exertion (hills,
+  // heat, drift, stops and device effects are not controlled).
+  if(actual.perceivedActual==='easy'||(typeof actual.rpe==='number'&&Number.isInteger(actual.rpe)&&actual.rpe>=1&&actual.rpe<=4)){
+    return {status:'no-clear-overrun',reasons:['no-clear-overrun']};
+  }
+  return {status:'insufficient-evidence',reasons:['missing-effort-evidence']};
+}
 export type Comparison = {
   status:'matched'|'changed'|'possible_move'|'not_found'|'ambiguous'|'unplanned'; planned?:Planned; actual?: Run;
+  intent?: ExecutionIntent;
   delta?: {distanceM?:number; durationS?:number; paceSPerKm?:number; avgHr?:number; intervalCount?:number; intervalDurationS?:number[]};
 };
 const relative=(a?:number,b?:number)=>adequate(a)&&adequate(b)?Math.abs(a-b)/a:null;
 const pace=(r:Run)=>adequate(r.seconds)&&adequate(r.distanceM)?r.seconds/r.distanceM*1000:undefined;
 const delta=(a?:number,b?:number)=>adequate(a)&&adequate(b)?b-a:undefined;
-export function comparePlan(events: Planned[], history: Run[]): Comparison[] {
+export function comparePlan(events: Comparable<Planned>[], history: Comparable<Run>[]): Comparison[] {
   const starts = events.map((p) => p.date).sort()[0];
   if (!starts) return [];
   // Historical baseline runs remain useful to training load, not adherence.
@@ -272,7 +302,8 @@ export function comparePlan(events: Planned[], history: Run[]): Comparison[] {
     const a=same[0];
     used.add(a.id);
     const d=relative(p.distanceM,a.distanceM), t=relative(p.seconds,a.seconds);
-    output.push({status:d!==null&&d>.2||t!==null&&t>.2?'changed':'matched',planned:p,actual:a,delta:{
+    const intent=plans.filter(x=>x.date===p.date).length===1?executionIntent(p,a):undefined;
+    output.push({...(intent?{intent}:{}),status:d!==null&&d>.2||t!==null&&t>.2?'changed':'matched',planned:p,actual:a,delta:{
       distanceM:delta(p.distanceM,a.distanceM),durationS:delta(p.seconds,a.seconds),paceSPerKm:delta(p.pace,pace(a)),avgHr:delta(p.avgHr,a.avgHr),
       intervalCount:p.intervals&&a.intervals?a.intervals.length-p.intervals.length:undefined,
       intervalDurationS:p.intervals&&a.intervals&&p.intervals.length===a.intervals.length?a.intervals.map((s,i)=>s-p.intervals![i]):undefined}});

@@ -6,6 +6,7 @@ import { addDays, todayLocal } from '../analytics/dates.ts';
 import { comparePlan, generateAdaptive, type CheckIn, type Goal, type Planned, type Profile, type Run, type Timed, type Wellness } from '../adaptiveCoach/engine.ts';
 import { adaptiveCoachAllowed } from '../adaptiveCoach/access.ts';
 import { athleteEvidence } from '../adaptiveCoach/athleteEvidence.ts';
+import type { OwnerCriticalSpeedEffort } from '../adaptiveCoach/criticalSpeed.ts';
 import { listVerifiedRaceFinishes } from '../raceForecastData.ts';
 import { PILOT_AUTO_HISTORY_STATUS } from '../adaptiveCoach/history.ts';
 import { route } from './util.ts';
@@ -36,6 +37,18 @@ CREATE TABLE IF NOT EXISTS adaptive_coach_completed_races (
   known_at TEXT NOT NULL,
   PRIMARY KEY(runner_id,date,distance_m)
 );
+CREATE TABLE IF NOT EXISTS adaptive_coach_time_trials (
+  runner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
+  ended_at TEXT NOT NULL,
+  known_at TEXT NOT NULL,
+  elapsed_s INTEGER NOT NULL,
+  distance_m REAL NOT NULL,
+  measurement TEXT NOT NULL,
+  conditions_key TEXT NOT NULL,
+  PRIMARY KEY(runner_id,id),
+  UNIQUE(runner_id,ended_at)
+);
 `);
   storageReady=true;
 }
@@ -48,6 +61,8 @@ adaptiveCoachRouter.delete('/adaptive-coach',requireUser,requireRole('runner'),r
       run('DELETE FROM adaptive_coach_events WHERE runner_id=?',req.user!.id);
     if (get("SELECT name FROM sqlite_master WHERE type='table' AND name='adaptive_coach_completed_races'"))
       run('DELETE FROM adaptive_coach_completed_races WHERE runner_id=?',req.user!.id);
+    if (get("SELECT name FROM sqlite_master WHERE type='table' AND name='adaptive_coach_time_trials'"))
+      run('DELETE FROM adaptive_coach_time_trials WHERE runner_id=?',req.user!.id);
   });
   res.json({ok:true});
 }));
@@ -69,10 +84,27 @@ const configured = z.object({
 }).strict().refine(p=>!p.runWeekdays||p.minutesByDay.every((min,d)=>p.runWeekdays!.includes(d)?min>=10:min===0)
   &&(p.longRunDays??[]).every(d=>p.runWeekdays!.includes(d)));
 const completedRace=z.object({ownData:z.literal(true),date:dates,distanceM:z.number().min(800).max(200000)}).strict();
+const timeTrial=z.object({
+  ownData:z.literal(true),continuous:z.literal(true),maximal:z.literal(true),endedAt:z.iso.datetime(),
+  elapsedS:z.number().int().min(120).max(900),distanceM:z.number().min(200).max(8000),
+  measurement:z.enum(['marked-track','measured-course','calibrated-treadmill']),
+  conditionsKey:z.string().trim().min(1).max(32).regex(/^[\p{L}\p{N} _.-]+$/u),
+}).strict();
 const check = z.object({fatigue:z.number().int().min(1).max(5),pain:z.enum(['none','mild','worsening','gait','urgent'])}).strict();
 const intervals = z.array(z.number().int().min(1).max(3600)).max(35);
+const steadyMeasurement=z.object({
+  originalMeasurement:z.literal(true),steady:z.literal(true),flat:z.literal(true),continuous:z.literal(true),comparableConditions:z.literal(true),
+  splits:z.array(z.object({km:z.number().int().min(1).max(100),elapsedS:z.number().int().min(120).max(1200),avgHr:z.number().min(40).max(240),warmup:z.boolean().optional()}).strict()).min(1).max(100),
+}).strict();
 const record = z.object({date:dates, kind:z.enum(['recovery','easy','long','tempo','intervals']).optional(), seconds:z.number().int().positive().max(18*3600),distanceM:z.number().positive().max(200000).optional(),
-  avgHr:z.number().min(40).max(240).optional(),hard:z.boolean().optional(),rpe:z.number().int().min(1).max(10).optional(),intervals:intervals.optional()}).strict();
+  avgHr:z.number().min(40).max(240).optional(),hard:z.boolean().optional(),perceivedActual:z.enum(['easy','hard']).optional(),rpe:z.number().int().min(1).max(10).optional(),intervals:intervals.optional(),
+  steadyMeasurement:steadyMeasurement.optional()}).strict().refine(r=>{
+    const a=r.steadyMeasurement?.splits;
+    if(!a)return true;
+    return (r.kind==='easy'||r.kind==='recovery'||r.kind==='long')&&r.hard!==true&&r.perceivedActual!=='hard'&&(r.rpe??0)<6&&r.intervals===undefined&&
+      r.distanceM!=null&&a.length===Math.floor(r.distanceM/1000)&&a.every((split,i)=>split.km===i+1)&&
+      a.reduce((n,x)=>n+x.elapsedS,0)<=r.seconds*1.03;
+  });
 const planned = z.object({date:dates,kind:z.enum(['easy','long','tempo','intervals','recovery','race','rest']),
   seconds:z.number().int().positive().max(18*3600).optional(),distanceM:z.number().positive().max(200000).optional(),
   avgHr:z.number().min(40).max(240).optional(),pace:z.number().min(130).max(1200).optional(),intervals:intervals.optional()}).strict();
@@ -145,8 +177,13 @@ adaptiveCoachRouter.get('/adaptive-coach/athlete-model',route((req,res)=>{
   if(!collect<Profile>(u.id,'profile',now).length)return res.json({model:null});
   const r=get<{race_date:string;distance_m:number;updated_at:string}>('SELECT race_date,distance_m,updated_at FROM goals WHERE runner_id=?',u.id);
   return res.json({model:athleteEvidence({asOf:now,date:todayLocal(new Date(now)),
-    runs:collect<Run>(u.id,'run',now), wellness:collect<Wellness>(u.id,'wellness',now),
+    runs:collect<Run & {steadyMeasurement?:z.infer<typeof steadyMeasurement>}>(u.id,'run',now), wellness:collect<Wellness>(u.id,'wellness',now),
     checkIns:collect<CheckIn>(u.id,'check-in',now), races:listVerifiedRaceFinishes(u.id),
+    trials:all<Omit<OwnerCriticalSpeedEffort,'source'|'ownerAttested'|'continuous'|'maximal'>>(`
+      SELECT id,ended_at AS endedAt,known_at AS knownAt,elapsed_s AS elapsedS,distance_m AS distanceM,measurement,conditions_key AS conditionsKey
+      FROM adaptive_coach_time_trials WHERE runner_id=? AND known_at<=? AND ended_at>=?
+      ORDER BY ended_at DESC LIMIT 100`,u.id,now,addDays(todayLocal(new Date(now)),-43))
+      .map(row=>({...row,source:'owner-attested',ownerAttested:true,continuous:true,maximal:true})),
     goal:r?{date:r.race_date,distanceM:r.distance_m,happenedAt:r.updated_at,knownAt:r.updated_at}:undefined,
   })});
 }));
@@ -184,7 +221,11 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   // Existing calendar workouts may contain downstream vendor-derived coaching.
   // Never read that table from this feature; compare owner-authored records only.
   const past=[...new Map(plannedRows.filter(r=>r.date>=from&&r.date<date).map(r=>[r.date,r])).values()];
-  const events=training.filter(r=>r.date>=from&&r.date<date);
+  const events=training.filter(r=>r.date>=from&&r.date<date).map(r=>{
+    // The comparison response only exposes the run facts it needs, not original splits.
+    const {id,date,seconds,distanceM,avgHr,hard,perceivedActual,rpe,intervals,kind,happenedAt,knownAt}=r;
+    return {id,date,seconds,distanceM,avgHr,hard,perceivedActual,rpe,intervals,kind,happenedAt,knownAt};
+  });
   const {happenedAt:_,knownAt:__,...prefs}=profile;
   void _;void __;
   res.json({profile:prefs,automaticHistory:PILOT_AUTO_HISTORY_STATUS,plan,goal:goal?{date:goal.date,distanceM:goal.distanceM}:null,comparison:comparePlan(past,events),
@@ -204,6 +245,22 @@ adaptiveCoachRouter.post('/adaptive-coach/completed-race',route((req,res)=>{
   run(`INSERT OR IGNORE INTO adaptive_coach_completed_races (runner_id,date,distance_m,happened_at,known_at)
        VALUES (?,?,?,?,?)`,u,result.date,result.distanceM,observed,now);
   res.json({ok:true});
+}));
+// A past benchmark is not a second workout or a prescribed maximal effort.
+adaptiveCoachRouter.post('/adaptive-coach/time-trial',route((req,res)=>{
+  const u=req.user!.id, now=new Date().toISOString();
+  optIn(u,now);
+  const x=valid(timeTrial,req.body);
+  const at=new Date(x.endedAt).toISOString();
+  if(at>now||at<addDays(todayLocal(new Date(now)),-365))throw new HttpError(400,t('Use a date within the past year.'));
+  const find=get<{elapsed_s:number;distance_m:number;measurement:string;conditions_key:string}>(
+    'SELECT elapsed_s,distance_m,measurement,conditions_key FROM adaptive_coach_time_trials WHERE runner_id=? AND ended_at=?',u,at);
+  if(find&&(find.elapsed_s!==x.elapsedS||find.distance_m!==x.distanceM||find.measurement!==x.measurement||find.conditions_key!==x.conditionsKey))
+    throw new HttpError(409,t('Check the adaptive coach fields.'));
+  const outcome=run(`INSERT OR IGNORE INTO adaptive_coach_time_trials
+    (runner_id,id,ended_at,known_at,elapsed_s,distance_m,measurement,conditions_key) VALUES (?,?,?,?,?,?,?,?)`,
+    u,randomUUID(),at,now,x.elapsedS,x.distanceM,x.measurement,x.conditionsKey);
+  res.json({inserted:Number(outcome.changes)});
 }));
 adaptiveCoachRouter.post('/adaptive-coach/check-in',route((req,res)=>{
   const now=new Date().toISOString(),u=req.user!.id;

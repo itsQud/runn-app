@@ -16,7 +16,7 @@ export type CheckIn = { fatigue: number; pain: 'none' | 'mild' | 'worsening' | '
 export type Profile = {
   age?: number; experienceMonths?: number; method: Method; minutesByDay: number[];
   sessionsPerWeekOptions?: number[]; runWeekdays?: number[]; longRunDays?: number[];
-  pastInjury: boolean; useGpsRecordings?:boolean; focus?: TrainingFocus; easyPace?: [number, number]; easyHr?: [number, number];
+  pastInjury: boolean; useGpsRecordings?:boolean; importedHistoryConsent?:boolean; focus?: TrainingFocus; easyPace?: [number, number]; easyHr?: [number, number];
 };
 export type Timed<T> = T & { happenedAt: string; knownAt: string };
 export type Run = { kind?: 'recovery'|'easy'|'long'|'tempo'|'intervals'; id: string; date: string; seconds?: number; distanceM?: number; avgHr?: number; sources?: string[]; perceivedActual?:'easy'|'hard'; hard?: boolean; rpe?: number; intervals?: number[] };

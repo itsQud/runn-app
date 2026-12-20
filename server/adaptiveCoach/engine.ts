@@ -218,7 +218,10 @@ export function generateAdaptive(input: Input): Plan {
   const longShare=phase==='build'&&race ? Math.min(.43,Math.max(.28,race.longShare+
       (focus==='endurance'?.03:focus==='speed'?-.02:0))) : .35;
   const sessions:Session[]=[];
-  const maxMinutes = 135;
+  // The return week also caps each session against observed typical duration;
+  // a smaller weekly total alone could otherwise hide a near-usual long effort.
+  const typicalRunMinutes=runs.length?median(runs.map(r=>r.seconds!/60)):null;
+  const maxMinutes=returning&&typicalRunMinutes!==null?Math.min(135,Math.floor(.65*typicalRunMinutes)):135;
   let priorSession='';
   for (const d of horizon) {
     if (g?.date===d) { sessions.push({date:d,kind:status==='hold'?'rest':'race_review',minutes:0,qualityMinutes:0}); continue; }

@@ -317,7 +317,7 @@ test('reported break caps proposals to spaced easy sessions without raising volu
   assert.equal(result.returnEvidence?.confirmed?.days,9);
   const runs=result.sessions.filter(s=>s.minutes>0);
   assert(runs.length>0&&runs.length<=2);
-  assert(runs.every(s=>s.kind==='easy'&&s.qualityMinutes===0));
+  assert(runs.every(s=>s.kind==='easy'&&s.qualityMinutes===0&&s.minutes<=39));
   if(runs.length===2)assert(Date.parse(runs[1].date)-Date.parse(runs[0].date)>=2*86400000);
   assert(runs.reduce((a,s)=>a+s.minutes,0)<=generateAdaptive(base).sessions.reduce((a,s)=>a+s.minutes,0));
   assert.equal(result.sessions.find(s=>s.date===today)?.minutes,0,'avoid the day after a logged run');

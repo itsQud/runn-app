@@ -12,12 +12,10 @@ const text={
 const purposes=['easy','quality','long','other'] as const;
 type Totals=WeeklyMix['current']['actual'];
 
-function formatWeeklyDuration(seconds:number,lang:'lt'|'en',labels:typeof text.lt,hasPlan:boolean):string {
-  // The proposed workouts already have minute-precise durations. Reserve the
-  // quarter-hour format for the quick summary of completed activity alone.
-  const unit=hasPlan?1:15;
-  if(seconds<unit*60)return '<'+unit+' '+labels.duration;
-  const rounded=Math.round(seconds/(unit*60))*unit;
+function formatWeeklyDuration(seconds:number,lang:'lt'|'en',labels:typeof text.lt):string {
+  // Workout time is measured or planned, not a questionnaire bucket.
+  if(seconds<60)return '<1 '+labels.duration;
+  const rounded=Math.round(seconds/60);
   const hours=Math.floor(rounded/60), minutes=rounded%60;
   const number=new Intl.NumberFormat(lang);
   const parts=[...(hours?[number.format(hours)+' '+labels.hour]:[]),
@@ -53,7 +51,7 @@ export function WeeklyTrainingMix({mix,lang}:{mix:WeeklyMix;lang:'lt'|'en'}){
       <div className="runn-mix__period" role="group" aria-label={v.title}>{(['current','previous'] as const).map(key=>
         <button key={key} type="button" aria-pressed={selected===key} onClick={()=>setSelected(key)}>{v[key]}</button>)}</div>
     </div>
-    {total>0&&<div className="runn-mix__row-head"><strong>{formatWeeklyDuration(total,lang,v,w.remaining.totalSeconds>0)}</strong>
+    {total>0&&<div className="runn-mix__row-head"><strong>{formatWeeklyDuration(total,lang,v)}</strong>
       <span className="runn-mix__muted">{w.remaining.totalSeconds>0?v.projected:v.sum}</span></div>}
     <MixRow total={w.actual} label={v.actual} lang={lang} values={v}/>
     {w.remaining.totalSeconds>0&&<MixRow total={w.remaining} label={v.remaining} lang={lang} values={v}/>}

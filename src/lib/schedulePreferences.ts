@@ -1,5 +1,7 @@
 // Shared UI/server selection rules. Choices are alternatives, never additive.
 export const ONBOARDING_COUNTS = [2, 3, 4, 5] as const;
+export const ONBOARDING_SESSION_TIERS = ['15', '30', '45', '60', '75', '90'] as const;
+export type OnboardingSessionTier = typeof ONBOARDING_SESSION_TIERS[number];
 export const PLAN_COUNTS = [2, 3, 4, 5, 6, 7] as const;
 export const WEEKDAYS_MON0 = [0, 1, 2, 3, 4, 5, 6] as const;
 export type OnboardingCount = typeof ONBOARDING_COUNTS[number];

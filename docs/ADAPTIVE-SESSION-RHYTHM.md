@@ -90,8 +90,9 @@ The private coach shows whole-session time by purpose, on local Monday–Sunday
 weeks. Completed activity and the remaining preview are separate denominators.
 A long run can be easy by effort and still count as long by purpose. Known work
 intervals remain a separate calculation, not added to weekly time. The visible
-chart shows one total in hours and minutes. A total including the plan keeps
-minute precision; a completed-only overview uses quarter hours. Percentages
-use exact seconds and any rounding is marked as approximate. Untyped RUNN
+chart shows one total in hours and minutes. Planned and completed activity keep
+minute precision. Percentages use exact seconds and any rounding of a
+sub-minute remainder is marked as approximate. Only questionnaires use
+quarter-hour availability tiers. Untyped RUNN
 records stay unclassified. Neither average pulse nor pace is converted to
 time-in-zone; that would require qualifying samples and personal zones.

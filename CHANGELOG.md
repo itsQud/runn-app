@@ -9,7 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
-- Savaitės struktūros grafikas rodo bendrą trukmę valandomis ir minutėmis, o treniruočių proporcijas – procentais.
+- Savaitės struktūros grafikas rodo bendrą trukmę valandomis ir minutėmis, o treniruočių proporcijas – procentais. Klausimyne bėgimui skiriamą laiką galima rinktis kas 15 minučių.
 - Apatinės juostos įrašymo simbolis atveria GPS bėgimo ir ėjimo ekraną su privačia trasa ir atkarpomis. Bandomosios telefono versijos naudoja vietines GPS paslaugas.
 - Registracijos klausimynas prasideda klausimu, ar šiuo metu bėgioji, ir rodo tik tavo atsakymui aktualius patirties klausimus.
 - Penki „Pažangos“ vertinimai turi atskirus istorijos grafikus ir matavimų skaičių. Nežinomi laikotarpiai nepildomi nuliais.

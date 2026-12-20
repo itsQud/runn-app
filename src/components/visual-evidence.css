@@ -25,3 +25,10 @@
 .visual-axis-summary{display:grid;grid-template-columns:2.35rem 1fr auto;align-items:center;gap:.72rem;min-height:56px}
 .visual-axis-mark{display:grid;place-items:center;height:2.35rem;border-radius:.75rem;color:var(--color-primary);background:var(--color-surface-container-high)}
 .visual-axis-mark svg{width:1.15rem;height:1.15rem;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.visual-measurements{display:grid;gap:.45rem;min-width:0;font-size:.73rem}
+.visual-measurements>div{display:grid;grid-template-columns:1fr auto;gap:.2rem .5rem;align-items:baseline}
+.visual-measurements dt{color:var(--color-on-surface-variant)}
+.visual-measurements dd{font-weight:650;font-variant-numeric:tabular-nums}
+.visual-measurements-track{grid-column:1/-1;display:block;height:.28rem;overflow:hidden;border-radius:999px;background:var(--color-surface-container-high)}
+.visual-measurements-track>span{display:block;height:100%;border-radius:999px;background:var(--color-chart)}
+.visual-measurements-track>.visual-measurements-reference{background:var(--color-chart-planned)}

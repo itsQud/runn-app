@@ -6,6 +6,7 @@ import { addDays, formatDate, formatDistance, formatMonth, KIND_META, metresToUn
 import { useApi } from '../../lib/useApi';
 import { ErrorNote, Icon, Loading } from '../ui';
 import { btn } from '../styles';
+import { InfoDetails, MeasuredBars } from '../VisualEvidence';
 import { DayModal } from './DayModal';
 import { GeneratePlanModal } from './GeneratePlanModal';
 import { StatusIcon } from './status';
@@ -89,10 +90,13 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
 
   const periodStats = useMemo(() => {
     const inMonth = days.filter((d) => d.date >= periodStart && d.date <= periodEnd);
-    const planned = inMonth.filter((d) => d.workout && d.workout.kind !== 'rest').reduce((s, d) => s + (d.workout?.distanceM ?? 0), 0);
-    const done = inMonth.reduce((s, d) => s + d.activities.filter((a) => a.isRun).reduce((x, a) => x + (a.distanceM ?? 0), 0), 0);
-    const flags = inMonth.filter((d) => d.availability).length;
-    return { planned, done, flags };
+    const plannedRows=inMonth.flatMap(d=>d.workout&&d.workout.kind!=='rest'?[d.workout]:[]);
+    const runRows=inMonth.flatMap(d=>d.activities.filter(a=>a.isRun));
+    const total=(rows:{distanceM?:number|null}[])=>{
+      const known=rows.flatMap(r=>r.distanceM!=null&&Number.isFinite(r.distanceM)&&r.distanceM>=0?[r.distanceM]:[]);
+      return {metres:known.length?known.reduce((s,x)=>s+x,0):null,partial:known.length<rows.length};
+    };
+    return {planned:total(plannedRows),done:total(runRows),flags:inMonth.filter(d=>d.availability).length};
   }, [days, periodStart, periodEnd]);
 
   const clearFuture = async () => {
@@ -135,10 +139,18 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
         </div>
       </header>
       <div className="ritmas-calendar-overview">
-        <div className="ritmas-period-summary" aria-label={view === 'week' ? t('Week') : monthLabel}>
-          <div><span>{t('Planned')}</span><strong>{hasWindow ? formatDistance(periodStats.planned, u, 0) : '–'}</strong></div>
-          <div><span>{t('Ran')}</span><strong>{hasWindow ? formatDistance(periodStats.done, u, 0) : '–'}</strong></div>
-          {periodStats.flags > 0 && <div><span>{t('Availability notes')}</span><strong>{periodStats.flags}</strong></div>}
+        <div className="min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container p-3">
+          <MeasuredBars label={view==='week'?t('Week'):monthLabel}
+            rows={[
+              {label:t('Planned'), value:hasWindow?periodStats.planned.metres:null, reference:true,
+                display:hasWindow&&periodStats.planned.metres!=null?formatDistance(periodStats.planned.metres,u):'–'},
+              {label:t('Ran'), value:hasWindow?periodStats.done.metres:null,
+                display:hasWindow&&periodStats.done.metres!=null?formatDistance(periodStats.done.metres,u):'–'},
+            ]}/>
+          <div className="mt-1 flex flex-wrap gap-2 text-xs text-on-surface-variant">
+            {periodStats.flags>0&&<span>{t('Availability notes')}: {periodStats.flags}</span>}
+            {(periodStats.planned.partial||periodStats.done.partial)&&<span>{lithuanian?'Kai kurių atstumų nėra':'Some distances missing'}</span>}
+          </div>
         </div>
         <div className="ritmas-feature-actions">
           {canEditPlan && (
@@ -165,10 +177,9 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
         </div>
       </div>
 
-      <div className="ritmas-calendar-hint">
-        {canEditAvailability && <span className="hidden md:inline text-primary">{t('Tap a day to mark it as low intensity or can’t train.')}</span>}
-        {canEditPlan && !canEditAvailability && <span className="hidden md:inline text-primary">{t('Click a day to plan or edit a workout.')}</span>}
-      </div>
+      {(canEditAvailability||canEditPlan)&&<InfoDetails label={lithuanian?'Kaip naudoti kalendorių':'Calendar help'}>
+        {canEditAvailability?t('Tap a day to mark it as low intensity or can’t train.'):t('Click a day to plan or edit a workout.')}
+      </InfoDetails>}
 
       {toast && (
         <p role="status" className="text-sm font-label bg-secondary-container text-on-secondary-container rounded-xl p-3 flex items-center gap-2">

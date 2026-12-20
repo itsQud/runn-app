@@ -6,10 +6,11 @@ import { formatDate, formatDistance, formatDuration, formatMonth, formatPace } f
 import { useApi } from '../../lib/useApi';
 import { Card, EmptyState, ErrorNote, Icon, Loading } from '../ui';
 import { btn } from '../styles';
+import { MetricTile } from '../VisualEvidence';
 import { ActivityLabelPill } from './status';
 import { typeIcon } from './statusMeta';
 import { ActivityDrawer } from './ActivityDrawer';
-import { stored, t, tMaybe, tn, useLang } from '../../i18n/i18n';
+import { stored, t, tMaybe, useLang } from '../../i18n/i18n';
 
 const SOURCE_LABEL: Record<Source, string> = { garmin: 'Garmin', strava: 'Strava', suunto: 'Suunto', whoop: 'WHOOP', oura: 'Oura' };
 
@@ -71,16 +72,8 @@ const mmss = (s: number) => `${Math.floor(Math.abs(s) / 60)}:${String(Math.round
 function LatestActivity({ a, prev, onOpen }: { a: LabeledActivity; prev?: LabeledActivity; onOpen: () => void }) {
   const me = useMe();
   const u = me.units;
-  const metric = (label: string, value: string | null, delta: { text: string; better?: boolean } | null) =>
-    value && (
-      <div>
-        <dt className="text-[10px] md:text-[11px] font-label uppercase tracking-wide text-on-surface-variant">{label}</dt>
-        <dd className="font-headline text-2xl md:text-3xl text-on-surface tabular-nums leading-tight">{value}</dd>
-        {delta && (
-          <dd className={`text-[11px] font-label tabular-nums ${delta.better == null ? 'text-on-surface-variant' : delta.better ? 'text-secondary' : 'text-warning'}`}>{delta.text}</dd>
-        )}
-      </div>
-    );
+  const metric = (label: string, value: string | null, delta: { text: string } | null) =>
+    value && <MetricTile label={label} value={value} extra={delta?.text}/>;
   const sign = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±');
   const dDist = prev?.distanceM != null && a.distanceM != null ? a.distanceM - prev.distanceM : null;
   const dTime = prev?.durationS != null && a.durationS != null ? a.durationS - prev.durationS : null;
@@ -108,9 +101,9 @@ function LatestActivity({ a, prev, onOpen }: { a: LabeledActivity; prev?: Labele
         {metric(
           t('Pace'),
           a.paceSPerKm != null ? formatPace(a.paceSPerKm, u) : null,
-          dPace != null && Math.abs(dPace) >= 1 ? { text: `${sign(dPace)}${mmss(dPace)} · ${dPace < 0 ? t('faster') : t('slower')}`, better: dPace < 0 } : dPace != null ? { text: t('same pace') } : null,
+          dPace != null && Math.abs(dPace) >= 1 ? { text: `${sign(dPace)}${mmss(dPace)} · ${dPace < 0 ? t('faster') : t('slower')}` } : dPace != null ? { text: t('same pace') } : null,
         )}
-        {metric(t('Avg HR'), a.avgHr != null ? String(Math.round(a.avgHr)) : null, dHr != null ? { text: `${sign(dHr)}${Math.abs(dHr)} ${t('bpm')}` } : null)}
+        {metric(t('Avg HR'), a.avgHr != null ? Math.round(a.avgHr)+' '+t('bpm') : null, dHr != null ? { text: `${sign(dHr)}${Math.abs(dHr)} ${t('bpm')}` } : null)}
       </dl>
       {prev && (
         <p className="mt-3 flex items-center gap-1 text-[11px] font-label text-on-surface-variant">
@@ -123,6 +116,7 @@ function LatestActivity({ a, prev, onOpen }: { a: LabeledActivity; prev?: Labele
 }
 
 export function ActivityList({ runnerId, emptyHint }: { runnerId: string; emptyHint?: ReactNode }) {
+  const u=useMe().units;
   const [openId, setOpenId] = useState<string | null>(null);
   const [limit, setLimit] = useState(10);
   const [runningOnly, setRunningOnly] = useState(false);
@@ -130,10 +124,11 @@ export function ActivityList({ runnerId, emptyHint }: { runnerId: string; emptyH
   const runsLabel = lithuanian ? 'Bėgimai' : 'Runs';
   const { data, error, loading, reload } = useApi<{ activities: LabeledActivity[] }>(`/api/runners/${runnerId}/activities?limit=${limit}`);
   const activities = data?.activities ?? [];
-  const onPlan = activities.filter((a) => a.plan.label === 'on_plan').length;
-  const runs = activities.filter((a) => a.isRun).length;
   const visible = runningOnly ? activities.filter((a) => a.isRun) : activities;
   const [latest, ...history] = visible;
+  const runs=visible.filter(a=>a.isRun);
+  const recentRuns=runs.slice(0,12).reverse();
+  const assessedRuns=runs.filter(r=>r.plan.label==='on_plan'||r.plan.label==='partial'||r.plan.label==='off_plan');
   const monthly = new Map<string, LabeledActivity[]>();
   for (const activity of history) {
     const month = `${activity.date.slice(0, 7)}-01`;
@@ -164,11 +159,30 @@ export function ActivityList({ runnerId, emptyHint }: { runnerId: string; emptyH
       {activities.length > 0 && (
         <>
           {latest ? <LatestActivity a={latest}
-            prev={history.find((item) => item.type === latest.type) ?? (latest.isRun ? history.find((item) => item.isRun) : undefined)}
+            prev={history.find((item) => item.type === latest.type)}
             onOpen={() => setOpenId(latest.id)} /> : <EmptyState icon="directions_run" title={lithuanian ? 'Tarp įkeltų veiklų bėgimų nėra' : 'No runs in the loaded activities'} />}
-          <p className="ritmas-history-summary" aria-live="polite">
-            {tn(activities.length, 'Last {n} activity', 'Last {n} activities')} · {tn(runs, '{matched} of {n} run matched the plan', '{matched} of {n} runs matched the plan', { matched: onPlan })}
-          </p>
+          <dl className="grid grid-cols-3 gap-2" aria-live="polite">
+            <MetricTile label={lithuanian?'Rodoma veiklų':'Activities shown'} value={visible.length}/>
+            <MetricTile label={runsLabel} value={runs.length}/>
+            <MetricTile label={lithuanian?'Pagal planą':'On plan'} value={assessedRuns.length?assessedRuns.filter(r=>r.plan.label==='on_plan').length+' / '+assessedRuns.length:'–'}/>
+          </dl>
+          {recentRuns.some(r=>r.distanceM!=null&&Number.isFinite(r.distanceM)&&r.distanceM>0)&&<Card className="space-y-2 p-3 sm:p-4">
+            <h3 className="font-headline text-sm">{lithuanian?'Naujausių bėgimų atstumas':'Recent run distances'}</h3>
+            <div className="flex h-24 items-end gap-1" role="group" aria-label={lithuanian?'Pasirink bėgimą':'Select a run'}>
+              {(()=>{
+                const peak=Math.max(1,...recentRuns.map(r=>Number.isFinite(r.distanceM)?r.distanceM!:0));
+                return recentRuns.map(r=>{
+                  const distance=r.distanceM!=null&&Number.isFinite(r.distanceM)&&r.distanceM>=0?r.distanceM:null;
+                  const caption=formatDate(r.date)+' · '+stored(r.name)+' · '+(distance===null?(lithuanian?'Atstumas nežinomas':'Distance unknown'):formatDistance(distance,u));
+                  return <button key={r.id} type="button" className="flex h-full min-w-0 flex-1 items-end justify-center rounded px-px hover:bg-surface-container-high focus-visible:outline-2 focus-visible:outline-primary"
+                    aria-label={caption} title={caption} onClick={()=>setOpenId(r.id)}>
+                    <span aria-hidden="true" className={distance===null?'w-full border-t border-dashed border-outline-variant':'w-full rounded-t-sm bg-primary'}
+                      style={{height:distance===null?'1px':100*distance/peak+'%'}}/>
+                  </button>;
+                });
+              })()}
+            </div>
+          </Card>}
           {[...monthly].map(([month, items]) => (
             <section key={month} className="ritmas-history-group" aria-labelledby={`ritmas-history-${runnerId}-${month}`}>
               <h3 id={`ritmas-history-${runnerId}-${month}`} className="ritmas-group-title">{formatMonth(month)}</h3>

@@ -1,5 +1,6 @@
 import { addDays, daysBetween, eachDay, todayLocal, weekdayMon0 } from '../analytics/dates.ts';
 
+import { recoveryContext } from './recoveryContext.ts';
 import { goalWindows } from './macrocycle.ts';
 import { eventBlock, raceSpecificity, type TrainingFocus, type RaceBand } from './specificity.ts';
 
@@ -21,6 +22,7 @@ export type Plan = {
   version: string; date: string; asOf: string; status: 'hold' | 'reduced' | 'conservative' | 'normal';
   phase: 'foundation' | 'build' | 'taper' | 'post-race';
   raceBand?: RaceBand; focus: TrainingFocus;
+  recoveryEvidence: ReturnType<typeof recoveryContext>;
   reasons: string[]; sessions: Session[]; stats: { runs: number; weeksWithRuns: number; priorWeeklyMinutes: number | null; longestPriorMinutes: number | null; wellnessDays: number; longestPriorMeters: number | null }; limitedByHistory: boolean
 };
 export type Input = {
@@ -39,21 +41,6 @@ export const known = (event: { happenedAt: string; knownAt: string }, cutoff: st
 const median = (a: number[]) => {const s=[...a].sort((x,y)=>x-y);return (s[Math.floor((s.length-1)/2)]+s[Math.floor(s.length/2)])/2;};
 const adequate = (x: number | undefined): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0;
 const distinct = <T>(arr: T[], id: (v: T) => string) => [...new Map(arr.map(v=>[id(v),v])).values()];
-function trend(w: Timed<Wellness>[], date: string) {
-  const newest = w.filter(x=>x.date>=addDays(date,-1)).sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
-  if (!newest) return {bad:0, available:0};
-  const baseline = distinct(w.filter(x=>x.date<newest.date && x.date>=addDays(date,-35) && x.source===newest.source), x=>x.date);
-  let bad=0;
-  let available=0;
-  const checks = [['hrvMs',0.8,'below'],['restingHr',1.12,'above'],['sleepS',0.8,'below']] as const;
-  for (const [k, factor, way] of checks) {
-    const values=baseline.map(r=>r[k]).filter(adequate);
-    if (!adequate(newest[k]) || values.length<14) continue;
-    available++;
-    if (way==='below' ? newest[k]<median(values)*factor : newest[k]>median(values)*factor) bad++;
-  }
-  return {bad,available};
-}
 /** Contextual signals, not health thresholds. A single high or missing HR never changes load by itself. */
 function recentEffort(input:Input, runs:Timed<Run>[], byDate:Map<string,Timed<Run>[]>) {
   const comparedPlans=(input.planned??[]).filter(p=>known(p,input.asOf));
@@ -113,7 +100,7 @@ export function generateAdaptive(input: Input): Plan {
   const measured=filtered.map(r=>r.distanceM).filter(adequate);
   const longestM = measured.length ? Math.max(...measured) : null;
   const wellness=distinct(input.wellness.filter(r=>known(r,input.asOf)&&r.date<=date), r=>r.source+':'+r.date);
-  const hints=trend(wellness,date);
+  const hints=recoveryContext(wellness,date);
   const availableCheckIns=input.checkIns.filter(c=>known(c,input.asOf))
     .sort((a,b)=>a.happenedAt.localeCompare(b.happenedAt)||a.knownAt.localeCompare(b.knownAt));
   const recent=availableCheckIns.at(-1);
@@ -247,7 +234,7 @@ export function generateAdaptive(input: Input): Plan {
       ...(!rep&&kind!=='run_walk'&&status==='normal'&&p.easyPace?{pace:p.easyPace}:{}),
       ...(!rep&&!historyCalibration&&kind!=='run_walk'&&p.easyHr?{hr:p.easyHr}:{}),...(steps?{steps}:{})});
   }
-  return {version:VERSION,date,asOf:input.asOf,status,phase,raceBand:race?.band,focus,reasons,sessions,stats:{runs:filtered.length,weeksWithRuns:observed,
+  return {version:VERSION,date,asOf:input.asOf,status,phase,raceBand:race?.band,focus,recoveryEvidence:hints,reasons,sessions,stats:{runs:filtered.length,weeksWithRuns:observed,
     priorWeeklyMinutes:prior!==null?Math.round(prior):null,longestPriorMinutes:longest!==null?Math.round(longest):null,wellnessDays:wellness.length,longestPriorMeters:longestM},limitedByHistory:prior===null};
 }
 

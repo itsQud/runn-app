@@ -1,5 +1,4 @@
 import { formatDate, formatDuration } from '../../lib/format';
-import { InfoDetails } from '../VisualEvidence';
 import type { DecisionObservation } from '../../../server/adaptiveCoach/decisionObservations';
 import { btn } from '../styles';
 import type { DecisionEntry } from '../../../server/adaptiveCoach/decisionJournal';
@@ -72,25 +71,18 @@ export function CoachDecisionJournal({history,lt,busy,act,item}:{history:CoachJo
   return <details className="ritmas-editor">
     <summary className="font-semibold">{l.title}</summary>
     <div className="mt-3 space-y-3">
-      <InfoDetails label={lt?'Apie sprendimų istoriją':'About decision history'}><p>{l.info}</p><p>{l.note}</p></InfoDetails>
       {history.enabledAt?<><button type="button" className={btn.secondary} disabled={busy} onClick={()=>act(false)}>{l.disable}</button>
         <ol className="space-y-2">{history.entries.map((entry,i)=>{
           const prev=history.entries[i+1];
           const rows=history.observations?.filter(o=>o.decisionAt===entry.at)??[];
           const compared=rows.filter(o=>o.status==='observed').length;
           return <li key={entry.at}><details className="ritmas-subdetails">
-            <summary>{formatDate(entry.plan.date)} · {l.changes[entry.change]}{compared>0&&<span className="ms-2 rounded-full bg-surface-container-high px-2 py-1 text-xs">{l.actual}: {compared}</span>}</summary>
+            <summary>{formatDate(entry.plan.date)}{compared>0&&<span className="ms-2 rounded-full bg-surface-container-high px-2 py-1 text-xs">{l.actual}: {compared}</span>}</summary>
             <ObservationRows rows={rows} l={l} item={item}/>
-            <InfoDetails label={lt?'Sprendimo detalės':'Decision details'}>
-            <p className="text-sm">{l.triggers[entry.trigger]}</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <div><strong>{l.before}</strong>{prev?details(prev):<p className="text-sm">{l.previousNone}</p>}</div>
               <div><strong>{l.after}</strong>{details(entry)}</div>
             </div>
-            {entry.plan.reasons.length>0&&<ul className="mt-2 list-disc pl-5 text-xs">
-              {entry.plan.reasons.flatMap(k=>{const reason=item(k);return reason?[<li key={k}>{reason}</li>]:[]})}
-            </ul>}
-            </InfoDetails>
           </details></li>;
         })}</ol>
       </>:<form className="space-y-2" onSubmit={e=>{e.preventDefault();act(true);}}>

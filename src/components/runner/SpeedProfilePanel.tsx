@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMe } from '../../auth/AuthContext';
 import { useLang } from '../../i18n/i18n';
 import { formatDate,formatDistance,formatDuration,formatPace } from '../../lib/format';
-import { InfoDetails,MetricTile } from '../VisualEvidence';
+import { MetricTile } from '../VisualEvidence';
 import type { ownerSpeedProfile } from '../../../server/adaptiveCoach/speedProfile';
 
 type Profile=ReturnType<typeof ownerSpeedProfile>;
@@ -66,13 +66,6 @@ export function SpeedProfilePanel({profile,critical}:{profile:Profile;critical:n
           onClick={()=>setPicked(key(p))}>{vitals(p)}</button></li>)}</ul>
       </details>
     </div>:<p className="text-xs text-on-surface-variant">{label('Nėra patvirtintų finišų ar tinkamų kontrolinių bėgimų.','No confirmed finishes or suitable time trials.')}</p>}
-    <InfoDetails label={label('Tempo šaltiniai ir ribos','Pace sources and limits')}>
-      <p>{label('Grafike tik užfiksuoti taškai. Trukmės skalė logaritminė; taškai nejungiami ir nėra prognozės. Finišai – iki 180 d., kontroliniai bėgimai – iki 42 d.',
-        'Only recorded points are plotted. Duration uses a log scale; points are not joined and are not forecasts. Finishes: up to 180 days; trials: up to 42 days.')}</p>
-      <p>{label('Stebėtas lengvas tempas – vidurinė pusė lengvų ar atsistatymo dienų tempų, iki 90 d. Sąlygos nesuvienodintos. Nekeičia plano ar tavo nustatytos zonos.',
-        'Observed easy pace is the middle half of easy or recovery day paces over up to 90 days. Conditions are not adjusted. It does not change your plan or configured zone.')}</p>
-      <p>{label('Laktato slenkstis neišmatuotas. Iš šių duomenų slenkstinio, tempo ar intervalų zonų nenustatome.',
-        'Lactate threshold is not measured. These data do not establish threshold, tempo or interval zones.')}</p>
-    </InfoDetails>
+
   </section>;
 }

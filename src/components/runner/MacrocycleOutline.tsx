@@ -1,7 +1,7 @@
 import type { Macrocycle } from '../../../server/adaptiveCoach/macrocycle';
 import type { racePreparationEvidence } from '../../../server/adaptiveCoach/racePreparation';
 import { formatDate, formatRaceTime } from '../../lib/format';
-import { DataSegments, InfoDetails, MetricTile } from '../VisualEvidence';
+import { DataSegments, MetricTile } from '../VisualEvidence';
 
 const labels = {
   lt: {
@@ -92,13 +92,6 @@ function PreparationEvidence({e,lang}:{e:Evidence;lang:'lt'|'en'}) {
       </div>
     </div>}
     {l.state[e.status]&&<p className="text-xs text-on-surface-variant">{l.state[e.status]}</p>}
-    <InfoDetails label={lang==='lt'?'Apie pasirengimo duomenis':'About race-training evidence'}>
-      <p><time dateTime={e.window.from}>{day(e.window.from)}</time> – <time dateTime={e.window.to}>{day(e.window.to)}</time></p>
-      {e.focus&&e.classified>0&&e.specificFrom<=e.window.to&&<p>{l.since}: {e.focusSessionsInSpecificWindow}</p>}
-      {e.latestFocusDate&&<p>{l.date}: {day(e.latestFocusDate)}</p>}
-      {e.focus&&!e.previousFinish&&<p>{l.noFinish}</p>}
-      <p>{l.caveat}</p>
-    </InfoDetails>
   </section>;
 }
 
@@ -113,18 +106,10 @@ export function MacrocycleOutline({outline,lang,evidence}:{outline:Macrocycle;la
         parts={outline.phases.map(p=>({key:p.phase+p.from,amount:1+(Date.parse(p.to)-Date.parse(p.from))/86400000,
           label:l.phase[p.phase],variant:p.phase===evidence?.currentPhase?'current':p.phase==='race'?'reference':'context'}))}/>
       <ol className="flex flex-wrap gap-1.5" aria-label={l.title}>
-        {outline.phases.map(p=><li key={p.phase+p.from} className="rounded-full border border-outline-variant px-2.5 py-1 text-xs">{l.phase[p.phase]}</li>)}
+        {outline.phases.map(p=><li key={p.phase+p.from} className="rounded-full border border-outline-variant px-2.5 py-1 text-xs">{l.phase[p.phase]} · <time dateTime={p.from}>{day(p.from)}</time>{p.from!==p.to&&<> – <time dateTime={p.to}>{day(p.to)}</time></>}</li>)}
       </ol>
       {outline.baseEvidence==='insufficient' && <p className="text-xs">{l.limited}</p>}
       {outline.weeklyStatus==='hold' && <p className="text-xs font-semibold">{l.hold}</p>}
-      <InfoDetails label={lang==='lt'?'Etapų datos ir gairės':'Phase dates and guidelines'}>
-        <p>{l.overview}</p>
-        <ol className="mt-1 space-y-2">{outline.phases.map(p=><li key={p.phase+':'+p.from}>
-          <strong>{l.phase[p.phase]}</strong> · <time dateTime={p.from}>{day(p.from)}</time>{p.from!==p.to&&<> – <time dateTime={p.to}>{day(p.to)}</time></>}
-          <p>{l.emphasis[p.emphasis]} {p.conditional&&p.phase!=='race'&&<small>· {l.conditional}</small>}</p>
-        </li>)}</ol>
-      </InfoDetails>
-      <p>{l.review}: <time dateTime={outline.reviewOn}>{day(outline.reviewOn)}</time></p>
     </div>
   </details>;
 }

@@ -1,17 +1,14 @@
-import { useState } from 'react';
 import type { Insights } from '../../lib/api';
 import { daysBetween, formatRaceTime } from '../../lib/format';
 import { Card, Icon } from '../ui';
 import { btn, hero } from '../styles';
-import { OutlookPill } from './status';
+import { WeekChangeLine } from './PredictionWorking';
 import { t, tn } from '../../i18n/i18n';
-import { PredictionWorking, WeekChangeLine } from './PredictionWorking';
 
-/** The headline goal card: target vs predicted, probability, and why. */
+/** Show the goal, the estimate and the edit action. */
 import { ForecastEstimatePair } from './RaceForecastPanel';
 
 export function GoalCard({ insights, canEdit, onEdit, compact, isHero }: { insights: Insights; canEdit: boolean; onEdit?: () => void; compact?: boolean; isHero?: boolean }) {
-  const [why, setWhy] = useState(false);
   const { goal, prediction, predictionWeekAgo } = insights;
 
   if (!goal) {
@@ -23,9 +20,6 @@ export function GoalCard({ insights, canEdit, onEdit, compact, isHero }: { insig
           </span>
           <div>
             <p className="font-headline text-lg text-on-surface">{t('No goal race yet')}</p>
-            <p className="text-sm font-body text-on-surface-variant">
-              {canEdit ? t('Set a race and target time to get a prediction and a plan.') : t('Your trainer will set a goal race and target time.')}
-            </p>
           </div>
         </div>
         {canEdit && onEdit && (
@@ -51,7 +45,7 @@ export function GoalCard({ insights, canEdit, onEdit, compact, isHero }: { insig
             <Icon name="edit" className="text-base" /> {t('Edit')}
           </button>}
         </div>
-        {row ? <ForecastEstimatePair row={row} goalDate={insights.raceForecast.goalDate} compact={compact} /> :
+        {row ? <ForecastEstimatePair row={row} goalDate={insights.raceForecast.goalDate} /> :
           <p className="text-sm text-on-surface-variant">{t('This distance does not have a forecast yet.')}</p>}
       </div>
     </Card>;
@@ -72,7 +66,6 @@ export function GoalCard({ insights, canEdit, onEdit, compact, isHero }: { insig
             </p>
           </div>
           <div className="flex items-center gap-2">
-            {prediction && <OutlookPill outlook={prediction.outlook} probability={prediction.probability} />}
             {canEdit && onEdit && (
               <button type="button" className={btn.ghost} onClick={onEdit} aria-label={t('Edit goal')}>
                 <Icon name="edit" className="text-base" /> {t('Edit')}
@@ -107,35 +100,6 @@ export function GoalCard({ insights, canEdit, onEdit, compact, isHero }: { insig
         {prediction && !compact && <WeekChangeLine now={prediction} before={predictionWeekAgo} />}
       </div>
 
-      {prediction && !compact && (
-        <div className="px-6 md:px-7 py-4 md:py-5 border-t border-outline-variant/15">
-          <button type="button" className="flex w-full items-center gap-1 text-xs font-label font-semibold uppercase tracking-wider text-on-surface-variant" onClick={() => setWhy((w) => !w)} aria-expanded={why}>
-            {t('Trainer insights')} <Icon name={why ? 'expand_less' : 'expand_more'} className="ml-auto text-base" />
-          </button>
-          {why && (
-          <>
-          <ul className="space-y-2 mt-3">
-            {prediction.factors.map((f) => (
-              <li key={f.text} className="flex items-start gap-2.5 text-sm font-body text-on-surface">
-                <Icon
-                  name={f.impact === 'positive' ? 'add_circle' : f.impact === 'negative' ? 'do_not_disturb_on' : 'radio_button_unchecked'}
-                  className={`text-lg ${f.impact === 'positive' ? 'text-secondary' : f.impact === 'negative' ? 'text-error' : 'text-on-surface-variant'}`}
-                />
-                <span>
-                  <span className="sr-only">{f.impact === 'positive' ? t('Helps: ') : f.impact === 'negative' ? t('Holds back: ') : ''}</span>
-                  {f.text}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <PredictionWorking goal={goal} prediction={prediction} weekAgo={predictionWeekAgo} />
-          <p className="text-xs font-label text-on-surface-variant mt-4">
-            {t('Estimate based on recent training (Daniels VDOT model with heart rate, volume and plan adherence). It updates as new runs come in.')}
-          </p>
-          </>
-          )}
-        </div>
-      )}
     </Card>
   );
 }

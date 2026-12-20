@@ -4,28 +4,23 @@ import { formatDate, formatDistance, formatPace, formatRaceTime } from '../../li
 import { useApi } from '../../lib/useApi';
 import { num, useLang } from '../../i18n/i18n';
 import { Card, ErrorNote, Loading } from '../ui';
-import { InfoDetails, MetricTile } from '../VisualEvidence';
+import { MetricTile } from '../VisualEvidence';
 import { ComparableAerobicPanel, type ComparableAerobicTrend } from './ComparableAerobicPanel';
 import { ObservedLoadPanel, type ObservedLoad } from './ObservedLoadPanel';
 import { AssessmentTrend } from './AssessmentTrend';
 import type { assessmentTrends } from '../../../server/adaptiveCoach/assessmentTrends';
 import { RunContextPanel } from './RunContextPanel';
 import type { ownerRunContext } from '../../../server/adaptiveCoach/runContext';
-import { RunQualityPanel } from './RunQualityPanel';
-import type { summarizeRunQuality } from '../../../server/adaptiveCoach/runQuality';
 import { SpeedProfilePanel } from './SpeedProfilePanel';
 import type { ownerSpeedProfile } from '../../../server/adaptiveCoach/speedProfile';
 
 type Assessment = {
   key: 'aerobic'|'recovery'|'speed'|'endurance'|'loadTolerance';
   status: 'observed'|'insufficient'|'blocked';
-  confidence: 'low'|'moderate'|null;
-  score: null;
-  metrics: {key:string;value:number;unit:string;samples:number;provenance:{type:'reported'|'derived';lastDate:string}}[];
-  missing: string[];
+  metrics: {key:string;value:number;unit:string;samples:number}[];
 };
 type Response = {model: null | {
-  version:string; asOf:string; throughDate:string;
+  throughDate:string;
   history:{
     firstDate:string|null;lastDate:string|null;
     windows:{days:number|null;runs:number;distanceM:number|null;durationMin:number|null;distanceSamples:number}[];
@@ -36,7 +31,6 @@ type Response = {model: null | {
   aerobicTrend?:ComparableAerobicTrend;
   assessmentTrends?:ReturnType<typeof assessmentTrends>;
   runContext?:ReturnType<typeof ownerRunContext>;
-  runQuality?:ReturnType<typeof summarizeRunQuality>['quality'];
   speedProfile?:ReturnType<typeof ownerSpeedProfile>;
 }};
 const periods = [7,14,28,42,90,180,365,null] as const;
@@ -55,8 +49,8 @@ const metrics: Record<string,[string,string]> = {
   fatigue:['Nuovargis','Fatigue'],
   observedDrift:['Paskutinio tolygaus bėgimo pulso ir tempo atsiskyrimas','Latest steady-run pace–HR decoupling'],
   observedDriftMedian:['Tolygiais bėgimais stebėtas atsiskyrimas (mediana)','Observed steady-run decoupling (median)'],
-  criticalSpeedPace:['Eksperimentinis kritinio greičio tempas','Experimental critical-speed pace'],
-  criticalSpeedReserve:["Eksperimentinė D′ modelio reikšmė","Experimental D′ model parameter"],
+  criticalSpeedPace:['Greitis (įvertis)','Speed estimate'],
+  criticalSpeedReserve:['Greičio rezervas (įvertis)','Speed reserve estimate'],
   sleepDelta:['Miego pokytis nuo asmeninės medianos','Sleep change from personal median'],
   hrvDelta:['HRV pokytis nuo asmeninės medianos','HRV change from personal median'],
   rhrDelta:['Ramybės pulso pokytis nuo asmeninės medianos','Resting HR change from personal median'], raceTime:['Varžybų laikas','Race time'],
@@ -69,19 +63,6 @@ const metrics: Record<string,[string,string]> = {
   typicalRecovery:['Tipinis atsistatomojo bėgimo atstumas','Typical recovery-run distance'],
   typicalLong:['Tipinis ilgojo bėgimo atstumas','Typical long-run distance'],
 };
-const gaps: Record<string,[string,string]> = {
-  'comparable-context':['palyginamų treniruočių','comparable runs'],
-  'timed-samples':['matavimų bėgimo eigoje','in-run time series'],
-  'recent-recovery':['naujausių atsistatymo įrašų','recent recovery records'],
-  'same-protocol':['vienodomis sąlygomis surinktų matavimų','measurements under comparable conditions'],
-  'verified-race':['patvirtinto varžybų rezultato','verified race result'],
-  'maximal-efforts':['patvirtintų maksimalių pastangų rezultatų','verified maximal efforts'],
-  goal:['tikslo','goal'], 'logged-runs':['įrašytų bėgimų','recorded runs'],
-  'distance-specific-workouts':['tikslinei distancijai būdingų treniruočių','distance-specific workouts'],
-  'aligned-recovery':['to paties laikotarpio atsistatymo įrašų','aligned recovery records'],
-  'complete-load':['pakankamai išsamios krūvio istorijos','complete load history'],
-};
-
 export function AthleteEvidencePanel() {
   const lt=useLang()==='lt', u=useMe().units;
   const [period,setPeriod]=useState<number|null>(28);
@@ -123,11 +104,8 @@ export function AthleteEvidencePanel() {
   const peak=weeks.reduce((n,w)=>Math.max(n,w.distanceM??0),1);
   return <Card className="mb-4 space-y-4">
     <div>
-      <p className="ritmas-kicker">{label('Pažanga','Progress')}</p>
       <h3 className="font-headline text-2xl text-on-surface">{heading}</h3>
-      <InfoDetails label={label('Apie rodiklius','About the assessments')}>{label(
-        'Penki atskiri vertinimai pagal turimus RUNN įrašus. Tai ne bendras formos balas ar leidimas didinti krūvį.',
-        'Five separate views of available RUNN records, not an overall fitness score or clearance to train harder.')}</InfoDetails>
+
     </div>
     {loading&&!data&&<Loading label={label('Kraunami rodikliai…','Loading evidence…')} />}
     <ErrorNote message={error} onRetry={reload} />
@@ -170,18 +148,11 @@ export function AthleteEvidencePanel() {
             {lead&&<dl className="grid grid-cols-2 gap-2 pb-2">{a.metrics.map(m=><MetricTile key={m.key} label={captions(metrics,m.key)} value={metricValue(m.value,m.unit)} extra={m.samples+' '+label('įr.','obs.')} />)}</dl>}
             {series&&model.assessmentTrends&&<AssessmentTrend series={series} through={model.assessmentTrends.throughDate}
               period={period} lt={lt} units={u}/>}
-            <InfoDetails label={label('Duomenų pagrindas','Evidence details')}>
-              {series&&<p>{label('Taškai rodo įrašytus matavimus, ne sportinės formos balą. Pokytis rodomas tik nuo trijų taškų.',
-                'Points show recorded evidence, not a fitness score. Change is shown only with at least three points.')}</p>}
-              {a.status==='observed'&&<p>{label('Yra duomenų · vertinimas ribotas','Evidence available · limited assessment')}</p>}
-              {a.metrics.length>0&&<ul>{a.metrics.map(m=><li key={m.key}>{captions(metrics,m.key)} · {m.provenance.type==='derived'?label('apskaičiuota','derived'):label('pateikta','reported')} · {m.provenance.lastDate}</li>)}</ul>}
-              {a.missing.length>0&&<p>{label('Trūksta:','Missing:')} {a.missing.map(s=>captions(gaps,s)).join(', ')}</p>}
-            </InfoDetails>
+
           </details>;
         })}
       </div>
       {model.runContext&&<RunContextPanel context={model.runContext} lt={lt} units={u} />}
-      {model.runQuality&&<RunQualityPanel quality={model.runQuality} lt={lt} />}
       {model.speedProfile&&<SpeedProfilePanel profile={model.speedProfile}
         critical={model.assessments.find(a=>a.key==='speed')?.metrics.find(m=>m.key==='criticalSpeedPace')?.value??null}/>}
       <section className="space-y-3 rounded-xl border border-outline-variant bg-surface-container p-3 sm:p-4">
@@ -213,8 +184,7 @@ export function AthleteEvidencePanel() {
         {model.history.firstDate&&model.history.lastDate&&<p className="text-xs text-on-surface-variant">
           {label('Pirmas ir paskutinis įrašas:','First and latest record:')} {model.history.firstDate} · {model.history.lastDate}
         </p>}
-        <InfoDetails label={label('Apie bėgimų istoriją','About running history')}>{label('Neįrašyta nereiškia, kad nebėgai. Savaitės be duomenų nėra nulinis krūvis.',
-          'Missing records do not mean you did not run. Weeks without data are not zero load.')}</InfoDetails>
+
       </section>
       {model.load&&<ObservedLoadPanel load={model.load}/>}
       {model.aerobicTrend&&<ComparableAerobicPanel trend={model.aerobicTrend}/>}

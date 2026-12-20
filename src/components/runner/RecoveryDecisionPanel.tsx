@@ -1,6 +1,6 @@
 import { formatDate } from '../../lib/format';
 import { num } from '../../i18n/i18n';
-import { DataSegments, InfoDetails, MeasuredBars, MetricTile } from '../VisualEvidence';
+import { DataSegments, MeasuredBars, MetricTile } from '../VisualEvidence';
 import type { returnContext } from '../../../server/adaptiveCoach/returnContext';
 import type { recoveryContext } from '../../../server/adaptiveCoach/recoveryContext';
 
@@ -27,7 +27,7 @@ export function RecoveryDecisionPanel({evidence,returnEvidence,reasons,status,lt
   const idx=lt?0:1, label=(a:string,b:string)=>lt?a:b;
   const actualReasons=decisionKeys.filter(k=>reasons.includes(k)).map(reasonLabel).filter(Boolean);
   return <details className="ritmas-editor">
-    <summary className="font-semibold">{label('Atsistatymas ir trenerio sprendimas','Recovery and coach decision')}</summary>
+    <summary className="font-semibold">{label('Atsistatymas','Recovery')}</summary>
     <div className="mt-3 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <strong className={'rounded-full px-3 py-1.5 '+(status==='hold'?'bg-error-container text-on-error-container':'bg-surface-container-high')}>{statusTitle[status as Decision]?.[idx]}</strong>
@@ -76,14 +76,7 @@ export function RecoveryDecisionPanel({evidence,returnEvidence,reasons,status,lt
           </div>}
         </section>;
       })}</div>
-      <InfoDetails label={label('Atsistatymo vertinimo pagrindas','Recovery evidence details')}>
-        {returnEvidence?.confirmed&&<p>{label('Lengvo grįžimo įrašuose:','Easy return runs logged on:')} {returnEvidence.confirmed.observedEasyDays} {label('d.','days')}</p>}
-        {!evidence.latestDate&&<p>{label('Nėra šios arba vakarykštės dienos palyginimui tinkamų matavimų.','No fresh readings today or yesterday.')}</p>}
-        {evidence.available>0&&<p>{evidence.bad}/{evidence.available} {label('palyginamų rodiklių nukrypo','comparable signals deviated')}</p>}
-        {actualReasons.length>0&&<ul className="list-disc ps-4">{actualReasons.map(r=><li key={r}>{r}</li>)}</ul>}
-        <p>{label('Lyginami tos pačios matavimo tvarkos įrašai. Pulso rodikliai gali būti susiję. Pavienis nukrypimas nėra diagnozė; neįrašytos dienos nevertinamos.',
-          'Only readings from the same measuring protocol are compared. Heart-rate metrics can be related. An isolated deviation is not a diagnosis; unrecorded days are not assessed.')}</p>
-      </InfoDetails>
+
     </div>
   </details>;
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { InfoDetails, MetricTile } from '../VisualEvidence';
+import { MetricTile } from '../VisualEvidence';
 import { formatDate, formatDistance } from '../../lib/format';
 import { num, useLang } from '../../i18n/i18n';
 import { useMe } from '../../auth/AuthContext';
@@ -55,13 +55,6 @@ export function ObservedLoadPanel({load}:{load:ObservedLoad}) {
         {d(w.from)} – {d(w.through)} · {value(w[mode])} · {w.loggedRuns} {label('įr.','logs')}{w[mode]!==null&&partial(w)?label(' · dalis įrašų',' · partial'):''}
       </p>;})()}
     </div>
-    <InfoDetails label={label('Apie krūvį ir atskaitą','About load and reference')}>
-      {!ref&&<p>{label(
-        `Atskaitai reikia bent ${load.minReferenceWeeks} ankstesnių savaičių su tiek pat bėgimų ir bėgimo dienų bei užpildytais šio rodiklio duomenimis.`,
-        `A reference requires at least ${load.minReferenceWeeks} earlier weeks with the same count of runs and run days, and all measurements for this metric.`)}</p>}
-      {mode==='effortPoints'&&<p>{label('Įrašytos minutės × pastangų įvertis nuo 1 iki 10.','Logged minutes × reported effort from 1 to 10.')}</p>}
-      <p>{label('Tai įrašytų bėgimų krūvis, ne visas krūvis ar saugi jo riba. Tuščia savaitė nereiškia poilsio.',
-        'This is recorded running load, not total load or a safe limit. An empty week does not mean rest.')}</p>
-    </InfoDetails>
+
   </section>;
 }

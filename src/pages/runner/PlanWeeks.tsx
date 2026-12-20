@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useMe } from '../../auth/AuthContext';
 import type { AiPlan, WorkoutKind } from '../../lib/api';
-import { addDays, formatDate, formatDistance, formatPace, KIND_META, metresToUnit } from '../../lib/format';
+import { addDays, formatDate, formatDistance, formatPace, KIND_META, metresToUnit, startOfWeek } from '../../lib/format';
 import { stored, t } from '../../i18n/i18n';
 
 const SHOW_WEEKS = 6;
@@ -86,10 +86,9 @@ export function PlanWeeks({ plan }: { plan: Pick<AiPlan, 'weeks' | 'workouts' | 
   const byDate = new Map(workouts.map((w) => [w.date, w]));
   const weeks = (plan.weeks.length ? plan.weeks.map((w) => w.weekStart) : [plan.from]).slice(0, SHOW_WEEKS);
   const used = new Set(workouts.map((w) => w.kind));
-  const selectedWeek = selected ? plan.weeks.find((week) => week.weekStart === selected.date.slice(0, 8) + '01') : undefined;
   const selectedWeekByStart = selected
-    ? plan.weeks.find((week) => week.weekStart === addDays(selected.date, -((new Date(selected.date + 'T00:00:00Z').getUTCDay() + 6) % 7)))
-    : selectedWeek;
+    ? plan.weeks.find((week) => week.weekStart === startOfWeek(selected.date))
+    : undefined;
 
   return (
     <div className="space-y-3 text-left">

@@ -4,6 +4,7 @@ import { formatDate, formatDistance, formatPace, formatRaceTime } from '../../li
 import { useApi } from '../../lib/useApi';
 import { num, useLang } from '../../i18n/i18n';
 import { Card, ErrorNote, Loading } from '../ui';
+import { InfoDetails, MetricTile } from '../VisualEvidence';
 import { ComparableAerobicPanel, type ComparableAerobicTrend } from './ComparableAerobicPanel';
 import { ObservedLoadPanel, type ObservedLoad } from './ObservedLoadPanel';
 
@@ -112,16 +113,49 @@ export function AthleteEvidencePanel() {
     <div>
       <p className="ritmas-kicker">{label('Pažanga','Progress')}</p>
       <h3 className="font-headline text-2xl text-on-surface">{heading}</h3>
-      <p className="text-sm text-on-surface-variant">
-        {label('Penki atskiri vertinimai pagal turimus RUNN įrašus. Tai ne bendras formos balas ar leidimas didinti krūvį.',
-          'Five separate views of available RUNN records, not an overall fitness score or clearance to train harder.')}
-      </p>
+      <InfoDetails label={label('Apie rodiklius','About the assessments')}>{label(
+        'Penki atskiri vertinimai pagal turimus RUNN įrašus. Tai ne bendras formos balas ar leidimas didinti krūvį.',
+        'Five separate views of available RUNN records, not an overall fitness score or clearance to train harder.')}</InfoDetails>
     </div>
     {loading&&!data&&<Loading label={label('Kraunami rodikliai…','Loading evidence…')} />}
     <ErrorNote message={error} onRetry={reload} />
     {data?.model===null&&<p className="text-sm text-on-surface-variant">{label('Rodikliai atsiras įjungus adaptyvų trenerį ir davus sutikimą.',
       'Enable and consent to the adaptive coach to see these assessments.')} <a className="underline underline-offset-2" href="#/adaptive-coach">{label('Atverti trenerį','Open coach')}</a></p>}
     {model&&<>
+      <div className="grid items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {model.assessments.map(a=>{
+          const leadKeys = {
+            aerobic:['easyPace','easyEff','observedDrift'], recovery:['hrv','rhr','sleep','fatigue'],
+            speed:['raceTime','criticalSpeedPace','latestRacePace'], endurance:['longest','target','frequency'],
+            loadTolerance:['usualWeekly','volume28','volume7'],
+          }[a.key];
+          const lead=leadKeys.map(key=>a.metrics.find(m=>m.key===key)).find(m=>m!=null)??a.metrics[0];
+          const shape={
+            aerobic:'M2 12h4l3-7 4 14 3-7h6', recovery:'M19 15A8 8 0 0 1 9 5a8 8 0 1 0 10 10Z',
+            speed:'M13 2 4 14h7l-1 8 10-12h-7l1-8Z', endurance:'M3 19 10 7l4 6 3-4 4 10H3Z',
+            loadTolerance:'M5 19v-5m5 5V9m5 10V5m5 14V3',
+          }[a.key];
+          return <details key={a.key} className="visual-axis min-w-0 rounded-xl border border-outline-variant bg-surface-container px-3 py-1">
+            <summary className="visual-axis-summary">
+              <span className="visual-axis-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={shape}/></svg></span>
+              <span className="min-w-0">
+                <strong className="block text-sm">{assessments[a.key]?.[lt?0:1]??a.key}</strong>
+                <span className="block text-xs text-on-surface-variant">{lead?captions(metrics,lead.key):a.status==='blocked'?label('Nevertinama','Not assessed'):label('Trūksta duomenų','No evidence')}</span>
+              </span>
+              <span className="text-right">
+                {lead&&<span className="block font-headline text-sm tabular-nums">{metricValue(lead.value,lead.unit)}</span>}
+                <span className="visual-axis-chevron inline-block text-xs" aria-hidden="true">⌄</span>
+              </span>
+            </summary>
+            {lead&&<dl className="grid grid-cols-2 gap-2 pb-2">{a.metrics.map(m=><MetricTile key={m.key} label={captions(metrics,m.key)} value={metricValue(m.value,m.unit)} extra={m.samples+' '+label('įr.','obs.')} />)}</dl>}
+            <InfoDetails label={label('Duomenų pagrindas','Evidence details')}>
+              {a.status==='observed'&&<p>{label('Yra duomenų · vertinimas ribotas','Evidence available · limited assessment')}</p>}
+              {a.metrics.length>0&&<ul>{a.metrics.map(m=><li key={m.key}>{captions(metrics,m.key)} · {m.provenance.type==='derived'?label('apskaičiuota','derived'):label('pateikta','reported')} · {m.provenance.lastDate}</li>)}</ul>}
+              {a.missing.length>0&&<p>{label('Trūksta:','Missing:')} {a.missing.map(s=>captions(gaps,s)).join(', ')}</p>}
+            </InfoDetails>
+          </details>;
+        })}
+      </div>
       <section className="space-y-3 rounded-xl border border-outline-variant bg-surface-container p-3 sm:p-4">
         <h4 className="font-headline text-lg text-on-surface">{label('Bėgimų istorija','Running history')}</h4>
         <div className="flex flex-wrap gap-2" aria-label={label('Istorijos laikotarpis','History period')}>
@@ -157,29 +191,11 @@ export function AthleteEvidencePanel() {
         {model.history.firstDate&&model.history.lastDate&&<p className="text-xs text-on-surface-variant">
           {label('Pirmas ir paskutinis įrašas:','First and latest record:')} {model.history.firstDate} · {model.history.lastDate}
         </p>}
-        <p className="text-xs text-on-surface-variant">{label('Neįrašyta nereiškia, kad nebėgai. Savaitės be duomenų nėra nulinis krūvis.',
-          'Missing records do not mean you did not run. Weeks without data are not zero load.')}</p>
+        <InfoDetails label={label('Apie bėgimų istoriją','About running history')}>{label('Neįrašyta nereiškia, kad nebėgai. Savaitės be duomenų nėra nulinis krūvis.',
+          'Missing records do not mean you did not run. Weeks without data are not zero load.')}</InfoDetails>
       </section>
       {model.load&&<ObservedLoadPanel load={model.load}/>}
       {model.aerobicTrend&&<ComparableAerobicPanel trend={model.aerobicTrend}/>}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {model.assessments.map(a=><section key={a.key} className="space-y-2 rounded-xl border border-outline-variant bg-surface-container p-3">
-          <div>
-            <h4 className="font-headline text-lg text-on-surface">{assessments[a.key]?.[lt?0:1]??a.key}</h4>
-            <p className="text-xs text-on-surface-variant">{a.status==='observed'?label('Yra duomenų · vertinimas ribotas','Evidence available · limited assessment'):
-              a.status==='blocked'?label('Nevertinama','Not assessed'):label('Trūksta duomenų','Insufficient evidence')}</p>
-          </div>
-          {a.metrics.length>0&&<dl className="space-y-1 text-sm">{a.metrics.map(m=><div key={m.key} className="flex flex-wrap justify-between gap-x-2">
-            <dt className="text-on-surface-variant">{captions(metrics,m.key)}</dt>
-            <dd>{metricValue(m.value,m.unit)} <small className="text-on-surface-variant">· {m.samples} {label('įr.','obs.')}</small></dd>
-          </div>)}</dl>}
-          {a.metrics.length>0&&<details className="text-xs text-on-surface-variant">
-            <summary className="cursor-pointer">{label('Kuo remiasi','Evidence details')}</summary>
-            <ul className="mt-1 space-y-1">{a.metrics.map(m=><li key={m.key}>{captions(metrics,m.key)} · {m.provenance.type==='derived'?label('apskaičiuota','derived'):label('pateikta','reported')} · {m.provenance.lastDate}</li>)}</ul>
-          </details>}
-          {a.missing.length>0&&<p className="break-words text-xs text-on-surface-variant">{label('Trūksta:','Missing:')} {a.missing.map(s=>captions(gaps,s)).join(', ')}</p>}
-        </section>)}
-      </div>
     </>}
   </Card>;
 }

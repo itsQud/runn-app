@@ -1,6 +1,7 @@
 import type { Macrocycle } from '../../../server/adaptiveCoach/macrocycle';
 import type { racePreparationEvidence } from '../../../server/adaptiveCoach/racePreparation';
 import { formatDate, formatRaceTime } from '../../lib/format';
+import { DataSegments, InfoDetails, MetricTile } from '../VisualEvidence';
 
 const labels = {
   lt: {
@@ -74,17 +75,30 @@ function PreparationEvidence({e,lang}:{e:Evidence;lang:'lt'|'en'}) {
   const km=(m:number)=>new Intl.NumberFormat(lang,{maximumFractionDigits:2}).format(m/1000);
   return <section className="space-y-2 border-t border-current/15 pt-3">
     <h3 className="font-semibold">{l.title}</h3>
-    <p>{l.countdown}: <strong>{e.daysToRace}</strong>{e.currentPhase&&<> · {l.phase}: <strong>{labels[lang].phase[e.currentPhase]}</strong></>}</p>
-    <p className="ritmas-overview-hint"><time dateTime={e.window.from}>{day(e.window.from)}</time> – <time dateTime={e.window.to}>{day(e.window.to)}</time></p>
-    <p>{l.scope}: <strong>{e.runs}</strong> · {l.classified}: <strong>{e.classified}</strong></p>
-    {l.state[e.status]&&<p>{l.state[e.status]}</p>}
-    {e.focus&&e.classified>0&&<p>{l.focus[e.focus]}: <strong>{e.focusSessions}</strong>{e.specificFrom<=e.window.to&&<> · {l.since}: <strong>{e.focusSessionsInSpecificWindow}</strong></>}</p>}
-    {e.latestFocusDate&&<p>{l.date}: <time dateTime={e.latestFocusDate}>{day(e.latestFocusDate)}</time></p>}
-    {e.longestMarkedLongM!==null&&<p>{l.longest}: <strong>{km(e.longestMarkedLongM)} km</strong></p>}
-    {e.focus&&(e.previousFinish
-      ? <p>{l.finish}: <strong>{formatRaceTime(e.previousFinish.seconds)}</strong> · <time dateTime={e.previousFinish.date}>{day(e.previousFinish.date)}</time></p>
-      : <p>{l.noFinish}</p>)}
-    <p className="ritmas-overview-hint">{l.caveat}</p>
+    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <MetricTile label={l.countdown} value={e.daysToRace}/>
+      {e.currentPhase&&<MetricTile label={l.phase} value={labels[lang].phase[e.currentPhase]}/>}
+      {e.focus&&e.classified>0&&<MetricTile label={l.focus[e.focus]} value={e.focusSessions}/>}
+      {e.longestMarkedLongM!==null&&<MetricTile label={l.longest} value={km(e.longestMarkedLongM)+' km'}/>}
+      {e.previousFinish&&<MetricTile label={l.finish} value={formatRaceTime(e.previousFinish.seconds)} extra={day(e.previousFinish.date)}/>}
+    </dl>
+    {e.runs>0&&<div>
+      <DataSegments label={l.scope+': '+e.runs+' · '+l.classified+': '+e.classified} parts={[
+        {key:'typed',amount:e.classified,label:l.classified,variant:'current'},
+        {key:'untyped',amount:e.runs-e.classified,label:lang==='lt'?'Be tipo':'Untyped',variant:'empty'},
+      ]}/>
+      <div className="mt-1 flex justify-between gap-2 text-xs text-on-surface-variant">
+        <span>{l.scope}: {e.runs}</span><span>{l.classified}: {e.classified}</span>
+      </div>
+    </div>}
+    {l.state[e.status]&&<p className="text-xs text-on-surface-variant">{l.state[e.status]}</p>}
+    <InfoDetails label={lang==='lt'?'Apie pasirengimo duomenis':'About race-training evidence'}>
+      <p><time dateTime={e.window.from}>{day(e.window.from)}</time> – <time dateTime={e.window.to}>{day(e.window.to)}</time></p>
+      {e.focus&&e.classified>0&&e.specificFrom<=e.window.to&&<p>{l.since}: {e.focusSessionsInSpecificWindow}</p>}
+      {e.latestFocusDate&&<p>{l.date}: {day(e.latestFocusDate)}</p>}
+      {e.focus&&!e.previousFinish&&<p>{l.noFinish}</p>}
+      <p>{l.caveat}</p>
+    </InfoDetails>
   </section>;
 }
 
@@ -95,17 +109,21 @@ export function MacrocycleOutline({outline,lang,evidence}:{outline:Macrocycle;la
     <div className="mt-3 space-y-3">
       <p>{l.race}: <time dateTime={outline.goal.date}>{day(outline.goal.date)}</time> · {Math.round(outline.goal.distanceM)/1000} km</p>
       {evidence&&<PreparationEvidence e={evidence} lang={lang}/>}
-      <p>{l.overview}</p>
-      {outline.baseEvidence==='insufficient' && <p>{l.limited}</p>}
-      {outline.weeklyStatus==='hold' && <p>{l.hold}</p>}
-      <ol className="ritmas-plan-list">
-        {outline.phases.map(p=><li key={p.phase+':'+p.from} className="space-y-1">
-          <strong>{l.phase[p.phase]}</strong>
-          <div className="ritmas-overview-hint"><time dateTime={p.from}>{day(p.from)}</time>{p.from!==p.to&&<> – <time dateTime={p.to}>{day(p.to)}</time></>}</div>
-          <p>{l.emphasis[p.emphasis]}</p>
-          {p.conditional&&p.phase!=='race'&&<small>{l.conditional}</small>}
-        </li>)}
+      <DataSegments label={outline.phases.map(p=>l.phase[p.phase]+': '+day(p.from)+' – '+day(p.to)).join('; ')}
+        parts={outline.phases.map(p=>({key:p.phase+p.from,amount:1+(Date.parse(p.to)-Date.parse(p.from))/86400000,
+          label:l.phase[p.phase],variant:p.phase===evidence?.currentPhase?'current':p.phase==='race'?'reference':'context'}))}/>
+      <ol className="flex flex-wrap gap-1.5" aria-label={l.title}>
+        {outline.phases.map(p=><li key={p.phase+p.from} className="rounded-full border border-outline-variant px-2.5 py-1 text-xs">{l.phase[p.phase]}</li>)}
       </ol>
+      {outline.baseEvidence==='insufficient' && <p className="text-xs">{l.limited}</p>}
+      {outline.weeklyStatus==='hold' && <p className="text-xs font-semibold">{l.hold}</p>}
+      <InfoDetails label={lang==='lt'?'Etapų datos ir gairės':'Phase dates and guidelines'}>
+        <p>{l.overview}</p>
+        <ol className="mt-1 space-y-2">{outline.phases.map(p=><li key={p.phase+':'+p.from}>
+          <strong>{l.phase[p.phase]}</strong> · <time dateTime={p.from}>{day(p.from)}</time>{p.from!==p.to&&<> – <time dateTime={p.to}>{day(p.to)}</time></>}
+          <p>{l.emphasis[p.emphasis]} {p.conditional&&p.phase!=='race'&&<small>· {l.conditional}</small>}</p>
+        </li>)}</ol>
+      </InfoDetails>
       <p>{l.review}: <time dateTime={outline.reviewOn}>{day(outline.reviewOn)}</time></p>
     </div>
   </details>;

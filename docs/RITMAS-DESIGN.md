@@ -21,3 +21,13 @@ These links are first-party product material; not a claim that we tested authent
 ## Local brand assets
 - The editorial image embeds an optimized WebP in public/landing/ritmas-dawn.svg; the graphic is generated for RUNN and is not an event photograph.
 - Fonts are served first-party to avoid blank labels, raw ligature text and remote font requests. Lexend/Manrope ship Latin and Latin Extended (including Lithuanian); see public/fonts for licenses. Material Symbols Outlined is a subset covering the app's current icon names. When adding an icon, regenerate the subset against the current frontend strings or use the existing inline SVG pictogram component.
+
+## Graphics first, text last (standing requirement)
+
+Applies to implementation, review and maintenance on every RUNN screen (phone first), including all new analytical engines. Do not remove calculations, source facts, warnings, actions, or access controls to simplify the view.
+
+- Show the decision or measured change first: brief titles and units, numbers, then the right chart. Use time-series for time, bars for comparable counts/totals, and ranges for forecast bounds. Rings or progress fills need a real denominator. No axes or graphics that imply a score, probability, zero or continuous trend when evidence does not exist.
+- Keep the five athlete assessments distinct inside a shared card system; never synthesize one overall score or artificial 0–100 track. A single observed value is a number, not a trend. Missing values are visually distinct from zero and real rest.
+- Use RUNN semantic color/type/icon tokens, redundant cues besides color, and locale-aware units. Details and methods open from a labelled information icon; necessary warnings, errors and actions remain directly visible. Every chart has a text equivalent for assistive technology; interactive plots work with touch and keyboard as well as a pointer.
+- Never put demo data in a live account view. A prediction band is not a calibrated probability. Respect privacy, consent, keyboard focus, reduced motion and both themes. Review mobile and desktop with rich, partial and empty fixtures; check translations and no horizontal page overflow before approval.
+- Review affected screens end to end: home, progress, goal, coach, calendar, activities/detail, recovery, races, profile and onboarding; also check linked coach/admin views for regressions. Use sparse labels rather than adding an explanatory panel for every new capability. Preserve list/table semantics where lookup or editing is the main task.

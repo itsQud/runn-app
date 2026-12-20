@@ -55,6 +55,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Explore plans opens as a side drawer instead of a pop-up.
 - Only trainers (and admins) can create plans; runners pick from the catalog.
 - Plano peržiūroje galima pasirinkti kiekvieną treniruotę ir matyti jos paskirtį, atlikimo nurodymus, tempą bei kitus turimus rodiklius.
+- Adaptyvaus trenerio savaitės plane galima pasirinkti treniruotę ir matyti jos paskirtį, atlikimo būdą bei pagrįstus tempo, pulso, pastangų ir atkarpų rodiklius.
 
 ## [0.2.0] - 2026-12-19
 

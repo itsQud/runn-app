@@ -46,5 +46,5 @@ test('unsupported split quality, ambiguous same-day evidence, or unseen logs nev
   const withheld=athleteEvidence({...base,runs:[...recent,...old.slice(0,2)].map(x=>x.run)
     .concat({...old[2].run,knownAt:'2026-12-21T00:00:00Z'})});
   assert.equal(withheld.aerobicTrend.comparison,null);
-  assert.equal(athleteEvidence({...base,runs:[...recent,...old.slice(0,2)].map(x=>x.run).concat(oldWithoutGroup)}).aerobicTrend.comparison,null);
+  assert.equal(athleteEvidence({...base,runs:[...[...recent,...old.slice(0,2)].map(x=>x.run),oldWithoutGroup]}).aerobicTrend.comparison,null);
 });

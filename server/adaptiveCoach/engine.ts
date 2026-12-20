@@ -12,7 +12,7 @@ export type Profile = {
   pastInjury: boolean; focus?: TrainingFocus; easyPace?: [number, number]; easyHr?: [number, number];
 };
 export type Timed<T> = T & { happenedAt: string; knownAt: string };
-export type Run = { id: string; date: string; seconds?: number; distanceM?: number; avgHr?: number; sources?: string[]; hard?: boolean; rpe?: number; intervals?: number[] };
+export type Run = { kind?: 'recovery'|'easy'|'long'|'tempo'|'intervals'; id: string; date: string; seconds?: number; distanceM?: number; avgHr?: number; sources?: string[]; hard?: boolean; rpe?: number; intervals?: number[] };
 export type Wellness = { date: string; source: string; hrvMs?: number; restingHr?: number; sleepS?: number };
 export type PlanKind = 'rest' | 'run_walk' | 'easy' | 'long' | 'tempo' | 'intervals' | 'race_review';
 export type Session = { date: string; kind: PlanKind; minutes: number; qualityMinutes: number; rpe?: [number,number]; pace?: [number,number]; hr?: [number,number]; steps?: {kind: 'warmup'|'work'|'recovery'|'cooldown'; minutes: number}[] };

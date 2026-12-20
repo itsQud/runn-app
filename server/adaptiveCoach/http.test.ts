@@ -1,4 +1,5 @@
 import test from 'node:test';
+import type { athleteEvidence } from './athleteEvidence.ts';
 import { PILOT_AUTO_HISTORY_STATUS } from './history.ts';
 import assert from 'node:assert/strict';
 import express, { type ErrorRequestHandler } from 'express';
@@ -39,6 +40,7 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
       assert.equal(r.status,201);const result=await bodyOf(r);return {cookie:r.headers.get('set-cookie')!.split(';')[0],id:result.user!.id};
     };
     const anonymous=await call('/adaptive-coach');assert.equal(anonymous.status,401);
+    assert.equal((await call('/adaptive-coach/athlete-model')).status,401);
     const a=await signup('coach-test-runner-1'),b=await signup('coach-test-runner-2'),c=await signup('coach-test-trainer','trainer');
     const path='/adaptive-coach';
     const cap=async(cookie:string)=>(await bodyOf(await call('/me','GET',undefined,cookie))).user?.adaptiveCoachPilot;
@@ -78,6 +80,9 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     legacyRow('future-provider-fixture',a.id,'garmin','Running',addDays(todayLocal(),1));
     const beforeConsent=await call(path+'?runnerId='+b.id,'GET',undefined,a.cookie);
     assert.equal(beforeConsent.headers.get('cache-control'),'private, no-store');
+    const modelBefore=await call(path+'/athlete-model','GET',undefined,a.cookie);
+    assert.equal(modelBefore.headers.get('cache-control'),'private, no-store');
+    assert.deepEqual(await modelBefore.json(),{model:null});
     assert.equal((await bodyOf(beforeConsent)).historySources,undefined);
     run("INSERT INTO workouts (id,runner_id,date,kind,title,distance_m,updated_at) VALUES (?,?,?,?,?,?,?)",'calendar-fixture',a.id,day,'easy','Legacy calendar synthetic row',9000,new Date().toISOString());
     assert.equal((await call('/adaptive-coach/runs','POST',{ownData:true,runs:[{date:day,seconds:10}]},a.cookie)).status,409);
@@ -96,6 +101,10 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     const rows={ownData:true,runs:[{date:day,distanceM:3200,seconds:1080,avgHr:140,intervals:[60,64]}]};
     const r=await call(path+'/runs','POST',rows,a.cookie);
     assert.equal(r.status,200);assert.equal((await bodyOf(r)).inserted,1);
+    const model=((await (await call(path+'/athlete-model?runnerId='+b.id,'GET',undefined,a.cookie)).json()) as {model:ReturnType<typeof athleteEvidence>}).model;
+    assert.equal(model.history.windows[0].distanceM,3200,'only recipient-owned data, never legacy rows');
+    assert.equal(model.assessments.length,5);
+    assert.equal((await call(path+'/athlete-model','GET',undefined,b.cookie)).status,404);
     const dup=await call(path+'/runs','POST',rows,a.cookie);
     assert.equal((await bodyOf(dup)).inserted,0);
     assert.equal((await call(path+'/planned','POST',{ownData:true,plans:[{date:day,kind:'intervals',distanceM:3000,avgHr:144,intervals:[60,60]}]},a.cookie)).status,200);
@@ -124,11 +133,17 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
       lookbackDays:365,ownerRecordedRuns:0,excludedProviderRunRows:1,excludedUnverifiedRunRows:0,excludedDemoRunRows:0,
     });
     assert.equal(ownOnly.plan?.stats.runs,0);
+    const other=((await (await call(path+'/athlete-model?runnerId='+a.id,'GET',undefined,b.cookie)).json()) as {model:ReturnType<typeof athleteEvidence>}).model;
+    assert.equal(other.history.windows[0].distanceM,null);
     delete process.env[flag];
     assert.equal(await cap(a.cookie),false);
     assert.equal((await call(path,'GET',undefined,a.cookie)).status,404);
     // Withdrawal works even when the experiment was paused and does not change Calendar.
     assert.equal((await call(path,'DELETE',undefined,a.cookie)).status,200);
+    assert.equal((await call(path+'/athlete-model','GET',undefined,a.cookie)).status,404);
+    process.env[flag]='1';
+    assert.deepEqual(await (await call(path+'/athlete-model','GET',undefined,a.cookie)).json(),{model:null});
+    delete process.env[flag];
     process.env[flag]='1';
     assert.deepEqual(await(await call(path,'GET',undefined,a.cookie)).json(),{profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS});
     assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_events WHERE runner_id=?',a.id)?.n,0);

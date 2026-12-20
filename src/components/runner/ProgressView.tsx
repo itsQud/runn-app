@@ -7,6 +7,7 @@ import { useApi } from '../../lib/useApi';
 import { GroupedBarChart, Legend, LineChart, Ring } from '../charts';
 import { SERIES } from '../styles';
 import { Card, CardTitle, ErrorNote, Loading, Stat } from '../ui';
+import { AthleteEvidencePanel } from './AthleteEvidencePanel';
 import { RaceForecastPanel } from './RaceForecastPanel';
 import { GoalCard } from './GoalCard';
 import { useSection } from '../../lib/sections';
@@ -28,8 +29,9 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
   const [editingGoal, setEditingGoal] = useState(false);
   const lithuanian = useLang() === 'lt';
 
-  if (loading && !data) return <Loading label={t('Crunching the numbers…')} />;
-  if (!data) return <ErrorNote message={error} onRetry={reload} />;
+  const evidence = runnerId===me.id && me.adaptiveCoachPilot===true ? <AthleteEvidencePanel /> : null;
+  if (loading && !data) return <>{evidence}<Loading label={t('Crunching the numbers…')} /></>;
+  if (!data) return <>{evidence}<ErrorNote message={error} onRetry={reload} /></>;
 
   const a = data.adherence6w;
   const weekLabel = (d: string) => formatDate(d, { day: 'numeric', month: 'short' });
@@ -42,6 +44,7 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
           <h2 className="ritmas-feature-title">{lithuanian ? 'Tavo bėgimo pažanga' : 'Your running progress'}</h2>
         </div>
       </header>
+      {evidence}
       <ErrorNote message={error} onRetry={reload} />
 
       {/* Observed activity and plan adherence precede projections. */}
@@ -63,7 +66,7 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
             <Stat label={t('Longest run')} value={`${num(metresToUnit(data.longestRunKm * 1000, u), 1)} ${unitLabel(u)}`} hint={t('last 6 weeks')} />
             <Stat label={t('Unplanned runs')} value={a.unplanned} hint={t('last 6 weeks')} />
             <Stat
-              label={t('Fitness score')}
+              label={lithuanian ? 'VDOT įvertis' : 'Estimated VDOT'}
               value={data.fitness ? num(data.fitness.vdot, 1) : '–'}
               hint={data.fitness ? `VDOT · ${data.fitness.method === 'heart_rate' ? t('from heart rate') : t('from pace')}` : t('needs runs of 20+ min')}
             />
@@ -100,17 +103,17 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
 
         {show.fitness && (
         <Card className="ritmas-progress-panel">
-          <CardTitle>{t('Fitness trend')}</CardTitle>
+          <CardTitle>{lithuanian ? 'VDOT įverčio tendencija' : 'Estimated VDOT trend'}</CardTitle>
           {data.vdotTrend.some((p) => p.vdot != null) ? (
             <LineChart
-              ariaLabel={t('Fitness score (VDOT) per week over the last 12 weeks')}
+              ariaLabel={lithuanian ? 'Savaitiniai VDOT įverčiai per 12 savaičių' : 'Estimated weekly VDOT over 12 weeks'}
               points={data.vdotTrend.map((p) => ({
                 label: weekLabel(p.weekStart),
                 value: p.vdot,
                 tooltip: (
                   <>
                     <p className="font-semibold">{t('Week of {date}', { date: weekLabel(p.weekStart) })}</p>
-                    <p>{t('Fitness score {vdot}', { vdot: p.vdot != null ? num(p.vdot, 1) : '–' })}</p>
+                    <p>{(lithuanian ? 'VDOT įvertis: ' : 'Estimated VDOT: ') + (p.vdot != null ? num(p.vdot, 1) : '–')}</p>
                   </>
                 ),
               }))}

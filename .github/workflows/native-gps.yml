@@ -26,7 +26,9 @@ jobs:
       - run: npm ci && npm run build
       - working-directory: native
         run: npm install --ignore-scripts --no-audit --no-fund && npm run prepare:android
-      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - working-directory: native/android
         run: bash gradlew --no-daemon testDebugUnitTest :app:assembleDebug
       - uses: actions/upload-artifact@v4

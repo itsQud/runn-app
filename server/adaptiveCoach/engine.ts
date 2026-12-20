@@ -1,5 +1,6 @@
 import { addDays, daysBetween, eachDay, todayLocal, weekdayMon0 } from '../analytics/dates.ts';
 
+import { goalWindows } from './macrocycle.ts';
 import { eventBlock, raceSpecificity, type TrainingFocus, type RaceBand } from './specificity.ts';
 
 export const VERSION = 'adaptive-0.4.2';
@@ -93,7 +94,8 @@ export function generateAdaptive(input: Input): Plan {
   const goalDays=g ? daysBetween(date,g.date):null;
   const focus=p.focus??'balanced';
   const race=raceSpecificity(g?.distanceM);
-  const TAPER=race?.taperDays ?? (g && g.distanceM>=30000 ? 21 : g && g.distanceM>=15000 ? 14 : 7);
+  const windows=g ? goalWindows(g.distanceM) : null;
+  const TAPER=windows?.taperDays ?? 7;
   const filtered=distinct(input.runs.filter(r=>known(r,input.asOf) && r.date<=date && r.date>=addDays(date,-30)), r=>r.id);
   const runs=filtered.filter(r=>adequate(r.seconds));
   const weeks=Array.from({length:4},(_,i)=>runs.filter(r=>{const d=daysBetween(r.date,date);return d>=1+7*i&&d<=7+7*i;}));
@@ -128,7 +130,7 @@ export function generateAdaptive(input: Input): Plan {
   // Product heuristics, not medical clearance or claims from a single training study.
   const protectedDays=actualRace ? actualRace.distanceM>=40000 ? 7 : actualRace.distanceM>=15000 ? 4 : 2 : 0;
   const recentRace=daysSinceRace<=protectedDays+7;
-  const phase: Plan['phase']=recentRace?'post-race':goalDays!==null&&goalDays>=0&&goalDays<=TAPER?'taper':!familiar||goalDays===null||goalDays>(race?.buildDays??56)||goalDays<0?'foundation':'build';
+  const phase: Plan['phase']=recentRace?'post-race':goalDays!==null&&goalDays>=0&&goalDays<=TAPER?'taper':!familiar||goalDays===null||goalDays>(windows?.specificDays??56)||goalDays<0?'foundation':'build';
   const reasons:string[]=[];
   let status:Plan['status']='normal';
   if (!ageOk){status='hold';reasons.push('adult-scope');}

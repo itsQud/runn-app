@@ -16,6 +16,7 @@ import { HttpError } from '../auth.ts';
 
 type TestResponse = { user?: {id:string;adaptiveCoachPilot?:boolean}; inserted?:number; recorded?:number; profile?:unknown;
   historySources?:{lookbackDays:number;ownerRecordedRuns:number;excludedProviderRunRows:number;excludedUnverifiedRunRows:number;excludedDemoRunRows:number};
+  macrocycle?:{goal:{date:string;distanceM:number};weeklyStatus:string}|null;
   plan?:{status:string;phase:string;reasons:string[];stats:{runs:number}}; comparison?:{delta:{distanceM:number;avgHr:number;intervalDurationS:number[]}}[] };
 const bodyOf=async(r:Response)=>await r.json() as TestResponse;
 
@@ -92,6 +93,17 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     const empty=await bodyOf(await call(path,'GET',undefined,a.cookie));
     assert.equal(empty.recorded,0);
     assert.equal(empty.plan?.stats.runs,0);
+    assert.equal(empty.macrocycle,null);
+    const raceDay=addDays(todayLocal(),270);
+    run('INSERT INTO goals (runner_id,race_name,race_date,distance_m,target_time_s,updated_at) VALUES (?,?,?,?,?,?)',
+      a.id,'Synthetic goal',raceDay,42195,14400,new Date().toISOString());
+    const outline=await bodyOf(await call(path+'?runnerId='+b.id,'GET',undefined,a.cookie));
+    assert.deepEqual(outline.macrocycle?.goal,{date:raceDay,distanceM:42195});
+    assert.equal(outline.macrocycle?.weeklyStatus,outline.plan?.status);
+    run('UPDATE goals SET updated_at=? WHERE runner_id=?',addDays(todayLocal(),1)+'T00:00:00.000Z',a.id);
+    assert.equal((await bodyOf(await call(path,'GET',undefined,a.cookie))).macrocycle,null,'future knowledge is never used');
+    run('DELETE FROM goals WHERE runner_id=?',a.id);
+
     assert.deepEqual(empty.historySources,{
       lookbackDays:365,ownerRecordedRuns:0,excludedProviderRunRows:1,excludedUnverifiedRunRows:1,excludedDemoRunRows:1,
     });

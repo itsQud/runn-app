@@ -1,9 +1,10 @@
+import { createMacrocycle } from '../adaptiveCoach/macrocycle.ts';
 import { Router } from 'express';
 import { z } from 'zod';
 import { HttpError, randomUUID, requireRole, requireUser } from '../auth.ts';
 import { all, db, get, run, tx } from '../db.ts';
 import { addDays, todayLocal } from '../analytics/dates.ts';
-import { comparePlan, generateAdaptive, type CheckIn, type Goal, type Planned, type Profile, type Run, type Timed, type Wellness } from '../adaptiveCoach/engine.ts';
+import { comparePlan, generateAdaptive, known, type CheckIn, type Goal, type Planned, type Profile, type Run, type Timed, type Wellness } from '../adaptiveCoach/engine.ts';
 import { adaptiveCoachAllowed } from '../adaptiveCoach/access.ts';
 import { athleteEvidence } from '../adaptiveCoach/athleteEvidence.ts';
 import type { OwnerCriticalSpeedEffort } from '../adaptiveCoach/criticalSpeed.ts';
@@ -228,7 +229,7 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   });
   const {happenedAt:_,knownAt:__,...prefs}=profile;
   void _;void __;
-  res.json({profile:prefs,automaticHistory:PILOT_AUTO_HISTORY_STATUS,plan,goal:goal?{date:goal.date,distanceM:goal.distanceM}:null,comparison:comparePlan(past,events),
+  res.json({profile:prefs,automaticHistory:PILOT_AUTO_HISTORY_STATUS,plan,macrocycle:createMacrocycle(plan,goal&&known(goal,now)?{date:goal.date,distanceM:goal.distanceM}:undefined),goal:goal?{date:goal.date,distanceM:goal.distanceM}:null,comparison:comparePlan(past,events),
     recorded:training.length,historySources:historySources(u.id,date,training),completedRaces:completedRaces.map(({date,distanceM})=>({date,distanceM})),checkIn:checkIns.filter(c=>c.happenedAt.slice(0,10)===now.slice(0,10)).at(-1)??null});
 }));
 adaptiveCoachRouter.put('/adaptive-coach/profile',route((req,res)=>{

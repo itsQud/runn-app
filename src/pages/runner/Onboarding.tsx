@@ -1,3 +1,5 @@
+import { readRunningBackground, type RunningBackground, type RunningPattern } from '../../lib/runningBackground';
+import { RunningBackgroundFields } from '../../components/runner/RunningBackgroundFields';
 // Runner onboarding retains the existing progression and saves; Ritmas owns presentation only.
 import { PlanPickerCompact } from '../plans/PlanCatalog';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -30,6 +32,7 @@ interface Race {
 interface Answers {
   coaching?: 'runn' | 'trainer' | 'both' | 'later';
   hasRace?: boolean;
+  runningBackground?: RunningBackground;
   race?: Race;
   aim?: 'start' | 'regular' | 'faster' | 'endurance';
   weeklyKm?: 'none' | '0_25' | '25_45' | '45p';
@@ -153,7 +156,7 @@ function Wizard() {
 
   // Order: race → aim → running now → schedule → injury → watch → who plans.
   const screens = useMemo(() => {
-    const s: string[] = ['race'];
+    const s: string[] = ['runningPattern', 'runningBackground', 'race'];
     if (a.hasRace) s.push('raceForm');
     if (!a.hasRace) s.push('aim'); // a clear race goal says what they want
     s.push('load', 'schedule');
@@ -175,6 +178,8 @@ function Wizard() {
   const longDaysFor = (x: Answers) => (x.longRunWeekdays ?? legacyLongRunDays(x.longRunDay)).filter(day=>runningDaysFor(x).includes(day));
   const weekdayOptions=WEEKDAYS_MON0.map(value=>({value,label:formatDate(`2024-01-0${value+1}`,{weekday:'short'})}));
   const readyWith = (x: Answers): Record<string, boolean> => ({
+    runningPattern: x.runningBackground != null,
+    runningBackground: x.runningBackground != null,
     race: x.hasRace != null,
     raceForm: Boolean(x.race?.name.trim() && x.race.date && acceptsRaceDistance(selectedRace, x.race.distanceM) && x.race.surface && (x.race.targetTimeS != null || timeText === '')),
     aim: Boolean(x.aim),
@@ -298,6 +303,29 @@ function Wizard() {
 
   let body: ReactNode = null;
   switch (screen) {
+    case 'runningPattern':
+      body=<Question<RunningPattern>
+        label={lt?'Ar šiuo metu bėgioji?':'Do you currently run?'}
+        value={a.runningBackground?.pattern}
+        onChange={pattern=>pick({runningBackground:a.runningBackground?.pattern===pattern?a.runningBackground:{pattern}})}
+        options={[
+          {value:'regular',label:lt?'Bėgioju reguliariai':'I run regularly',icon:'directions_run'},
+          {value:'occasional',label:lt?'Bėgioju retkarčiais':'I run occasionally',icon:'schedule'},
+          {value:'returning',label:lt?'Dabar nebėgioju, bet anksčiau bėgiojau':'I used to run, but not now',icon:'history'},
+          {value:'starting',label:lt?'Tik pradedu':'I’m just starting',icon:'sprint'},
+        ]}/>;
+      break;
+    case 'runningBackground':
+      body=a.runningBackground?<form className="space-y-4" onSubmit={e=>{
+        e.preventDefault();
+        const runningBackground=readRunningBackground(a.runningBackground,todayIso());
+        forward({...a,runningBackground});
+      }}>
+        <RunningBackgroundFields value={a.runningBackground} lt={lt} today={todayIso()} inputClass={inputClass}
+          onChange={runningBackground=>setA(x=>({...x,runningBackground}))}/>
+        <button type="submit" className="ritmas-onboard__continue h-12 w-full rounded-2xl font-semibold" disabled={busy}>{t('Continue')}</button>
+      </form>:null;
+      break;
     case 'race':
       body = (
         <Question

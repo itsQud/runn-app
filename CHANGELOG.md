@@ -9,6 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
+- Registracijos klausimynas prasideda klausimu, ar šiuo metu bėgioji, ir rodo tik tavo atsakymui aktualius patirties klausimus.
 - Penki „Pažangos“ vertinimai turi atskirus istorijos grafikus ir matavimų skaičių. Nežinomi laikotarpiai nepildomi nuliais.
 - Bėgimams galima priskirti batelių porą ir įrašyti sąlygas bei dinamiką. „Pažangoje“ matyti užfiksuoti matavimai ir porų kilometražas.
 - „Pažangoje“ rodoma, kuriems bėgimams pakanka duomenų, kas neįtraukta ir ko RUNN negali patikrinti.

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { summarizeTrend } from './assessmentTrends.ts';
 import { athleteEvidence } from './athleteEvidence.ts';
 import { addDays } from '../analytics/dates.ts';
 import type { Run, Timed } from './engine.ts';
@@ -120,4 +121,44 @@ test('absent context stays unknown, and measured zero stays distinct from a miss
   assert.deepEqual(empty.surfaces,[]);
   assert.deepEqual(empty.shoes.items,[]);
   assert.equal(empty.dynamics.samples,0);
+});
+
+test('five trend series preserve original units, calendar gaps and historical knowledge cutoffs',()=>{
+  const past={id:'known',date:ago(220),distanceM:5000,seconds:1260,knownAt:ago(220)+'T11:00:00Z'};
+  const series=athleteEvidence({...base,runs:[completed(3),completed(12),completed(26),completed(27,{distanceM:undefined}),
+    completed(53,{distanceM:18000}),completed(54,{distanceM:6000})],
+    races:[past,{...past,id:'recent',date:ago(8),knownAt:ago(7)+'T11:00:00Z',seconds:1200},
+      {...past,id:'other',distanceM:42195,date:ago(20),knownAt:ago(20)+'T11:00:00Z',seconds:11505},
+      {...past,id:'future-known',date:ago(1),knownAt:'2026-12-21T11:00:00Z',seconds:1150}],
+    checkIns:[
+      {happenedAt:ago(3)+'T09:00:00Z',knownAt:ago(3)+'T09:00:00Z',fatigue:1,pain:'none'},
+      {happenedAt:ago(3)+'T11:00:00Z',knownAt:ago(3)+'T11:00:00Z',fatigue:3,pain:'none'},
+      {happenedAt:ago(2)+'T11:00:00Z',knownAt:'2026-12-21T11:00:00Z',fatigue:5,pain:'none'},
+    ],
+  }).assessmentTrends.series;
+  assert.deepEqual(series.map(x=>[x.key,x.unit]),[['aerobic','bpm'],['recovery','fatigue'],['speed','seconds'],['endurance','metres'],['loadTolerance','metres']]);
+  assert.deepEqual(series[1].points.map(x=>x.value),[3]);
+  assert.deepEqual(series[2].points.map(x=>x.value),[1260,1200]);
+  assert.equal(series[2].distanceM,5000);
+  assert.deepEqual(series[3].points.map(x=>x.value),[18000,10000,10000]);
+  assert.deepEqual(series[4].points.map(x=>x.value),[24000,10000]);
+});
+test('aerobic points are same-intent, same-group, similar-pace and exclude unverified/ambiguous days',()=>{
+  const steady=(d:number,hr:number,slot:number,seconds=360,id=String(d))=>({
+    ...completed(d,{id,kind:'easy',distanceM:8000,seconds:8*seconds}),
+    steadyMeasurement:{originalMeasurement:true,steady:true,flat:true,continuous:true,comparableConditions:true,comparisonGroup:slot,
+      splits:Array.from({length:8},(_,i)=>({km:i+1,elapsedS:seconds,avgHr:hr}))},
+  });
+  const a=athleteEvidence({...base,runs:[steady(12,145,1),steady(8,141,1),steady(3,139,1),
+    steady(5,147,2),steady(11,138,1,400),steady(7,150,1),steady(7,155,1,363,'other')]});
+  const trend=a.assessmentTrends.series[0];
+  assert.deepEqual(trend.points.map(p=>p.value),[145,141,139]);
+  assert.equal(a.assessments[0].score,null);
+});
+
+test('the first-to-last delta is suppressed with fewer than three real points, not treated as zero',()=>{
+  const p=(day:number,value:number)=>({date:ago(day),value,samples:1,knownAt:asOf});
+  assert.equal(summarizeTrend([p(4,140),p(1,138)]).delta,null);
+  assert.equal(summarizeTrend([p(4,140),p(2,138),p(1,140)]).delta,0);
+  assert.equal(summarizeTrend([p(4,140),p(2,139),p(1,138)]).delta,-2);
 });

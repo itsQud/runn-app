@@ -9,6 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
+- Penki „Pažangos“ vertinimai turi atskirus istorijos grafikus ir matavimų skaičių. Nežinomi laikotarpiai nepildomi nuliais.
 - Bėgimams galima priskirti batelių porą ir įrašyti sąlygas bei dinamiką. „Pažangoje“ matyti užfiksuoti matavimai ir porų kilometražas.
 - „Pažangoje“ rodoma, kuriems bėgimams pakanka duomenų, kas neįtraukta ir ko RUNN negali patikrinti.
 - Plot recorded race and time-trial paces separately from the observed easy-pace range and your configured pace zone.

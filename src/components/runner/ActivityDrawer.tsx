@@ -6,11 +6,12 @@ import { ActivityInsightPanel } from './RunnTrainer';
 import type { Activity, Source } from '../../lib/api';
 import { formatDate, formatDistance, formatDuration, formatPace, metresToUnit, unitLabel } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
-import { num, stored, t, tMaybe } from '../../i18n/i18n';
+import { num, stored, t, tMaybe, useLang } from '../../i18n/i18n';
 import { MetricStack, RouteMap, type MetricMeta } from '../activityCharts';
 import { TONE_COLOR, type Band, type Tone } from '../chartBands';
 import { ErrorNote, Icon, Loading } from '../ui';
 import { btn } from '../styles';
+import { InfoDetails } from '../VisualEvidence';
 
 interface Lap {
   index: number;
@@ -293,10 +294,9 @@ function ConditionPanel({ details, isRun, maxHr, vdot }: { details: Details; isR
 }
 
 function LapTable({ laps, units, title }: { laps: Lap[]; units: 'km' | 'mi'; title: string }) {
-  const paces = laps.map((l) => (l.distanceM > 50 ? l.durationS / (l.distanceM / 1000) : null));
+  const paces = laps.map(l=>Number.isFinite(l.distanceM)&&Number.isFinite(l.durationS)&&l.distanceM>50&&l.durationS>0 ? l.durationS/(l.distanceM/1000) : null);
   const valid = paces.filter((p): p is number => p != null);
   const fastest = Math.min(...valid);
-  const slowest = Math.max(...valid);
   return (
     <section className="space-y-3">
       <h3 className="font-headline text-lg text-on-surface">{title}</h3>
@@ -317,8 +317,8 @@ function LapTable({ laps, units, title }: { laps: Lap[]; units: 'km' | 'mi'; tit
           <tbody>
             {laps.map((l, i) => {
               const p = paces[i];
-              // Bar length: faster = longer (relative to this activity's laps).
-              const share = p == null || slowest === fastest ? 1 : 0.35 + 0.65 * ((slowest - p) / (slowest - fastest));
+              // Bar length represents speed relative to the fastest recorded lap.
+              const share=p==null?null:fastest/p;
               return (
                 <tr key={l.index} className="border-t border-outline-variant/20">
                   <td className="px-3 py-2 text-on-surface-variant">{l.index}</td>
@@ -327,9 +327,9 @@ function LapTable({ laps, units, title }: { laps: Lap[]; units: 'km' | 'mi'; tit
                   <td className="px-3 py-2 min-w-40">
                     <div className="flex items-center gap-2">
                       <span className="w-16">{p != null ? formatPace(p, units) : '–'}</span>
-                      <span className="h-2 flex-1 rounded-full bg-surface-container-high">
-                        <span className="block h-full rounded-full bg-[var(--color-chart)]" style={{ width: `${share * 100}%` }} />
-                      </span>
+                      {share!==null&&<span className="h-2 flex-1 rounded-full bg-surface-container-high" aria-hidden="true">
+                        <span className="block h-full rounded-full bg-[var(--color-chart)]" style={{width:share*100+'%'}} />
+                      </span>}
                     </div>
                   </td>
                   <td className="px-3 py-2 text-right">{l.avgHr != null ? num(l.avgHr, 0) : '–'}</td>
@@ -347,6 +347,7 @@ function LapTable({ laps, units, title }: { laps: Lap[]; units: 'km' | 'mi'; tit
 }
 
 export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: string; activityId: string; onClose: () => void }) {
+  const lt=useLang()==='lt';
   const me = useMe();
   const units = me.units;
   const showInsights = useSection('activity.insights');
@@ -428,27 +429,12 @@ export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: st
         <div className="flex-1 overflow-y-auto px-5 py-6 md:px-8 space-y-8">
           {loading && !data && <Loading label={t('Loading the recording…')} />}
           <ErrorNote message={error} onRetry={reload} />
-          {a && showInsights && <ActivityInsightPanel runnerId={runnerId} activityId={activityId} />}
           {a && (
             <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-3">
               <Stat label={t('Distance')} value={a.distanceM != null ? formatDistance(a.distanceM, units, 2) : '–'} />
               <Stat label={t('Time')} value={a.durationS != null ? formatDuration(a.durationS) : '–'} />
               <Stat label={t('Avg pace')} value={a.paceSPerKm ? formatPace(a.paceSPerKm, units) : '–'} />
               <Stat label={t('Heart rate')} value={s.avgHr ?? a.avgHr ? `${num(s.avgHr ?? a.avgHr!, 0)}` : '–'} sub={s.maxHr || a.maxHr ? t('max {n} bpm', { n: num(s.maxHr ?? a.maxHr!, 0) }) : undefined} />
-              {s.avgPower != null && <Stat label={t('Running power')} value={`${num(s.avgPower, 0)} W`} sub={s.maxPower ? t('max {n} W', { n: num(s.maxPower, 0) }) : undefined} />}
-              {s.normalizedPower != null && <Stat label={t('Normalized power')} value={`${num(s.normalizedPower, 0)} W`} />}
-              {s.avgCadence != null && <Stat label={t('Cadence')} value={num(s.avgCadence, 0)} sub={t('spm')} />}
-              {(s.elevationGain ?? a.elevationM) != null && <Stat label={t('Elevation gain')} value={`${num(units === 'mi' ? (s.elevationGain ?? a.elevationM!) * 3.28084 : (s.elevationGain ?? a.elevationM!), 0)} ${units === 'mi' ? 'ft' : 'm'}`} />}
-              {(s.calories ?? a.calories) != null && <Stat label={t('Calories')} value={num(s.calories ?? a.calories!, 0)} />}
-              {s.aerobicTrainingEffect != null && <Stat label={t('Aerobic training effect')} value={num(s.aerobicTrainingEffect, 1)} />}
-              {s.anaerobicTrainingEffect != null && <Stat label={t('Anaerobic training effect')} value={num(s.anaerobicTrainingEffect, 1)} />}
-              {s.vo2Max != null && <Stat label="VO₂ max" value={num(s.vo2Max, 0)} />}
-              {s.trainingStressScore != null && <Stat label={t('Training stress score')} value={num(s.trainingStressScore, 0)} />}
-              {s.avgGroundContactTime != null && <Stat label={t('Ground contact time')} value={`${num(s.avgGroundContactTime, 0)} ms`} />}
-              {s.avgVerticalOscillation != null && <Stat label={t('Vertical oscillation')} value={`${num(s.avgVerticalOscillation, 1)} cm`} />}
-              {s.avgStrideLength != null && <Stat label={t('Stride length')} value={`${num(s.avgStrideLength > 10 ? s.avgStrideLength / 100 : s.avgStrideLength, 2)} m`} />}
-              {s.avgVerticalRatio != null && <Stat label={t('Vertical ratio')} value={`${num(s.avgVerticalRatio, 1)} %`} />}
-              {s.relativeEffort != null && <Stat label={t('Relative effort')} value={num(s.relativeEffort, 0)} />}
             </div>
           )}
 
@@ -515,6 +501,26 @@ export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: st
 
           {d && d.splits.length > 0 && <LapTable laps={d.splits} units={units} title={units === 'mi' ? t('Splits') : t('Kilometre splits')} />}
           {d && d.laps.length > 1 && <LapTable laps={d.laps} units={units} title={t('Laps from the device')} />}
+          {a&&[s.avgPower,s.normalizedPower,s.avgCadence,s.elevationGain??a.elevationM,s.calories??a.calories,s.aerobicTrainingEffect,s.anaerobicTrainingEffect,s.vo2Max,s.trainingStressScore,s.avgGroundContactTime,s.avgVerticalOscillation,s.avgStrideLength,s.avgVerticalRatio,s.relativeEffort].some(v=>v!=null)&&
+            <InfoDetails label={lt?'Papildomi veiklos rodikliai':'Additional activity metrics'}>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              {s.avgPower != null && <Stat label={t('Running power')} value={`${num(s.avgPower, 0)} W`} sub={s.maxPower ? t('max {n} W', { n: num(s.maxPower, 0) }) : undefined} />}
+              {s.normalizedPower != null && <Stat label={t('Normalized power')} value={`${num(s.normalizedPower, 0)} W`} />}
+              {s.avgCadence != null && <Stat label={t('Cadence')} value={num(s.avgCadence, 0)} sub={t('spm')} />}
+              {(s.elevationGain ?? a.elevationM) != null && <Stat label={t('Elevation gain')} value={`${num(units === 'mi' ? (s.elevationGain ?? a.elevationM!) * 3.28084 : (s.elevationGain ?? a.elevationM!), 0)} ${units === 'mi' ? 'ft' : 'm'}`} />}
+              {(s.calories ?? a.calories) != null && <Stat label={t('Calories')} value={num(s.calories ?? a.calories!, 0)} />}
+              {s.aerobicTrainingEffect != null && <Stat label={t('Aerobic training effect')} value={num(s.aerobicTrainingEffect, 1)} />}
+              {s.anaerobicTrainingEffect != null && <Stat label={t('Anaerobic training effect')} value={num(s.anaerobicTrainingEffect, 1)} />}
+              {s.vo2Max != null && <Stat label="VO₂ max" value={num(s.vo2Max, 0)} />}
+              {s.trainingStressScore != null && <Stat label={t('Training stress score')} value={num(s.trainingStressScore, 0)} />}
+              {s.avgGroundContactTime != null && <Stat label={t('Ground contact time')} value={`${num(s.avgGroundContactTime, 0)} ms`} />}
+              {s.avgVerticalOscillation != null && <Stat label={t('Vertical oscillation')} value={`${num(s.avgVerticalOscillation, 1)} cm`} />}
+              {s.avgStrideLength != null && <Stat label={t('Stride length')} value={`${num(s.avgStrideLength > 10 ? s.avgStrideLength / 100 : s.avgStrideLength, 2)} m`} />}
+              {s.avgVerticalRatio != null && <Stat label={t('Vertical ratio')} value={`${num(s.avgVerticalRatio, 1)} %`} />}
+              {s.relativeEffort != null && <Stat label={t('Relative effort')} value={num(s.relativeEffort, 0)} />}
+              </div>
+            </InfoDetails>}
+          {a && showInsights && <ActivityInsightPanel runnerId={runnerId} activityId={activityId} />}
           {d?.source === 'demo' && <p className="text-xs font-label text-on-surface-variant">{t('Demo activity: the recording is generated for trying out this screen.')}</p>}
           <div className="pb-4">
             <button type="button" className={btn.secondary} onClick={onClose}>

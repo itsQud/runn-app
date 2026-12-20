@@ -1,5 +1,6 @@
 import { formatDate } from '../../lib/format';
 import { num } from '../../i18n/i18n';
+import { DataSegments, InfoDetails, MeasuredBars } from '../VisualEvidence';
 import type { recoveryContext } from '../../../server/adaptiveCoach/recoveryContext';
 
 export type RecoveryEvidence=ReturnType<typeof recoveryContext>;
@@ -27,24 +28,42 @@ export function RecoveryDecisionPanel({evidence,reasons,status,lt,reasonLabel}:{
   return <details className="ritmas-editor">
     <summary className="font-semibold">{label('Atsistatymas ir trenerio sprendimas','Recovery and coach decision')}</summary>
     <div className="mt-3 space-y-3">
-      <p className="font-semibold">{statusTitle[status as Decision]?.[idx]}</p>
-      {actualReasons.length>0&&<ul className="list-disc space-y-1 pl-5 text-sm">{actualReasons.map(r=><li key={r}>{r}</li>)}</ul>}
-      {evidence.latestDate?<p className="text-sm">{label('Naujausias įrašas:','Latest reading:')} {formatDate(evidence.latestDate)} · {evidence.available>0?`${evidence.bad}/${evidence.available} ${label('palyginamų rodiklių nukrypo','comparable signals deviated')}`:label('atskaitai dar trūksta matavimų','not enough readings for a reference')}</p>:
-        <p className="text-sm">{label('Nėra šios arba vakarykštės dienos palyginimui tinkamų matavimų.','No fresh readings today or yesterday.')}</p>}
-      <dl className="space-y-2 text-sm">{evidence.readings.map(r=>{
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <strong className={'rounded-full px-3 py-1.5 '+(status==='hold'?'bg-error-container text-on-error-container':'bg-surface-container-high')}>{statusTitle[status as Decision]?.[idx]}</strong>
+        {evidence.latestDate&&<time dateTime={evidence.latestDate}>{formatDate(evidence.latestDate)}</time>}
+      </div>
+      {(status==='hold'||reasons.includes('urgent-symptoms'))&&actualReasons.length>0&&<p className="text-sm font-semibold">{actualReasons[0]}</p>}
+      <div className="grid gap-2 sm:grid-cols-3">{evidence.readings.map(r=>{
         const suffix=r.signal==='sleep'?'min':r.signal==='hrv'?'ms':label('k./min.','bpm');
-        return <div key={r.signal} className="rounded-lg border border-outline-variant p-2.5">
-          <dt className="font-semibold">{names[r.signal][idx]}</dt>
-          {r.status==='insufficient'?<dd>{label('Palyginimui trūksta duomenų.','Insufficient comparable data.')}</dd>:
-            <dd>{num(r.current!,1)} {suffix} · {label('asmeninė mediana','personal median')} {num(r.baseline!,1)} {suffix} · {r.status==='deviation'?label('nukrypimas','deviation'):label('nukrypimo nežymėta','not flagged')}</dd>}
-          {r.recentEvaluatedDays>0&&<dd className="text-xs text-on-surface-variant">
-            {label('Per 7 d. nukrypo:','Flagged in 7 days:')} {r.recentDeviationDays}/{r.recentEvaluatedDays} {label('vertintų dienų','assessed days')}
-          </dd>}
-        </div>;
-      })}</dl>
-      <p className="text-xs text-on-surface-variant">{label(
-        'Lyginami tos pačios matavimo tvarkos įrašai. Pulso rodikliai gali būti susiję. Pavienis nukrypimas nėra diagnozė; neįrašytos dienos nevertinamos.',
-        'Only readings from the same measuring protocol are compared. Heart-rate metrics can be related. An isolated deviation is not a diagnosis; unrecorded days are not assessed.')}</p>
+        const text=(v:number|null)=>v==null?'–':num(v,1)+' '+suffix;
+        const weekLabel=label('Per 7 d. nukrypo:','Flagged in 7 days:')+' '+r.recentDeviationDays+'/'+r.recentEvaluatedDays;
+        const readable=r.status!=='insufficient';
+        return <section key={r.signal} className="min-w-0 space-y-2 rounded-xl border border-outline-variant bg-surface-container p-3">
+          <h4 className="font-semibold">{names[r.signal][idx]}</h4>
+          <strong className="block font-headline text-xl tabular-nums">{text(r.current)}</strong>
+          <span className={'inline-block rounded-full px-2 py-1 text-xs '+(r.status==='deviation'?'bg-warning-container text-on-warning-container':'bg-surface-container-high')}>
+            {r.status==='deviation'?label('Nukrypimas','Flagged'):readable?label('Nukrypimas nežymėtas','Not flagged'):label('Trūksta palyginimo','No comparison')}
+          </span>
+          {readable&&<MeasuredBars label={names[r.signal][idx]} rows={[
+            {label:label('Naujausias','Latest'),value:r.current,display:text(r.current)},
+            {label:label('Asmeninė mediana','Personal median'),value:r.baseline,display:text(r.baseline),reference:true},
+          ]}/>}
+          {r.recentEvaluatedDays>0&&<div className="space-y-1">
+            <DataSegments label={weekLabel} parts={[
+              {key:'flag',amount:r.recentDeviationDays,label:label('Nukrypo','Flagged'),variant:'reference'},
+              {key:'usual',amount:r.recentEvaluatedDays-r.recentDeviationDays,label:label('Nepažymėta','Not flagged'),variant:'empty'},
+            ]}/>
+            <span className="text-xs text-on-surface-variant">{weekLabel}</span>
+          </div>}
+        </section>;
+      })}</div>
+      <InfoDetails label={label('Atsistatymo vertinimo pagrindas','Recovery evidence details')}>
+        {!evidence.latestDate&&<p>{label('Nėra šios arba vakarykštės dienos palyginimui tinkamų matavimų.','No fresh readings today or yesterday.')}</p>}
+        {evidence.available>0&&<p>{evidence.bad}/{evidence.available} {label('palyginamų rodiklių nukrypo','comparable signals deviated')}</p>}
+        {actualReasons.length>0&&<ul className="list-disc ps-4">{actualReasons.map(r=><li key={r}>{r}</li>)}</ul>}
+        <p>{label('Lyginami tos pačios matavimo tvarkos įrašai. Pulso rodikliai gali būti susiję. Pavienis nukrypimas nėra diagnozė; neįrašytos dienos nevertinamos.',
+          'Only readings from the same measuring protocol are compared. Heart-rate metrics can be related. An isolated deviation is not a diagnosis; unrecorded days are not assessed.')}</p>
+      </InfoDetails>
     </div>
   </details>;
 }

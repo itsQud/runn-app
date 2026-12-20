@@ -36,3 +36,19 @@ export function EstimateRange({lower,upper,estimate,optimistic,domain,label}:{lo
     <span className="visual-range-estimate" aria-hidden="true" style={{left:pos(estimate)+'%'}}/>
   </div>;
 }
+
+/** One shared zero-based scale for positive comparable measurements. Missing never fills the track. */
+export function MeasuredBars({label,rows}:{label:string;rows:{label:string;value:number|null;display:string;reference?:boolean}[]}) {
+  const scale=Math.max(0,...rows.map(r=>r.value!=null&&Number.isFinite(r.value)?r.value:0));
+  return <dl className="visual-measurements" aria-label={label}>
+    {rows.map(r=>{
+      const valid=r.value!=null&&Number.isFinite(r.value)&&r.value>=0;
+      return <div key={r.label}>
+        <dt>{r.label}</dt><dd>{r.display}</dd>
+        {valid&&scale>0&&<span className="visual-measurements-track" aria-hidden="true">
+          <span className={r.reference?'visual-measurements-reference':''} style={{width:100*r.value!/scale+'%'}}/>
+        </span>}
+      </div>;
+    })}
+  </dl>;
+}

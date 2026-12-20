@@ -1,3 +1,6 @@
+import { useId, useState } from 'react';
+import { raceCourse, type CoursePoint } from '../../lib/raceCourse';
+import './ritmas-race-course.css';
 import type { Macrocycle } from '../../../server/adaptiveCoach/macrocycle';
 import type { racePreparationEvidence } from '../../../server/adaptiveCoach/racePreparation';
 import { formatDate, formatRaceTime } from '../../lib/format';
@@ -5,11 +8,8 @@ import { DataSegments, MetricTile } from '../VisualEvidence';
 
 const labels = {
   lt: {
-    title:'Pasiruošimas iki varžybų', race:'Varžybų data', review:'Kita peržiūra iki',
-    overview:'Tai pasiruošimo gairės, ne suplanuotos treniruotės. Krūvis sprendžiamas pagal naujausias treniruotes ir savijautą.',
-    limited:'Dar trūksta naujausių bėgimų duomenų. Gairės nerodo, ar jau pasiruošei startui.',
-    hold:'Savaitės pasiūlymai sustabdyti. Šios gairės nėra leidimas atnaujinti krūvį.',
-    conditional:'Tik jei pasirengimas leidžia',
+    title:'Pasiruošimo trasa', current:'Dabar', days:'d. iki starto', close:'Uždaryti etapo kortelę',
+    empty:'Nėra būsimo starto', hold:'Treniruotės pristabdytos',
     phase:{base:'Bazė',build:'Nuoseklus krūvio ugdymas',specific:'Pasiruošimas distancijai',taper:'Krūvio mažinimas',race:'Varžybos',recovery:'Atsistatymo peržiūra'},
     emphasis:{routine:'Pirmiausia nustatyti reguliarų bėgimo ritmą.', 'aerobic-base':'Remtis jau įprastu lengvų bėgimų krūviu.',
       'gradual-development':'Apimtį keisti tik jei atliktas krūvis ir savijauta tam palankūs.',
@@ -23,11 +23,8 @@ const labels = {
       'reassess-recovery':'Spręsti pagal savijautą ir tikrai įvykusių varžybų įrašą.'}
   },
   en: {
-    title:'Road to race day', race:'Race date', review:'Next review by',
-    overview:'This is an outline, not scheduled workouts. Recent training and recovery still determine the workload.',
-    limited:'Recent running history is too sparse. This outline does not establish race readiness.',
-    hold:'Weekly suggestions are on hold. This outline is not clearance to resume running.',
-    conditional:'If readiness supports it',
+    title:'Road to race day', current:'Now', days:'days to race', close:'Close stage details',
+    empty:'No upcoming race', hold:'Workouts on hold',
     phase:{base:'Base',build:'Gradual development',specific:'Distance-specific preparation',taper:'Taper',race:'Race day',recovery:'Recovery review'},
     emphasis:{routine:'First establish a regular running routine.', 'aerobic-base':'Build on the easy running load already familiar to you.',
       'gradual-development':'Change volume only when completed load and recovery support it.',
@@ -41,7 +38,7 @@ const labels = {
       'reassess-recovery':'Review how you feel and whether you actually raced.'}
   }
 } satisfies Record<'lt'|'en', {
-  title:string;race:string;review:string;overview:string;limited:string;hold:string;conditional:string;
+  title:string;current:string;days:string;close:string;empty:string;hold:string;
   phase:Record<Macrocycle['phases'][number]['phase'],string>;
   emphasis:Record<Macrocycle['phases'][number]['emphasis'],string>;
 }>;
@@ -70,11 +67,11 @@ const evidenceLabels = {
       unclassified:'Logged runs do not have a workout type.', 'not-observed':'No workouts are marked this way. This does not mean you did not do them.', observed:''},
   },
 };
-function PreparationEvidence({e,lang}:{e:Evidence;lang:'lt'|'en'}) {
+export function PreparationEvidence({e,lang}:{e:Evidence;lang:'lt'|'en'}) {
   const l=evidenceLabels[lang];
   const km=(m:number)=>new Intl.NumberFormat(lang,{maximumFractionDigits:2}).format(m/1000);
-  return <section className="space-y-2 border-t border-current/15 pt-3">
-    <h3 className="font-semibold">{l.title}</h3>
+  return <details className="ritmas-editor">
+    <summary className="mb-2">{l.title}</summary>
     <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
       <MetricTile label={l.countdown} value={e.daysToRace}/>
       {e.currentPhase&&<MetricTile label={l.phase} value={labels[lang].phase[e.currentPhase]}/>}
@@ -92,24 +89,96 @@ function PreparationEvidence({e,lang}:{e:Evidence;lang:'lt'|'en'}) {
       </div>
     </div>}
     {l.state[e.status]&&<p className="text-xs text-on-surface-variant">{l.state[e.status]}</p>}
-  </section>;
+  </details>;
 }
 
-export function MacrocycleOutline({outline,lang,evidence}:{outline:Macrocycle;lang:'lt'|'en';evidence?:Evidence|null}) {
+type Stage = Macrocycle['phases'][number];
+const stageKey = (p: Stage) => p.phase+':'+p.from;
+const segment = (a: CoursePoint, b: CoursePoint) => {
+  const turn = (b.x-a.x)*.58;
+  return `M${a.x},${a.y} C${a.x+turn},${a.y} ${b.x-turn},${b.y} ${b.x},${b.y}`;
+};
+
+export function MacrocycleOutline({outline,lang,daysToRace}:{outline?:Macrocycle|null;lang:'lt'|'en';daysToRace?:number}) {
   const l=labels[lang];
-  return <details className="ritmas-editor">
-    <summary className="font-semibold">{l.title}</summary>
-    <div className="mt-3 space-y-3">
-      <p>{l.race}: <time dateTime={outline.goal.date}>{day(outline.goal.date)}</time> · {Math.round(outline.goal.distanceM)/1000} km</p>
-      {evidence&&<PreparationEvidence e={evidence} lang={lang}/>}
-      <DataSegments label={outline.phases.map(p=>l.phase[p.phase]+': '+day(p.from)+' – '+day(p.to)).join('; ')}
-        parts={outline.phases.map(p=>({key:p.phase+p.from,amount:1+(Date.parse(p.to)-Date.parse(p.from))/86400000,
-          label:l.phase[p.phase],variant:p.phase===evidence?.currentPhase?'current':p.phase==='race'?'reference':'context'}))}/>
-      <ol className="flex flex-wrap gap-1.5" aria-label={l.title}>
-        {outline.phases.map(p=><li key={p.phase+p.from} className="rounded-full border border-outline-variant px-2.5 py-1 text-xs">{l.phase[p.phase]} · <time dateTime={p.from}>{day(p.from)}</time>{p.from!==p.to&&<> – <time dateTime={p.to}>{day(p.to)}</time></>}</li>)}
+  const titleId=useId();
+  const popoverId=useId();
+  const [picked,setPicked]=useState<string>();
+  if(!outline?.phases.length)return <section className="ritmas-course ritmas-course--empty" aria-labelledby={titleId}>
+    <h2 id={titleId}>{l.title}</h2><p>{l.empty}</p>
+  </section>;
+
+  const stages=outline.phases;
+  const geometry=raceCourse(stages.length);
+  const selected=stages.find(p=>stageKey(p)===picked);
+  const current=stages[0];
+  const raceIndex=stages.findIndex(p=>p.phase==='race');
+  const distance=new Intl.NumberFormat(lang,{maximumFractionDigits:3}).format(outline.goal.distanceM/1000);
+  return <section className="ritmas-course" aria-labelledby={titleId} onKeyDown={e=>{
+    if(e.key==='Escape'&&selected){
+      // A stage control remains mounted when its detail closes.
+      document.getElementById(popoverId+'-point-'+stages.indexOf(selected))?.focus();
+      setPicked(undefined);
+    }
+  }}>
+    <header className="ritmas-course__head">
+      <div><h2 id={titleId}>{l.title}</h2>
+        <p><time dateTime={outline.goal.date}>{day(outline.goal.date)}</time> <span aria-hidden="true">·</span> {distance} km</p>
+      </div>
+      {daysToRace!==undefined&&<span className="ritmas-course__count"><b>{daysToRace}</b> {l.days}</span>}
+    </header>
+    <div className="ritmas-course__map">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <g className="ritmas-course__contours">
+          <path d="M-15 93 C14 71 30 101 54 75 S80 50 114 66"/>
+          <path d="M-15 99 C13 82 30 110 57 84 S83 62 114 76"/>
+          <path d="M-15 109 C14 90 31 119 61 91 S85 72 114 85"/>
+          <path d="M-4 24 C12 27 16 -1 39 5 S63 29 92 3"/>
+          <path d="M-4 30 C13 34 19 6 39 12 S65 38 101 5"/>
+          <path d="M-4 37 C13 40 22 13 40 20 S66 46 106 9"/>
+        </g>
+        {geometry.slice(1).map((b,i)=>{
+          const d=segment(geometry[i],b);
+          return <g key={stages[i+1].from} className={raceIndex>=0&&i>=raceIndex?'ritmas-course__after':i===0?'ritmas-course__first':''}>
+            <path d={d} className="ritmas-course__edge"/>
+            <path d={d} className="ritmas-course__lane"/>
+            <path d={d} className="ritmas-course__dash"/>
+          </g>;
+        })}
+      </svg>
+      <ol aria-label={l.title}>
+        {stages.map((phase,i)=>{
+          const key=stageKey(phase);
+          const isOpen=key===picked;
+          return <li key={key} style={{left:geometry[i].x+'%',top:geometry[i].y+'%'}}>
+            <button type="button" className="ritmas-course__point" id={popoverId+'-point-'+i}
+              data-current={i===0} data-race={phase.phase==='race'}
+              aria-current={i===0?'step':undefined} aria-expanded={isOpen}
+              aria-controls={isOpen?popoverId:undefined}
+              aria-label={`${i+1}. ${l.phase[phase.phase]}, ${day(phase.from)}${phase.from===phase.to?'':' – '+day(phase.to)}`}
+              onClick={()=>setPicked(isOpen?undefined:key)}>
+              {phase.phase==='race'?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 21V4m0 1h14l-2.8 4 2.8 4H5m4-8v8m4-8v8m-8-4h11"/>
+              </svg>:<span aria-hidden="true">{i+1}</span>}
+            </button>
+          </li>;
+        })}
       </ol>
-      {outline.baseEvidence==='insufficient' && <p className="text-xs">{l.limited}</p>}
-      {outline.weeklyStatus==='hold' && <p className="text-xs font-semibold">{l.hold}</p>}
     </div>
-  </details>;
+    <footer className="ritmas-course__foot">
+      <span className="ritmas-course__current"><span aria-hidden="true"/> {l.current} · {l.phase[current.phase]}</span>
+      {outline.weeklyStatus==='hold'&&<small>{l.hold}</small>}
+    </footer>
+    <div aria-live="polite">
+      {selected&&<div className="ritmas-course__detail" id={popoverId}>
+        <div><h3>{l.phase[selected.phase]}</h3>
+          <p className="ritmas-course__date"><time dateTime={selected.from}>{day(selected.from)}</time>{selected.from!==selected.to&&<> – <time dateTime={selected.to}>{day(selected.to)}</time></>}</p>
+          <p>{l.emphasis[selected.emphasis]}</p></div>
+        <button type="button" aria-label={l.close} onClick={()=>{
+          document.getElementById(popoverId+'-point-'+stages.indexOf(selected))?.focus();
+          setPicked(undefined);
+        }}><span aria-hidden="true">×</span></button>
+      </div>}
+    </div>
+  </section>;
 }

@@ -271,12 +271,16 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   const profiles=collect<Profile>(u.id,'profile',now);
   const profile=profiles.at(-1);
   if(!profile) {
+    // A dated goal can show a read-only route before coach consent. Do not query
+    // workouts or wellness, and do not generate or save training sessions here.
+    const goal=get<{date:string;distanceM:number}>(`SELECT race_date AS date,distance_m AS distanceM FROM goals WHERE runner_id=? AND updated_at<=?`,u.id,now);
+    const macrocycle=goal?createMacrocycle({date:todayLocal(new Date(now)),phase:'foundation',focus:'balanced',status:'conservative',limitedByHistory:true,reasons:[]},goal):null;
     // Offer only self-entered scheduling choices. Never copy health data or consent from onboarding.
     const prefs=getProfile(u.id)?.answers;
     const counts=prefs?.daysOptions??(prefs?.days?[prefs.days]:[]);
     const longRunDays=prefs?.longRunWeekdays??legacyLongRunDays(prefs?.longRunDay);
     const runWeekdays=prefs?.runWeekdays??[];
-    return res.json({profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS,
+    return res.json({profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS,...(macrocycle?{macrocycle}:{}),
       ...(counts.length||longRunDays.length||runWeekdays.length?{scheduleDefaults:{sessionsPerWeekOptions:counts,longRunDays,...(runWeekdays.length?{runWeekdays,...(prefs?.weekdayTime?{minutesByDay:WEEKDAYS_MON0.map(d=>runWeekdays.includes(d)?Number(prefs.weekdayTime):0)}:{})}:{})}}:{})});
   }
   const {date,training,checkIns,completedRaces,goal,plannedRows,plan}=buildPrivatePreview(u.id,now,profile,profiles[0].knownAt);

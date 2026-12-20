@@ -1,0 +1,73 @@
+/* A schematic, not a chart: waypoint order has meaning; height and spacing do not. */
+.ritmas-course {
+  --course-field: #11251e;
+  --course-ink: #f3f8e9;
+  --course-muted: #bdd0c5;
+  --course-accent: var(--ritmas-lime, #d3ef75);
+  --course-line: #739c88;
+  min-width: 0;
+  overflow: clip;
+  padding: clamp(.85rem, 3vw, 1.4rem);
+  border-radius: 1.15rem;
+  border: 1px solid #456653;
+  background: radial-gradient(ellipse at 87% 2%, #254e3b 0, transparent 53%), var(--course-field);
+  color: var(--course-ink);
+}
+.ritmas-course__head, .ritmas-course__foot {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:.35rem .7rem;
+}
+.ritmas-course h2 { font: 680 clamp(1.13rem, 3.5vw, 1.65rem)/1.08 var(--ritmas-heading); letter-spacing:-.035em; margin:0; }
+.ritmas-course__head p, .ritmas-course--empty p { margin:.3rem 0 0; color:var(--course-muted); font-size:.8rem; }
+.ritmas-course__count { font-size:.75rem; color:var(--course-muted); white-space:nowrap; }
+.ritmas-course__count b { color:var(--course-ink); font-size:1.04rem; font-variant-numeric:tabular-nums; }
+.ritmas-course__map { position:relative; height:clamp(7.6rem, 28vw, 12.5rem); margin:.35rem 0 .25rem; isolation:isolate; }
+.ritmas-course__map > svg, .ritmas-course__map ol { position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; }
+.ritmas-course__map ol { list-style:none; }
+.ritmas-course__map li { position:absolute; transform:translate(-50%, -50%); }
+.ritmas-course__map path { fill:none; vector-effect:non-scaling-stroke; }
+.ritmas-course__contours path { stroke:#679581; stroke-width:1; opacity:.22; }
+.ritmas-course__edge { stroke:#6e9a86; stroke-width:10; stroke-linecap:round; opacity:.37; }
+.ritmas-course__lane { stroke:#273c31; stroke-width:7; stroke-linecap:round; }
+.ritmas-course__dash { stroke:var(--course-line); stroke-width:1.25; stroke-dasharray:3 5; stroke-linecap:round; }
+.ritmas-course__first .ritmas-course__edge { opacity:.63; }
+.ritmas-course__first .ritmas-course__dash { stroke:var(--course-accent); }
+.ritmas-course__after .ritmas-course__edge { opacity:0; }
+.ritmas-course__after .ritmas-course__lane { opacity:0; }
+.ritmas-course__point {
+  display:grid; place-items:center;
+  width:44px; height:44px; border:1px solid transparent; border-radius:100%;
+  color:var(--course-ink); background:transparent;
+  isolation:isolate;
+}
+.ritmas-course__point::before {
+  content:""; position:absolute; z-index:-1; inset:8px;
+  border:1px solid #8eac9d; border-radius:50%; background:#1b3529;
+  box-shadow:0 2px 6px #0006;
+}
+.ritmas-course__point > span { font-size:.73rem; font-weight:800; font-variant-numeric:tabular-nums; }
+.ritmas-course__point > svg { width:19px; height:19px; }
+.ritmas-course__point[data-current="true"] { color:#172319; }
+.ritmas-course__point[data-current="true"]::before { inset:6px; border-color:var(--course-accent); background:var(--course-accent); box-shadow:0 0 0 4px #d3ef752c; }
+.ritmas-course__point[data-race="true"]:not([data-current="true"])::before { inset:6px; border:2px solid #eef5e5; }
+.ritmas-course__point:hover::before { box-shadow:0 0 0 3px #f4fff256; }
+.ritmas-adaptive .ritmas-course :is(button):focus-visible, .ritmas-course__point[aria-expanded="true"] {
+  outline:2px solid var(--course-accent);
+  outline-offset:0;
+}
+.ritmas-course__current { color:var(--course-ink); font-size:.8rem; font-weight:700; display:inline-flex; align-items:center; gap:.45rem; }
+.ritmas-course__current > span { width:.5rem; height:.5rem; border-radius:50%; background:var(--course-accent); box-shadow:0 0 0 3px #d3ef752b; }
+.ritmas-course__foot small { color:#f6cb9e; font-weight:650; }
+.ritmas-course__detail {
+  display:grid; grid-template-columns:minmax(0,1fr) 44px; gap:.4rem;
+  padding:.65rem .4rem .65rem .75rem; border:1px solid #648575; border-radius:.9rem; margin-top:.7rem;
+  background:#1d382b; color:var(--course-ink);
+}
+.ritmas-course__detail h3 { font-weight:750; font-size:.93rem; margin:0; }
+.ritmas-course__detail p { margin:.25rem 0 0; font-size:.82rem; }
+.ritmas-course__detail .ritmas-course__date { color:var(--course-muted); font-size:.74rem; }
+.ritmas-course__detail button { display:grid; place-items:center; width:44px; height:44px; border-radius:50%; font-size:1.4rem; }
+.ritmas-course__detail button:hover { background:#294c3a; }

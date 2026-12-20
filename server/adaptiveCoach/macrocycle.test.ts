@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { raceCourse } from '../../src/lib/raceCourse.ts';
 import assert from 'node:assert/strict';
 import { addDays } from '../analytics/dates.ts';
 import { createMacrocycle, goalWindows } from './macrocycle.ts';
@@ -69,4 +70,22 @@ test('no fabricated outline without a valid in-scope goal',()=>{
   assert.equal(createMacrocycle(fixture),null);
   assert.equal(createMacrocycle(fixture,{date:today,distanceM:NaN}),null);
   assert.equal(createMacrocycle({...fixture,reasons:['adult-scope']},{date:today,distanceM:42195}),null);
+});
+
+test('schematic course maps each ordered stage to a distinct touch target at phone widths',()=>{
+  assert.deepEqual(raceCourse(0),[]);
+  assert.equal(raceCourse(1)[0].x,50);
+  for(let n=2;n<=7;n++){
+    const points=raceCourse(n);
+    assert.equal(points.length,n);
+    points.forEach(({x,y},i)=>{
+      assert(x>=11&&x<=89&&y>20&&y<80);
+      // A 245 x 122 map is the compact 320px layout after nested card padding.
+      if(i)assert(x>points[i-1].x);
+      for(const q of points.slice(0,i)){
+        const dx=(x-q.x)*2.45,dy=(y-q.y)*1.22;
+        assert(Math.abs(dx)>=44||Math.abs(dy)>=44||Math.hypot(dx,dy)>=44);
+      }
+    });
+  }
 });

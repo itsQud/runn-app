@@ -95,6 +95,7 @@ const check = z.object({fatigue:z.number().int().min(1).max(5),pain:z.enum(['non
 const intervals = z.array(z.number().int().min(1).max(3600)).max(35);
 const steadyMeasurement=z.object({
   originalMeasurement:z.literal(true),steady:z.literal(true),flat:z.literal(true),continuous:z.literal(true),comparableConditions:z.literal(true),
+  comparisonGroup:z.number().int().min(1).max(8).optional(),
   splits:z.array(z.object({km:z.number().int().min(1).max(100),elapsedS:z.number().int().min(120).max(1200),avgHr:z.number().min(40).max(240),warmup:z.boolean().optional()}).strict()).min(1).max(100),
 }).strict();
 const record = z.object({date:dates, kind:z.enum(['recovery','easy','long','tempo','intervals']).optional(), seconds:z.number().int().positive().max(18*3600),distanceM:z.number().positive().max(200000).optional(),

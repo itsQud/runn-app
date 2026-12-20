@@ -4,7 +4,7 @@ export type SteadySplit = {
 };
 export type SteadyRunInput = {
   originalMeasurement:boolean; steady:boolean; flat:boolean; continuous:boolean;
-  comparableConditions:boolean; splits:readonly SteadySplit[];
+  comparableConditions:boolean; comparisonGroup?:number; splits:readonly SteadySplit[];
 };
 export type SteadyRunFlag =
   | 'conditions-unconfirmed'|'split-sequence-invalid'|'warmup-not-leading'|'not-enough-steady-distance'

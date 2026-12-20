@@ -554,3 +554,24 @@ test('missing types stay unclassified; not-yet-known activity and impossible wor
   assert.equal(data.actual.totalSeconds,600);
   assert.equal(data.remaining.totalSeconds,0);
 });
+
+
+test('current declared ten kilometre recovery effort retains a duration-led starting week',()=>{
+  const base=fixture({runs:[],goal:timed(today,{date:addDays(today,110),distanceM:21097}),
+    profile:timed('2026-07-01',{age:35,experienceMonths:32,method:'pyramidal',minutesByDay:[0,80,0,80,0,0,80],
+      runWeekdays:[1,3,6],longRunDays:[6],sessionsPerWeekOptions:[3],pastInjury:false}),
+    initialBackground:timed(today,{answer:{pattern:'regular',daysPerWeek:4,typicalMinutes:75,typicalKm:10,currentWeeklyKm:40,
+      recentLongestKm:15,lastRunWithin:'week'}})});
+  const plan=generateAdaptive(base);
+  const runs=plan.sessions.filter(s=>s.minutes>0);
+  assert.deepEqual(runs.map(s=>[s.kind,s.minutes,s.declaredDistanceM]), [['easy',75,10000],['easy',75,10000],['long',75,10000]]);
+  assert(runs.every(s=>!s.pace&&!s.hr&&s.qualityMinutes===0));
+  assert.deepEqual(plan.basis,{questionnaire:true,recordedRuns:0});
+  assert.equal(plan.stats.priorWeeklyMinutes,null);
+  const outdated=generateAdaptive({...base,initialBackground:timed(today,{answer:{...base.initialBackground!.answer,lastRunWithin:'older'}})}).sessions.filter(s=>s.minutes>0);
+  assert(outdated.length>0&&outdated.every(s=>s.kind==='run_walk'&&s.minutes<=14&&s.declaredDistanceM==null));
+  const limited=generateAdaptive({...base,profile:{...base.profile,minutesByDay:[0,60,0,60,0,0,60]}}).sessions.filter(s=>s.minutes>0);
+  assert(limited.every(s=>s.minutes<=60&&s.declaredDistanceM==null));
+  const conflicting=generateAdaptive({...base,initialBackground:timed(today,{answer:{...base.initialBackground!.answer,currentWeeklyKm:20}})});
+  assert.equal(conflicting.sessions.filter(s=>s.minutes>0).length,2);
+});

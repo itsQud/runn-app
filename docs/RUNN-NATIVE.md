@@ -16,6 +16,14 @@ Use Node 24, JDK 21, Android SDK 36/Android Studio for Android, and Xcode 26+ on
 
 ## Phone test matrix
 
+On Android 13+, RUNN asks once about the optional workout notification. It is
+needed to see the workout notification's controls, not to record. Allow precise
+location while using the app and start the workout with RUNN visible. No
+"Allow all the time" location permission is required and the app does not ask
+for a battery-optimization exemption. With notifications off, open RUNN for
+workout controls. Android still requires the location foreground service to
+supply its service notification.
+
 For each test record phone/OS, app build, permissions (precise vs approximate), route reference, competing app/control device, screen state, elapsed and moving time, actual GNSS timestamps, maximum unexplained gap, total distance/relative error, splits, battery start/end and temperature. Compare matched conditions; don't interpret a competitor's distance as survey truth. Use a known-distance route with open sky and a measured route with urban/canopy segments when available. Never infer route distance inside a tunnel.
 
 | Test | Pass criteria before release |
@@ -26,6 +34,8 @@ For each test record phone/OS, app build, permissions (precise vs approximate), 
 | Offline, then reconnect | Local raw/processed records survive; Android's network-constrained native WorkManager uploads using the authenticated owner; iOS retries when the authenticated app becomes active and can submit. One saved activity, no lost queue on transient error. Test app background separately. |
 | Tunnel/GPS loss | Gap visible; after reacquisition no straight-line bridge, fabricated split or massive speed jump. |
 | Battery saver and reduced accuracy | Correct status, no false claim of precise fix; document OEM/OS restrictions. |
+| Android notification permission denied | Clean install on Android 13+, allow precise location, choose **Don't allow** for notifications; recording starts and persists through lock, in-app pause/resume/finish work after unlocking, and no notification prompt repeats on a second workout. Enable notifications in Settings then repeat: Android drawer actions should now be available, subject to OS lock-screen visibility settings. |
+| Android precise location denied | Clean install or revoke precise location, grant only approximate location and start; recording must refuse clearly without creating a live workout. Then grant precise location and repeat. |
 | Lock-screen actions | Android notification pause/resume/finish, no duplicated services. iOS check system indicator; if no native lock-screen UI, mark this acceptance item blocked, not passed. |
 | Crash, kill and restart | Reopen to durable checkpoint or paused state as supported; no reconstruction of unmeasured activity. Force-stop is separate from system interruption. |
 | Account change and deletion | No cross-account access/upload; native storage retains pending records until acknowledgement or explicit discard. |

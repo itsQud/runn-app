@@ -4,7 +4,7 @@ import type { CheckIn, Run, Session, Timed } from './engine.ts';
 export type HabitualKind='easy'|'recovery'|'long';
 type Evidence={
   version:'habitual-easy-0.2.0'; kind:HabitualKind; samples:number; weeks:number;
-  typicalMinutes:number; typicalDistanceM?:number;
+  typicalMinutes:number; typicalDistanceM?:number; observedPaceRange?:[number,number];
 };
 type Context={ easyHr?:[number,number]; checkIns?:readonly Timed<CheckIn>[] };
 const median=(x:number[])=>{const s=[...x].sort((a,b)=>a-b);return (s[(s.length-1)>>1]+s[s.length>>1])/2;};
@@ -42,9 +42,14 @@ function habitual(date:string,runs:readonly Timed<Run>[],kinds:HabitualKind[],co
     const middlePace=comparable.length?median(comparable.map(pace)):0;
     const distance=comparable.length?median(comparable.map(r=>r.distanceM!)):0;
     const stable=comparable.filter(r=>Math.abs(r.distanceM!/distance-1)<=.15&&Math.abs(pace(r)/middlePace-1)<=.15);
-    const typicalDistanceM=enough(date,stable)?Math.round(median(stable.map(r=>r.distanceM!))/100)*100:undefined;
+    const stableEnough=enough(date,stable);
+    const typicalDistanceM=stableEnough?Math.round(median(stable.map(r=>r.distanceM!))/100)*100:undefined;
+    const paceRange:[number,number]|undefined=stableEnough?[
+      Math.floor(Math.min(...stable.map(pace))/15)*15,
+      Math.ceil(Math.max(...stable.map(pace))/15)*15,
+    ]:undefined;
     return {version:'habitual-easy-0.2.0',kind,typicalMinutes:Math.floor(typical),samples:samples.length,
-      weeks:new Set(samples.map(r=>startOfWeek(r.date))).size,...(typicalDistanceM===undefined?{}:{typicalDistanceM})};
+      weeks:new Set(samples.map(r=>startOfWeek(r.date))).size,...(typicalDistanceM===undefined?{}:{typicalDistanceM,observedPaceRange:paceRange})};
   }
   return null;
 }
@@ -56,7 +61,11 @@ export function habitualLong(date:string,runs:readonly Timed<Run>[],context:Cont
   return habitual(date,runs,['long'],context);
 }
 const tag=(s:Session,anchor:Evidence,minutes=s.minutes):Session=>({
-  ...s,minutes,habitual:{kind:anchor.kind,minutes:anchor.typicalMinutes,samples:anchor.samples,weeks:anchor.weeks,
+  ...s,minutes,
+  // Do not override a runner's explicit pace. This broad observed range is
+  // only guidance for the same sustainable easy purpose, never quality work.
+  ...(!s.pace&&anchor.observedPaceRange?{pace:anchor.observedPaceRange}:{}),
+  habitual:{kind:anchor.kind,minutes:anchor.typicalMinutes,samples:anchor.samples,weeks:anchor.weeks,
     ...(anchor.typicalDistanceM==null?{}:{approxDistanceM:anchor.typicalDistanceM})},
 });
 

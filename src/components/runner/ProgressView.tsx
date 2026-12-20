@@ -29,7 +29,10 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
   const [editingGoal, setEditingGoal] = useState(false);
   const lithuanian = useLang() === 'lt';
 
-  const evidence = runnerId===me.id && me.adaptiveCoachPilot===true ? <AthleteEvidencePanel /> : null;
+  const ownerPilot=runnerId===me.id && me.adaptiveCoachPilot===true;
+  const forecast=show.predictions&&data?.raceForecast?.deviceHistoryEnabled===false?data.raceForecast:undefined;
+  const evidence=ownerPilot?<AthleteEvidencePanel forecast={forecast} targetM={data?.goal?.distanceM}
+    forecastDetails={forecast?<RaceForecastPanel data={forecast} runnerId={runnerId} reload={reload}/>:undefined}/>:null;
   if (loading && !data) return <>{evidence}<Loading label={t('Crunching the numbers…')} /></>;
   if (!data) return <>{evidence}<ErrorNote message={error} onRetry={reload} /></>;
 
@@ -169,7 +172,7 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
         )}
       </div>
 
-      {show.predictions && data.raceForecast && <RaceForecastPanel data={data.raceForecast} runnerId={runnerId} reload={reload} />}
+      {show.predictions && data.raceForecast && (!ownerPilot || !forecast) && <RaceForecastPanel data={data.raceForecast} runnerId={runnerId} reload={reload} />}
       {show.goal && <GoalCard insights={data} canEdit={canEditGoal} onEdit={() => setEditingGoal(true)} />}
       {editingGoal && <GoalEditor runnerId={runnerId} goal={data.goal} onClose={() => setEditingGoal(false)} onSaved={reload} />}
     </div>

@@ -4,7 +4,6 @@ import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
-import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -22,6 +21,7 @@ import java.util.regex.Pattern;
     @Permission(alias="notification",strings={Manifest.permission.POST_NOTIFICATIONS})
 })
 public final class RunnLocationPlugin extends Plugin {
+    private static final String NOTIFICATION_PROMPT_SHOWN="notification_prompt_shown";
     private static final Pattern UUID=Pattern.compile("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}");
     private TrackingStore db(){return TrackingStore.get(getContext());}
 
@@ -69,14 +69,20 @@ public final class RunnLocationPlugin extends Plugin {
         allowNotification(call);
     }
     private void allowNotification(PluginCall call){
+        // Notifications expose optional controls in the drawer/lock screen.
+        // Android does not require this runtime permission to start a location FGS.
         if(Build.VERSION.SDK_INT>=33&&getPermissionState("notification")!=PermissionState.GRANTED){
-            requestPermissionForAlias("notification",call,"notificationResult");return;
+            var preferences=getContext().getSharedPreferences("runn_recording_ui",Context.MODE_PRIVATE);
+            if(!preferences.getBoolean(NOTIFICATION_PROMPT_SHOWN,false)){
+                preferences.edit().putBoolean(NOTIFICATION_PROMPT_SHOWN,true).apply();
+                requestPermissionForAlias("notification",call,"notificationResult");return;
+            }
         }
         notificationResult(call);
     }
     @PermissionCallback private void notificationResult(PluginCall call){
-        if(!NotificationManagerCompat.from(getContext()).areNotificationsEnabled()){
-            call.reject("Enable notifications to pause or finish on the lock screen","NOTIFICATION");return;
+        if(!RunnTrackingService.hasPrecise(getContext())){
+            call.reject("Precise location is required","LOCATION");return;
         }
         String owner=owner(call),id=id(call,false);if(owner==null||id==null)return;
         if(db().active()!=null){call.reject("Finish or resume the active recording first","ACTIVE");return;}
@@ -106,8 +112,8 @@ public final class RunnLocationPlugin extends Plugin {
         TrackingStore.Session s=db().active();
         if(s==null||!s.matches(owner,id)){c.reject("No active activity","NOT_FOUND");return;}
         boolean isResume=RunnTrackingService.RESUME.equals(action);
-        if(isResume&&(!RunnTrackingService.hasPrecise(getContext())||!NotificationManagerCompat.from(getContext()).areNotificationsEnabled())){
-            c.reject("Enable precise location and workout notifications before resuming","LOCATION");return;
+        if(isResume&&!RunnTrackingService.hasPrecise(getContext())){
+            c.reject("Enable precise location before resuming","LOCATION");return;
         }
         if(!isResume&&RunnTrackingService.liveStatus(owner,s.id())==null) {
             // The process may have been killed; commit the already journaled

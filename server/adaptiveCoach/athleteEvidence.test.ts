@@ -162,3 +162,41 @@ test('the first-to-last delta is suppressed with fewer than three real points, n
   assert.equal(summarizeTrend([p(4,140),p(2,138),p(1,140)]).delta,0);
   assert.equal(summarizeTrend([p(4,140),p(2,139),p(1,138)]).delta,-2);
 });
+
+test('five-axis summaries do not infer readiness, risk, or comparative load from absent observations',()=>{
+  const signals=athleteEvidence(base).progressSignals;
+  assert.equal(signals.readiness.status,'insufficient');
+  assert.equal(signals.overload.status,'insufficient');
+  assert.equal(signals.balance.currentMinutes,null);
+  assert.equal(signals.balance.typicalMinutes,null);
+  const sparse=athleteEvidence({...base,runs:[completed(2),completed(3,{sources:['garmin']})]}).progressSignals;
+  assert.equal(sparse.balance.currentMinutes,60);
+  assert.equal(sparse.balance.typicalMinutes,null);
+  assert.equal(sparse.overload.status,'insufficient');
+});
+
+test('overload indicator distinguishes observed load from combined evidence; stale check-in is ignored',()=>{
+  const days=[2,4,9,11,16,18,23,25,30,32];
+  const runs=days.map(daysAgo=>completed(daysAgo,{seconds:daysAgo<=7?4950:3600}));
+  const observed=athleteEvidence({...base,runs}).progressSignals;
+  assert.equal(observed.balance.currentMinutes,165);
+  assert.equal(observed.balance.typicalMinutes,120);
+  assert.equal(observed.overload.status,'load-signal');
+  const current={happenedAt:date+'T08:00:00Z',knownAt:date+'T08:00:00Z',fatigue:4,pain:'none' as const};
+  const combined=athleteEvidence({...base,runs,checkIns:[current]}).progressSignals;
+  assert.equal(combined.readiness.status,'review');
+  assert.equal(combined.overload.status,'multiple-signals');
+  const old=ago(3)+'T08:00:00Z';
+  assert.equal(athleteEvidence({...base,runs,checkIns:[{...current,happenedAt:old,knownAt:old}]}).progressSignals.overload.status,'load-signal');
+});
+
+test('unresolved serious pain remains a readiness warning until explicitly cleared without counting as overload',()=>{
+  const past=ago(5)+'T07:00:00Z';
+  const warning={happenedAt:past,knownAt:past,fatigue:1,pain:'worsening' as const};
+  const known=athleteEvidence({...base,checkIns:[warning]}).progressSignals;
+  assert.equal(known.readiness.status,'pain-reported');
+  assert.equal(known.overload.status,'insufficient');
+  const at=date+'T07:00:00Z';
+  const cleared=athleteEvidence({...base,checkIns:[warning,{...warning,happenedAt:at,knownAt:at,pain:'none'}]}).progressSignals;
+  assert.equal(cleared.readiness.status,'usual-reported');
+});

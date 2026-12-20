@@ -56,3 +56,25 @@ The general build windows are 28 days for 5K, 10K and custom targets, 35 for hal
 [Practical session rhythm and validation](ADAPTIVE-SESSION-RHYTHM.md) documents the new
 rules for confirmed repeated work, recovery spacing and windows that cross into taper.
 No integration, calendar mutation or stored workout rewrite is added.
+
+## First-plan evidence (v0.4.9)
+
+The existing opt-in coach distinguishes a questionnaire estimate from measured
+history. Previously confirmed schedules remain the only automatic scheduling input.
+A recently confirmed regular runner can start from declared easy-run duration and
+frequency. Reported weekly distance constrains the number of comparable sessions;
+reported recent distance, if consistent, can label a same-duration session as approximate.
+Questionnaire ranges are stored at their lower bound, never inferred GPS/HR or pace data.
+A declared recent longest run and the selected event and days can designate an ordinary
+long session without adding duration or intensity. A report of a break leads to spaced
+run/walk and never raises load because of an old personal best. Missing fields prompt
+review. Existing safety checks, cooldowns and calendar protection still apply.
+
+Four recent, comparable, positively rated easy exposures across several weeks can
+attach a rounded pace range to the existing habitual distance and duration. It is an
+observed orientation, never an obligation to run faster or a substitute for effort.
+Explicit pace settings, taper, reduced days and verified actual history take priority.
+
+The coach does not ingest already cached Garmin/Strava rows without verified permission
+for this particular use. No provider API requests or provider authorization are added.
+The coach PDF remains a source of general session rhythm only, not athlete inputs.

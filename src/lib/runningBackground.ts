@@ -1,17 +1,17 @@
 export const runningPatterns=['regular','occasional','returning','starting'] as const;
 export type RunningPattern=typeof runningPatterns[number];
 export type RunningBackground={
-  pattern:RunningPattern; typicalMinutes?:number; lastRunWithin?:'week'|'fortnight'|'month'|'older'; months?:number; daysPerWeek?:number; typicalKm?:number; lifetimeLongestKm?:number;
+  pattern:RunningPattern; typicalMinutes?:number; lastRunWithin?:'week'|'fortnight'|'month'|'older'; months?:number; daysPerWeek?:number; typicalKm?:number; currentWeeklyKm?:number; recentLongestKm?:number; lifetimeLongestKm?:number;
   breakWeeks?:number; oldWeeklyKm?:number; activeMinutes?:number; activeDays?:number; lastRun?:string;
   ranRegularly?:boolean; strengthOrOtherSport?:boolean; walksRegularly?:boolean;
 };
 type NumericKey=Exclude<keyof RunningBackground,'pattern'|'lastRun'|'lastRunWithin'|'ranRegularly'|'strengthOrOtherSport'|'walksRegularly'>;
 const ranges:Record<NumericKey,readonly [number,number,number]>={
-  typicalMinutes:[10,180,1],months:[1,1000,1],daysPerWeek:[0,7,1],typicalKm:[.1,200,.1],lifetimeLongestKm:[.1,300,.1],
+  typicalMinutes:[10,180,1],months:[1,1000,1],daysPerWeek:[0,7,1],typicalKm:[.1,200,.1],currentWeeklyKm:[.1,300,.1],recentLongestKm:[.1,100,.1],lifetimeLongestKm:[.1,300,.1],
   breakWeeks:[1,1000,1],oldWeeklyKm:[1,300,1],activeMinutes:[0,180,1],activeDays:[0,7,1],
 };
 const fields={
-  regular:['months','daysPerWeek','typicalMinutes','lifetimeLongestKm'],
+  regular:['months','daysPerWeek','currentWeeklyKm','typicalMinutes','typicalKm','lastRun','lastRunWithin','recentLongestKm'],
   occasional:['lastRun','lastRunWithin','daysPerWeek','typicalMinutes','typicalKm','ranRegularly','lifetimeLongestKm'],
   returning:['months','breakWeeks','lastRun','lastRunWithin','oldWeeklyKm','lifetimeLongestKm','activeDays'],
   starting:['activeDays','activeMinutes','walksRegularly','strengthOrOtherSport'],

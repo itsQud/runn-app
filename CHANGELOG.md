@@ -38,6 +38,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Privacy policy page (LT/EN) at `/privacy`, linked from the footer, sign-in page and app; needed to open Google sign-in to everyone.
 
 ### Changed
+- Pradinis planas atsižvelgia į dabartinį kilometražą, paskutinį bėgimą ir įprastą trukmę. Palyginami lengvi bėgimai gali pagrįsti orientacinį tempą.
 - Lengvų ir ilgųjų bėgimų atstumas siūlomas pagal pakartotinai lengvai įveiktus bėgimus.
 - Treneris remiasi jau atliktais panašiais intervalais, nedidina jų kartu su savaitės krūviu ir palieka daugiau vietos atsistatymui.
 - RUNN plano viršuje rodoma interaktyvi pasiruošimo trasa. Bakstelėjus tašką atsidaro etapo datos ir trumpas paaiškinimas.

@@ -9,7 +9,7 @@ import { eventBlock, raceSpecificity, type TrainingFocus, type RaceBand } from '
 
 import { calibrateBlock, familiarDose, isDemanding } from './sessionRhythm.ts';
 
-export const VERSION = 'adaptive-0.4.8';
+export const VERSION = 'adaptive-0.4.9';
 export type Method = 'pyramidal' | 'polarized' | 'threshold';
 export type Goal = { date: string; distanceM: number };
 export type CheckIn = { fatigue: number; pain: 'none' | 'mild' | 'worsening' | 'gait' | 'urgent'; breakDays?:number };
@@ -22,14 +22,15 @@ export type Timed<T> = T & { happenedAt: string; knownAt: string };
 export type Run = { kind?: 'recovery'|'easy'|'long'|'tempo'|'intervals'; id: string; date: string; seconds?: number; distanceM?: number; avgHr?: number; sources?: string[]; perceivedActual?:'easy'|'hard'; hard?: boolean; rpe?: number; intervals?: number[] };
 export type Wellness = { date: string; source: string; hrvMs?: number; restingHr?: number; sleepS?: number };
 export type PlanKind = 'rest' | 'run_walk' | 'easy' | 'long' | 'tempo' | 'intervals' | 'race_review';
-export type Session = { date: string; kind: PlanKind; minutes: number; qualityMinutes: number; rpe?: [number,number]; habitual?: {kind:HabitualKind;minutes:number;samples:number;weeks:number;approxDistanceM?:number}; pace?: [number,number]; hr?: [number,number]; steps?: {kind: 'warmup'|'work'|'recovery'|'cooldown'|'walk'|'jog'; minutes: number}[] };
+export type Session = { date: string; kind: PlanKind; minutes: number; qualityMinutes: number; declaredDistanceM?:number; rpe?: [number,number]; habitual?: {kind:HabitualKind;minutes:number;samples:number;weeks:number;approxDistanceM?:number}; pace?: [number,number]; hr?: [number,number]; steps?: {kind: 'warmup'|'work'|'recovery'|'cooldown'|'walk'|'jog'; minutes: number}[] };
 export type Plan = {
   version: string; date: string; asOf: string; status: 'hold' | 'reduced' | 'conservative' | 'normal';
   phase: 'foundation' | 'build' | 'taper' | 'post-race';
   raceBand?: RaceBand; focus: TrainingFocus;
   recoveryEvidence: ReturnType<typeof recoveryContext>;
   returnEvidence?: ReturnType<typeof returnContext>;
-  reasons: string[]; sessions: Session[]; stats: { runs: number; weeksWithRuns: number; priorWeeklyMinutes: number | null; longestPriorMinutes: number | null; wellnessDays: number; longestPriorMeters: number | null }; limitedByHistory: boolean
+  reasons: string[]; sessions: Session[]; stats: { runs: number; weeksWithRuns: number; priorWeeklyMinutes: number | null; longestPriorMinutes: number | null; wellnessDays: number; longestPriorMeters: number | null }; limitedByHistory: boolean;
+  basis?: { questionnaire: boolean; recordedRuns: number };
 };
 export type Input = {
   asOf: string; date: string; profile: Timed<Profile>; goal?: Timed<Goal>;
@@ -80,7 +81,10 @@ function recentEffort(input:Input, runs:Timed<Run>[], byDate:Map<string,Timed<Ru
   return {reportedHard,disproportionate,longerAndHarder,noteworthyHr};
 }
 
-type Starter={kind:'easy'|'run_walk';minutes:number;count:number};
+type Starter={kind:'easy'|'run_walk';minutes:number;count:number;declaredDistanceM?:number;longConfirmed?:boolean};
+const declaredRecency=(a:RunningBackground,date:string)=>a.lastRun ? daysBetween(a.lastRun,date) :
+  a.lastRunWithin==='week'?7:a.lastRunWithin==='fortnight'?14:a.lastRunWithin==='month'?30:a.lastRunWithin==='older'?31:null;
+const declaredBreak=(a:RunningBackground,date:string)=>a.pattern==='regular'&&(declaredRecency(a,date)??0)>14;
 function startingSession(answer:RunningBackground,date:string,runs:Timed<Run>[]):Starter|null{
   const comparable=runs.filter(r=>r.date<=date&&r.date>=addDays(date,-14)&&r.hard!==true&&r.perceivedActual!=='hard'&&(r.rpe??0)<6);
   const recentDates=new Set(comparable.map(r=>r.date)).size;
@@ -91,11 +95,22 @@ function startingSession(answer:RunningBackground,date:string,runs:Timed<Run>[])
     // in the first week, but do not become measurements or unlock intensity.
     const typical=answer.typicalMinutes;
     const frequency=answer.daysPerWeek;
+    if(declaredBreak(answer,date)&&recentDates===0)return {kind:'run_walk',minutes:(declaredRecency(answer,date)??31)>30?12:14,count:2};
     if(typical!==undefined&&frequency!==undefined&&frequency>0){
-      const size=Math.min(typical,60,minutes??Infinity);
+      const size=Math.min(typical,90,minutes??Infinity);
       if(size<10)return null;
       const supported=runs.length ? Math.max(1,recentDates+1) : 4;
-      return {kind:'easy',minutes:size,count:Math.min(frequency,4,supported)};
+      const km=answer.typicalKm;
+      // These are questionnaire range floors, not measured distance or pace.
+      const kmCap=km&&answer.currentWeeklyKm?Math.max(1,Math.floor(answer.currentWeeklyKm/km)):Infinity;
+      const count=Math.min(frequency,4,supported,kmCap);
+      const distancePlausible=km!==undefined&&km>0&&size===typical&&size/km>=3&&size/km<=15&&
+        (answer.recentLongestKm===undefined||answer.recentLongestKm>=km)&&
+        (answer.currentWeeklyKm===undefined||answer.currentWeeklyKm>=km);
+      const longConfirmed=distancePlausible&&answer.recentLongestKm!==undefined&&answer.recentLongestKm>km!&&
+        (declaredRecency(answer,date)??Infinity)<=14;
+      return {kind:'easy',minutes:size,count,
+        ...(distancePlausible?{declaredDistanceM:km!*1000,longConfirmed}:{})};
     }
     if(recentDates>=2&&minutes!==null&&minutes>=10)return {kind:'easy',minutes:Math.min(60,minutes),count:2};
     if(minutes!==null&&minutes>=10)return {kind:'easy',minutes:Math.min(60,minutes),count:1};
@@ -106,7 +121,13 @@ function startingSession(answer:RunningBackground,date:string,runs:Timed<Run>[])
     if(recent&&recentDates>=1&&minutes!==null&&minutes>=12)return {kind:'easy',minutes:Math.min(answer.typicalMinutes??18,30,minutes),count:Math.min(answer.daysPerWeek??2,2)||1};
     return {kind:'run_walk',minutes:Math.min(answer.typicalMinutes??12,15),count:recent&&(answer.daysPerWeek??0)>=2?2:1};
   }
-  if(answer.pattern==='returning')return {kind:'run_walk',minutes:(answer.breakWeeks??Infinity)<=4?14:12,count:2};
+  if(answer.pattern==='returning'){
+    const breakWeeks=answer.breakWeeks;
+    if(breakWeeks===undefined&&declaredRecency(answer,date)===null)return null;
+    const recency=declaredRecency(answer,date);
+    const short=breakWeeks!==undefined?breakWeeks<=4:recency!==null&&recency<=30;
+    return {kind:'run_walk',minutes:short?14:12,count:answer.activeDays!==undefined&&answer.activeDays<2?1:2};
+  }
   if(answer.activeMinutes!==undefined&&answer.activeMinutes<10)return null;
   return {kind:'run_walk',minutes:Math.min(15,answer.activeMinutes??12),count:2};
 }
@@ -313,6 +334,8 @@ export function generateAdaptive(input: Input): Plan {
   const recoveryCap=typicalRunMinutes===null?Infinity:Math.max(10,Math.floor(.8*typicalRunMinutes));
   const closeToQuality=(d:string)=>d!==qualityDay&&qualityDay!==undefined&&Math.abs(daysBetween(qualityDay,d))===1;
   const holdLongCap=raiseVolume&&qualityDay&&longest!==null?Math.floor(Math.min(longest,prior!*longShare)):Infinity;
+  const starterLong=usingStarter&&starter?.longConfirmed&&Boolean(race)&&available.length>=3 ?
+    [...available].reverse().find(d=>p.longRunDays?.includes(weekdayMon0(d))&&p.minutesByDay[weekdayMon0(d)]>=starter.minutes) : undefined;
   let priorSession='';
   for (const d of horizon) {
     if (g?.date===d) { sessions.push({date:d,kind:status==='hold'?'rest':'race_review',minutes:0,qualityMinutes:0}); continue; }
@@ -338,7 +361,7 @@ export function generateAdaptive(input: Input): Plan {
       : 0;
     const rep=Math.floor(q/reps);
     const rpe: [number,number] = rep ? block.rpe : [2,3];
-    const kind = rep ? controlledLong?'long':block.kind : prior===null?(usingStarter&&starter?starter.kind:historyCalibration?'easy':'run_walk'):isLong?'long':'easy';
+    const kind = rep ? controlledLong?'long':block.kind : prior===null?(usingStarter&&starter?(d===starterLong?'long':starter.kind):historyCalibration?'easy':'run_walk'):isLong?'long':'easy';
     const steps:Session['steps']=rep?[{kind:'warmup',minutes:12}]:kind==='run_walk'&&usingStarter?walkRunSteps(mins):undefined;
     if(steps&&rep){
       for(let i=0;i<reps;i++) {
@@ -350,6 +373,7 @@ export function generateAdaptive(input: Input): Plan {
     if(rep&&controlledLong)reasons.push('controlled-long');
     if(rep&&block.increasesWork&&rep*reps>(dose?dose.work*dose.reps:Infinity))reasons.push('quality-progression');
     sessions.push({date:d,kind,minutes:mins,qualityMinutes:rep*reps,rpe,
+      ...(usingStarter&&starter?.declaredDistanceM!=null&&mins===starter.minutes?{declaredDistanceM:starter.declaredDistanceM}:{}),
       ...(!rep&&kind!=='run_walk'&&status==='normal'&&p.easyPace?{pace:p.easyPace}:{}),
       ...(!rep&&!historyCalibration&&!usingStarter&&kind!=='run_walk'&&p.easyHr?{hr:p.easyHr}:{}),...(steps?{steps}:{})});
   }
@@ -368,7 +392,8 @@ export function generateAdaptive(input: Input): Plan {
     if(longBaseline)proposal=applyHabitualLong(proposal,longBaseline,input.reducedDays??[]);
   }
   return {version:VERSION,date,asOf:input.asOf,status,phase,raceBand:race?.band,focus,recoveryEvidence:hints,returnEvidence,reasons,sessions:proposal,stats:{runs:filtered.length,weeksWithRuns:observed,
-    priorWeeklyMinutes:prior!==null?Math.round(prior):null,longestPriorMinutes:longest!==null?Math.round(longest):null,wellnessDays:wellness.length,longestPriorMeters:longestM},limitedByHistory:prior===null};
+    priorWeeklyMinutes:prior!==null?Math.round(prior):null,longestPriorMinutes:longest!==null?Math.round(longest):null,wellnessDays:wellness.length,longestPriorMeters:longestM},limitedByHistory:prior===null,
+    ...(usingStarter||runs.length>0?{basis:{questionnaire:usingStarter,recordedRuns:runs.length}}:{})};
 }
 
 export type Planned = { id: string; date: string; kind: string; seconds?: number; distanceM?: number; pace?: number; avgHr?: number; intervals?: number[] };

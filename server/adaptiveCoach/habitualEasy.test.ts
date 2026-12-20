@@ -101,3 +101,18 @@ test('ordinary long runs need their own evidence and cannot add work, minutes or
   assert.deepEqual(tagged.slice(1),[quality,short]);
   assert.deepEqual(applyHabitualLong([ordinary],a,[ordinary.date]),[ordinary]);
 });
+
+
+test('repeatable easy effort supports a rounded pace range without overriding stated pace',()=>{
+  const varied=[2,9,16,23].map((n,i)=>run(n,{seconds:4140+i*35}));
+  const variedAnchor=habitualEasy(today,varied)!;
+  assert.deepEqual(variedAnchor.observedPaceRange,[405,435]);
+  const base=[planned(0,69),planned(2,69)];
+  const settings={caps:new Map(base.map(s=>[s.date,90])),reducedDays:[],limit:180,actual:[]};
+  const proposed=applyHabitualEasy(base,variedAnchor,settings)!;
+  assert.deepEqual(proposed[0].pace,[405,435]);
+  assert.equal(proposed[0].habitual?.approxDistanceM,10000);
+  const withExplicit=[{...base[0],pace:[440,470] as [number,number]},base[1]];
+  assert.deepEqual(applyHabitualEasy(withExplicit,variedAnchor,settings)?.[0].pace,[440,470]);
+  assert.equal(habitualEasy(today,varied.map(x=>({...x,rpe:undefined})))?.observedPaceRange,undefined);
+});

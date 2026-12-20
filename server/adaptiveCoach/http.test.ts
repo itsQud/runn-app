@@ -148,10 +148,11 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     const other=((await (await call(path+'/athlete-model?runnerId='+a.id,'GET',undefined,b.cookie)).json()) as {model:ReturnType<typeof athleteEvidence>}).model;
     assert.equal(other.history.windows[0].distanceM,null);
     const splitDay=addDays(todayLocal(),-4);
-    const steadyMeasurement={originalMeasurement:true,steady:true,flat:true,continuous:true,comparableConditions:true,
+    const steadyMeasurement={originalMeasurement:true,steady:true,flat:true,continuous:true,comparableConditions:true,comparisonGroup:1,
       splits:Array.from({length:7},(_,i)=>({km:i+1,elapsedS:300,avgHr:i<4?140:154}))};
     const payload={date:splitDay,seconds:2100,distanceM:7000,kind:'easy',steadyMeasurement};
     assert.equal((await call(path+'/runs','POST',{ownData:true,runs:[{...payload,kind:'intervals'}]},a.cookie)).status,400);
+    assert.equal((await call(path+'/runs','POST',{ownData:true,runs:[{...payload,steadyMeasurement:{...steadyMeasurement,comparisonGroup:9}}]},a.cookie)).status,400);
     assert.equal((await call(path+'/runs','POST',{ownData:true,runs:[payload]},a.cookie)).status,200);
     const trial=(offset:number,elapsedS:number)=>({ownData:true,continuous:true,maximal:true,
       endedAt:addDays(todayLocal(),-offset)+'T09:00:00Z',elapsedS,distanceM:elapsedS*4.4+135,measurement:'marked-track',conditionsKey:'Synthetic track conditions'});
@@ -164,12 +165,16 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     assert.equal((await call(path+'/time-trial','POST',{...sample,distanceM:999},a.cookie)).status,409);
     const additional=((await (await call(path+'/athlete-model','GET',undefined,a.cookie)).json()) as {model:ReturnType<typeof athleteEvidence>}).model;
     assert.equal(additional.quality.steadyUsable,1);
+    assert.equal(additional.aerobicTrend.eligibleRecent,1);
+    assert.equal(additional.aerobicTrend.comparison,null);
+    assert.ok(!JSON.stringify(additional).includes('comparisonGroup'));
     assert.equal(additional.quality.criticalSpeedStatus,'experimental-estimate');
     assert.equal(additional.assessments[2].metrics.find(m=>m.key==='criticalSpeedPace')?.value,227.27);
     assert.equal(additional.history.windows[0].runs,2,'benchmarks do not inflate load');
     assert.ok(!JSON.stringify(additional).includes('Synthetic track conditions'));
     const otherAfter=((await (await call(path+'/athlete-model?runnerId='+a.id,'GET',undefined,b.cookie)).json()) as {model:ReturnType<typeof athleteEvidence>}).model;
     assert.equal(otherAfter.quality.criticalSpeedStatus,'insufficient-evidence');
+    assert.equal(otherAfter.aerobicTrend.eligibleRecent,0);
 
     delete process.env[flag];
     assert.equal(await cap(a.cookie),false);

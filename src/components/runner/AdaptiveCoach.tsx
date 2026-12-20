@@ -28,6 +28,9 @@ const lt={
   steadyTitle:'Tik tolygaus bėgimo kilometrai (neprivaloma)',
   steadyHelp:'Kiekvienoje eilutėje įrašyk kilometro sekundes ir vidutinį pulsą, pvz. 360;145. Visus pilnus kilometrus paeiliui, nuo pirmojo. Pirmas kilometras nevertinamas kaip apšilimas.',
   steadyConfirm:'Tai mano paties tolygaus lengvo arba ilgo bėgimo be intervalų matavimai: lygi trasa, be sustojimų.',
+  steadyGroup:'Palyginamų bėgimų grupė (neprivaloma)',
+  steadyGroupHint:'Tą pačią grupę rinkis tik tos pačios trasos, panašaus oro, savijautos ir tuo pačiu būdu matuotiems bėgimams. Jei abejoji, palik „Nelyginti“.',
+  steadyGroupNone:'Nelyginti', steadyGroupOption:'Grupė',
   steadyError:'Įvesk visų pilnų kilometrų duomenis formatu sekundės;pulsas ir patvirtink sąlygas.',
   settings:'Trenerio nustatymai', update:'Atnaujinti', calibration:'Pradinis kalibravimas', select:'Pasirink',
   checkToStart:'Įvesk šiandienos savijautą, kad treneris galėtų pasiūlyti lengvą pradžią.',
@@ -67,6 +70,9 @@ const en:typeof lt={
   steadyTitle:'Steady-run kilometre splits (optional)',
   steadyHelp:'One full kilometre per line, seconds and mean heart rate, e.g. 360;145. Include every full kilometre from the start. The first is excluded as warm-up.',
   steadyConfirm:'These are my original measurements from a steady, flat, continuous run in comparable conditions.',
+  steadyGroup:'Comparable-run group (optional)',
+  steadyGroupHint:'Use the same group only for the same route, similar weather and recovery, and the same measurement method. If unsure, leave as “Do not compare”.',
+  steadyGroupNone:'Do not compare', steadyGroupOption:'Group',
   steadyError:'Enter every full kilometre as seconds;heart rate and confirm the conditions.',
   settings:'Coach settings', update:'Refresh', calibration:'Initial calibration', select:'Select',
   checkToStart:'Log how you feel today so the coach can suggest a gentle start.',
@@ -302,7 +308,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
           return m?{km:i+1,elapsedS:Number(m[1]),avgHr:Number(m[2])}:null;
         });
         if(lines.length&&(!f.has('steadyConfirm')||measurements.some(x=>x===null)||lines.length!==Math.floor(km??0))){setError(l.steadyError);return;}
-        const steadyMeasurement=lines.length?{originalMeasurement:true,steady:true,flat:true,continuous:true,comparableConditions:true,splits:measurements}:undefined;
+        const steadyMeasurement=lines.length?{originalMeasurement:true,steady:true,flat:true,continuous:true,comparableConditions:true,comparisonGroup:field(f,'steadyGroup'),splits:measurements}:undefined;
         void perform('/runs','POST',{ownData:f.has('owned'),runs:[{date:f.get('date'),kind:f.get('kind')||undefined,seconds:Math.round((field(f,'time')??0)*60),distanceM:km==null?undefined:km*1000,avgHr:field(f,'hr'),rpe:field(f,'rpe'),perceivedActual:intended==='easy'||intended==='hard'?intended:undefined,hard:intended==='easy'?false:intended==='hard'?true:undefined,intervals:split(f),steadyMeasurement}]});})}>
         <label>{l.date}<input name="date" type="date" required max={localDay()} defaultValue={localDay()} className={inputClass}/></label>
         <label>{l.plannedKind}<select name="kind" className={inputClass}><option value="">{l.unknownLoad}</option>{(['recovery','easy','long','tempo','intervals'] as const).map(k=><option key={k} value={k}>{item(k)}</option>)}</select></label>
@@ -318,6 +324,9 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
           <summary>{l.steadyTitle}</summary>
           <label className="block text-xs">{l.steadyHelp}<textarea name="steadySplits" rows={4} maxLength={1000} className={inputClass}/></label>
           <label className="mt-2 block text-xs"><input type="checkbox" name="steadyConfirm"/> {l.steadyConfirm}</label>
+          <label className="mt-2 block text-xs">{l.steadyGroup}<select name="steadyGroup" className={inputClass}>
+            <option value="">{l.steadyGroupNone}</option>{Array.from({length:8},(_,i)=><option key={i+1} value={i+1}>{l.steadyGroupOption} {i+1}</option>)}
+          </select><span className="text-on-surface-variant">{l.steadyGroupHint}</span></label>
         </details>
         <label className="sm:col-span-3"><input name="owned" type="checkbox" required/> {l.owned}</label>
         <button className={btn.secondary} disabled={busy}>{l.save}</button>

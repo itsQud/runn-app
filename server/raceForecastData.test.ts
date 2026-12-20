@@ -21,8 +21,14 @@ test('confirmed finishes are private, separate from goal times, and owner deleti
   recordOwnerRaceForecast('race_owner','2026-11-23','2026-11-23T12:00:00Z');
   assert.equal(ownerRaceForecast('race_owner','2026-11-30').distances.at(-1)?.change7dS,0);
   assert.equal(ownerRaceForecast('race_other','2026-11-30').distances.at(-1)?.change7dS,null);
+  run('INSERT INTO race_forecast_observations (user_id,date,distance_m,version,time_s,created_at) VALUES (?,?,?,?,?,?)',
+    'race_owner','2026-10-31',42195,'race-forecast-1.1.0',12400,'2026-10-31T12:00:00Z');
+  assert.equal(ownerRaceForecast('race_owner','2026-11-30').savedComparisons[0]?.snapshot?.errorSeconds,400);
+  assert.deepEqual(ownerRaceForecast('race_other','2026-11-30').savedComparisons,[]);
+
   removeVerifiedRaceFinish('race_owner','finish1');
   assert.equal(listVerifiedRaceFinishes('race_owner').length,0);
+  assert.deepEqual(ownerRaceForecast('race_owner','2026-11-30').savedComparisons,[]);
 });
 
 test('excluded sources and explicit test rows do not feed a forecast, even as merge candidates', () => {

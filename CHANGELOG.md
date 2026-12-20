@@ -9,6 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
+- Compare already saved pre-race current-form estimates with confirmed finishes, without reconstructing missing forecasts.
 - With separate consent, the private adaptive coach records meaningful changes and shows previous and new proposals side by side.
 - Easy-run suggestions can preserve a runner’s habitual duration without adding weekly minutes.
 - The adaptive coach explains which recovery readings were comparable and what held or reduced the week’s proposal.

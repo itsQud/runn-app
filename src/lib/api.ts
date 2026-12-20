@@ -190,7 +190,12 @@ export interface RaceForecastDistance {
   factors: string[]; change7dS: number | null;
   methods: { method: string; seconds: number; anchorDate: string; weight?: number | null }[];
 }
+export interface SavedRaceForecastComparison {
+  finishId:string; raceDate:string; distanceM:number; actualSeconds:number;
+  snapshot:null|{date:string;daysBefore:number;version:string;seconds:number;errorSeconds:number;absErrorPct:number};
+}
 export interface RaceForecast {
+  savedComparisons?:SavedRaceForecastComparison[];
   version: string; asOf: string; goalDate: string | null;
   distances: RaceForecastDistance[];
   finishes: { id: string; date: string; distanceM: number; seconds: number }[];

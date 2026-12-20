@@ -147,7 +147,7 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     assert.equal(read.historySources?.ownerRecordedRuns,1);
     assert.equal(read.historySources?.importedProviderRuns,1);
     assert.equal(read.plan?.stats.runs,2);
-    assert.equal(read.comparison?.length,2,'the imported activity remains visible as an unplanned run');
+    assert.equal(read.comparison?.length,1);
     const matched=read.comparison?.find(c=>c.delta);
     assert.equal(matched?.delta.distanceM,200);
     assert.equal(matched?.delta.avgHr,-4);

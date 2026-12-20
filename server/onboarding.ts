@@ -47,6 +47,7 @@ export interface OnboardingAnswers {
 export interface Profile {
   answers: OnboardingAnswers;
   confirmedRunningBackground?: { answer: RunningBackground; knownAt: string };
+  confirmedAdaptiveSchedule?: { knownAt: string; runWeekdays: Weekday[]; longRunDays: Weekday[]; sessionsPerWeekOptions: OnboardingCount[]; minutes?: number };
   completedAt: string | null;
   dismissedAt: string | null;
 }
@@ -191,6 +192,9 @@ export function finishOnboarding(user: User, answers: OnboardingAnswers, today =
   const completedAt=new Date().toISOString();
   const submitted=answers.runningBackground;
   saveProfile(user.id,{...p,completedAt,
+    ...(adaptive&&(a.coaching==='runn'||a.coaching==='both')&&a.runWeekdays?.length?{confirmedAdaptiveSchedule:{knownAt:completedAt,runWeekdays:a.runWeekdays,
+      longRunDays:(a.longRunWeekdays??legacyLongRunDays(a.longRunDay)).filter(d=>a.runWeekdays!.includes(d)),
+      sessionsPerWeekOptions:a.daysOptions??(a.days?[a.days]:[]),...(a.weekdayTime?{minutes:Number(a.weekdayTime)}:{})}}:{}),
     ...(submitted?{confirmedRunningBackground:{answer:submitted,knownAt:completedAt}}:{})});
   // The Runn trainer writes the first plan only when chosen, and not when a personal trainer owns the plan.
   const runnWrites = !adaptive && (a.coaching === 'runn' || a.coaching === 'both') && !user.coach_id;

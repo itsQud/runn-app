@@ -1,19 +1,19 @@
 export const runningPatterns=['regular','occasional','returning','starting'] as const;
 export type RunningPattern=typeof runningPatterns[number];
 export type RunningBackground={
-  pattern:RunningPattern; months?:number; daysPerWeek?:number; typicalKm?:number; lifetimeLongestKm?:number;
+  pattern:RunningPattern; typicalMinutes?:number; lastRunWithin?:'week'|'fortnight'|'month'|'older'; months?:number; daysPerWeek?:number; typicalKm?:number; lifetimeLongestKm?:number;
   breakWeeks?:number; oldWeeklyKm?:number; activeMinutes?:number; activeDays?:number; lastRun?:string;
   ranRegularly?:boolean; strengthOrOtherSport?:boolean; walksRegularly?:boolean;
 };
-type NumericKey=Exclude<keyof RunningBackground,'pattern'|'lastRun'|'ranRegularly'|'strengthOrOtherSport'|'walksRegularly'>;
+type NumericKey=Exclude<keyof RunningBackground,'pattern'|'lastRun'|'lastRunWithin'|'ranRegularly'|'strengthOrOtherSport'|'walksRegularly'>;
 const ranges:Record<NumericKey,readonly [number,number,number]>={
-  months:[1,1000,1],daysPerWeek:[0,7,1],typicalKm:[.1,200,.1],lifetimeLongestKm:[.1,300,.1],
+  typicalMinutes:[10,180,1],months:[1,1000,1],daysPerWeek:[0,7,1],typicalKm:[.1,200,.1],lifetimeLongestKm:[.1,300,.1],
   breakWeeks:[1,1000,1],oldWeeklyKm:[1,300,1],activeMinutes:[0,180,1],activeDays:[0,7,1],
 };
 const fields={
-  regular:['months','daysPerWeek','lifetimeLongestKm'],
-  occasional:['lastRun','daysPerWeek','typicalKm','ranRegularly','lifetimeLongestKm'],
-  returning:['months','breakWeeks','lastRun','oldWeeklyKm','lifetimeLongestKm','activeDays'],
+  regular:['months','daysPerWeek','typicalMinutes','lifetimeLongestKm'],
+  occasional:['lastRun','lastRunWithin','daysPerWeek','typicalMinutes','typicalKm','ranRegularly','lifetimeLongestKm'],
+  returning:['months','breakWeeks','lastRun','lastRunWithin','oldWeeklyKm','lifetimeLongestKm','activeDays'],
   starting:['activeDays','activeMinutes','walksRegularly','strengthOrOtherSport'],
 } as const satisfies Record<RunningPattern,readonly (keyof RunningBackground)[]>;
 export const runningBackgroundFields=(pattern:RunningPattern)=>fields[pattern];
@@ -33,6 +33,8 @@ export function readRunningBackground(raw:unknown,today:string):RunningBackgroun
       if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||v<'1900-01-01'||v>today)continue;
       const t=Date.parse(v+'T00:00:00Z');
       if(Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===v)out[key]=v;
+    }else if(key==='lastRunWithin'){
+      if(v==='week'||v==='fortnight'||v==='month'||v==='older')out[key]=v;
     }else if(typeof v==='boolean')out[key]=v;
   }
   return {...out,pattern};

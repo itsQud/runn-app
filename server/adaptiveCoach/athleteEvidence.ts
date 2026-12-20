@@ -4,9 +4,10 @@ import { estimateCriticalSpeed, type OwnerCriticalSpeedEffort } from './critical
 import { observedLoadBaseline } from './loadBaseline.ts';
 import { comparableAerobicTrend } from './aerobicTrend.ts';
 import { assessSteadyRun } from './steadyRun.ts';
+import { selectOwnerRuns, summarizeRunQuality } from './runQuality.ts';
 import { ownerSpeedProfile } from './speedProfile.ts';
 
-export const EVIDENCE_VERSION = 'athlete-evidence-0.4.0';
+export const EVIDENCE_VERSION = 'athlete-evidence-0.5.0';
 const windows = [7,14,28,42,90,180,365,null] as const;
 type Axis = 'aerobic'|'recovery'|'speed'|'endurance'|'loadTolerance';
 type Unit = 'seconds'|'minutes'|'metres'|'bpm'|'ms'|'count'|'points'|'sPerKm'|'mPerBeat'|'percent';
@@ -33,13 +34,7 @@ const sum=(values:number[])=>values.reduce((a,b)=>a+b,0);
 export function athleteEvidence(input:Input){
   const closed=addDays(input.date,-1);
   const closedDate=(x:{date:string})=>isDate(x.date)&&addDays(x.date,0)===x.date&&x.date<=closed;
-  const eligible=input.runs.filter(r=>known(r,input.asOf)&&closedDate(r)&&
-    (r.sources==null||r.sources.length===1&&r.sources[0]==='owner-manual'))
-    .sort((a,b)=>a.knownAt.localeCompare(b.knownAt)||a.id.localeCompare(b.id));
-  const keyed=distinct(eligible,r=>r.id).filter(r=>valid(r.seconds,1,64800));
-  const runs=distinct(keyed,r=>[r.date,r.seconds,r.distanceM??''].join(':'))
-    .map(r=>({...r,seconds:r.seconds!,distanceM:valid(r.distanceM,1,200000)?r.distanceM:undefined}))
-    .sort((a,b)=>a.date.localeCompare(b.date)||a.knownAt.localeCompare(b.knownAt));
+  const {eligibleCount, runs, selection}=selectOwnerRuns(input.date,input.asOf,input.runs);
   const inWindow=(days:number|null)=>days===null?runs:runs.filter(r=>r.date>=addDays(input.date,-days));
   const groups=new Map<string,typeof runs>();
   for(const r of runs){const start=startOfWeek(r.date);groups.set(start,[...(groups.get(start)??[]),r]);}
@@ -62,8 +57,7 @@ export function athleteEvidence(input:Input){
   }
   // These descriptive medians use the same logged examples. Do not equate them
   // with fitness change, measured VO2max or two independent pieces of evidence.
-  const attempts=recent90.filter(r=>r.steadyMeasurement&&r.hard!==true&&r.perceivedActual!=='hard'&&(r.rpe??0)<6&&(!r.intervals||r.intervals.length===0))
-    .map(r=>({r,result:assessSteadyRun(r.steadyMeasurement!)}));
+  const {quality:runQuality, attempts}=summarizeRunQuality(input.date,runs,selection);
   const steady=attempts.flatMap(({r,result})=>result.status==='available'&&result.driftPct!=null?[{r,driftPct:result.driftPct}]:[]);
   const latestSteady=steady.at(-1);
   if(latestSteady)aerobic.push(metric('observedDrift','percent','owner-run','derived',latestSteady.driftPct,[latestSteady.r]));
@@ -140,10 +134,11 @@ export function athleteEvidence(input:Input){
   return {
     version:EVIDENCE_VERSION,asOf:input.asOf,throughDate:closed,sourceCoverage:'owner-recorded-only' as const,
     history:{windows:counts,weekly,firstDate:runs[0]?.date??null,lastDate:runs.at(-1)?.date??null,observedWeeks:weekly.length,
-      eligibleRunCount:eligible.length,rejectedOrDuplicate:eligible.length-runs.length},
+      eligibleRunCount:eligibleCount,rejectedOrDuplicate:eligibleCount-runs.length},
     load:observedLoadBaseline(input.date,runs),
     aerobicTrend:comparableAerobicTrend(input.date,attempts.map(({r,result})=>({run:r,result}))),
     speedProfile:ownerSpeedProfile({date:input.date,asOf:input.asOf,runs,results:eligibleRaces,trials,configuredEasyPace:input.configuredEasyPace}),
+    runQuality,
     quality:{steadyLogged:attempts.length,steadyUsable:steady.length,criticalSpeedStatus:model.status},
     assessments:[
       observed('aerobic',aerobic,[...(!easy.length?['comparable-context']:[]),...(!latestSteady?['timed-samples']:[])],aerobic.length?'observed':'blocked'),

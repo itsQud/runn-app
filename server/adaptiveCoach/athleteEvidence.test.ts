@@ -67,3 +67,30 @@ test('does not use a race reported after replay cutoff, or a target in place of 
   assert.equal(r.assessments[3].metrics.find(m=>m.key==='target')?.value,42195);
   assert.equal(r.assessments[3].status,'insufficient');
 });
+
+test('quality accounts for owner-only analytics exclusions without counting rejected sources or unknown fields',()=>{
+  const first=completed(2,{avgHr:139});
+  const match={...first,id:'match'};
+  const repeated={...first,knownAt:ago(1)+'T10:00:00.000Z'};
+  const quality=athleteEvidence({...base,runs:[first,match,repeated,completed(1,{seconds:0}),completed(3,{distanceM:undefined}),
+    completed(4,{sources:['garmin']}),completed(0),completed(100),{...completed(8),knownAt:'2026-12-21T11:00:00.000Z'},
+  ]}).runQuality;
+  assert.equal(quality.retained,3);
+  assert.deepEqual([quality.repeatedId,quality.matchingSummary,quality.invalidDuration],[1,1,1]);
+  assert.deepEqual([quality.recentRuns,quality.withDistance,quality.withUsableAverageHr],[2,1,1]);
+  assert.equal(quality.gps,'not-assessed');
+  assert.equal(quality.usableSplits,0);
+});
+test('split coverage separates a usable run, noisy pulse, wrong intent and unknown cadence',()=>{
+  const splits=Array.from({length:8},(_,i)=>({km:i+1,elapsedS:360,avgHr:140}));
+  const steady={originalMeasurement:true,steady:true,flat:true,continuous:true,comparableConditions:true,splits};
+  const documented=(d:number,hard:boolean,sp=splits)=>({...completed(d,{hard}),steadyMeasurement:{...steady,splits:sp}});
+  const pulseJump=splits.map((s,i)=>i===4?{...s,avgHr:180}:s);
+  const paired=splits.map(s=>({...s,simultaneousCadenceSpm:140,cadencePairedCoverage:1,cadenceOverlap:1}));
+  const q=athleteEvidence({...base,runs:[
+    documented(1,false),documented(2,false,pulseJump),documented(3,true),documented(4,false,paired),
+  ]}).runQuality;
+  assert.deepEqual([q.withSplits,q.usableSplits,q.ineligibleIntent],[4,1,1]);
+  assert.deepEqual(q.cadenceLock,{possible:1,checkedNoMatch:0,unknown:2});
+  assert.deepEqual(q.flags,[{key:'abrupt-hr-change',count:1},{key:'possible-cadence-lock',count:1}]);
+});

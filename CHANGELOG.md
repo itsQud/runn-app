@@ -33,7 +33,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Plan requests: a runner with a personal trainer asks them before switching. The trainer approves, approves with edits or declines with a reason; both get a reminder after 48 hours, and after 7 days without an answer the runner can switch anyway.
 - Trainers can apply any catalog plan to one of their runners from the runner's Calendar tab; open plan requests show at the top of the roster.
 - Adaptive coach pilot in Calendar: privately entered runs and recovery check-ins produce a seven-day preview without editing calendar workouts or sending them to a device.
-- Draft adaptive-coach history support can request up to one year of completed runs and checks recent coverage before making suggestions; automatic provider import stays unavailable until a permitted integration is configured.
+- The private adaptive coach can use up to one year of completed runs already saved in RUNN, including imported Garmin and Strava activities, after the runner accepts the updated consent; no provider API calls are made.
 - The adaptive coach is off by default and limited to explicitly enabled runner accounts. A completed-race entry can pause new training suggestions during the recovery window; an upcoming goal is not treated as a finished race.
 - Privacy policy page (LT/EN) at `/privacy`, linked from the footer, sign-in page and app; needed to open Google sign-in to everyone.
 

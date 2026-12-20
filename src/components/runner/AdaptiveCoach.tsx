@@ -52,7 +52,7 @@ const lt={
   intendedLoad:'Kaip iš tikrųjų jauteisi bėgdamas? (neprivaloma)', unknownLoad:'Nežinau', easyLoad:'Lengvas', hardLoad:'Intensyvus',
   rpe:'Pastangos po bėgimo (1–10, neprivaloma)', rpeHint:'1 – labai lengva, 10 – didžiausios pastangos.',
   weeklyOptions:'Kiek kartų per savaitę gali bėgti?', longOptions:'Kuriomis dienomis tinka ilgasis bėgimas?', pickHint:'Gali pažymėti kelis variantus. Jei nieko nepažymėsi, šiame klausime pirmenybės nebus.',
-  coachLabel:'RUNN planas', intro:'Kitas žingsnis, tavo ritmu.', why:'Kodėl toks pasiūlymas?', sessionDetails:'Treniruotės detalės', nextRun:'Kitas bėgimas', noRun:'Bėgimas dar nesiūlomas', extra:'Papildomi treniruočių nustatymai',
+  coachLabel:'RUNN planas', intro:'Kitas žingsnis, tavo ritmu.', why:'Kodėl toks pasiūlymas?', sessionDetails:'Treniruotės detalės', chooseWorkout:'Pasirink treniruotę, kad pamatytum jos aprašą.', sessionPurpose:'Paskirtis', sessionDuration:'Trukmė', sessionEffort:'Pastangos', sessionPace:'Tempo gairės', sessionHr:'Pulso gairės', sessionDistance:'Atstumo orientyras', sessionStructure:'Treniruotės dalys', sessionNoPace:'Tempo gairės nenurodytos, nes nėra pakankamai palyginamų įrašų. Bėk pagal pastangas; lengvame bėgime turi galėti kalbėti pilnais sakiniais.', sessionEasyPurpose:'Aerobinė ištvermė. Bėk tolygiai ir lengvai – pastanga 2–3/10, kad galėtum kalbėti pilnais sakiniais.', sessionRecoveryPurpose:'Atsistatymas. Bėk dar lengviau ir trumpiau nei įprastai; jei nuovargis ar skausmas didėja, lėtink arba praleisk.', sessionLongPurpose:'Ištvermė. Bėk ilgiau, bet išlaikyk pokalbio tempą; finišuok jausdamas, kad galėtum tęsti.', sessionTempoPurpose:'Kontroliuojamas greitesnis darbas. Sunkus, bet valdomas; ne sprintas. Laikykis žemiau pateiktos dalių sekos.', sessionIntervalsPurpose:'Greitesnes atkarpas bėk vienodu ritmu, tarp jų lengvai atsistatyk. Pirmų atkarpų nebėk greičiau už paskutines.', sessionRunWalkPurpose:'Pradėk arba atnaujink bėgimą saugiai, kaitaliodamas lengvą bėgimą ir ėjimą pagal nurodytas atkarpas.', sessionRaceReviewPurpose:'Tai varžybų dienos žymėjimas, o ne įprasta treniruotė. Vadovaukis atskiru varžybų planu.', sessionInitialWeekTitle:'Kalibravimo savaitė', sessionInitialWeekNote:'Visi bėgimai šią savaitę sąmoningai lengvi: dar neturime tavo RUNN užregistruotų bėgimų. Laikomės anketoje nurodyto dažnio ir trukmės; bėk pokalbio tempu, 2–3/10. Užregistruok atliktus bėgimus, kad kitas pasiūlymas remtųsi faktiniu krūviu.', nextRun:'Kitas bėgimas', noRun:'Bėgimas dar nesiūlomas', extra:'Papildomi treniruočių nustatymai',
   title:'Adaptyvus treneris (bandomoji versija)', show:'Atverti', options:'Profilis ir sutikimas', age:'Amžius', xp:'Bėgimo patirtis (mėn.)', method:'Metodika',
   pyramid:'Piramidinė', polarized:'Poliarizuota', threshold:'Slenkstinė (ribota)', injured:'Anksčiau patyriau bėgimo traumą',
   consent:'Sutinku, kad RUNN naudotų čia įvestus duomenis mano asmeniniams pasiūlymams. Duomenis galiu ištrinti.', save:'Išsaugoti',
@@ -95,7 +95,7 @@ const en:typeof lt={
   intendedLoad:'How hard did the run actually feel? (optional)', unknownLoad:'Not sure', easyLoad:'Easy', hardLoad:'Hard',
   rpe:'Effort after the run (1–10, optional)', rpeHint:'1 = very easy, 10 = maximal effort.',
   weeklyOptions:'How many runs per week work for you?', longOptions:'Which days work for a long run?', pickHint:'Select multiple options if they work for you. Leave blank for no preference.',
-  coachLabel:'RUNN plan', intro:'Your next step, at your pace.', why:'Why this suggestion?', sessionDetails:'Workout details', nextRun:'Next run', noRun:'No run suggested yet', extra:'Additional training preferences',
+  coachLabel:'RUNN plan', intro:'Your next step, at your pace.', why:'Why this suggestion?', sessionDetails:'Workout details', chooseWorkout:'Select a run to see its details.', sessionPurpose:'Purpose', sessionDuration:'Duration', sessionEffort:'Effort', sessionPace:'Pace guidance', sessionHr:'Heart-rate guidance', sessionDistance:'Distance estimate', sessionStructure:'Session structure', sessionNoPace:'No target pace is shown because there are not enough comparable records. Run by effort; on an easy run you should be able to speak in full sentences.', sessionEasyPurpose:'Aerobic endurance. Keep the run relaxed and even at RPE 2–3/10, easy enough to speak in full sentences.', sessionRecoveryPurpose:'Recovery. Keep it gentler and shorter than a normal easy run; slow down or skip if fatigue or pain increases.', sessionLongPurpose:'Endurance. Run longer while staying conversational; finish feeling you could continue.', sessionTempoPurpose:'Controlled faster work. Hard but manageable, never a sprint. Follow the session structure below.', sessionIntervalsPurpose:'Run faster repetitions evenly with easy recovery between them. Do not start faster than you can finish.', sessionRunWalkPurpose:'Build or resume running safely by alternating easy jogging and walking as listed below.', sessionRaceReviewPurpose:'This marks race day rather than a regular workout. Follow your separate race plan.', sessionInitialWeekTitle:'Calibration week', sessionInitialWeekNote:'Every run this week is intentionally easy: RUNN does not yet have your logged runs. We are using the frequency and duration from your answers; keep a conversational effort (2–3/10). Log the runs so the next suggestion can respond to your completed training.', nextRun:'Next run', noRun:'No run suggested yet', extra:'Additional training preferences',
   title:'Adaptive coach (beta)',show:'Open',options:'Profile and consent',age:'Age',xp:'Running experience (months)',method:'Method',
   pyramid:'Pyramidal',polarized:'Polarized',threshold:'Threshold (limited)',injured:'I have had a running injury',
   consent:'Allow RUNN to use these entries for my private suggestions. I can delete them.',save:'Save',
@@ -206,6 +206,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState<string>();
   const [planRefresh,setPlanRefresh]=useState<'manual'|'run'|'duplicate'|'trial'|'trial-duplicate'|null>(null);
+  const [selectedSessionDate,setSelectedSessionDate]=useState<string>();
   const perform=async(path:string,method:string,json?:unknown)=>{
     setBusy(true);setError(undefined);setPlanRefresh(null);
     try {
@@ -232,10 +233,17 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     return [h?h+(l===lt?' val.':' h'):'',m?m+(l===lt?' min.':' min'):''].filter(Boolean).join(' ');
   };
   const paceLabel=(value:number)=>Math.floor(value/60)+':'+String(value%60).padStart(2,'0');
+  const sessionPurpose=(kind:string)=>{
+    const purposes:Record<string,string>={easy:l.sessionEasyPurpose,recovery:l.sessionRecoveryPurpose,long:l.sessionLongPurpose,tempo:l.sessionTempoPurpose,intervals:l.sessionIntervalsPurpose,run_walk:l.sessionRunWalkPurpose,race_review:l.sessionRaceReviewPurpose};
+    return purposes[kind]??l.sessionEasyPurpose;
+  };
   const week=workout&&workout.status!=='hold' ? Array.from({length:7},(_,i)=>{
     const date=addDays(workout.date,i);
     return workout.sessions.find(s=>s.date===date)??{date,kind:'already-recorded',minutes:0};
   }) : [];
+  const selectedSession=week.find(s=>s.date===selectedSessionDate&&s.minutes>0)??week.find(s=>s.minutes>0);
+  const initialEasyWeek=Boolean(workout?.basis?.questionnaire&&workout.basis.recordedRuns===0&&
+    workout.sessions.filter(s=>s.minutes>0).length>=2&&workout.sessions.filter(s=>s.minutes>0).every(s=>s.kind==='easy'));
   const reasons=workout?.reasons??[];
   const safetyHold=reasons.includes('urgent-symptoms')||reasons.includes('pain-hold')||reasons.includes('adult-scope');
   const needsCheckin=!next&&!safetyHold&&(reasons.includes('history-calibration-checkin')||reasons.includes('post-race-checkin')||reasons.includes('break-checkin'));
@@ -265,6 +273,10 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
           ...(workout.basis.recordedRuns?[workout.basis.recordedRuns+(l===lt?' bėg.':' runs')]:[])].join(' · ')}
       </p>}
       {next&&workout.status==='reduced'&&visibleReason&&<p className="ritmas-overview-hint">{item(visibleReason)}</p>}
+      {initialEasyWeek&&<aside className="ritmas-plan-context" aria-label={l.sessionInitialWeekTitle}>
+        <p className="ritmas-kicker">{l.sessionInitialWeekTitle}</p>
+        <p>{l.sessionInitialWeekNote}</p>
+      </aside>}
       {next&&workout.returnEvidence?.confirmed?.active&&<p className="ritmas-plan-badge">{item('reported-break-return')}</p>}
       <p role="status" className="sr-only">{planRefresh&&(planRefresh==='run'?l.runSaved+' ':planRefresh==='duplicate'?l.runDuplicate+' ':planRefresh==='trial'?l.trialSaved+' ':planRefresh==='trial-duplicate'?l.trialDupe+' ':'')}
         {read.loading?l.pendingPlan:!read.error&&planRefresh?l.updatedPlan:''}</p>
@@ -278,18 +290,44 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
           <a className={btn.secondary} href="#/welcome">{l===lt?'Atnaujinti klausimyną':'Update questionnaire'}</a></div>}
 
       {needsCheckin&&<div className="mt-3"><p>{reasons.includes('post-race-checkin')?item('post-race-checkin'):reasons.includes('break-checkin')?item('break-checkin'):l.checkToStart}</p>{checkinForm}</div>}
-      {week.length>0&&<ol className="ritmas-plan-list">{week.map(s=><li key={s.date}>
-        <div className="ritmas-plan-row"><span className="ritmas-plan-date">{formatDate(s.date,{weekday:'short',month:'short',day:'numeric'})}</span>
-          <strong>{s.kind==='already-recorded'?(l===lt?'Bėgimas įrašytas':'Run logged'):item(s.kind)}</strong>{s.minutes>0&&<span className="ritmas-plan-time">{duration(s.minutes)}</span>}</div>
-        {'qualityMinutes' in s&&(s.habitual?.approxDistanceM??s.declaredDistanceM)!=null&&<span className="ritmas-overview-hint">
-          {l===lt?'Apie ':'About '}{formatDistance((s.habitual?.approxDistanceM??s.declaredDistanceM)!,units)}
-        </span>}
-        {'qualityMinutes' in s&&s.minutes>0&&(s.rpe||s.pace||s.hr||s.steps)&&<details className="ritmas-session-details"><summary>{l.sessionDetails}</summary>
-          {s.rpe&&<span>{l===lt?'Pastanga ':'Effort '}{s.rpe.join('–')}/10 </span>}
-          {s.pace&&<span>{s.pace.map(paceLabel).join('–')} min/km </span>}{s.hr&&<span>{s.hr.join('–')} bpm</span>}
-          {s.steps&&<p>{s.steps.map(x=>item(x.kind)+' '+x.minutes+' min.').join(' · ')}</p>}
-        </details>}
-      </li>)}</ol>}
+      {week.some(s=>s.minutes>0)&&<p className="ritmas-overview-hint">{l.chooseWorkout}</p>}
+      {week.length>0&&<ol className="ritmas-plan-list">{week.map(s=>{
+        const approximateDistance='habitual' in s?(s.habitual?.approxDistanceM??s.declaredDistanceM):undefined;
+        const isSelected=selectedSession?.date===s.date;
+        return <li key={s.date} data-rest={s.minutes===0||undefined}>
+          {s.minutes>0?(
+            <button type="button" className="ritmas-plan-session-select" aria-pressed={isSelected}
+              aria-controls="ritmas-selected-session" onClick={()=>setSelectedSessionDate(s.date)}>
+              <span className="ritmas-plan-row"><span className="ritmas-plan-date">{formatDate(s.date,{weekday:'short',month:'short',day:'numeric'})}</span>
+                <strong>{item(s.kind)}</strong><span className="ritmas-plan-time">{duration(s.minutes)}</span></span>
+              {approximateDistance!=null&&<span className="ritmas-overview-hint">{l.sessionDistance}: {formatDistance(approximateDistance,units)}</span>}
+            </button>
+          ):<div className="ritmas-plan-row"><span className="ritmas-plan-date">{formatDate(s.date,{weekday:'short',month:'short',day:'numeric'})}</span>
+            <strong>{s.kind==='already-recorded'?(l===lt?'Bėgimas įrašytas':'Run logged'):item(s.kind)}</strong></div>}
+        </li>;
+      })}</ol>}
+      {selectedSession&&<section id="ritmas-selected-session" className="ritmas-session-details-card" aria-live="polite">
+        <div className="ritmas-session-detail-heading">
+          <div><p className="ritmas-kicker">{l.sessionPurpose}</p><h3>{item(selectedSession.kind)}</h3></div>
+          <span className="ritmas-plan-time">{duration(selectedSession.minutes)}</span>
+        </div>
+        <p>{sessionPurpose(selectedSession.kind)}</p>
+        <div className="ritmas-session-metrics">
+          {selectedSession.rpe&&<div><span>{l.sessionEffort}</span><strong>{selectedSession.rpe.join('–')}/10</strong></div>}
+          {selectedSession.pace&&<div><span>{l.sessionPace}</span><strong>{selectedSession.pace.map(paceLabel).join('–')} min/km</strong></div>}
+          {selectedSession.hr&&<div><span>{l.sessionHr}</span><strong>{selectedSession.hr.join('–')} bpm</strong></div>}
+          {'habitual' in selectedSession&&(selectedSession.habitual?.approxDistanceM??selectedSession.declaredDistanceM)!=null&&
+            <div><span>{l.sessionDistance}</span><strong>{formatDistance((selectedSession.habitual?.approxDistanceM??selectedSession.declaredDistanceM)!,units)}</strong></div>}
+        </div>
+        {!selectedSession.pace&&(selectedSession.kind==='easy'||selectedSession.kind==='recovery'||selectedSession.kind==='long')&&
+          <p className="ritmas-overview-hint">{l.sessionNoPace}</p>}
+        {selectedSession.steps&&selectedSession.steps.length>0&&<div>
+          <p className="ritmas-kicker">{l.sessionStructure}</p>
+          <ol className="ritmas-session-steps">{selectedSession.steps.map((step,i)=><li key={i}>
+            <span>{item(step.kind)}</span><strong>{duration(step.minutes)}</strong>
+          </li>)}</ol>
+        </div>}
+      </section>}
     </section>}
     {p&&read.data.weeklyMix&&<WeeklyTrainingMix mix={read.data.weeklyMix} lang={l===lt?'lt':'en'}/>}
     {p&&!needsCheckin&&<details className="ritmas-editor"><summary className="font-semibold">{l.check}</summary>{checkinForm}</details>}

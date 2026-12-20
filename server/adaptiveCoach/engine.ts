@@ -197,7 +197,13 @@ export function generateAdaptive(input: Input): Plan {
   if(historyCalibration||returning){
     scheduled.length=0;
     for(const d of eligible){
-      if(returning&&(input.reducedDays?.includes(d)||runs.some(r=>r.date<=date&&Math.abs(daysBetween(r.date,d))<2)))continue;
+      if(returning){
+        if(input.reducedDays?.includes(d)||runs.some(r=>r.date<=date&&Math.abs(daysBetween(r.date,d))<2))continue;
+        // Don't fill both return slots with early dates on which the existing
+        // rolling cap already makes an easy session impossible.
+        const loaded=runs.filter(r=>r.date>=addDays(d,-6)&&r.date<=d).reduce((sum,r)=>sum+r.seconds!/60,0);
+        if(decisionLimit-loaded<10)continue;
+      }
       if(scheduled.length>=Math.min(returning?Math.max(0,count):2,Math.max(0,2-Number(daily.length>0)))) break;
       if(scheduled.length&&daysBetween(scheduled.at(-1)!,d)<2) continue;
       scheduled.push(d);

@@ -9,6 +9,7 @@ import { RecoveryDecisionPanel, type RecoveryEvidence } from './RecoveryDecision
 import { MacrocycleOutline } from './MacrocycleOutline';
 import type { racePreparationEvidence } from '../../../server/adaptiveCoach/racePreparation';
 import type { Macrocycle } from '../../../server/adaptiveCoach/macrocycle';
+import type { returnContext } from '../../../server/adaptiveCoach/returnContext';
 import { formatDate, formatDistance } from '../../lib/format';
 import './ritmas-today.css';
 import { btn } from '../styles';
@@ -20,7 +21,7 @@ type Data={
   decisionHistory?:CoachJournal;
   profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'>;automaticHistory?:{status:'unavailable';required:'authorized-provider';policyVersion:string;targetCompletedRunDays:number;direction:'read-only'};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
   historySources?:{lookbackDays:number;ownerRecordedRuns:number;excludedProviderRunRows:number;excludedUnverifiedRunRows:number;excludedDemoRunRows:number};
-  plan?:{version:string;status:string;phase:string;recoveryEvidence?:RecoveryEvidence;reasons:string[];stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;habitual?:{kind:'easy'|'recovery';minutes:number;samples:number;weeks:number;approxDistanceM?:number};pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
+  plan?:{version:string;status:string;phase:string;recoveryEvidence?:RecoveryEvidence;returnEvidence?:ReturnType<typeof returnContext>;reasons:string[];stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;habitual?:{kind:'easy'|'recovery';minutes:number;samples:number;weeks:number;approxDistanceM?:number};pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
   comparison?:{status:string;intent?:{status:'harder-than-planned'|'insufficient-evidence'|'no-clear-overrun';reasons:string[]};planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;rpe?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
 };
 const lt={
@@ -37,6 +38,7 @@ const lt={
   steadyGroupHint:'Tą pačią grupę rinkis tik tos pačios trasos, panašaus oro, savijautos ir tuo pačiu būdu matuotiems bėgimams. Jei abejoji, palik „Nelyginti“.',
   steadyGroupNone:'Nelyginti', steadyGroupOption:'Grupė',
   steadyError:'Įvesk visų pilnų kilometrų duomenis formatu sekundės;pulsas ir patvirtink sąlygas.',
+  breakDays:'Grįžti po pertraukos? Dienų be bėgimo (nebūtina)',
   settings:'Trenerio nustatymai', update:'Atnaujinti', calibration:'Pradinis kalibravimas', select:'Pasirink',
   checkToStart:'Įvesk šiandienos savijautą, kad treneris galėtų pasiūlyti lengvą pradžią.',
   automaticTitle:'Kokius bėgimus naudoja treneris?', automaticUnavailable:'Naudojami tavo paties čia įrašyti, tikrai atlikti bėgimai. Senos integracijų ar neaiškios kilmės eilutės į pasiūlymą nepatenka.', usedHistory:'Naudojami: {n} tavo įrašų per paskutines {days} d.', providerOnly:'Nenaudojami: {n} integracijų istorijos įrašų (prieš dublikatų patikrą).', otherOnly:'Nenaudojami: {n} bandomųjų ar neaiškios kilmės įrašų.', minimumHistory:'Apimčiai nustatyti reikia atliktų bėgimų datų ir trukmės. Atstumas, pulsas ir pastangos padeda, jei yra.',
@@ -79,6 +81,7 @@ const en:typeof lt={
   steadyGroupHint:'Use the same group only for the same route, similar weather and recovery, and the same measurement method. If unsure, leave as “Do not compare”.',
   steadyGroupNone:'Do not compare', steadyGroupOption:'Group',
   steadyError:'Enter every full kilometre as seconds;heart rate and confirm the conditions.',
+  breakDays:'Returning from a break? Days without running (optional)',
   settings:'Coach settings', update:'Refresh', calibration:'Initial calibration', select:'Select',
   checkToStart:'Log how you feel today so the coach can suggest a gentle start.',
   automaticTitle:'Which runs does the coach use?', automaticUnavailable:'The coach uses completed runs you enter here. Older integration rows and records of unknown origin do not feed a suggestion.', usedHistory:'Used: {n} runs you logged in the last {days} days.', providerOnly:'Not used: {n} integration history rows (before deduplication).', otherOnly:'Not used: {n} test or unverified rows.', minimumHistory:'Dates and durations of completed runs are needed to set volume. Distance, heart rate and perceived effort help if available.',
@@ -119,6 +122,9 @@ const statusLabels:Record<string,[string,string]>={
   'limited-wellness':['Nėra pakankamai palyginamų atsistatymo matavimų.','Not enough comparable recovery readings.'],
   'small-progression':['Nuoseklus pastarųjų savaičių krūvis leidžia nedidelį didinimą.','Stable completed weeks allow a small progression.'],
   'post-race-protection':['Po įvykusių varžybų treniruotės laikinai nesiūlomos.','Running suggestions are temporarily paused after a recorded race.'],
+  'reported-break-return':['Grįžimas po nurodytos pertraukos','Returning from a reported break'],
+  'break-no-load-baseline':['Grįžimui trūksta naujausio bėgimo krūvio duomenų.','Not enough recent training load to advise a return.'],
+  'break-checkin':['Prieš siūlant krūvį po pertraukos, įrašyk savijautą.','Add a check-in before getting a return-to-running suggestion.'],
   'post-race-checkin':['Prieš grįžtant prie krūvio trūksta dabartinės savijautos.','Add a current check-in before resuming training.'],
   'post-race-rest':['Po varžybų siūlomas mažesnis krūvis.','Lower load after the recorded race.'],
   'first-week-calibration':['Pirmąją savaitę išlaikomas neseniai atliktas krūvis.','In the first week, stay within recently observed load.'],
@@ -218,15 +224,16 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
   const next=suggestions[0];
   const reasons=workout?.reasons??[];
   const safetyHold=reasons.includes('urgent-symptoms')||reasons.includes('pain-hold')||reasons.includes('adult-scope');
-  const needsCheckin=!next&&!safetyHold&&(reasons.includes('history-calibration-checkin')||reasons.includes('post-race-checkin'));
+  const needsCheckin=!next&&!safetyHold&&(reasons.includes('history-calibration-checkin')||reasons.includes('post-race-checkin')||reasons.includes('break-checkin'));
   const calibration=reasons.includes('history-calibration');
-  const visibleReason=['post-race-protection','recovery-signals','distance-and-effort','effort-and-recovery','session-effort','recent-load','limited-history'].find(k=>reasons.includes(k));
+  const visibleReason=['post-race-protection','break-no-load-baseline','recovery-signals','distance-and-effort','effort-and-recovery','session-effort','recent-load','limited-history'].find(k=>reasons.includes(k));
   if(!read.data) return <p className="mt-3" role={read.error?'alert':'status'}>{read.error??'…'}</p>;
   const checkinForm=<form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={submit(f=>{
-    void perform('/check-in','POST',{fatigue:field(f,'fatigue'),pain:f.get('pain')});
+    void perform('/check-in','POST',{fatigue:field(f,'fatigue'),pain:f.get('pain'),breakDays:field(f,'breakDays')});
   })}>
     <label>{l.fatigue}<input name="fatigue" required type="number" min={1} max={5} className={inputClass}/></label>
     <label>{l.pain}<select name="pain" required defaultValue="" className={inputClass}><option value="" disabled>{l.select}</option>{(['none','mild','worsening','gait','urgent'] as const).map(k=><option key={k} value={k}>{l[k]}</option>)}</select></label>
+    <label>{l.breakDays}<input name="breakDays" type="number" min={7} max={365} className={inputClass}/></label>
     <button className={btn.secondary} disabled={busy}>{l.save}</button>
   </form>;
   return <div className="ritmas-adaptive-body">
@@ -240,12 +247,13 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
           onClick={()=>{setError(undefined);setPlanRefresh('manual');read.reload();}} aria-label={l.refreshPlan}>{l.update}</button>
       </div>
       {calibration&&next&&<p className="ritmas-plan-badge">{l.calibration}</p>}
+      {next&&workout.returnEvidence?.confirmed?.active&&<p className="ritmas-plan-badge">{item('reported-break-return')}</p>}
       <p role="status" className="sr-only">{planRefresh&&(planRefresh==='run'?l.runSaved+' ':planRefresh==='duplicate'?l.runDuplicate+' ':planRefresh==='trial'?l.trialSaved+' ':planRefresh==='trial-duplicate'?l.trialDupe+' ':'')}
         {read.loading?l.pendingPlan:!read.error&&planRefresh?l.updatedPlan:''}</p>
       {read.error&&<p role="alert" className="text-error">{read.error}</p>}
       {workout.reasons.includes('urgent-symptoms')?<p className="ritmas-alert" role="alert">{l.urgentHint}</p>:workout.reasons.includes('pain-hold')?<p className="ritmas-alert">{l.concern}</p>:workout.reasons.includes('adult-scope')&&<p>{l.noAge}</p>}
       {!next&&!needsCheckin&&!safetyHold&&visibleReason&&<p>{item(visibleReason)}</p>}
-      {needsCheckin&&<div className="mt-3"><p>{reasons.includes('post-race-checkin')?item('post-race-checkin'):l.checkToStart}</p>{checkinForm}</div>}
+      {needsCheckin&&<div className="mt-3"><p>{reasons.includes('post-race-checkin')?item('post-race-checkin'):reasons.includes('break-checkin')?item('break-checkin'):l.checkToStart}</p>{checkinForm}</div>}
       {suggestions.length>0&&<ol className="ritmas-plan-list">{suggestions.map(s=><li key={s.date}>
         <div className="ritmas-plan-row"><span className="ritmas-plan-date">{formatDate(s.date,{weekday:'short',month:'short',day:'numeric'})}</span>
           <strong>{item(s.kind)}</strong>{s.minutes>0&&<span className="ritmas-plan-time">{s.minutes} min.</span>}</div>
@@ -259,7 +267,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         </details>}
       </li>)}</ol>}
     </section>}
-    {p&&workout?.recoveryEvidence&&<RecoveryDecisionPanel evidence={workout.recoveryEvidence} reasons={workout.reasons} status={workout.status} lt={l===lt} reasonLabel={item}/>}
+    {p&&workout?.recoveryEvidence&&<RecoveryDecisionPanel evidence={workout.recoveryEvidence} returnEvidence={workout.returnEvidence} reasons={workout.reasons} status={workout.status} lt={l===lt} reasonLabel={item}/>}
     {p&&read.data.decisionHistory&&<CoachDecisionJournal history={read.data.decisionHistory} lt={l===lt} busy={busy} item={item}
       act={on=>void perform('/decision-history',on?'PUT':'DELETE',on?{consent:true}:undefined)}/>}
     {p&&read.data.macrocycle&&<MacrocycleOutline outline={read.data.macrocycle} evidence={read.data.racePreparation} lang={l===lt?'lt':'en'}/>}

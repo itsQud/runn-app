@@ -1,6 +1,7 @@
 import { formatDate } from '../../lib/format';
 import { num } from '../../i18n/i18n';
-import { DataSegments, InfoDetails, MeasuredBars } from '../VisualEvidence';
+import { DataSegments, InfoDetails, MeasuredBars, MetricTile } from '../VisualEvidence';
+import type { returnContext } from '../../../server/adaptiveCoach/returnContext';
 import type { recoveryContext } from '../../../server/adaptiveCoach/recoveryContext';
 
 export type RecoveryEvidence=ReturnType<typeof recoveryContext>;
@@ -18,10 +19,10 @@ const statusTitle:Record<Decision,[string,string]>={
 };
 const decisionKeys=['urgent-symptoms','pain-hold','adult-scope','post-race-protection','post-race-checkin','post-race-rest',
   'pain-reduce','fatigue-reduce','distance-and-effort','effort-and-recovery','recovery-signals','single-recovery-signal',
-  'missing-checkin','history-calibration','limited-history','injury-history','first-week-calibration'];
+  'reported-break-return','break-no-load-baseline','break-checkin','missing-checkin','history-calibration','limited-history','injury-history','first-week-calibration'];
 
-export function RecoveryDecisionPanel({evidence,reasons,status,lt,reasonLabel}:{
-  evidence:RecoveryEvidence;reasons:string[];status:string;lt:boolean;reasonLabel:(k:string)=>string|null;
+export function RecoveryDecisionPanel({evidence,returnEvidence,reasons,status,lt,reasonLabel}:{
+  evidence:RecoveryEvidence;returnEvidence?:ReturnType<typeof returnContext>;reasons:string[];status:string;lt:boolean;reasonLabel:(k:string)=>string|null;
 }) {
   const idx=lt?0:1, label=(a:string,b:string)=>lt?a:b;
   const actualReasons=decisionKeys.filter(k=>reasons.includes(k)).map(reasonLabel).filter(Boolean);
@@ -33,6 +34,24 @@ export function RecoveryDecisionPanel({evidence,reasons,status,lt,reasonLabel}:{
         {evidence.latestDate&&<time dateTime={evidence.latestDate}>{formatDate(evidence.latestDate)}</time>}
       </div>
       {(status==='hold'||reasons.includes('urgent-symptoms'))&&actualReasons.length>0&&<p className="text-sm font-semibold">{actualReasons[0]}</p>}
+      {returnEvidence&&(returnEvidence.fatigue.samples>0||returnEvidence.load.recent!==null||returnEvidence.confirmed||returnEvidence.noRecentLogs)&&<section className="space-y-2">
+        <h4 className="text-sm font-semibold">{label('Krūvis ir savijauta','Load and how you feel')}</h4>
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {returnEvidence.fatigue.samples>0&&<MetricTile label={label('Nuovargio mediana · 7 d.','Median fatigue · 7 days')}
+            value={returnEvidence.fatigue.median===null?'–':num(returnEvidence.fatigue.median,1)+' / 5'}
+            extra={returnEvidence.fatigue.samples+' '+label('stebėtos dienos','logged days')}/>}
+          {returnEvidence.confirmed&&<MetricTile label={label('Nurodyta pertrauka','Reported break')} value={returnEvidence.confirmed.days+' '+label('d.','days')}
+            extra={returnEvidence.confirmed.active?label('Atsargus grįžimas','Cautious return'):label('Ribojimas nebetaikomas','Return restriction ended')}/>}
+          {returnEvidence.noRecentLogs&&!returnEvidence.confirmed&&<MetricTile label={label('Paskutinis bėgimo įrašas','Last logged run')}
+            value={(returnEvidence.lastRunDays??0)+' '+label('d.','days ago')} extra={label('Nežinoma, ar buvo pertrauka','Break not confirmed')}/>}
+        </dl>
+        {returnEvidence.load.recent!==null&&<MeasuredBars label={label('Įrašytas krūvis ir asmeninė atskaita','Logged load and personal reference')}
+          rows={[
+            {label:label('Įrašyta · 7 d.','Logged · 7 days'),value:returnEvidence.load.recent,display:num(returnEvidence.load.recent,0)+' min'},
+            {label:label('Palyginamų savaičių mediana','Comparable weeks’ median'),value:returnEvidence.load.typical,
+              display:returnEvidence.load.typical===null?'–':num(returnEvidence.load.typical,0)+' min',reference:true},
+          ]}/>}
+      </section>}
       <div className="grid gap-2 sm:grid-cols-3">{evidence.readings.map(r=>{
         const suffix=r.signal==='sleep'?'min':r.signal==='hrv'?'ms':label('k./min.','bpm');
         const text=(v:number|null)=>v==null?'–':num(v,1)+' '+suffix;
@@ -58,6 +77,7 @@ export function RecoveryDecisionPanel({evidence,reasons,status,lt,reasonLabel}:{
         </section>;
       })}</div>
       <InfoDetails label={label('Atsistatymo vertinimo pagrindas','Recovery evidence details')}>
+        {returnEvidence?.confirmed&&<p>{label('Lengvo grįžimo įrašuose:','Easy return runs logged on:')} {returnEvidence.confirmed.observedEasyDays} {label('d.','days')}</p>}
         {!evidence.latestDate&&<p>{label('Nėra šios arba vakarykštės dienos palyginimui tinkamų matavimų.','No fresh readings today or yesterday.')}</p>}
         {evidence.available>0&&<p>{evidence.bad}/{evidence.available} {label('palyginamų rodiklių nukrypo','comparable signals deviated')}</p>}
         {actualReasons.length>0&&<ul className="list-disc ps-4">{actualReasons.map(r=><li key={r}>{r}</li>)}</ul>}

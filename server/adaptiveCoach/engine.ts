@@ -2,13 +2,14 @@ import { addDays, daysBetween, eachDay, todayLocal, weekdayMon0 } from '../analy
 
 import { habitualEasy, applyHabitualEasy } from './habitualEasy.ts';
 import { recoveryContext } from './recoveryContext.ts';
+import { returnContext } from './returnContext.ts';
 import { goalWindows } from './macrocycle.ts';
 import { eventBlock, raceSpecificity, type TrainingFocus, type RaceBand } from './specificity.ts';
 
-export const VERSION = 'adaptive-0.4.3';
+export const VERSION = 'adaptive-0.4.4';
 export type Method = 'pyramidal' | 'polarized' | 'threshold';
 export type Goal = { date: string; distanceM: number };
-export type CheckIn = { fatigue: number; pain: 'none' | 'mild' | 'worsening' | 'gait' | 'urgent' };
+export type CheckIn = { fatigue: number; pain: 'none' | 'mild' | 'worsening' | 'gait' | 'urgent'; breakDays?:number };
 export type Profile = {
   age?: number; experienceMonths?: number; method: Method; minutesByDay: number[];
   sessionsPerWeekOptions?: number[]; runWeekdays?: number[]; longRunDays?: number[];
@@ -24,6 +25,7 @@ export type Plan = {
   phase: 'foundation' | 'build' | 'taper' | 'post-race';
   raceBand?: RaceBand; focus: TrainingFocus;
   recoveryEvidence: ReturnType<typeof recoveryContext>;
+  returnEvidence?: ReturnType<typeof returnContext>;
   reasons: string[]; sessions: Session[]; stats: { runs: number; weeksWithRuns: number; priorWeeklyMinutes: number | null; longestPriorMinutes: number | null; wellnessDays: number; longestPriorMeters: number | null }; limitedByHistory: boolean
 };
 export type Input = {
@@ -104,6 +106,8 @@ export function generateAdaptive(input: Input): Plan {
   const hints=recoveryContext(wellness,date);
   const availableCheckIns=input.checkIns.filter(c=>known(c,input.asOf))
     .sort((a,b)=>a.happenedAt.localeCompare(b.happenedAt)||a.knownAt.localeCompare(b.knownAt));
+  const returnEvidence=returnContext({date,asOf:input.asOf,runs:input.runs,checkIns:availableCheckIns});
+  const returning=returnEvidence.confirmed?.active===true;
   const recent=availableCheckIns.at(-1);
   const check=recent&&Date.parse(recent.happenedAt)>Date.parse(input.asOf)-36*3600000?recent:undefined;
   const lastClear=availableCheckIns.findLastIndex(c=>c.pain==='none');
@@ -131,6 +135,12 @@ export function generateAdaptive(input: Input): Plan {
   }
   if (status!=='hold' && (check?.pain==='mild'||(check?.fatigue??0)>=4||hints.bad>=2||(hints.bad>=1&&(check?.fatigue??0)>=3)||phase==='post-race')) {
     status='reduced'; reasons.push(phase==='post-race'?'post-race-rest':check?.pain==='mild'?'pain-reduce':(check?.fatigue??0)>=4?'fatigue-reduce':'recovery-signals');
+  }
+  if(returning){
+    reasons.push('reported-break-return');
+    if(status!=='hold'&&prior===null) {status='hold';reasons.push('break-no-load-baseline');}
+    else if(status!=='hold'&&!check){status='hold';reasons.push('break-checkin');}
+    else if(status!=='hold')status='reduced';
   }
   if(calibrating) reasons.push('first-week-calibration');
   if(status!=='hold'&&(effort.longerAndHarder||effort.disproportionate||(effort.reportedHard&&(hints.bad>=1||(check?.fatigue??0)>=3)))){
@@ -184,10 +194,11 @@ export function generateAdaptive(input: Input): Plan {
     if(!next) break;
     scheduled.push(next);
   }
-  if(historyCalibration){
+  if(historyCalibration||returning){
     scheduled.length=0;
     for(const d of eligible){
-      if(scheduled.length>=Math.min(2,Math.max(0,2-Number(daily.length>0)))) break;
+      if(returning&&(input.reducedDays?.includes(d)||runs.some(r=>r.date<=date&&Math.abs(daysBetween(r.date,d))<2)))continue;
+      if(scheduled.length>=Math.min(returning?Math.max(0,count):2,Math.max(0,2-Number(daily.length>0)))) break;
       if(scheduled.length&&daysBetween(scheduled.at(-1)!,d)<2) continue;
       scheduled.push(d);
     }
@@ -246,7 +257,7 @@ export function generateAdaptive(input: Input): Plan {
       if(updated){proposal=updated;reasons.push('habitual-easy');}
     }
   }
-  return {version:VERSION,date,asOf:input.asOf,status,phase,raceBand:race?.band,focus,recoveryEvidence:hints,reasons,sessions:proposal,stats:{runs:filtered.length,weeksWithRuns:observed,
+  return {version:VERSION,date,asOf:input.asOf,status,phase,raceBand:race?.band,focus,recoveryEvidence:hints,returnEvidence,reasons,sessions:proposal,stats:{runs:filtered.length,weeksWithRuns:observed,
     priorWeeklyMinutes:prior!==null?Math.round(prior):null,longestPriorMinutes:longest!==null?Math.round(longest):null,wellnessDays:wellness.length,longestPriorMeters:longestM},limitedByHistory:prior===null};
 }
 

@@ -102,7 +102,7 @@ const timeTrial=z.object({
   measurement:z.enum(['marked-track','measured-course','calibrated-treadmill']),
   conditionsKey:z.string().trim().min(1).max(32).regex(/^[\p{L}\p{N} _.-]+$/u),
 }).strict();
-const check = z.object({fatigue:z.number().int().min(1).max(5),pain:z.enum(['none','mild','worsening','gait','urgent'])}).strict();
+const check = z.object({fatigue:z.number().int().min(1).max(5),pain:z.enum(['none','mild','worsening','gait','urgent']),breakDays:z.number().int().min(7).max(365).optional()}).strict();
 const intervals = z.array(z.number().int().min(1).max(3600)).max(35);
 const steadyMeasurement=z.object({
   originalMeasurement:z.literal(true),steady:z.literal(true),flat:z.literal(true),continuous:z.literal(true),comparableConditions:z.literal(true),

@@ -54,6 +54,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - The Balanced (default) plan now follows Runn's 8-week half-marathon block: 3–4 runs a week with a rest day between, strictly easy recovery runs, one rotating quality session (800 m / 400 m repeats, reps at half-marathon effort, threshold or a long tempo) and a Z2 long run.
 - Explore plans opens as a side drawer instead of a pop-up.
 - Only trainers (and admins) can create plans; runners pick from the catalog.
+- Plano peržiūroje galima pasirinkti kiekvieną treniruotę ir matyti jos paskirtį, atlikimo nurodymus, tempą bei kitus turimus rodiklius.
 
 ## [0.2.0] - 2026-12-19
 

@@ -37,10 +37,10 @@ export const AiPlanSchema = z.object({
     z.object({
       date: z.string().describe('YYYY-MM-DD, one of the plan dates'),
       kind: z.enum(PLAN_KINDS),
-      title: z.string().describe('Short, e.g. "Easy run" or "6 × 800 m"'),
-      distanceKm: z.number().nullable(),
-      paceSPerKm: z.number().nullable().describe('Target pace in seconds per km for the main part, or null'),
-      notes: z.string().describe('How to run it: warm-up, main set, cool-down, effort cues. One or two sentences.'),
+      title: z.string().describe('Short, specific title that distinguishes this workout’s purpose from other sessions in the same week.'),
+      distanceKm: z.number().nullable().describe('Total session distance including warm-up, work, recoveries and cool-down.'),
+      paceSPerKm: z.number().nullable().describe('Personalized target pace in seconds per km: steady target for easy/recovery/long runs, main work pace for tempo/intervals, or null when unsupported by current fitness data.'),
+      notes: z.string().describe('Actionable instructions: session purpose and effort; for quality work include warm-up, exact main set, recovery and cool-down. Keep to 1–3 concise sentences.'),
     }),
   ),
 });
@@ -230,6 +230,13 @@ How you coach:
 - With a goal race: work toward it in a sensible order and taper in the final 1-3 weeks before race day (longer taper for longer races). Put the race itself on its date with kind "race". If the target looks out of reach, train for current fitness and say so honestly in the message.
 - Respect the runner: dates marked "can't train" get no workout. Dates marked "low intensity only" get at most a short easy or recovery run, or nothing. Use trainingDaysPerWeek as the planned volume target; the acceptable counts are alternatives, not extra sessions. For long runs use an acceptable weekday when specified; skip the long run rather than put it on a disallowed weekday. A fixed race day is not a long run.
 - If plan adherence was low, make the plan simpler and a bit lighter rather than harder.
+- Give every session a clear role and a useful, specific title. Easy is normal aerobic work at a conversational effort; recovery is deliberately very gentle and usually shorter, used after or around more demanding work. Do not use these labels interchangeably.
+- Do not give a week several interchangeable sessions titled only “Easy run”. When an easy-only week is justified, give each session a genuinely distinct dose or purpose and explain why the week stays easy in the block message. Do not invent variety or mislabel an ordinary easy run as recovery or long just to make the plan look varied.
+- In a normal full week with at least three scheduled run days, include one true long run when recent training and the runner’s goal support it. The long run must be the week’s longest aerobic session and must fit the runner’s actual history. Do not force a long run or quality work during first-week calibration, return after a break, injury/symptom hold, adverse recovery or a deliberately lighter week.
+- With three or four running days, normally schedule no more than one quality session. Consider a second only when at least five running days and recent training evidence support it. Never put quality sessions on consecutive days or the day before the long run.
+- Make each week’s focus match its actual sessions and the block goal. Progression must follow recent completed training and the current phase; do not change workouts just to create visual variety.
+- Make every note actionable. For easy/recovery/long sessions, explain the purpose and how the effort should feel. For tempo/intervals, specify warm-up, exact work, recovery and cool-down. For race day, explain the opening effort and target only when supported by current training. The distance is the complete session including all segments.
+- Use current personalized training paces only when the data supports them. Never invent a pace. If no reliable fitness estimate exists, use a clear effort cue and set paceSPerKm to null.
 
 ${PLAN_RULES_FOR_PROMPT}
 

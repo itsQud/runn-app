@@ -1733,4 +1733,27 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   '{distance} km · {days} days with runs · longest {longest} km': '{distance} km · bėgta {days} d. · ilgiausias {longest} km',
   'Device history is not enabled for these estimates.': 'Įrenginių istorija šiems įverčiams neįjungta.',
   'Not enough evidence for an optimistic scenario.': 'Optimistiniam scenarijui trūksta duomenų.',
+
+  // ---- Selectable plan preview ----
+  'Choose a workout to see its details.': 'Pasirinkite treniruotę, kad pamatytumėte jos detales.',
+  'Purpose': 'Paskirtis',
+  'How to run it': 'Kaip bėgti',
+  'Week focus': 'Savaitės dėmesys',
+  'Weekly target': 'Savaitės tikslas',
+  'Duration': 'Trukmė',
+  'Estimated duration': 'Apytikslė trukmė',
+  'Target pace': 'Tikslinis tempas',
+  'Main-set pace': 'Pagrindinės dalies tempas',
+  'About {duration}': 'Apie {duration}',
+  '{hours} h {minutes} min': '{hours} val. {minutes} min.',
+  '{n} h': '{n} val.',
+  '{n} min': '{n} min.',
+  'Build aerobic endurance with relaxed, conversational running.': 'Lavink aerobinę ištvermę bėgdamas ramiai, tokiu tempu, kad galėtum kalbėtis.',
+  'Very easy running after harder work. Keep it shorter and gentler than a normal easy run.': 'Labai lengvas bėgimas po didesnio krūvio. Jis turėtų būti trumpesnis ir lengvesnis už įprastą lengvą bėgimą.',
+  'Build endurance with a longer, controlled run. Keep it conversational; this is not a race.': 'Lavink ištvermę ilgesniu, kontroliuojamu bėgimu. Išlaikyk pokalbio tempą – tai ne varžybos.',
+  'Develop the ability to hold a faster effort. The work should feel controlled, not all-out.': 'Lavink gebėjimą išlaikyti greitesnes pastangas. Bėk kontroliuojamai, ne iš visų jėgų.',
+  'Practise controlled faster repetitions with easy recoveries. Keep the repetitions consistent.': 'Atlik greitesnius, bet kontroliuojamus intervalus su lengvomis atsigavimo atkarpomis. Išlaikyk panašias pastangas per visus intervalus.',
+  'Follow the race plan and keep the opening controlled. Use goal pace only when current training supports it.': 'Laikykis varžybų plano ir pradėk kontroliuojamai. Tikslinį tempą rinkis tik tada, jei jį pagrindžia dabartinės treniruotės.',
+  'No run is planned. Rest or choose light mobility.': 'Bėgimo nenumatyta. Ilsėkis arba pasirink lengvus mobilumo pratimus.',
+
 };

@@ -7,6 +7,8 @@ import { Card, ErrorNote, Loading } from '../ui';
 import { InfoDetails, MetricTile } from '../VisualEvidence';
 import { ComparableAerobicPanel, type ComparableAerobicTrend } from './ComparableAerobicPanel';
 import { ObservedLoadPanel, type ObservedLoad } from './ObservedLoadPanel';
+import { RunQualityPanel } from './RunQualityPanel';
+import type { summarizeRunQuality } from '../../../server/adaptiveCoach/runQuality';
 import { SpeedProfilePanel } from './SpeedProfilePanel';
 import type { ownerSpeedProfile } from '../../../server/adaptiveCoach/speedProfile';
 
@@ -28,6 +30,7 @@ type Response = {model: null | {
   assessments: Assessment[];
   load?:ObservedLoad;
   aerobicTrend?:ComparableAerobicTrend;
+  runQuality?:ReturnType<typeof summarizeRunQuality>['quality'];
   speedProfile?:ReturnType<typeof ownerSpeedProfile>;
 }};
 const periods = [7,14,28,42,90,180,365,null] as const;
@@ -159,6 +162,7 @@ export function AthleteEvidencePanel() {
           </details>;
         })}
       </div>
+      {model.runQuality&&<RunQualityPanel quality={model.runQuality} lt={lt} />}
       {model.speedProfile&&<SpeedProfilePanel profile={model.speedProfile}
         critical={model.assessments.find(a=>a.key==='speed')?.metrics.find(m=>m.key==='criticalSpeedPace')?.value??null}/>}
       <section className="space-y-3 rounded-xl border border-outline-variant bg-surface-container p-3 sm:p-4">

@@ -9,6 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
+- „Pažangoje“ rodoma, kuriems bėgimams pakanka duomenų, kas neįtraukta ir ko RUNN negali patikrinti.
 - Plot recorded race and time-trial paces separately from the observed easy-pace range and your configured pace zone.
 - Compare recently logged load and fatigue with personal context, and report a break for a more cautious return.
 - Compare a previously saved coaching suggestion with the duration of a uniquely logged run on that day.

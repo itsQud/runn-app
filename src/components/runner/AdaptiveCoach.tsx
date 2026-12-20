@@ -7,6 +7,7 @@ import { Card, Icon } from '../ui';
 import { CoachDecisionJournal, type CoachJournal } from './CoachDecisionJournal';
 import { RecoveryDecisionPanel, type RecoveryEvidence } from './RecoveryDecisionPanel';
 import { MacrocycleOutline } from './MacrocycleOutline';
+import type { racePreparationEvidence } from '../../../server/adaptiveCoach/racePreparation';
 import type { Macrocycle } from '../../../server/adaptiveCoach/macrocycle';
 import { formatDate, formatDistance } from '../../lib/format';
 import './ritmas-today.css';
@@ -15,6 +16,7 @@ import { btn } from '../styles';
 type Profile={focus?:'balanced'|'speed'|'endurance';age?:number;experienceMonths?:number;pastInjury:boolean;method:'pyramidal'|'polarized'|'threshold';minutesByDay:number[];runWeekdays?:number[];sessionsPerWeekOptions?:number[];longRunDays?:number[];easyPace?:[number,number];easyHr?:[number,number]};
 type Data={
   macrocycle?:Macrocycle|null;
+  racePreparation?:ReturnType<typeof racePreparationEvidence>|null;
   decisionHistory?:CoachJournal;
   profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'>;automaticHistory?:{status:'unavailable';required:'authorized-provider';policyVersion:string;targetCompletedRunDays:number;direction:'read-only'};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
   historySources?:{lookbackDays:number;ownerRecordedRuns:number;excludedProviderRunRows:number;excludedUnverifiedRunRows:number;excludedDemoRunRows:number};
@@ -260,7 +262,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     {p&&workout?.recoveryEvidence&&<RecoveryDecisionPanel evidence={workout.recoveryEvidence} reasons={workout.reasons} status={workout.status} lt={l===lt} reasonLabel={item}/>}
     {p&&read.data.decisionHistory&&<CoachDecisionJournal history={read.data.decisionHistory} lt={l===lt} busy={busy} item={item}
       act={on=>void perform('/decision-history',on?'PUT':'DELETE',on?{consent:true}:undefined)}/>}
-    {p&&read.data.macrocycle&&<MacrocycleOutline outline={read.data.macrocycle} lang={l===lt?'lt':'en'}/>}
+    {p&&read.data.macrocycle&&<MacrocycleOutline outline={read.data.macrocycle} evidence={read.data.racePreparation} lang={l===lt?'lt':'en'}/>}
     {error&&<p role="alert" className="text-error">{error}</p>}
     <details className="ritmas-editor" open={!p || undefined}>
       <summary className="font-semibold">{l.settings}</summary>

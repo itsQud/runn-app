@@ -1,5 +1,6 @@
 import type { Macrocycle } from '../../../server/adaptiveCoach/macrocycle';
-import { formatDate } from '../../lib/format';
+import type { racePreparationEvidence } from '../../../server/adaptiveCoach/racePreparation';
+import { formatDate, formatRaceTime } from '../../lib/format';
 
 const labels = {
   lt: {
@@ -45,12 +46,55 @@ const labels = {
 }>;
 const day = (date: string) => formatDate(date,{day:'numeric',month:'short',year:'numeric'});
 
-export function MacrocycleOutline({outline,lang}:{outline:Macrocycle;lang:'lt'|'en'}) {
+type Evidence = ReturnType<typeof racePreparationEvidence>;
+const evidenceLabels = {
+  lt: {
+    title:'Ką rodo tavo treniruotės', countdown:'Iki starto (d.)', phase:'Dabartinis etapas',
+    scope:'Įrašyti bėgimai', classified:'su nurodytu tipu', since:'Šiame laikotarpyje nuo specialaus pasiruošimo pradžios',
+    date:'Paskutinė tokia treniruotė', longest:'Ilgiausias pažymėtas ilgasis bėgimas', finish:'Ankstesnis tos distancijos finišas',
+    noFinish:'Per 180 dienų nėra patvirtinto tos distancijos finišo.',
+    caveat:'Rodomi tavo įrašų tipai, ne patvirtintas varžybinis tempas. Tai nėra pasirengimo balas ar finišo prognozė.',
+    focus:{intervals:'Intervalinės treniruotės',tempo:'Tempo treniruotės',long:'Ilgieji bėgimai'},
+    state:{unsupported:'Šiai distancijai dar nėra atskiro vertinimo.', 'no-runs':'Šiame laikotarpyje įrašų nėra. Tai nereiškia, kad nebėgai.',
+      unclassified:'Įrašytiems bėgimams nenurodytas tipas.', 'not-observed':'Tokių pažymėtų treniruočių nėra. Tai nereiškia, kad jų neatlikai.', observed:''},
+  },
+  en: {
+    title:'What your training shows', countdown:'Days to race', phase:'Current phase',
+    scope:'Logged runs', classified:'with an activity type', since:'In this window since specific preparation began',
+    date:'Last such workout', longest:'Longest marked long run', finish:'Previous finish at this distance',
+    noFinish:'No confirmed finish at this distance in the last 180 days.',
+    caveat:'The figures use your logged workout types, not verified race-pace work. This is not a readiness score or finish forecast.',
+    focus:{intervals:'Interval sessions',tempo:'Tempo sessions',long:'Long runs'},
+    state:{unsupported:'There is no separate assessment for this distance yet.', 'no-runs':'There are no logs in this window. This does not mean you did not run.',
+      unclassified:'Logged runs do not have a workout type.', 'not-observed':'No workouts are marked this way. This does not mean you did not do them.', observed:''},
+  },
+};
+function PreparationEvidence({e,lang}:{e:Evidence;lang:'lt'|'en'}) {
+  const l=evidenceLabels[lang];
+  const km=(m:number)=>new Intl.NumberFormat(lang,{maximumFractionDigits:2}).format(m/1000);
+  return <section className="space-y-2 border-t border-current/15 pt-3">
+    <h3 className="font-semibold">{l.title}</h3>
+    <p>{l.countdown}: <strong>{e.daysToRace}</strong>{e.currentPhase&&<> · {l.phase}: <strong>{labels[lang].phase[e.currentPhase]}</strong></>}</p>
+    <p className="ritmas-overview-hint"><time dateTime={e.window.from}>{day(e.window.from)}</time> – <time dateTime={e.window.to}>{day(e.window.to)}</time></p>
+    <p>{l.scope}: <strong>{e.runs}</strong> · {l.classified}: <strong>{e.classified}</strong></p>
+    {l.state[e.status]&&<p>{l.state[e.status]}</p>}
+    {e.focus&&e.classified>0&&<p>{l.focus[e.focus]}: <strong>{e.focusSessions}</strong>{e.specificFrom<=e.window.to&&<> · {l.since}: <strong>{e.focusSessionsInSpecificWindow}</strong></>}</p>}
+    {e.latestFocusDate&&<p>{l.date}: <time dateTime={e.latestFocusDate}>{day(e.latestFocusDate)}</time></p>}
+    {e.longestMarkedLongM!==null&&<p>{l.longest}: <strong>{km(e.longestMarkedLongM)} km</strong></p>}
+    {e.focus&&(e.previousFinish
+      ? <p>{l.finish}: <strong>{formatRaceTime(e.previousFinish.seconds)}</strong> · <time dateTime={e.previousFinish.date}>{day(e.previousFinish.date)}</time></p>
+      : <p>{l.noFinish}</p>)}
+    <p className="ritmas-overview-hint">{l.caveat}</p>
+  </section>;
+}
+
+export function MacrocycleOutline({outline,lang,evidence}:{outline:Macrocycle;lang:'lt'|'en';evidence?:Evidence|null}) {
   const l=labels[lang];
   return <details className="ritmas-editor">
     <summary className="font-semibold">{l.title}</summary>
     <div className="mt-3 space-y-3">
       <p>{l.race}: <time dateTime={outline.goal.date}>{day(outline.goal.date)}</time> · {Math.round(outline.goal.distanceM)/1000} km</p>
+      {evidence&&<PreparationEvidence e={evidence} lang={lang}/>}
       <p>{l.overview}</p>
       {outline.baseEvidence==='insufficient' && <p>{l.limited}</p>}
       {outline.weeklyStatus==='hold' && <p>{l.hold}</p>}

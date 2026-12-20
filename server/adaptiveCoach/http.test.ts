@@ -1,4 +1,5 @@
 import test from 'node:test';
+import type { racePreparationEvidence } from './racePreparation.ts';
 import type { athleteEvidence } from './athleteEvidence.ts';
 import { PILOT_AUTO_HISTORY_STATUS } from './history.ts';
 import assert from 'node:assert/strict';
@@ -16,6 +17,7 @@ import { HttpError } from '../auth.ts';
 
 type TestResponse = { user?: {id:string;adaptiveCoachPilot?:boolean}; inserted?:number; recorded?:number; profile?:unknown;
   historySources?:{lookbackDays:number;ownerRecordedRuns:number;excludedProviderRunRows:number;excludedUnverifiedRunRows:number;excludedDemoRunRows:number};
+  racePreparation?:ReturnType<typeof racePreparationEvidence>|null;
   macrocycle?:{goal:{date:string;distanceM:number};weeklyStatus:string}|null;
   plan?:{status:string;phase:string;reasons:string[];stats:{runs:number}}; comparison?:{delta:{distanceM:number;avgHr:number;intervalDurationS:number[]}}[] };
 const bodyOf=async(r:Response)=>await r.json() as TestResponse;
@@ -100,8 +102,13 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     const outline=await bodyOf(await call(path+'?runnerId='+b.id,'GET',undefined,a.cookie));
     assert.deepEqual(outline.macrocycle?.goal,{date:raceDay,distanceM:42195});
     assert.equal(outline.macrocycle?.weeklyStatus,outline.plan?.status);
+    assert.equal(outline.racePreparation?.status,'no-runs','previous provider and calendar rows do not become evidence');
+    assert.equal(outline.racePreparation?.daysToRace,270);
+    assert.equal(outline.racePreparation?.focus,'long');
     run('UPDATE goals SET updated_at=? WHERE runner_id=?',addDays(todayLocal(),1)+'T00:00:00.000Z',a.id);
-    assert.equal((await bodyOf(await call(path,'GET',undefined,a.cookie))).macrocycle,null,'future knowledge is never used');
+    const futureGoal=await bodyOf(await call(path,'GET',undefined,a.cookie));
+    assert.equal(futureGoal.macrocycle,null,'future knowledge is never used');
+    assert.equal(futureGoal.racePreparation,null);
     run('DELETE FROM goals WHERE runner_id=?',a.id);
 
     assert.deepEqual(empty.historySources,{

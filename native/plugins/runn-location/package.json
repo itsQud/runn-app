@@ -1,0 +1,24 @@
+{
+  "name": "runn-location",
+  "private": true,
+  "version": "0.1.0",
+  "description": "RUNN native GPS and first-party application bridge",
+  "main": "index.js",
+  "files": [
+    "android",
+    "ios",
+    "Package.swift",
+    "index.js"
+  ],
+  "peerDependencies": {
+    "@capacitor/core": "^8.5.3"
+  },
+  "capacitor": {
+    "android": {
+      "src": "android"
+    },
+    "ios": {
+      "src": "ios"
+    }
+  }
+}

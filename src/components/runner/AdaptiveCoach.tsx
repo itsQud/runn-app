@@ -15,7 +15,7 @@ import { addDays, formatDate, formatDistance } from '../../lib/format';
 import './ritmas-today.css';
 import { btn } from '../styles';
 
-type Profile={focus?:'balanced'|'speed'|'endurance';age?:number;experienceMonths?:number;pastInjury:boolean;method:'pyramidal'|'polarized'|'threshold';minutesByDay:number[];runWeekdays?:number[];sessionsPerWeekOptions?:number[];longRunDays?:number[];easyPace?:[number,number];easyHr?:[number,number]};
+type Profile={useGpsRecordings?:boolean;focus?:'balanced'|'speed'|'endurance';age?:number;experienceMonths?:number;pastInjury:boolean;method:'pyramidal'|'polarized'|'threshold';minutesByDay:number[];runWeekdays?:number[];sessionsPerWeekOptions?:number[];longRunDays?:number[];easyPace?:[number,number];easyHr?:[number,number]};
 type Data={
   macrocycle?:Macrocycle|null;
   racePreparation?:ReturnType<typeof racePreparationEvidence>|null;
@@ -288,7 +288,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
       <form key={p?'saved':'setup'} className="mt-2 space-y-3" onSubmit={submit(f=>{
         const runWeekdays=selectedNumbers(f,'runDay',WEEKDAYS_MON0);
         if(!runWeekdays.length){setError(l.pickAtLeastOneDay);return;}
-        void perform('/profile','PUT',{consent:f.has('consent'),age:field(f,'age'),experienceMonths:field(f,'xp'),pastInjury:f.has('injury'),method:p?.method??'pyramidal',focus:f.get('focus'),runWeekdays,minutesByDay:Array.from({length:7},(_,i)=>runWeekdays.includes(i)?field(f,'d'+i):0),sessionsPerWeekOptions:selectedNumbers(f,'weekly',PLAN_COUNTS),longRunDays:selectedNumbers(f,'longDay',WEEKDAYS_MON0).filter(n=>runWeekdays.includes(n)),easyPace:range(f,'pace'),easyHr:range(f,'hr')});
+        void perform('/profile','PUT',{consent:f.has('consent'),useGpsRecordings:f.has('gps-recordings'),age:field(f,'age'),experienceMonths:field(f,'xp'),pastInjury:f.has('injury'),method:p?.method??'pyramidal',focus:f.get('focus'),runWeekdays,minutesByDay:Array.from({length:7},(_,i)=>runWeekdays.includes(i)?field(f,'d'+i):0),sessionsPerWeekOptions:selectedNumbers(f,'weekly',PLAN_COUNTS),longRunDays:selectedNumbers(f,'longDay',WEEKDAYS_MON0).filter(n=>runWeekdays.includes(n)),easyPace:range(f,'pace'),easyHr:range(f,'hr')});
       })}>
         <div className="grid gap-2 sm:grid-cols-3">
           <label>{l.age}<input required type="number" min={18} max={100} name="age" defaultValue={p?.age} className={inputClass}/></label>
@@ -303,6 +303,8 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         <div className="grid gap-2 sm:grid-cols-2">{([['pace',l.paceRange,p?.easyPace,150,900],['hr',l.hrRange,p?.easyHr,55,220]] as const).map(([k,title,val,min,max])=>
           <fieldset key={k}><legend>{title}</legend><div className="grid grid-cols-2 gap-2"><input aria-label={title+' min'} type="number" min={min} max={max} name={k+'lo'} defaultValue={val?.[0]} className={inputClass}/><input aria-label={title+' max'} type="number" min={min} max={max} name={k+'hi'} defaultValue={val?.[1]} className={inputClass}/></div></fieldset>)}</div></details>
         <label className="flex items-start gap-2"><input name="injury" type="checkbox" defaultChecked={p?.pastInjury}/>{l.injured}</label>
+        <label className="flex items-start gap-2"><input name="gps-recordings" type="checkbox" defaultChecked={p?.useGpsRecordings??false}/>
+          {l===lt?'Naudoti mano išsaugotų RUNN GPS bėgimų trukmę ir atstumą privačiam planui':'Use the time and distance of my saved RUNN GPS runs for my private plan'}</label>
         <label className="flex items-start gap-2"><input required name="consent" type="checkbox"/>{l.consent}</label>
         <button className={btn.primary} disabled={busy}>{l.save}</button>
       </form>

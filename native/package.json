@@ -1,0 +1,22 @@
+{
+  "name": "runn-native",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepare:android": "node scripts/prepare.mjs android",
+    "prepare:ios": "node scripts/prepare.mjs ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.5.3",
+    "@capacitor/core": "8.5.3",
+    "@capacitor/ios": "8.5.3",
+    "runn-location": "file:plugins/runn-location"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.5.3"
+  }
+}

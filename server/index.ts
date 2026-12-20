@@ -15,6 +15,7 @@ import { suuntoWebhookRouter } from './suuntoWebhook.ts';
 import { runnersRouter } from './routes/runners.ts';
 import { aiCoachRouter } from './routes/aiCoach.ts';
 import { adaptiveCoachRouter } from './routes/adaptiveCoach.ts';
+import { recordingsRouter } from './routes/recordings.ts';
 import { plansRouter } from './routes/plans.ts';
 import { planSwitchRouter } from './routes/planSwitch.ts';
 import { startPlanRequestJobs } from './planSwitch.ts';
@@ -62,6 +63,8 @@ app.use((req, res, next) => {
 app.use('/api', stripeWebhookRouter());
 // Suunto signs its notifications over the raw body too.
 app.use('/api', suuntoWebhookRouter());
+// GPS uploads have a bounded, authenticated JSON parser scoped to this route.
+app.use('/api/recordings', langMiddleware, recordingsRouter);
 app.use(express.json({ limit: '200kb' }));
 app.use(langMiddleware);
 

@@ -180,3 +180,15 @@ html[data-theme='dark'] :is(.ritmas-shell, .ritmas-auth) {
   --ritmas-pine: #111d16;
 }
 html[data-theme='dark'] .ritmas-shell-period { color: var(--color-primary); }
+
+/* Runner recording is the central action on phones, not a settings destination. */
+.ritmas-shell-tabs a[data-record] { color: var(--ritmas-lime); font-weight: 760; }
+.ritmas-shell-tabs a[data-record] .ritmas-shell-tab-icon {
+  width: 2rem; height: 1.65rem; border-radius: .65rem;
+  color: #172219; background: var(--ritmas-lime);
+}
+.ritmas-shell-tabs a[data-record][aria-current=page] { background: #364633; }
+.ritmas-shell-rail-link[data-record] { color: var(--ritmas-ink); font-weight: 760; }
+
+/* Record is a symbol-only destination, with a persistent accessible name. */
+.ritmas-shell-tabs a[data-record] .ritmas-shell-tab-icon{width:2.55rem;height:2.55rem;border-radius:50%;}

@@ -1,3 +1,4 @@
+import { isOwnerRunSource } from './recordedRunSummary.ts';
 import { addDays, daysBetween, isDate } from '../analytics/dates.ts';
 import { known, type Run, type Timed } from './engine.ts';
 import { goalWindows, type Macrocycle } from './macrocycle.ts';
@@ -24,7 +25,7 @@ export function racePreparationEvidence({ outline, date, asOf, runs, finishes }:
   const focus: Focus | null = raceBand === 'custom' ? null : focusByBand[raceBand];
   const seen = new Set<string>();
   const eligible = runs.filter(r => known(r, asOf) && validDate(r.date) && r.date >= from && r.date <= to &&
-      (r.sources == null || r.sources.length === 1 && r.sources[0] === 'owner-manual') &&
+      isOwnerRunSource(r.sources) &&
       measured(r.seconds, 1, 64800))
     .sort((a,b) => a.knownAt.localeCompare(b.knownAt) || a.id.localeCompare(b.id))
     .filter(r => {

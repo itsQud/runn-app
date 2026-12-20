@@ -1,3 +1,4 @@
+import { isOwnerRunSource } from './recordedRunSummary.ts';
 import { addDays, isDate } from '../analytics/dates.ts';
 import { known, type Run, type Timed } from './engine.ts';
 import { assessSteadyRun, type SteadyRunFlag, type SteadyRunInput } from './steadyRun.ts';
@@ -13,7 +14,7 @@ export function selectOwnerRuns(date:string,asOf:string,records:OwnerRun[]){
   const closed=addDays(date,-1);
   // Selection and the quality display share one scope; never surface unsupported sources or future knowledge.
   const eligible=records.filter(r=>known(r,asOf)&&isDate(r.date)&&addDays(r.date,0)===r.date&&r.date<=closed&&
-    (r.sources==null||r.sources.length===1&&r.sources[0]==='owner-manual'))
+    isOwnerRunSource(r.sources))
     .sort((a,b)=>a.knownAt.localeCompare(b.knownAt)||a.id.localeCompare(b.id));
   const keyed=latestBy(eligible,r=>r.id);
   const timed=keyed.filter(r=>valid(r.seconds,1,64800));

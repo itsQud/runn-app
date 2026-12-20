@@ -1,0 +1,15 @@
+# RUNN GPS recording
+
+## Browser release
+
+Use the centre Record action, select Run or Walk, grant location, and wait for an acceptable fresh fix. Browser high accuracy is a hint; RUNN neither selects GNSS constellations/frequencies nor claims dual-band. Hiding or leaving the recording view pauses the session. Screen Wake Lock is opportunistic, not background execution. Drafts are owner-keyed in session storage; they restore paused after reload in that tab and are removed on save/discard. The browser does not upload positions until Save. An optional online OpenStreetMap tile layer receives viewed tile coordinates and IP/referrer; the GPS overlay is computed locally. Recording works independently of the layer. No provider or coach sends, shared activity feed, public maps, or guessed heart rate/altitude/calories.
+
+Owner-only /api/recordings lists summaries, fetches one track, stores bounded tracks with exact retry protection, and deletes. The recording screen intentionally holds a separate history so a phone route isn't duplicated or treated as an imported training stimulus. Test over unreliable network, after refresh, at 320px, denying location, and in a desktop browser as well as a real phone outdoors.
+
+## Native work still required
+
+- Android: signed app with an explicitly started location-type [foreground service](https://developer.android.com/develop/background-work/services/fgs/service-types#location), visible ongoing notification, precise-location selection and pause/finish actions. Use [high accuracy](https://developers.google.com/android/reference/com/google/android/gms/location/LocationRequest), no default always-on tracking. Supported [GnssStatus](https://developer.android.com/reference/android/location/GnssStatus) may identify carrier frequencies used by satellites; it doesn't prove the fused fix used them.
+- iOS: signed app using a user-started [Core Location background session](https://developer.apple.com/documentation/corelocation/handling-location-updates-in-the-background), location background mode and full-accuracy handling. Device and OS choose GNSS frequencies. Keep restricted or reduced accuracy explicit. A PWA or thin WebView alone cannot supply either native background service.
+- Store track locally through screen lock, backgrounding and loss of data connection; sync only after explicit save. Reuse shared validation and owner-only API. Verify on physical hardware (Android and iPhone, urban canyon and open sky, mapped route, screen lock, app switch, battery saver, permissions revoked and offline). Measure observed interruptions and distance error; don't promise coverage after force-stop, across all devices, or call a reported accuracy estimate measured multiband accuracy.
+
+References: [W3C Geolocation](https://www.w3.org/TR/2026/REC-geolocation-20260324/), [W3C Wake Lock](https://www.w3.org/TR/screen-wake-lock/), [OSMF tile policy](https://operations.osmfoundation.org/policies/tiles/), [Strava recording](https://support.strava.com/en-us/articles/15402137-how-do-i-record-an-activity-on-strava), [Nike Run Club](https://www.nike.com/nrc-app).

@@ -13,12 +13,17 @@ import { Roster } from './pages/trainer/Roster';
 import { RunnerDetail } from './pages/trainer/RunnerDetail';
 import { href, useRoute, type Route } from './router';
 import { t, useLang } from './i18n/i18n';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Onboarding } from './pages/runner/Onboarding';
 import { AdminPage } from './pages/admin/AdminPage';
 import { api } from './lib/api';
+import { NativeRecordingSync } from './lib/nativeRecording';
+import { offlineNativeRunner } from './lib/offlineNativeRunner';
 import { MyPlansPage } from './pages/plans/MyPlans';
 import { PlanEditor } from './pages/plans/PlanEditor';
+
+const RecordActivity = lazy(() => import('./pages/runner/RecordActivity'));
+const OfflineRecording = lazy(() => import('./pages/runner/NativeRecordActivity').then(m=>({default:m.NativeRecordActivity})));
 
 function NotFound() {
   return (
@@ -62,6 +67,24 @@ function RunnerRoutes({ route, isAdmin }: { route: Route; isAdmin: boolean }) {
   }
 }
 
+function RunnerContent({ route, isAdmin }: { route: Route; isAdmin: boolean }) {
+  const active = route.name === 'record';
+  const [opened, setOpened] = useState(active);
+  useEffect(() => { if (active) setOpened(true); }, [active]);
+  return (
+    <>
+      {!active && <RunnerRoutes route={route} isAdmin={isAdmin} />}
+      {(active || opened) && (
+        <div hidden={!active}>
+          <Suspense fallback={<Page><Loading /></Page>}>
+            <RecordActivity visible={active} />
+          </Suspense>
+        </div>
+      )}
+    </>
+  );
+}
+
 function TrainerRoutes({ route }: { route: Route }) {
   switch (route.name) {
     case 'home':
@@ -92,7 +115,8 @@ function SignedIn() {
         <AdminPage tab={route.tab} />
       ) : me.role === 'runner' ? (
         <IntegrationsProvider>
-          <RunnerRoutes route={route} isAdmin={Boolean(me.isAdmin)} />
+          <NativeRecordingSync key={me.id} ownerId={me.id} />
+          <RunnerContent route={route} isAdmin={Boolean(me.isAdmin)} />
         </IntegrationsProvider>
       ) : (
         <TrainerRoutes route={route} />
@@ -116,6 +140,21 @@ function Gate() {
   const { status, error, retry } = useAuth();
   const route = useRoute();
   useVisit(status !== 'loading' && status !== 'offline');
+  const nativeOwner=status==='offline'?offlineNativeRunner():null;
+  useEffect(()=>{
+    if(!nativeOwner?.id)return;
+    const online=()=>retry();
+    window.addEventListener('online',online);
+    return ()=>window.removeEventListener('online',online);
+  },[nativeOwner?.id,retry]);
+  if(nativeOwner) return (
+    <div className="min-h-screen bg-surface px-4 pb-8" style={{paddingTop:'max(1rem,env(safe-area-inset-top))'}}>
+      <Suspense fallback={<Page><Loading /></Page>}>
+        <OfflineRecording key={nativeOwner.id} ownerId={nativeOwner.id} lt={nativeOwner.language==='lt'} visible />
+      </Suspense>
+      <button type="button" className={btn.secondary} onClick={retry}>{t('Try again')}</button>
+    </div>
+  );
   if (status === 'loading')
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface">

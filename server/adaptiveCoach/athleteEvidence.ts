@@ -1,15 +1,17 @@
 import { addDays, isDate, startOfWeek, todayLocal } from '../analytics/dates.ts';
 import { known, type CheckIn, type Goal, type Run, type Timed, type Wellness } from './engine.ts';
+import { estimateCriticalSpeed, type OwnerCriticalSpeedEffort } from './criticalSpeed.ts';
+import { assessSteadyRun } from './steadyRun.ts';
 
-export const EVIDENCE_VERSION = 'athlete-evidence-0.1.0';
+export const EVIDENCE_VERSION = 'athlete-evidence-0.2.0';
 const windows = [7,14,28,42,90,180,365,null] as const;
 type Axis = 'aerobic'|'recovery'|'speed'|'endurance'|'loadTolerance';
-type Unit = 'seconds'|'minutes'|'metres'|'bpm'|'ms'|'count'|'points'|'sPerKm'|'mPerBeat';
+type Unit = 'seconds'|'minutes'|'metres'|'bpm'|'ms'|'count'|'points'|'sPerKm'|'mPerBeat'|'percent';
 type Metric = { key:string; value:number; unit:Unit; samples:number;
-  provenance:{source:'owner-run'|'owner-wellness'|'owner-checkin'|'owner-confirmed-result'|'owner-goal'; type:'reported'|'derived'; firstDate:string; lastDate:string; lastKnownAt:string} };
+  provenance:{source:'owner-run'|'owner-wellness'|'owner-checkin'|'owner-confirmed-result'|'owner-goal'|'owner-trial'; type:'reported'|'derived'; firstDate:string; lastDate:string; lastKnownAt:string} };
 type Assessment = {key:Axis; score:null; status:'observed'|'insufficient'|'blocked'; confidence:'low'|'moderate'|null; metrics:Metric[]; missing:string[]};
 type RaceFinish={id:string;date:string;distanceM:number;seconds:number;knownAt:string};
-type Input={asOf:string;date:string;runs:Timed<Run>[];wellness:Timed<Wellness>[];checkIns:Timed<CheckIn>[];races:RaceFinish[];goal?:Timed<Goal>};
+type Input={asOf:string;date:string;runs:Timed<Run & {steadyMeasurement?:Parameters<typeof assessSteadyRun>[0]}>[];trials?:OwnerCriticalSpeedEffort[];wellness:Timed<Wellness>[];checkIns:Timed<CheckIn>[];races:RaceFinish[];goal?:Timed<Goal>};
 const valid=(x:unknown,min:number,max:number):x is number=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
 const distinct=<T>(a:T[], key:(x:T)=>string)=>[...new Map(a.map(x=>[key(x),x])).values()];
 const median=(x:number[])=>{const s=[...x].sort((a,b)=>a-b);return (s[(s.length-1)>>1]+s[s.length>>1])/2;};
@@ -46,7 +48,7 @@ export function athleteEvidence(input:Input){
   const counts=windows.map(days=>{const a=inWindow(days);return {days,runs:a.length,distanceM:dist(a),
     distanceSamples:a.filter(r=>r.distanceM!=null).length,durationMin:a.length?round(sum(a.map(r=>r.seconds))/60):null};});
   const recent28=inWindow(28), recent90=inWindow(90);
-  const easyMarked=recent90.filter(r=>r.hard!==true&&(r.hard===false||r.kind==='easy'||r.kind==='recovery'));
+  const easyMarked=recent90.filter(r=>r.hard!==true&&r.perceivedActual!=='hard'&&(r.rpe??0)<6&&(r.perceivedActual==='easy'||r.hard===false||r.kind==='easy'||r.kind==='recovery'));
   const easy=easyMarked.filter(r=>r.seconds>=25*60&&r.seconds<=90*60&&
     valid(r.distanceM,1,200000)&&valid(r.avgHr,40,240)&&valid(r.seconds/(r.distanceM/1000),150,1200));
   const aerobic:Metric[]=[];
@@ -57,6 +59,11 @@ export function athleteEvidence(input:Input){
   }
   // These descriptive medians use the same logged examples. Do not equate them
   // with fitness change, measured VO2max or two independent pieces of evidence.
+  const attempts=recent90.filter(r=>r.steadyMeasurement&&r.hard!==true&&r.perceivedActual!=='hard'&&(r.rpe??0)<6&&(!r.intervals||r.intervals.length===0))
+    .map(r=>({r,result:assessSteadyRun(r.steadyMeasurement!)}));
+  const steady=attempts.flatMap(({r,result})=>result.status==='available'&&result.driftPct!=null?[{r,driftPct:result.driftPct}]:[]);
+  const latestSteady=steady.at(-1);
+  if(latestSteady)aerobic.push(metric('observedDrift','percent','owner-run','derived',latestSteady.driftPct,[latestSteady.r]));
   const recovery:Metric[]=[];
   const nowMs=Date.parse(input.asOf);
   const fresh=input.checkIns.filter(r=>known(r,input.asOf)&&nowMs-Date.parse(r.happenedAt)<=36*3600000&&
@@ -85,6 +92,16 @@ export function athleteEvidence(input:Input){
     metric('raceDistance','metres','owner-confirmed-result','reported',race.distanceM,[race]),
     metric('latestRacePace','sPerKm','owner-confirmed-result','derived',1000*race.seconds/race.distanceM,[race]),
   ]:[];
+  const trials=input.trials??[];
+  const model=estimateCriticalSpeed({asOf:input.asOf,efforts:trials});
+  if(model.status==='experimental-estimate'){
+    const selected=new Set(model.usedEffortIds);
+    const stamps=trials.filter(t=>selected.has(t.id)).map(t=>({date:todayLocal(new Date(t.endedAt)),knownAt:t.knownAt}));
+    if(stamps.length) speed.push(
+      metric('criticalSpeedPace','sPerKm','owner-trial','derived',1000/model.criticalSpeedMps,stamps),
+      metric('criticalSpeedReserve','metres','owner-trial','derived',model.dPrimeM,stamps),
+    );
+  }
   const goal=input.goal&&known(input.goal,input.asOf)&&isDate(input.goal.date)&&input.goal.date>=input.date&&valid(input.goal.distanceM,800,200000)?input.goal:undefined;
   const longest=recent90.filter(r=>r.distanceM!=null).sort((a,b)=>b.distanceM!-a.distanceM!)[0];
   const endurance:Metric[]=[];
@@ -95,6 +112,9 @@ export function athleteEvidence(input:Input){
     const support=activeComplete.flatMap(([,a])=>a);
     endurance.push(metric('frequency','count','owner-run','derived',median(activeComplete.map(([,a])=>new Set(a.map(r=>r.date)).size)),support));
   }
+  const bySteadyDay=distinct(steady,x=>x.r.date);
+  if(bySteadyDay.length>=3) endurance.push(metric('observedDriftMedian','percent','owner-run','derived',
+    median(bySteadyDay.map(x=>x.driftPct)),bySteadyDay.map(x=>x.r)));
   const tolerance:Metric[]=[];
   for(const [days,key] of [[7,'volume7'],[28,'volume28']] as const){
     const a=inWindow(days).filter(r=>r.distanceM!=null);
@@ -118,11 +138,12 @@ export function athleteEvidence(input:Input){
     version:EVIDENCE_VERSION,asOf:input.asOf,throughDate:closed,sourceCoverage:'owner-recorded-only' as const,
     history:{windows:counts,weekly,firstDate:runs[0]?.date??null,lastDate:runs.at(-1)?.date??null,observedWeeks:weekly.length,
       eligibleRunCount:eligible.length,rejectedOrDuplicate:eligible.length-runs.length},
+    quality:{steadyLogged:attempts.length,steadyUsable:steady.length,criticalSpeedStatus:model.status},
     assessments:[
-      observed('aerobic',aerobic,['comparable-context','timed-samples'],aerobic.length?'observed':'blocked'),
+      observed('aerobic',aerobic,[...(!easy.length?['comparable-context']:[]),...(!latestSteady?['timed-samples']:[])],aerobic.length?'observed':'blocked'),
       observed('recovery',recovery,[...(!fresh?['recent-recovery']:[]),...(!recovery.some(m=>m.key!=='fatigue')?['same-protocol']:[])]),
-      observed('speed',speed,[...(!race?['verified-race']:[]),'maximal-efforts']),
-      observed('endurance',endurance,[...(!goal?['goal']:[]),...(!longest?['logged-runs']:[]),'distance-specific-workouts','timed-samples'],
+      observed('speed',speed,[...(!race?['verified-race']:[]),...(model.status!=='experimental-estimate'?['maximal-efforts']:[])]),
+      observed('endurance',endurance,[...(!goal?['goal']:[]),...(!longest?['logged-runs']:[]),'distance-specific-workouts',...(bySteadyDay.length<3?['timed-samples']:[])],
         longest?'observed':'insufficient'),
       observed('loadTolerance',tolerance,[...(!recent28.length?['logged-runs']:[]),'aligned-recovery','complete-load']),
     ],

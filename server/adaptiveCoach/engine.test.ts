@@ -291,3 +291,21 @@ test('speed and endurance can change emphasis without overruling pain, data or a
     assert.equal(generateAdaptive({...a,profile}).sessions.find(s=>s.date===addDays(today,2))?.minutes,0);
   }
 });
+
+test('easy execution effort is assessed separately from matching and only with prior dated intent',()=>{
+  const plan=timed(addDays(today,-1),{id:'p',date:today,kind:'easy',distanceM:10000,seconds:3600,avgHr:140,pace:360});
+  const run=timed(today,{id:'r',date:today,distanceM:10000,seconds:3300,rpe:7,avgHr:160});
+  const result=comparePlan([plan],[run])[0];
+  assert.equal(result.status,'matched');
+  assert.equal(result.delta?.durationS,-300);
+  assert.deepEqual(result.intent,{status:'harder-than-planned',reasons:['high-rpe']});
+  assert.equal(comparePlan([plan],[{...run,perceivedActual:'hard',rpe:4}])[0].intent?.status,'harder-than-planned');
+  assert.equal(comparePlan([plan],[{...run,perceivedActual:'easy',rpe:3}])[0].intent?.status,'no-clear-overrun');
+  assert.deepEqual(comparePlan([plan],[{...run,hard:true,rpe:undefined}])[0].intent,
+    {status:'insufficient-evidence',reasons:['missing-effort-evidence']});
+  assert.deepEqual(comparePlan([{...plan,knownAt:ts(today)}],[run])[0].intent,
+    {status:'insufficient-evidence',reasons:['plan-not-known-before-run']});
+  assert.equal(comparePlan([{...plan,kind:'tempo'}],[run])[0].intent,undefined);
+  assert.equal(comparePlan([plan],[run,{...run,id:'r2'}])[0].intent,undefined);
+  assert.equal(comparePlan([plan,{...plan,id:'p2'}],[run])[0].intent,undefined);
+});

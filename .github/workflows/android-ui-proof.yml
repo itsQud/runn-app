@@ -1,0 +1,43 @@
+name: RUNN Android UI proof
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/android-ui-proof.yml'
+      - 'scripts/android-ui-proof/**'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: runn-android-debug
+          run-id: 50628165566
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/runn-preview-apk
+      - name: Validate exact APK and render local demo
+        run: |
+          set -euo pipefail
+          export RUNN_PREVIEW_APK
+          RUNN_PREVIEW_APK="$(find "$RUNNER_TEMP/runn-preview-apk" -type f -name app-debug.apk -print -quit)"
+          test -n "$RUNN_PREVIEW_APK"
+          printf '%s  %s\n' 7d775c98b3d7395b1292bbc00238349bf2251d82e8b1e9a2d7527476b9184bca "$RUNN_PREVIEW_APK" | sha256sum -c
+          npm install --prefix "$RUNNER_TEMP/runn-preview-tools" --no-save playwright@1.58.2
+          "$RUNNER_TEMP/runn-preview-tools/node_modules/.bin/playwright" install --with-deps chromium
+          export RUNN_PREVIEW_PLAYWRIGHT="$RUNNER_TEMP/runn-preview-tools/node_modules/playwright/index.mjs"
+          python3 scripts/android-ui-proof/show.py > /tmp/runn-ui.log 2>&1 &
+          proc=$!
+          trap 'kill "$proc" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:48237/ >/dev/null 2>&1 && break; sleep 1; done
+          node scripts/android-ui-proof/shots.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runn-android-ui
+          path: RUNN-Android-*.png
+          if-no-files-found: error

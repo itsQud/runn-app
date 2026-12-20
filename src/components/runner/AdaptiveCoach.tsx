@@ -4,6 +4,7 @@ import { api, errorText } from '../../lib/api';
 import { PLAN_COUNTS, toggleChoice, WEEKDAYS_MON0 } from '../../lib/schedulePreferences';
 import { useMe } from '../../auth/AuthContext';
 import { Card, Icon } from '../ui';
+import { RecoveryDecisionPanel, type RecoveryEvidence } from './RecoveryDecisionPanel';
 import { MacrocycleOutline } from './MacrocycleOutline';
 import type { Macrocycle } from '../../../server/adaptiveCoach/macrocycle';
 import { formatDate } from '../../lib/format';
@@ -15,7 +16,7 @@ type Data={
   macrocycle?:Macrocycle|null;
   profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'>;automaticHistory?:{status:'unavailable';required:'authorized-provider';policyVersion:string;targetCompletedRunDays:number;direction:'read-only'};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
   historySources?:{lookbackDays:number;ownerRecordedRuns:number;excludedProviderRunRows:number;excludedUnverifiedRunRows:number;excludedDemoRunRows:number};
-  plan?:{version:string;status:string;phase:string;reasons:string[];stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
+  plan?:{version:string;status:string;phase:string;recoveryEvidence?:RecoveryEvidence;reasons:string[];stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
   comparison?:{status:string;intent?:{status:'harder-than-planned'|'insufficient-evidence'|'no-clear-overrun';reasons:string[]};planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;rpe?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
 };
 const lt={
@@ -248,6 +249,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         </details>}
       </li>)}</ol>}
     </section>}
+    {p&&workout?.recoveryEvidence&&<RecoveryDecisionPanel evidence={workout.recoveryEvidence} reasons={workout.reasons} status={workout.status} lt={l===lt} reasonLabel={item}/>}
     {p&&read.data.macrocycle&&<MacrocycleOutline outline={read.data.macrocycle} lang={l===lt?'lt':'en'}/>}
     {error&&<p role="alert" className="text-error">{error}</p>}
     <details className="ritmas-editor" open={!p || undefined}>

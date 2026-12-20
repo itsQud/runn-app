@@ -9,6 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
+- The adaptive coach explains which recovery readings were comparable and what held or reduced the week’s proposal.
 - Compare pulse and late-run drift across similar steady runs without treating unmatched runs as evidence of progress.
 - Running progress separates recorded time, distance and effort from personal reference weeks and missing logs.
 - The private adaptive coach shows training phases through the chosen race without assigning future workouts or implying race readiness.

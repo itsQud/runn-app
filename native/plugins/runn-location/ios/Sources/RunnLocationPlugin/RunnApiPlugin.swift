@@ -30,7 +30,7 @@ private final class RunnHttpPolicy: NSObject, URLSessionTaskDelegate, URLSession
 public final class RunnApiPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier="RunnApiPlugin"
     public let jsName="RunnApi"
-    public let pluginMethods=[CAPPluginMethod(name:"request",returnType:CAPPluginReturnPromise)]
+    public let pluginMethods: [CAPPluginMethod] = ["request"].compactMap { CAPPluginMethod(name:$0,returnType:CAPPluginReturnPromise) }
     private static let serial=DispatchQueue(label:"tech.holymoly.runn.api")
     private static let sessionName="runn_session"
     private static let host="runn.holymoly.tech"

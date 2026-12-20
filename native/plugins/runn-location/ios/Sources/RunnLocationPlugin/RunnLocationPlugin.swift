@@ -7,7 +7,7 @@ import UIKit
 public final class RunnLocationPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "RunnLocationPlugin"
     public let jsName = "RunnLocation"
-    public let pluginMethods = ["status","start","pause","resume","finish","pending","read","acknowledge","discard"].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
+    public let pluginMethods: [CAPPluginMethod] = ["status","start","pause","resume","finish","pending","read","acknowledge","discard"].compactMap { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
     private func operate(_ call: CAPPluginCall, _ fn: @escaping (RunnLocationEngine, String) throws -> [String: Any]) {
         DispatchQueue.main.async {

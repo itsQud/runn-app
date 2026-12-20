@@ -24,7 +24,7 @@ type Data={
   racePreparation?:ReturnType<typeof racePreparationEvidence>|null;
   decisionHistory?:CoachJournal;
   profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'> & {minutesByDay?:number[]};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
-  plan?:{date:string;version:string;status:string;phase:string;recoveryEvidence?:RecoveryEvidence;returnEvidence?:ReturnType<typeof returnContext>;reasons:string[];basis?:{questionnaire:boolean;recordedRuns:number};stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;declaredDistanceM?:number;habitual?:{kind:'easy'|'recovery'|'long';minutes:number;samples:number;weeks:number;approxDistanceM?:number};pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
+  plan?:{date:string;version:string;status:string;phase:string;recoveryEvidence?:RecoveryEvidence;returnEvidence?:ReturnType<typeof returnContext>;reasons:string[];basis?:{questionnaire:boolean;recordedRuns:number};stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;rpe?:[number,number];declaredDistanceM?:number;habitual?:{kind:'easy'|'recovery'|'long';minutes:number;samples:number;weeks:number;approxDistanceM?:number};pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
   comparison?:{status:string;intent?:{status:'harder-than-planned'|'insufficient-evidence'|'no-clear-overrun';reasons:string[]};planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;rpe?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
 };
 const lt={
@@ -264,6 +264,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         {[...(workout.basis.questionnaire?[l===lt?'Pagal anketą':'From questionnaire']:[]),
           ...(workout.basis.recordedRuns?[workout.basis.recordedRuns+(l===lt?' bėg.':' runs')]:[])].join(' · ')}
       </p>}
+      {next&&workout.status==='reduced'&&visibleReason&&<p className="ritmas-overview-hint">{item(visibleReason)}</p>}
       {next&&workout.returnEvidence?.confirmed?.active&&<p className="ritmas-plan-badge">{item('reported-break-return')}</p>}
       <p role="status" className="sr-only">{planRefresh&&(planRefresh==='run'?l.runSaved+' ':planRefresh==='duplicate'?l.runDuplicate+' ':planRefresh==='trial'?l.trialSaved+' ':planRefresh==='trial-duplicate'?l.trialDupe+' ':'')}
         {read.loading?l.pendingPlan:!read.error&&planRefresh?l.updatedPlan:''}</p>
@@ -283,7 +284,8 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         {'qualityMinutes' in s&&(s.habitual?.approxDistanceM??s.declaredDistanceM)!=null&&<span className="ritmas-overview-hint">
           {l===lt?'Apie ':'About '}{formatDistance((s.habitual?.approxDistanceM??s.declaredDistanceM)!,units)}
         </span>}
-        {'qualityMinutes' in s&&(s.pace||s.hr||s.steps)&&<details className="ritmas-session-details"><summary>{l.sessionDetails}</summary>
+        {'qualityMinutes' in s&&s.minutes>0&&(s.rpe||s.pace||s.hr||s.steps)&&<details className="ritmas-session-details"><summary>{l.sessionDetails}</summary>
+          {s.rpe&&<span>{l===lt?'Pastanga ':'Effort '}{s.rpe.join('–')}/10 </span>}
           {s.pace&&<span>{s.pace.map(paceLabel).join('–')} min/km </span>}{s.hr&&<span>{s.hr.join('–')} bpm</span>}
           {s.steps&&<p>{s.steps.map(x=>item(x.kind)+' '+x.minutes+' min.').join(' · ')}</p>}
         </details>}

@@ -2,6 +2,7 @@ import type { DecisionTrigger } from '../adaptiveCoach/decisionJournal.ts';
 import { ensureDecisionJournal, eraseJournal, enableJournal, journalEnabledAt, readJournal, recordDecision } from '../adaptiveCoach/decisionJournalStore.ts';
 import { createMacrocycle } from '../adaptiveCoach/macrocycle.ts';
 import { racePreparationEvidence } from '../adaptiveCoach/racePreparation.ts';
+import { decisionObservations } from '../adaptiveCoach/decisionObservations.ts';
 import { Router } from 'express';
 import { z } from 'zod';
 import { HttpError, randomUUID, requireRole, requireUser } from '../auth.ts';
@@ -268,7 +269,10 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   void _;void __;
   const macrocycle=createMacrocycle(plan,goal&&known(goal,now)?{date:goal.date,distanceM:goal.distanceM}:undefined);
   const racePreparation=macrocycle?racePreparationEvidence({outline:macrocycle,date,asOf:now,runs:training,finishes:listVerifiedRaceFinishes(u.id)}):null;
-  res.json({profile:prefs,automaticHistory:PILOT_AUTO_HISTORY_STATUS,plan,decisionHistory:readJournal(u.id),macrocycle,racePreparation,goal:goal?{date:goal.date,distanceM:goal.distanceM}:null,comparison:comparePlan(past,events),
+  const journal=readJournal(u.id);
+  const decisionHistory=journal.enabledAt
+    ? {...journal,observations:decisionObservations(journal,training,date,now)} : journal;
+  res.json({profile:prefs,automaticHistory:PILOT_AUTO_HISTORY_STATUS,plan,decisionHistory,macrocycle,racePreparation,goal:goal?{date:goal.date,distanceM:goal.distanceM}:null,comparison:comparePlan(past,events),
     recorded:training.length,historySources:historySources(u.id,date,training),completedRaces:completedRaces.map(({date,distanceM})=>({date,distanceM})),checkIn:checkIns.filter(c=>c.happenedAt.slice(0,10)===now.slice(0,10)).at(-1)??null});
 }));
 adaptiveCoachRouter.put('/adaptive-coach/profile',route((req,res)=>{

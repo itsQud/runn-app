@@ -1,4 +1,5 @@
 import test from 'node:test';
+import type { DecisionObservation } from './decisionObservations.ts';
 import type { racePreparationEvidence } from './racePreparation.ts';
 import type { athleteEvidence } from './athleteEvidence.ts';
 import { PILOT_AUTO_HISTORY_STATUS } from './history.ts';
@@ -184,7 +185,7 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     assert.equal(otherAfter.aerobicTrend.eligibleRecent,0);
     const journal=path+'/decision-history';
     const readHistory=async(cookie:string)=>((await (await call(path+'?runnerId='+a.id,'GET',undefined,cookie)).json()) as {
-      decisionHistory:{enabledAt:string|null;entries:{change:string;trigger:string;plan:{status:string}}[]}
+      decisionHistory:{enabledAt:string|null;entries:{change:string;trigger:string;plan:{status:string}}[];observations?:DecisionObservation[]}
     }).decisionHistory;
     assert.deepEqual(await readHistory(a.cookie),{enabledAt:null,entries:[]});
     assert.equal((await call(journal,'PUT',{consent:false},b.cookie)).status,400);
@@ -208,6 +209,17 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     assert.deepEqual(await readHistory(a.cookie),{enabledAt:null,entries:[]},'another owner cannot read the journal');
     assert.equal((await call(journal,'PUT',{consent:true},a.cookie)).status,200);
     assert.equal((await readHistory(a.cookie)).entries.length,1);
+    const earlierDate=addDays(todayLocal(),-4), observedDate=addDays(todayLocal(),-3), earlierAt=earlierDate+'T00:00:00.000Z';
+    run('UPDATE adaptive_coach_journal_consent SET enabled_at=? WHERE runner_id=?', earlierAt,a.id);
+    run('INSERT INTO adaptive_coach_journal (runner_id,decided_at,trigger,change_type,snapshot) VALUES (?,?,?,?,?)',
+      a.id,earlierAt,'enabled','first',JSON.stringify({asOf:earlierAt,date:earlierDate,version:'synthetic',status:'normal',phase:'foundation',
+        reasons:[],sessions:[{date:observedDate,kind:'easy',minutes:45,qualityMinutes:0}]}));
+    assert.equal((await call(path+'/runs','POST',{ownData:true,runs:[{date:observedDate,seconds:2400,kind:'easy'}]},a.cookie)).status,200);
+    const observed=(await readHistory(a.cookie)).observations?.find(o=>o.date===observedDate);
+    assert.deepEqual(observed,{decisionAt:earlierAt,date:observedDate,status:'observed',
+      suggested:{kind:'easy',seconds:2700},actual:{kind:'easy',seconds:2400}});
+    assert.equal((await readHistory(b.cookie)).observations?.some(o=>o.date===observedDate),false,'journal observations are owner only');
+
 
 
     delete process.env[flag];

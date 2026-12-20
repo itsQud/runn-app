@@ -277,7 +277,7 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
     const longRunDays=prefs?.longRunWeekdays??legacyLongRunDays(prefs?.longRunDay);
     const runWeekdays=prefs?.runWeekdays??[];
     return res.json({profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS,
-      ...(counts.length||longRunDays.length||runWeekdays.length?{scheduleDefaults:{sessionsPerWeekOptions:counts,longRunDays,...(runWeekdays.length?{runWeekdays,minutesByDay:WEEKDAYS_MON0.map(d=>runWeekdays.includes(d)&&prefs?.weekdayTime?Number(prefs.weekdayTime):0)}:{})}}:{})});
+      ...(counts.length||longRunDays.length||runWeekdays.length?{scheduleDefaults:{sessionsPerWeekOptions:counts,longRunDays,...(runWeekdays.length?{runWeekdays,...(prefs?.weekdayTime?{minutesByDay:WEEKDAYS_MON0.map(d=>runWeekdays.includes(d)?Number(prefs.weekdayTime):0)}:{})}:{})}}:{})});
   }
   const {date,training,checkIns,completedRaces,goal,plannedRows,plan}=buildPrivatePreview(u.id,now,profile,profiles[0].knownAt);
   const from=addDays(date,-30);

@@ -100,3 +100,14 @@ test('legacy single answers, weekday grouping, and deliberately cleared selectio
   assert.deepEqual(weekend.longRunDays,[5]);
   assert.equal(weekend.longRunDay,5);
 });
+
+test('quarter-hour questionnaire choices keep the exact minute budget for the plan',()=>{
+  const u=createAccount({name:'Quarter hour runner',email:'quarter-tier@example.invalid',role:'runner',password:'password1'});
+  for(const time of ['15','30','45','60','75','90']){
+    const answers=cleanAnswers({coaching:'later',weekdayTime:time,runWeekdays:[0,2,4]});
+    assert.equal(answers.weekdayTime,time);
+    finishOnboarding(u,answers);
+    assert.equal(profileForPlan(u.id)?.weekdaySessionMaxMinutes,Number(time));
+  }
+  assert.equal(cleanAnswers({weekdayTime:'72'}).weekdayTime,undefined);
+});

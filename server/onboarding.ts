@@ -4,8 +4,8 @@ import { adaptiveCoachAllowed } from './adaptiveCoach/access.ts';
 // days, long-run day, time per weekday session, injuries, favourite speed work), and from it the
 // request for the first Runn trainer plan. The answers are kept on users.profile.
 
-import { chooseScheduleCount, legacyLongRunDays, ONBOARDING_COUNTS, scheduleNumbers, WEEKDAYS_MON0,
-  type OnboardingCount, type Weekday } from '../src/lib/schedulePreferences.ts';
+import { chooseScheduleCount, legacyLongRunDays, ONBOARDING_COUNTS, ONBOARDING_SESSION_TIERS, scheduleNumbers, WEEKDAYS_MON0,
+  type OnboardingCount, type OnboardingSessionTier, type Weekday } from '../src/lib/schedulePreferences.ts';
 import type { User } from './auth.ts';
 import { get, run } from './db.ts';
 import { addDays, daysBetween, todayLocal } from './analytics/dates.ts';
@@ -38,7 +38,7 @@ export interface OnboardingAnswers {
   longRunDay?: 'sat' | 'sun' | 'weekday';
   runWeekdays?: Weekday[];
   longRunWeekdays?: Weekday[];
-  weekdayTime?: '30' | '45' | '60' | '90';
+  weekdayTime?: OnboardingSessionTier;
   injury?: 'no' | 'past' | 'now';
   speedWork?: Quality;
   watch?: 'garmin' | 'strava' | 'none';
@@ -109,7 +109,7 @@ export function profileForPlan(userId: string) {
     mainAim: a.race
       ? `Race: ${a.race.name}, ${a.race.surface === 'trail' ? 'trail' : 'road'}${a.race.targetTimeS ? '' : ', wants to finish comfortably (no time goal)'}`
       : { start: 'Start running from zero (run-walk is fine)', regular: 'Run regularly and stay healthy', faster: 'Get faster over 5–10 km', endurance: 'Build endurance and longer runs' }[a.aim ?? 'regular'],
-    weekdaySessionMaxMinutes: a.weekdayTime ? { '30': 30, '45': 45, '60': 60, '90': 90 }[a.weekdayTime] : null,
+    weekdaySessionMaxMinutes: a.weekdayTime ? Number(a.weekdayTime) : null,
     injury:
       a.injury === 'now'
         ? 'Something hurts right now: only easy running for the first 2 weeks, no speed work, suggest seeing a doctor.'
@@ -228,7 +228,7 @@ export function cleanAnswers(body: unknown): OnboardingAnswers {
     longRunDay: oneOf(b.longRunDay, ['sat', 'sun', 'weekday'] as const),
     runWeekdays:scheduleNumbers(b.runWeekdays,WEEKDAYS_MON0),
     longRunWeekdays:scheduleNumbers(b.longRunWeekdays,WEEKDAYS_MON0),
-    weekdayTime: oneOf(b.weekdayTime, ['30', '45', '60', '90'] as const),
+    weekdayTime: oneOf(b.weekdayTime, ONBOARDING_SESSION_TIERS),
     injury: oneOf(b.injury, ['no', 'past', 'now'] as const),
     speedWork: oneOf(b.speedWork, ['mixed', 'intervals', 'tempo', 'hills', 'sprints'] as const),
     watch: oneOf(b.watch, ['garmin', 'strava', 'none'] as const),

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays } from '../analytics/dates.ts';
-import { applyHabitualEasy, habitualEasy } from './habitualEasy.ts';
+import { applyHabitualEasy, habitualEasy, habitualLong, applyHabitualLong } from './habitualEasy.ts';
 import { generateAdaptive, type Input, type Run, type Session, type Timed } from './engine.ts';
 
 const today='2027-01-11';
@@ -64,5 +64,40 @@ test('engine retains safety and ordinary-run evidence only within a feasible rea
   const first=generateAdaptive({...q,calibrationStartedOn:today});
   assert.ok(first.sessions.every(s=>!s.habitual));
   const stale=generateAdaptive({...q,runs:runs.map(r=>r.kind==='recovery'?{...r,knownAt:day(1)+'T00:00:00Z'}:r)});
-  assert.ok(stale.sessions.every(s=>!s.habitual));
+  assert.ok(stale.sessions.every(s=>s.habitual?.kind!=='recovery'));
+  const lateAll=generateAdaptive({...q,runs:runs.map(r=>({...r,knownAt:day(1)+'T00:00:00Z'}))});
+  assert.ok(lateAll.sessions.every(s=>!s.habitual));
+});
+
+test('distance requires repeated positive effort evidence, not pace or missing values',()=>{
+  const unsupported=history.map(r=>({...r,rpe:undefined,avgHr:130}));
+  assert.equal(habitualEasy(today,unsupported,{easyHr:[120,145]})?.typicalMinutes,70);
+  assert.equal(habitualEasy(today,unsupported,{easyHr:[120,145]})?.typicalDistanceM,undefined);
+  assert.equal(habitualEasy(today,unsupported.map(r=>({...r,perceivedActual:'easy'})),{easyHr:[120,145]})?.typicalDistanceM,10000);
+  assert.equal(habitualEasy(today,history.map(r=>({...r,rpe:4,avgHr:137})),{easyHr:[120,145]})?.typicalDistanceM,10000);
+  assert.equal(habitualEasy(today,history.map(r=>({...r,rpe:4})))?.typicalDistanceM,10000);
+  assert.equal(habitualEasy(today,history.map(r=>({...r,rpe:8,seconds:3600}))),null);
+});
+
+test('recent conflicting recovery evidence cannot be hidden behind older easy finishes',()=>{
+  assert.equal(habitualEasy(today,[...history,run(4,{rpe:7})])?.typicalDistanceM,undefined);
+  assert.equal(habitualEasy(today,[...history,run(4,{rpe:3,avgHr:155})],{easyHr:[120,145]})?.typicalDistanceM,undefined);
+  const after=day(-3)+'T14:00:00Z';
+  assert.equal(habitualEasy(today,[...history,run(4)],{checkIns:[{fatigue:4,pain:'none',happenedAt:after,knownAt:after}]})?.typicalDistanceM,undefined);
+  assert.equal(habitualEasy(today,history,{easyHr:[120,132]})?.typicalDistanceM,10000,'no recorded HR does not imply exceeding the band');
+  assert.equal(habitualEasy(today,[...history,run(2,{id:'also-ran',kind:'tempo'})]),null,'ambiguous days must not be used');
+});
+
+test('ordinary long runs need their own evidence and cannot add work, minutes or a distance to quality sessions',()=>{
+  const tired=history.map(r=>({...r,kind:'long' as const,distanceM:12000,rpe:7}));
+  const long=tired.map(r=>({...r,rpe:5}));
+  assert.equal(habitualLong(today,history),null,'10 km recovery runs are not long-run evidence');
+  assert.equal(habitualLong(today,tired),null);
+  const a=habitualLong(today,long)!;
+  const ordinary=planned(2,70,'long'), quality={...planned(3,70,'long'),qualityMinutes:6}, short=planned(4,45,'long');
+  const tagged=applyHabitualLong([ordinary,quality,short],a,[]);
+  assert.equal(tagged[0].habitual?.approxDistanceM,12000);
+  assert.equal(tagged[0].minutes,70);
+  assert.deepEqual(tagged.slice(1),[quality,short]);
+  assert.deepEqual(applyHabitualLong([ordinary],a,[ordinary.date]),[ordinary]);
 });

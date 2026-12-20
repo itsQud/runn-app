@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { api, errorText } from '../../lib/api';
 import { addDays, formatDate, todayIso } from '../../lib/format';
-import { legacyLongRunDays, ONBOARDING_COUNTS, toggleChoice, WEEKDAYS_MON0, type OnboardingCount, type Weekday } from '../../lib/schedulePreferences';
+import { legacyLongRunDays, ONBOARDING_COUNTS, ONBOARDING_SESSION_TIERS, toggleChoice, WEEKDAYS_MON0, type OnboardingCount, type OnboardingSessionTier, type Weekday } from '../../lib/schedulePreferences';
 import { canOpenAdaptiveCoach, defaultsToAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
 import { href } from '../../router';
 import { getLang, t } from '../../i18n/i18n';
@@ -21,6 +21,11 @@ import { inputClass as baseInput } from '../../components/styles';
 const inputClass = `${baseInput} !text-base md:!text-lg`;
 import { BigIcon, PlanBuildScreen } from './PlanBuild';
 import { IntegrationsProvider, useIntegrations } from '../../integrations/IntegrationsContext';
+
+const SESSION_TIME_LABELS:Record<OnboardingSessionTier,[string,string]>={
+  '15':['15 min.','15 min'], '30':['30 min.','30 min'], '45':['45 min.','45 min'],
+  '60':['1 val.','1 h'], '75':['1 val. 15 min.','1 h 15 min'], '90':['1 val. 30 min.','1 h 30 min'],
+};
 
 interface Race {
   name: string;
@@ -42,7 +47,7 @@ interface Answers {
   runWeekdays?: Weekday[];
   longRunDay?: 'sat' | 'sun' | 'weekday';
   longRunWeekdays?: Weekday[];
-  weekdayTime?: '30' | '45' | '60' | '90';
+  weekdayTime?: OnboardingSessionTier;
   injury?: 'no' | 'past' | 'now';
   watch?: 'garmin' | 'strava' | 'none';
 }
@@ -536,15 +541,10 @@ function Wizard() {
           <Question
             label={adaptiveEligible?(lt?'Kiek laiko gali skirti vienam bėgimui?':'How much time can you spend on one run?'):t('Time for a run on a weekday?')}
             value={a.weekdayTime}
-            cols={4}
+            cols={3}
             delay={0.16}
             onChange={(v) => pick({ weekdayTime: v }, false)}
-            options={[
-              { value: '30', label: t('30 min') },
-              { value: '45', label: t('45 min') },
-              { value: '60', label: t('1 h') },
-              { value: '90', label: adaptiveEligible?'90 min':t('More') },
-            ]}
+            options={ONBOARDING_SESSION_TIERS.map(value=>({value,label:SESSION_TIME_LABELS[value][lt?0:1]}))}
           />
           {continueButton}
         </>

@@ -72,8 +72,11 @@ export function athleteEvidence(input:Input){
   if(latestSteady)aerobic.push(metric('observedDrift','percent','owner-run','derived',latestSteady.driftPct,[latestSteady.r]));
   const recovery:Metric[]=[];
   const nowMs=Date.parse(input.asOf);
-  const fresh=input.checkIns.filter(r=>known(r,input.asOf)&&nowMs-Date.parse(r.happenedAt)<=36*3600000&&
-    valid(r.fatigue,1,5)).sort((a,b)=>a.happenedAt.localeCompare(b.happenedAt)).at(-1);
+  const checkIns=input.checkIns.filter(r=>known(r,input.asOf)&&valid(r.fatigue,1,5))
+    .sort((a,b)=>a.happenedAt.localeCompare(b.happenedAt)||a.knownAt.localeCompare(b.knownAt));
+  const fresh=checkIns.filter(r=>nowMs-Date.parse(r.happenedAt)<=36*3600000).at(-1);
+  const lastClear=checkIns.findLastIndex(r=>r.pain==='none');
+  const unresolvedPainWarning=checkIns.slice(lastClear+1).some(r=>['gait','worsening','urgent'].includes(r.pain));
   if(fresh)recovery.push(metric('fatigue','count','owner-checkin','reported',fresh.fatigue,[{date:todayLocal(new Date(fresh.happenedAt)),knownAt:fresh.knownAt}]));
   const wellness=distinct(input.wellness.filter(r=>known(r,input.asOf)&&closedDate(r)&&r.date>=addDays(input.date,-35)).sort((a,b)=>a.knownAt.localeCompare(b.knownAt)),r=>r.source+':'+r.date)
     .sort((a,b)=>a.date.localeCompare(b.date)||a.knownAt.localeCompare(b.knownAt));
@@ -148,7 +151,8 @@ export function athleteEvidence(input:Input){
     history:{windows:counts,weekly,firstDate:runs[0]?.date??null,lastDate:runs.at(-1)?.date??null,observedWeeks:weekly.length,
       eligibleRunCount:eligibleCount,rejectedOrDuplicate:eligibleCount-runs.length},
     load,
-    progressSignals:progressSignals({checkIn:fresh,load,recentRecoveryDeviations:recoveryState.bad}),
+    progressSignals:progressSignals({checkIn:fresh,load,recentRecoveryDeviations:recoveryState.bad,
+      recoveryMeasuresAvailable:recoveryState.available,unresolvedPainWarning}),
     aerobicTrend:comparableAerobicTrend(input.date,attempts.map(({r,result})=>({run:r,result}))),
     speedProfile:ownerSpeedProfile({date:input.date,asOf:input.asOf,runs,results:eligibleRaces,trials,configuredEasyPace:input.configuredEasyPace}),
     assessmentTrends:assessmentTrends({date:input.date,asOf:input.asOf,attempts,weeks:trendWeeks,checkIns:input.checkIns,races:knownRaces}),

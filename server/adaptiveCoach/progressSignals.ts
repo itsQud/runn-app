@@ -7,10 +7,12 @@ type Input = {
   checkIn?: CheckIn;
   load: ReturnType<typeof observedLoadBaseline>;
   recentRecoveryDeviations: number;
+  recoveryMeasuresAvailable: number;
+  unresolvedPainWarning: boolean;
 };
 
-export function progressSignals({checkIn,load,recentRecoveryDeviations}:Input) {
-  const hasPain=checkIn!=null&&checkIn.pain!=='none';
+export function progressSignals({checkIn,load,recentRecoveryDeviations,recoveryMeasuresAvailable,unresolvedPainWarning}:Input) {
+  const hasPain=unresolvedPainWarning||(checkIn!=null&&checkIn.pain!=='none');
   const fatigued=checkIn!=null&&checkIn.fatigue>=4;
   const recoveryConcerns=recentRecoveryDeviations>=2;
   const readiness=hasPain?'pain-reported':fatigued||recoveryConcerns?'review':
@@ -28,7 +30,7 @@ export function progressSignals({checkIn,load,recentRecoveryDeviations}:Input) {
   return {
     readiness:{status:readiness,fatigue:checkIn?.fatigue??null},
     balance:{currentMinutes:current,typicalMinutes:reference?.typical??null,referenceWeeks:reference?.weeks??0,
-      fatigue:checkIn?.fatigue??null,recoveryDeviations:recentRecoveryDeviations},
+      fatigue:checkIn?.fatigue??null,recoveryDeviations:recoveryMeasuresAvailable>0?recentRecoveryDeviations:null},
     overload:{status:overload,unusuallyHigh,recoveryConcerns,fatigued},
   } as const;
 }

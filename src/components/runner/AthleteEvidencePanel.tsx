@@ -144,12 +144,13 @@ export function AthleteEvidencePanel({forecast,forecastDetails,targetM}: {foreca
           value={status?.balance.currentMinutes!=null&&status.balance.typicalMinutes!=null?
             time(status.balance.currentMinutes)+' / '+time(status.balance.typicalMinutes):insufficient}
           extra={status?.balance.typicalMinutes!=null?label('7 d. / įprasta','7 d / typical')+
-            (status.balance.fatigue!=null?' · '+label('Nuovargis ','Fatigue ')+status.balance.fatigue+'/5':''):undefined}/>
+            (status.balance.fatigue!=null?' · '+label('Nuovargis ','Fatigue ')+status.balance.fatigue+'/5':
+              status.balance.recoveryDeviations==null?' · '+label('Nėra savijautos duomenų','No recovery data'):''):undefined}/>
         <MetricTile label={label('Perkrovos rizika','Overload risk')}
           value={status?.overload.status==='multiple-signals'?label('Keli įspėjamieji signalai','Multiple warning signals'):
             status?.overload.status==='load-signal'?label('Neįprastai didelis krūvis','Unusually high load'):
             status?.overload.status==='no-combined-signal'?label('Kelių signalų derinio nėra','No combined signal'):insufficient}
-          extra={status?.overload.status==='multiple-signals'?label('Krūvis ir atsistatymas','Load and recovery'):undefined}/>
+          extra={status?.overload.status==='multiple-signals'?label('Signalai, ne diagnozė','Signals, not a diagnosis'):undefined}/>
         <div className="min-w-0 rounded-xl border border-outline-variant bg-surface-container p-3">
           <dt className="text-sm font-semibold">{label('Varžybų prognozė','Race forecast')}</dt>
           {canShowEstimate&&estimate&&row?<dd className="mt-1">
@@ -159,6 +160,7 @@ export function AthleteEvidencePanel({forecast,forecastDetails,targetM}: {foreca
               optimistic={null} domain={[Math.max(0,estimate.lowerSeconds-15),estimate.upperSeconds+15]}
               label={label('Prognozės intervalas','Forecast interval')}/>
             <span className="block text-xs tabular-nums text-on-surface-variant">{formatRaceTime(estimate.lowerSeconds)} – {formatRaceTime(estimate.upperSeconds)}</span>
+            <small className="text-xs text-on-surface-variant">{estimate.confidence==='low'?label('Mažas patikimumas','Low confidence'):label('Apytikslis įvertis','Approximate estimate')}</small>
           </dd>:<dd className="mt-1 text-on-surface-variant">{insufficient}</dd>}
         </div>
       </dl>

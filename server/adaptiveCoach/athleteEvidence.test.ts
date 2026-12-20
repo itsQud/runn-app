@@ -189,3 +189,14 @@ test('overload indicator distinguishes observed load from combined evidence; sta
   const old=ago(3)+'T08:00:00Z';
   assert.equal(athleteEvidence({...base,runs,checkIns:[{...current,happenedAt:old,knownAt:old}]}).progressSignals.overload.status,'load-signal');
 });
+
+test('unresolved serious pain remains a readiness warning until explicitly cleared without counting as overload',()=>{
+  const past=ago(5)+'T07:00:00Z';
+  const warning={happenedAt:past,knownAt:past,fatigue:1,pain:'worsening' as const};
+  const known=athleteEvidence({...base,checkIns:[warning]}).progressSignals;
+  assert.equal(known.readiness.status,'pain-reported');
+  assert.equal(known.overload.status,'insufficient');
+  const at=date+'T07:00:00Z';
+  const cleared=athleteEvidence({...base,checkIns:[warning,{...warning,happenedAt:at,knownAt:at,pain:'none'}]}).progressSignals;
+  assert.equal(cleared.readiness.status,'usual-reported');
+});

@@ -32,6 +32,10 @@ test('deduplicates own entries and rejects future knowledge, unapproved source a
   assert.equal(model.history.windows[0].distanceM,10000);
   assert.equal(model.history.windows[0].distanceSamples,1);
   assert.equal(model.history.windows[0].durationMin,120);
+  assert.equal(model.load.trend[0].loggedRuns,2);
+  assert.equal(model.load.trend[0].effortSamples,1);
+  assert.equal(model.load.trend[0].effortPoints,240);
+  assert.equal(model.load.reference.minutes,null);
   assert.equal(model.assessments[4].metrics.find(m=>m.key==='srpe')?.value,240);
   assert(model.assessments.every(a=>a.score===null));
 });

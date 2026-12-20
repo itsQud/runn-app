@@ -1,9 +1,10 @@
 import { addDays, isDate, startOfWeek, todayLocal } from '../analytics/dates.ts';
 import { known, type CheckIn, type Goal, type Run, type Timed, type Wellness } from './engine.ts';
 import { estimateCriticalSpeed, type OwnerCriticalSpeedEffort } from './criticalSpeed.ts';
+import { observedLoadBaseline } from './loadBaseline.ts';
 import { assessSteadyRun } from './steadyRun.ts';
 
-export const EVIDENCE_VERSION = 'athlete-evidence-0.2.0';
+export const EVIDENCE_VERSION = 'athlete-evidence-0.3.0';
 const windows = [7,14,28,42,90,180,365,null] as const;
 type Axis = 'aerobic'|'recovery'|'speed'|'endurance'|'loadTolerance';
 type Unit = 'seconds'|'minutes'|'metres'|'bpm'|'ms'|'count'|'points'|'sPerKm'|'mPerBeat'|'percent';
@@ -138,6 +139,7 @@ export function athleteEvidence(input:Input){
     version:EVIDENCE_VERSION,asOf:input.asOf,throughDate:closed,sourceCoverage:'owner-recorded-only' as const,
     history:{windows:counts,weekly,firstDate:runs[0]?.date??null,lastDate:runs.at(-1)?.date??null,observedWeeks:weekly.length,
       eligibleRunCount:eligible.length,rejectedOrDuplicate:eligible.length-runs.length},
+    load:observedLoadBaseline(input.date,runs),
     quality:{steadyLogged:attempts.length,steadyUsable:steady.length,criticalSpeedStatus:model.status},
     assessments:[
       observed('aerobic',aerobic,[...(!easy.length?['comparable-context']:[]),...(!latestSteady?['timed-samples']:[])],aerobic.length?'observed':'blocked'),

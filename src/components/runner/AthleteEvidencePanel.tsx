@@ -4,6 +4,7 @@ import { formatDate, formatDistance, formatPace, formatRaceTime } from '../../li
 import { useApi } from '../../lib/useApi';
 import { num, useLang } from '../../i18n/i18n';
 import { Card, ErrorNote, Loading } from '../ui';
+import { ObservedLoadPanel, type ObservedLoad } from './ObservedLoadPanel';
 
 type Assessment = {
   key: 'aerobic'|'recovery'|'speed'|'endurance'|'loadTolerance';
@@ -21,6 +22,7 @@ type Response = {model: null | {
     weekly:{weekStart:string;runs:number;distanceM:number|null}[];
   };
   assessments: Assessment[];
+  load?:ObservedLoad;
 }};
 const periods = [7,14,28,42,90,180,365,null] as const;
 const assessments = {
@@ -156,6 +158,7 @@ export function AthleteEvidencePanel() {
         <p className="text-xs text-on-surface-variant">{label('Neįrašyta nereiškia, kad nebėgai. Savaitės be duomenų nėra nulinis krūvis.',
           'Missing records do not mean you did not run. Weeks without data are not zero load.')}</p>
       </section>
+      {model.load&&<ObservedLoadPanel load={model.load}/>}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {model.assessments.map(a=><section key={a.key} className="space-y-2 rounded-xl border border-outline-variant bg-surface-container p-3">
           <div>

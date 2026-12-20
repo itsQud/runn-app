@@ -5,12 +5,23 @@ import './weekly-training-mix.css';
 
 const text={
   lt:{title:'Savaitės struktūra',current:'Ši savaitė',previous:'Praėjusi savaitė',actual:'Atlikta',remaining:'Liko plane',empty:'Nėra įrašų',
-    easy:'Lengva / recovery',quality:'Tempo / intervalai',long:'Ilgasis',other:'Nepriskirta',duration:'min.',sum:'Iš viso',projected:'Atlikta ir liko plane'},
+    easy:'Lengva / recovery',quality:'Tempo / intervalai',long:'Ilgasis',other:'Nepriskirta',duration:'min.',hour:'val.',sum:'Iš viso',projected:'Atlikta ir liko plane'},
   en:{title:'Weekly training mix',current:'This week',previous:'Last week',actual:'Completed',remaining:'Remaining plan',empty:'No activity logged',
-    easy:'Easy / recovery',quality:'Tempo / intervals',long:'Long run',other:'Unclassified',duration:'min',sum:'Total',projected:'Completed and remaining plan'},
+    easy:'Easy / recovery',quality:'Tempo / intervals',long:'Long run',other:'Unclassified',duration:'min',hour:'h',sum:'Total',projected:'Completed and remaining plan'},
 };
 const purposes=['easy','quality','long','other'] as const;
 type Totals=WeeklyMix['current']['actual'];
+
+function formatWeeklyDuration(seconds:number,lang:'lt'|'en',labels:typeof text.lt):string {
+  const quarter=15*60;
+  if(seconds<quarter)return '<15 '+labels.duration;
+  const rounded=Math.round(seconds/quarter)*15;
+  const hours=Math.floor(rounded/60), minutes=rounded%60;
+  const number=new Intl.NumberFormat(lang);
+  const parts=[...(hours?[number.format(hours)+' '+labels.hour]:[]),
+    ...(minutes?[number.format(minutes)+' '+labels.duration]:[])];
+  return (rounded*60===seconds?'':'≈ ')+parts.join(' ');
+}
 
 function MixRow({total,label,lang,values}:{total:Totals;label:string;lang:'lt'|'en';values:typeof text.lt}){
   const number=new Intl.NumberFormat(lang,{maximumFractionDigits:1});
@@ -33,7 +44,6 @@ export function WeeklyTrainingMix({mix,lang}:{mix:WeeklyMix;lang:'lt'|'en'}){
   const [selected,setSelected]=useState<keyof WeeklyMix>('current');
   const id=useId(),w=mix[selected],v=text[lang];
   const total=w.actual.totalSeconds+w.remaining.totalSeconds;
-  const minutes=new Intl.NumberFormat(lang,{maximumFractionDigits:1}).format(total/60);
   const date=(day:string)=>formatDate(day,{month:'short',day:'numeric'});
   return <section className="runn-mix" aria-labelledby={id}>
     <div className="runn-mix__head"><div><h3 id={id}>{v.title}</h3>
@@ -41,7 +51,7 @@ export function WeeklyTrainingMix({mix,lang}:{mix:WeeklyMix;lang:'lt'|'en'}){
       <div className="runn-mix__period" role="group" aria-label={v.title}>{(['current','previous'] as const).map(key=>
         <button key={key} type="button" aria-pressed={selected===key} onClick={()=>setSelected(key)}>{v[key]}</button>)}</div>
     </div>
-    {total>0&&<div className="runn-mix__row-head"><strong>{minutes} {v.duration}</strong>
+    {total>0&&<div className="runn-mix__row-head"><strong>{formatWeeklyDuration(total,lang,v)}</strong>
       <span className="runn-mix__muted">{w.remaining.totalSeconds>0?v.projected:v.sum}</span></div>}
     <MixRow total={w.actual} label={v.actual} lang={lang} values={v}/>
     {w.remaining.totalSeconds>0&&<MixRow total={w.remaining} label={v.remaining} lang={lang} values={v}/>}

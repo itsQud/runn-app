@@ -9,6 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
+- Savaitės struktūros grafikas rodo atliktas ir likusias minutes bei jų proporcijas pagal treniruotės paskirtį.
 - Apatinės juostos įrašymo simbolis atveria GPS bėgimo ir ėjimo ekraną su privačia trasa ir atkarpomis. Bandomosios telefono versijos naudoja vietines GPS paslaugas.
 - Registracijos klausimynas prasideda klausimu, ar šiuo metu bėgioji, ir rodo tik tavo atsakymui aktualius patirties klausimus.
 - Penki „Pažangos“ vertinimai turi atskirus istorijos grafikus ir matavimų skaičių. Nežinomi laikotarpiai nepildomi nuliais.
@@ -37,6 +38,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Privacy policy page (LT/EN) at `/privacy`, linked from the footer, sign-in page and app; needed to open Google sign-in to everyone.
 
 ### Changed
+- Lengvų ir ilgųjų bėgimų atstumas siūlomas pagal pakartotinai lengvai įveiktus bėgimus.
 - Treneris remiasi jau atliktais panašiais intervalais, nedidina jų kartu su savaitės krūviu ir palieka daugiau vietos atsistatymui.
 - RUNN plano viršuje rodoma interaktyvi pasiruošimo trasa. Bakstelėjus tašką atsidaro etapo datos ir trumpas paaiškinimas.
 - Kai naujos bėgimo istorijos nepakanka, treneris pritaiko pradinę savaitę pagal klausimyno atsakymus ir šiandienos savijautą.

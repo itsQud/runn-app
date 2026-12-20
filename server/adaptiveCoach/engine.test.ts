@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { addDays } from '../analytics/dates.ts';
 import { comparePlan, generateAdaptive, type Input, type Run, type Timed } from './engine.ts';
 
+import { weeklyTrainingMix } from './weeklyTrainingMix.ts';
 import { replay } from './replay.ts';
 
 const today='2027-01-11';
@@ -515,4 +516,41 @@ test('known long blocks do not replace a feasible separate one when the long bud
   assert.equal(control.sessions.find(s=>s.qualityMinutes)?.kind,'tempo');
   assert.equal(found.sessions.find(s=>s.qualityMinutes)?.kind,'tempo');
   assert(!found.reasons.includes('controlled-long'));
+});
+
+test('weekly structure counts complete session purposes without inferring intensity or double-counting work',()=>{
+  const wed=addDays(today,2), cutoff=wed+'T12:00Z';
+  const base=generateAdaptive(fixture());
+  const runs:Timed<Run>[]=[
+    timed(today,{id:'easy',date:today,kind:'recovery',seconds:3600,distanceM:10000,avgHr:140}),
+    timed(addDays(today,1),{id:'tempo',date:addDays(today,1),kind:'tempo',seconds:1200,intervals:[180,180]}),
+    timed(wed,{id:'long',date:wed,kind:'long',seconds:1200,distanceM:10000/3,avgHr:140,intervals:[120]}),
+    timed(addDays(today,-1),{id:'unknown',date:addDays(today,-1),seconds:900,avgHr:140}),
+    timed(addDays(today,3),{id:'future',date:addDays(today,3),seconds:1800}),
+  ];
+  const plan={...base,date:wed,asOf:cutoff,status:'normal' as const,sessions:[
+    {date:wed,kind:'easy' as const,minutes:60,qualityMinutes:0},
+    {date:addDays(today,3),kind:'intervals' as const,minutes:40,qualityMinutes:8},
+    {date:addDays(today,6),kind:'long' as const,minutes:70,qualityMinutes:6},
+    {date:addDays(today,7),kind:'easy' as const,minutes:30,qualityMinutes:0},
+  ]};
+  const {current,previous}=weeklyTrainingMix(plan,[...runs,runs[0]]);
+  assert.deepEqual(current.actual,{byPurpose:{easy:3600,quality:1200,long:1200,other:0},totalSeconds:6000,knownWorkSeconds:480});
+  assert.deepEqual(current.remaining,{byPurpose:{easy:0,quality:2400,long:4200,other:0},totalSeconds:6600,knownWorkSeconds:840});
+  assert.equal(current.start,today);assert.equal(current.end,addDays(today,6));
+  assert.equal(previous.actual.byPurpose.other,900);
+  assert.equal(previous.remaining.totalSeconds,0);
+});
+
+test('missing types stay unclassified; not-yet-known activity and impossible work minutes are not counted',()=>{
+  const plan=generateAdaptive(fixture());
+  const data=weeklyTrainingMix({...plan,status:'hold'},[
+    timed(today,{id:'unknown',date:today,seconds:600,avgHr:151,intervals:[700]}),
+    {...timed(today,{id:'late',date:today,kind:'long' as const,seconds:900}),knownAt:addDays(today,1)+'T12:00Z'},
+    timed(today,{id:'invalid',date:today,kind:'easy' as const,seconds:-10}),
+  ]).current;
+  assert.equal(data.actual.byPurpose.other,600);
+  assert.equal(data.actual.knownWorkSeconds,0);
+  assert.equal(data.actual.totalSeconds,600);
+  assert.equal(data.remaining.totalSeconds,0);
 });

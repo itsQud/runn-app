@@ -7,6 +7,8 @@ import { Card } from '../ui';
 import { CoachDecisionJournal, type CoachJournal } from './CoachDecisionJournal';
 import { RecoveryDecisionPanel, type RecoveryEvidence } from './RecoveryDecisionPanel';
 import { RunContextFields, readRunContext } from './RunContextPanel';
+import { WeeklyTrainingMix } from './WeeklyTrainingMix';
+import type { WeeklyMix } from '../../../server/adaptiveCoach/weeklyTrainingMix';
 import { MacrocycleOutline, PreparationEvidence } from './MacrocycleOutline';
 import type { racePreparationEvidence } from '../../../server/adaptiveCoach/racePreparation';
 import type { Macrocycle } from '../../../server/adaptiveCoach/macrocycle';
@@ -17,11 +19,12 @@ import { btn } from '../styles';
 
 type Profile={useGpsRecordings?:boolean;focus?:'balanced'|'speed'|'endurance';age?:number;experienceMonths?:number;pastInjury:boolean;method:'pyramidal'|'polarized'|'threshold';minutesByDay:number[];runWeekdays?:number[];sessionsPerWeekOptions?:number[];longRunDays?:number[];easyPace?:[number,number];easyHr?:[number,number]};
 type Data={
+  weeklyMix?:WeeklyMix;
   macrocycle?:Macrocycle|null;
   racePreparation?:ReturnType<typeof racePreparationEvidence>|null;
   decisionHistory?:CoachJournal;
   profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'> & {minutesByDay?:number[]};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
-  plan?:{date:string;version:string;status:string;phase:string;recoveryEvidence?:RecoveryEvidence;returnEvidence?:ReturnType<typeof returnContext>;reasons:string[];stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;habitual?:{kind:'easy'|'recovery';minutes:number;samples:number;weeks:number;approxDistanceM?:number};pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
+  plan?:{date:string;version:string;status:string;phase:string;recoveryEvidence?:RecoveryEvidence;returnEvidence?:ReturnType<typeof returnContext>;reasons:string[];stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;habitual?:{kind:'easy'|'recovery'|'long';minutes:number;samples:number;weeks:number;approxDistanceM?:number};pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
   comparison?:{status:string;intent?:{status:'harder-than-planned'|'insufficient-evidence'|'no-clear-overrun';reasons:string[]};planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;rpe?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
 };
 const lt={
@@ -274,6 +277,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         </details>}
       </li>)}</ol>}
     </section>}
+    {p&&read.data.weeklyMix&&<WeeklyTrainingMix mix={read.data.weeklyMix} lang={l===lt?'lt':'en'}/>}
     {p&&!needsCheckin&&<details className="ritmas-editor"><summary className="font-semibold">{l.check}</summary>{checkinForm}</details>}
     {p&&workout?.recoveryEvidence&&<RecoveryDecisionPanel evidence={workout.recoveryEvidence} returnEvidence={workout.returnEvidence} reasons={workout.reasons} status={workout.status} lt={l===lt} reasonLabel={item}/>}
     {p&&read.data.decisionHistory&&<CoachDecisionJournal history={read.data.decisionHistory} lt={l===lt} busy={busy} item={item}

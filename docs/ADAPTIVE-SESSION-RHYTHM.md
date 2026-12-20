@@ -1,6 +1,6 @@
 # Adaptive session rhythm in the existing planner
 
-Engine version: `adaptive-0.4.7`. This is a rule-based calibration, not a trained
+Engine version: `adaptive-0.4.8`. This is a rule-based calibration, not a trained
 statistical model. There is no new coach, schema, integration or user interface.
 The private source document, activity records and numeric prescriptions are
 not shipped in the repository or included in test fixtures.
@@ -62,3 +62,33 @@ rolling load budget. These demonstrate decision behavior, not race performance
 or clinical benefit. Re-estimation of quantitative personal adaptation and
 external outcome validation need independent longitudinal records with dated
 work, symptoms/check-ins, and recovery measurements.
+
+
+## Habitual distance (v0.4.8)
+
+Approximate running distances are outcome-based, not inferred from fast splits
+or a coach's prescription. A reference distance requires at least four
+unambiguous completed runs of the same kind (recovery, ordinary easy or
+ordinary long), across three weeks, with at least two in the last three weeks.
+The athlete's recorded distance, duration and derived pace must be comparable.
+Use reported easy effort (RPE 1–4 for recovery, 1–5 for other easy work), or an
+explicit easy report corroborated by their configured personal easy HR range if
+RPE is absent. If HR is absent, clear RPE can suffice. An HR value outside that
+range or an adverse next-day report does not establish a cause, but a recent
+conflict means the old duration or distance should not be automatically reused.
+
+The displayed distance is approximate and belongs to a feasible session of
+similar duration, never a pace the athlete must force. An easy reference cannot
+supply long-run distance; a long run with tempo work cannot borrow an ordinary
+long distance. Reduced days, taper, injury, completed-race recovery and weekly
+limits take precedence. These screening thresholds are product guardrails,
+not universal intensity zones or performance claims.
+
+## Weekly purpose display
+
+The private coach shows whole-session time by purpose, on local Monday–Sunday
+weeks. Completed activity and the remaining preview are separate denominators.
+A long run can be easy by effort and still count as long by purpose. Known work
+intervals are a separate subtotal, not added to weekly time. Untyped RUNN
+records stay unclassified. Neither average pulse nor pace is converted to
+time-in-zone; that would require qualifying samples and personal zones.

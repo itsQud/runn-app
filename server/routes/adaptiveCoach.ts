@@ -1,3 +1,4 @@
+import { weeklyTrainingMix } from '../adaptiveCoach/weeklyTrainingMix.ts';
 import type { DecisionTrigger } from '../adaptiveCoach/decisionJournal.ts';
 import { ensureDecisionJournal, eraseJournal, enableJournal, journalEnabledAt, readJournal, recordDecision } from '../adaptiveCoach/decisionJournalStore.ts';
 import { createMacrocycle } from '../adaptiveCoach/macrocycle.ts';
@@ -303,7 +304,7 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   const journal=readJournal(u.id);
   const decisionHistory=journal.enabledAt
     ? {...journal,observations:decisionObservations(journal,training,date,now)} : journal;
-  res.json({profile:prefs,automaticHistory:PILOT_AUTO_HISTORY_STATUS,plan,decisionHistory,macrocycle,racePreparation,goal:goal?{date:goal.date,distanceM:goal.distanceM}:null,comparison:comparePlan(past,events),
+  res.json({profile:prefs,automaticHistory:PILOT_AUTO_HISTORY_STATUS,plan,weeklyMix:weeklyTrainingMix(plan,training),decisionHistory,macrocycle,racePreparation,goal:goal?{date:goal.date,distanceM:goal.distanceM}:null,comparison:comparePlan(past,events),
     recorded:training.length,historySources:historySources(u.id,date,training),completedRaces:completedRaces.map(({date,distanceM})=>({date,distanceM})),checkIn:checkIns.filter(c=>c.happenedAt.slice(0,10)===now.slice(0,10)).at(-1)??null});
 }));
 adaptiveCoachRouter.put('/adaptive-coach/profile',route((req,res)=>{

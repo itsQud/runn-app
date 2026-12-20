@@ -1754,5 +1754,6 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'Develop the ability to hold a faster effort. The work should feel controlled, not all-out.': 'Lavink gebėjimą išlaikyti greitesnes pastangas. Bėk kontroliuojamai, ne iš visų jėgų.',
   'Practise controlled faster repetitions with easy recoveries. Keep the repetitions consistent.': 'Atlik greitesnius, bet kontroliuojamus intervalus su lengvomis atsigavimo atkarpomis. Išlaikyk panašias pastangas per visus intervalus.',
   'Follow the race plan and keep the opening controlled. Use goal pace only when current training supports it.': 'Laikykis varžybų plano ir pradėk kontroliuojamai. Tikslinį tempą rinkis tik tada, jei jį pagrindžia dabartinės treniruotės.',
+  'No run is planned. Rest or choose light mobility.': 'Bėgimo nenumatyta. Ilsėkis arba pasirink lengvus mobilumo pratimus.',
 
 };

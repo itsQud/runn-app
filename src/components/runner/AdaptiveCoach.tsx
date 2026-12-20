@@ -266,8 +266,9 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     </details>
     {p&&<>
       {!needsCheckin&&<details className="ritmas-editor"><summary className="font-semibold">{l.check}</summary>{checkinForm}</details>}
-      <details className="ritmas-editor"><summary className="font-semibold">{l.add} · {read.data.recorded??0}</summary><form className="mt-2 grid gap-2 sm:grid-cols-4" onSubmit={submit(f=>{const km=field(f,'km'),intended=f.get('intended');void perform('/runs','POST',{ownData:f.has('owned'),runs:[{date:f.get('date'),seconds:Math.round((field(f,'time')??0)*60),distanceM:km==null?undefined:km*1000,avgHr:field(f,'hr'),rpe:field(f,'rpe'),hard:intended==='easy'?false:intended==='hard'?true:undefined,intervals:split(f)}]});})}>
+      <details className="ritmas-editor"><summary className="font-semibold">{l.add} · {read.data.recorded??0}</summary><form className="mt-2 grid gap-2 sm:grid-cols-4" onSubmit={submit(f=>{const km=field(f,'km'),intended=f.get('intended');void perform('/runs','POST',{ownData:f.has('owned'),runs:[{date:f.get('date'),kind:f.get('kind')||undefined,seconds:Math.round((field(f,'time')??0)*60),distanceM:km==null?undefined:km*1000,avgHr:field(f,'hr'),rpe:field(f,'rpe'),hard:intended==='easy'?false:intended==='hard'?true:undefined,intervals:split(f)}]});})}>
         <label>{l.date}<input name="date" type="date" required max={localDay()} defaultValue={localDay()} className={inputClass}/></label>
+        <label>{l.plannedKind}<select name="kind" className={inputClass}><option value="">{l.unknownLoad}</option>{(['recovery','easy','long','tempo','intervals'] as const).map(k=><option key={k} value={k}>{item(k)}</option>)}</select></label>
         <label>{l.time}<input name="time" type="number" required min={1} max={1080} step={0.1} className={inputClass}/></label>
         <label>{l.dist}<input name="km" type="number" min={0.01} max={200} step={0.01} className={inputClass}/></label>
         <label>{l.hr}<input name="hr" type="number" min={40} max={240} className={inputClass}/></label>

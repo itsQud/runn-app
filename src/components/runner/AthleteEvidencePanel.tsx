@@ -1,0 +1,174 @@
+import { useState } from 'react';
+import { useMe } from '../../auth/AuthContext';
+import { formatDate, formatDistance, formatPace, formatRaceTime } from '../../lib/format';
+import { useApi } from '../../lib/useApi';
+import { num, useLang } from '../../i18n/i18n';
+import { Card, ErrorNote, Loading } from '../ui';
+
+type Assessment = {
+  key: 'aerobic'|'recovery'|'speed'|'endurance'|'loadTolerance';
+  status: 'observed'|'insufficient'|'blocked';
+  confidence: 'low'|'moderate'|null;
+  score: null;
+  metrics: {key:string;value:number;unit:string;samples:number;provenance:{type:'reported'|'derived';lastDate:string}}[];
+  missing: string[];
+};
+type Response = {model: null | {
+  version:string; asOf:string; throughDate:string;
+  history:{
+    firstDate:string|null;lastDate:string|null;
+    windows:{days:number|null;runs:number;distanceM:number|null;durationMin:number|null;distanceSamples:number}[];
+    weekly:{weekStart:string;runs:number;distanceM:number|null}[];
+  };
+  assessments: Assessment[];
+}};
+const periods = [7,14,28,42,90,180,365,null] as const;
+const assessments = {
+  aerobic: ['Aerobinis pajėgumas', 'Aerobic fitness'],
+  recovery: ['Atsistatymas ir pasirengimas','Recovery & readiness'],
+  speed: ['Greičio potencialas', 'Speed potential'],
+  endurance: ['Tikslinės distancijos ištvermė', 'Distance-specific endurance'],
+  loadTolerance: ['Krūvio tolerancija', 'Load tolerance'],
+};
+
+const metrics: Record<string,[string,string]> = {
+  easyPace:['Lengvas tempas','Easy pace'], easyHr:['Pulsas lengvai bėgant','Easy-run heart rate'],
+  easyEff:['Metrai per dūžį (be sąlygų korekcijos)','Metres per beat (unadjusted)'], sleep:['Miegas','Sleep'],
+  hrv:['Pulso variabilumas','HRV'], rhr:['Ramybės pulsas','Resting heart rate'],
+  fatigue:['Nuovargis','Fatigue'],
+  sleepDelta:['Miego pokytis nuo asmeninės medianos','Sleep change from personal median'],
+  hrvDelta:['HRV pokytis nuo asmeninės medianos','HRV change from personal median'],
+  rhrDelta:['Ramybės pulso pokytis nuo asmeninės medianos','Resting HR change from personal median'], raceTime:['Varžybų laikas','Race time'],
+  raceDistance:['Varžybų distancija','Race distance'],latestRacePace:['Paskutinių varžybų tempas','Latest race pace'],
+  longest:['Ilgiausias bėgimas','Longest run'],target:['Tikslinė distancija','Target distance'],
+  frequency:['Bėgimo dažnis','Run frequency'],volume7:['Krūvis per 7 d.','7-day volume'],
+  volume28:['Krūvis per 28 d.','28-day volume'],srpe:['Krūvis pagal pastangas','Session effort load'],
+  priorActiveWeeks:['Savaitės su bėgimais','Weeks with runs'],usualWeekly:['Įprastas savaitės krūvis','Typical weekly volume'],
+  typicalEasy:['Tipinis lengvo bėgimo atstumas','Typical easy-run distance'],
+  typicalRecovery:['Tipinis atsistatomojo bėgimo atstumas','Typical recovery-run distance'],
+  typicalLong:['Tipinis ilgojo bėgimo atstumas','Typical long-run distance'],
+};
+const gaps: Record<string,[string,string]> = {
+  'comparable-context':['palyginamų treniruočių','comparable runs'],
+  'timed-samples':['matavimų bėgimo eigoje','in-run time series'],
+  'recent-recovery':['naujausių atsistatymo įrašų','recent recovery records'],
+  'same-protocol':['vienodomis sąlygomis surinktų matavimų','measurements under comparable conditions'],
+  'verified-race':['patvirtinto varžybų rezultato','verified race result'],
+  'maximal-efforts':['patvirtintų maksimalių pastangų rezultatų','verified maximal efforts'],
+  goal:['tikslo','goal'], 'logged-runs':['įrašytų bėgimų','recorded runs'],
+  'distance-specific-workouts':['tikslinei distancijai būdingų treniruočių','distance-specific workouts'],
+  'aligned-recovery':['to paties laikotarpio atsistatymo įrašų','aligned recovery records'],
+  'complete-load':['pakankamai išsamios krūvio istorijos','complete load history'],
+};
+
+export function AthleteEvidencePanel() {
+  const lt=useLang()==='lt', u=useMe().units;
+  const [period,setPeriod]=useState<number|null>(28);
+  const {data,error,loading,reload}=useApi<Response>('/api/adaptive-coach/athlete-model');
+  const label=(a:string,b:string)=>lt?a:b;
+  const captions=(map:Record<string,[string,string]>,key:string)=>map[key]?.[lt?0:1]??key.replace(/[-_]/g,' ');
+  const metricValue=(value:number,unit:string)=>{
+    if(unit==='m'||unit==='metres')return formatDistance(value,u);
+    if(unit==='sPerKm')return formatPace(value,u);
+    if(unit==='seconds'||unit==='s')return formatRaceTime(value);
+    const suffix:Record<string,string>={bpm:label('k./min.','bpm'),ms:'ms',minutes:'min',min:'min',mPerBeat:label('m/dūž.','m/beat'),points:label('sRPE vnt.','sRPE units'),count:''};
+    return [num(value,1),suffix[unit]??unit].filter(Boolean).join(' ');
+  };
+  const heading=label('Bėgimo rodikliai','Running evidence');
+  const model=data?.model;
+  const window=model?.history.windows.find(w=>w.days===period);
+  const cutoff=new Date(model?model.throughDate+'T00:00:00Z':'');
+  if(period!==null)cutoff.setUTCDate(cutoff.getUTCDate()-period+1);
+  const firstDay=Number.isFinite(cutoff.getTime())?cutoff.toISOString().slice(0,10):'';
+  const observedWeeks=(model?.history.weekly??[]).filter(w=>{
+    if(period===null||!firstDay)return true;
+    const end=new Date(w.weekStart+'T00:00:00Z');
+    end.setUTCDate(end.getUTCDate()+6);
+    return Number.isFinite(end.getTime())&&end.toISOString().slice(0,10)>=firstDay;
+  });
+  // Expose interior gaps without allocating or drawing a bar for unknown load.
+  const cursor=new Date((observedWeeks[0]?.weekStart??'')+'T00:00:00Z');
+  const end=observedWeeks.at(-1)?.weekStart;
+  const byWeek=new Map(observedWeeks.map(w=>[w.weekStart,w]));
+  const weeks:typeof observedWeeks=[];
+  if(end&&Number.isFinite(cursor.getTime())){
+    while(cursor.toISOString().slice(0,10)<=end){
+      const weekStart=cursor.toISOString().slice(0,10);
+      weeks.push(byWeek.get(weekStart)??{weekStart,runs:0,distanceM:null});
+      cursor.setUTCDate(cursor.getUTCDate()+7);
+    }
+  }
+  const peak=weeks.reduce((n,w)=>Math.max(n,w.distanceM??0),1);
+  return <Card className="mb-4 space-y-4">
+    <div>
+      <p className="ritmas-kicker">{label('Pažanga','Progress')}</p>
+      <h3 className="font-headline text-2xl text-on-surface">{heading}</h3>
+      <p className="text-sm text-on-surface-variant">
+        {label('Penki atskiri vertinimai pagal turimus RUNN įrašus. Tai ne bendras formos balas ar leidimas didinti krūvį.',
+          'Five separate views of available RUNN records, not an overall fitness score or clearance to train harder.')}
+      </p>
+    </div>
+    {loading&&!data&&<Loading label={label('Kraunami rodikliai…','Loading evidence…')} />}
+    <ErrorNote message={error} onRetry={reload} />
+    {data?.model===null&&<p className="text-sm text-on-surface-variant">{label('Rodikliai atsiras įjungus adaptyvų trenerį ir davus sutikimą.',
+      'Enable and consent to the adaptive coach to see these assessments.')} <a className="underline underline-offset-2" href="#/adaptive-coach">{label('Atverti trenerį','Open coach')}</a></p>}
+    {model&&<>
+      <section className="space-y-3 rounded-xl border border-outline-variant bg-surface-container p-3 sm:p-4">
+        <h4 className="font-headline text-lg text-on-surface">{label('Bėgimų istorija','Running history')}</h4>
+        <div className="flex flex-wrap gap-2" aria-label={label('Istorijos laikotarpis','History period')}>
+          {periods.map(n=><button type="button" key={n??'all'} aria-pressed={period===n} onClick={()=>setPeriod(n)}
+            className={`rounded-full border px-3 py-1 text-sm ${period===n?'border-primary bg-primary text-on-primary':'border-outline-variant text-on-surface'}`}>
+            {n===null?label('Visa','All'):label(`${n} d.`,`${n} days`)}
+          </button>)}
+        </div>
+        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+          <div><dt className="text-on-surface-variant">{label('Įrašyti bėgimai','Recorded runs')}</dt><dd className="font-semibold">{window?.runs??'—'}</dd></div>
+          <div><dt className="text-on-surface-variant">{label('Atstumas','Distance')}</dt><dd className="font-semibold">{window?.distanceM==null?'—':formatDistance(window.distanceM,u)}</dd></div>
+          <div><dt className="text-on-surface-variant">{label('Trukmė','Duration')}</dt><dd className="font-semibold">{window?.durationMin==null?'—':`${num(window.durationMin,0)} min`}</dd></div>
+        </dl>
+        {window&&window.runs>0&&window.distanceSamples<window.runs&&<p className="text-xs text-on-surface-variant">
+          {label('Atstumas žinomas tik daliai įrašytų bėgimų.','Distance is known for only some recorded runs.')}
+        </p>}
+        {weeks.some(w=>w.distanceM!==null)&&
+          <div className="space-y-1">
+            <p className="text-xs text-on-surface-variant">{label('Atstumas pagal kalendorines savaites (kraštinė savaitė gali kirsti laikotarpio ribą).',
+              'Distance by calendar week (a boundary week can extend outside the selected period).')}</p>
+            <div className="max-w-full overflow-x-auto pb-2">
+              <div className="flex h-24 items-end gap-1" role="list" aria-label={label('Kalendorinių savaičių atstumas','Calendar-week distance')}>
+                {weeks.map(w=>{
+                  const title=`${formatDate(w.weekStart,{day:'numeric',month:'short'})} · ${w.distanceM===null?label('nėra duomenų','no data'):formatDistance(w.distanceM,u)}`;
+                  return <div key={w.weekStart} role="listitem" aria-label={title} title={title} className="flex h-full min-w-2 flex-1 items-end">
+                    <div aria-hidden="true" className={`w-full rounded-t-sm ${w.distanceM===null?'border-t border-dashed border-outline-variant':'bg-primary'}`}
+                      style={{height:w.distanceM===null?'2px':`${Math.max(3,100*w.distanceM/peak)}%`}} />
+                  </div>;
+                })}
+              </div>
+            </div>
+          </div>}
+        {model.history.firstDate&&model.history.lastDate&&<p className="text-xs text-on-surface-variant">
+          {label('Pirmas ir paskutinis įrašas:','First and latest record:')} {model.history.firstDate} · {model.history.lastDate}
+        </p>}
+        <p className="text-xs text-on-surface-variant">{label('Neįrašyta nereiškia, kad nebėgai. Savaitės be duomenų nėra nulinis krūvis.',
+          'Missing records do not mean you did not run. Weeks without data are not zero load.')}</p>
+      </section>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {model.assessments.map(a=><section key={a.key} className="space-y-2 rounded-xl border border-outline-variant bg-surface-container p-3">
+          <div>
+            <h4 className="font-headline text-lg text-on-surface">{assessments[a.key]?.[lt?0:1]??a.key}</h4>
+            <p className="text-xs text-on-surface-variant">{a.status==='observed'?label('Yra duomenų · vertinimas ribotas','Evidence available · limited assessment'):
+              a.status==='blocked'?label('Nevertinama','Not assessed'):label('Trūksta duomenų','Insufficient evidence')}</p>
+          </div>
+          {a.metrics.length>0&&<dl className="space-y-1 text-sm">{a.metrics.map(m=><div key={m.key} className="flex flex-wrap justify-between gap-x-2">
+            <dt className="text-on-surface-variant">{captions(metrics,m.key)}</dt>
+            <dd>{metricValue(m.value,m.unit)} <small className="text-on-surface-variant">· {m.samples} {label('įr.','obs.')}</small></dd>
+          </div>)}</dl>}
+          {a.metrics.length>0&&<details className="text-xs text-on-surface-variant">
+            <summary className="cursor-pointer">{label('Kuo remiasi','Evidence details')}</summary>
+            <ul className="mt-1 space-y-1">{a.metrics.map(m=><li key={m.key}>{captions(metrics,m.key)} · {m.provenance.type==='derived'?label('apskaičiuota','derived'):label('pateikta','reported')} · {m.provenance.lastDate}</li>)}</ul>
+          </details>}
+          {a.missing.length>0&&<p className="break-words text-xs text-on-surface-variant">{label('Trūksta:','Missing:')} {a.missing.map(s=>captions(gaps,s)).join(', ')}</p>}
+        </section>)}
+      </div>
+    </>}
+  </Card>;
+}

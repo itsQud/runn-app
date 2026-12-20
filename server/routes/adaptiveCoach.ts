@@ -5,6 +5,8 @@ import { all, db, get, run, tx } from '../db.ts';
 import { addDays, todayLocal } from '../analytics/dates.ts';
 import { comparePlan, generateAdaptive, type CheckIn, type Goal, type Planned, type Profile, type Run, type Timed, type Wellness } from '../adaptiveCoach/engine.ts';
 import { adaptiveCoachAllowed } from '../adaptiveCoach/access.ts';
+import { athleteEvidence } from '../adaptiveCoach/athleteEvidence.ts';
+import { listVerifiedRaceFinishes } from '../raceForecastData.ts';
 import { PILOT_AUTO_HISTORY_STATUS } from '../adaptiveCoach/history.ts';
 import { route } from './util.ts';
 import { t } from '../i18n.ts';
@@ -69,7 +71,7 @@ const configured = z.object({
 const completedRace=z.object({ownData:z.literal(true),date:dates,distanceM:z.number().min(800).max(200000)}).strict();
 const check = z.object({fatigue:z.number().int().min(1).max(5),pain:z.enum(['none','mild','worsening','gait','urgent'])}).strict();
 const intervals = z.array(z.number().int().min(1).max(3600)).max(35);
-const record = z.object({date:dates, seconds:z.number().int().positive().max(18*3600),distanceM:z.number().positive().max(200000).optional(),
+const record = z.object({date:dates, kind:z.enum(['recovery','easy','long','tempo','intervals']).optional(), seconds:z.number().int().positive().max(18*3600),distanceM:z.number().positive().max(200000).optional(),
   avgHr:z.number().min(40).max(240).optional(),hard:z.boolean().optional(),rpe:z.number().int().min(1).max(10).optional(),intervals:intervals.optional()}).strict();
 const planned = z.object({date:dates,kind:z.enum(['easy','long','tempo','intervals','recovery','race','rest']),
   seconds:z.number().int().positive().max(18*3600).optional(),distanceM:z.number().positive().max(200000).optional(),
@@ -134,6 +136,20 @@ function historySources(runnerId: string, today: string, training: Timed<Run>[])
   }
   return counts;
 }
+
+// Separate consent-bound read; no legacy activity cache, provider calls, plan writes or AI.
+adaptiveCoachRouter.get('/adaptive-coach/athlete-model',route((req,res)=>{
+  const u=req.user!;
+  res.set('Cache-Control','private, no-store');
+  const now=new Date().toISOString();
+  if(!collect<Profile>(u.id,'profile',now).length)return res.json({model:null});
+  const r=get<{race_date:string;distance_m:number;updated_at:string}>('SELECT race_date,distance_m,updated_at FROM goals WHERE runner_id=?',u.id);
+  return res.json({model:athleteEvidence({asOf:now,date:todayLocal(new Date(now)),
+    runs:collect<Run>(u.id,'run',now), wellness:collect<Wellness>(u.id,'wellness',now),
+    checkIns:collect<CheckIn>(u.id,'check-in',now), races:listVerifiedRaceFinishes(u.id),
+    goal:r?{date:r.race_date,distanceM:r.distance_m,happenedAt:r.updated_at,knownAt:r.updated_at}:undefined,
+  })});
+}));
 
 adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
   const u=req.user!;

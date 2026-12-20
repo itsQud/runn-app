@@ -9,6 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
+- The opt-in adaptive coach shows five distinct progress evidence views and historical running totals without unvalidated fitness scores.
 - Personal 5 km, 10 km, half marathon and marathon estimates separate today from a race-day scenario and explain the evidence and uncertainty. Confirmed race finishes can be entered privately on the Goal page.
 - Switching plans: the Calendar shows your plan (week 3 of 8) and an Explore plans button. Try a plan on to see your own next weeks in it next to what you have now, then switch from tomorrow or next Monday. Settings → Trainer uses the same flow.
 - Plan requests: a runner with a personal trainer asks them before switching. The trainer approves, approves with edits or declines with a reason; both get a reminder after 48 hours, and after 7 days without an answer the runner can switch anyway.

@@ -1,3 +1,4 @@
+import { readRunningBackground, type RunningBackground } from '../src/lib/runningBackground.ts';
 import { adaptiveCoachAllowed } from './adaptiveCoach/access.ts';
 // New-runner wizard: a handful of multiple-choice answers become the runner's profile (level, goal,
 // days, long-run day, time per weekday session, injuries, favourite speed work), and from it the
@@ -26,6 +27,7 @@ export interface RaceAnswer {
 export interface OnboardingAnswers {
   coaching?: 'runn' | 'trainer' | 'both' | 'later';
   hasRace?: boolean;
+  runningBackground?: RunningBackground;
   race?: RaceAnswer;
   aim?: 'start' | 'regular' | 'faster' | 'endurance';
   fiveK?: 'gt35' | '28_35' | '22_28' | 'lt22';
@@ -44,6 +46,7 @@ export interface OnboardingAnswers {
 
 export interface Profile {
   answers: OnboardingAnswers;
+  confirmedRunningBackground?: { answer: RunningBackground; knownAt: string };
   completedAt: string | null;
   dismissedAt: string | null;
 }
@@ -185,7 +188,10 @@ export function finishOnboarding(user: User, answers: OnboardingAnswers, today =
       new Date().toISOString(),
     );
   }
-  saveProfile(user.id, { ...p, completedAt: new Date().toISOString() });
+  const completedAt=new Date().toISOString();
+  const submitted=answers.runningBackground;
+  saveProfile(user.id,{...p,completedAt,
+    ...(submitted?{confirmedRunningBackground:{answer:submitted,knownAt:completedAt}}:{})});
   // The Runn trainer writes the first plan only when chosen, and not when a personal trainer owns the plan.
   const runnWrites = !adaptive && (a.coaching === 'runn' || a.coaching === 'both') && !user.coach_id;
   const warning =
@@ -208,6 +214,7 @@ export function cleanAnswers(body: unknown): OnboardingAnswers {
   const out: OnboardingAnswers = {
     coaching: oneOf(b.coaching, ['runn', 'trainer', 'both', 'later'] as const),
     hasRace: typeof b.hasRace === 'boolean' ? b.hasRace : undefined,
+    runningBackground: readRunningBackground(b.runningBackground,todayLocal()),
     aim: oneOf(b.aim, ['start', 'regular', 'faster', 'endurance'] as const),
     fiveK: oneOf(b.fiveK, ['gt35', '28_35', '22_28', 'lt22'] as const),
     weeklyKm: oneOf(b.weeklyKm, ['none', '0_25', '25_45', '45p'] as const),

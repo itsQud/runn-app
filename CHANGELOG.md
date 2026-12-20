@@ -9,6 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
+- Registracijos klausimynas prasideda klausimu, ar šiuo metu bėgioji, ir rodo tik tavo atsakymui aktualius patirties klausimus.
 - Penki „Pažangos“ vertinimai turi atskirus istorijos grafikus ir matavimų skaičių. Nežinomi laikotarpiai nepildomi nuliais.
 - Bėgimams galima priskirti batelių porą ir įrašyti sąlygas bei dinamiką. „Pažangoje“ matyti užfiksuoti matavimai ir porų kilometražas.
 - „Pažangoje“ rodoma, kuriems bėgimams pakanka duomenų, kas neįtraukta ir ko RUNN negali patikrinti.
@@ -35,6 +36,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Privacy policy page (LT/EN) at `/privacy`, linked from the footer, sign-in page and app; needed to open Google sign-in to everyone.
 
 ### Changed
+- Kai naujos bėgimo istorijos nepakanka, treneris pritaiko pradinę savaitę pagal klausimyno atsakymus ir šiandienos savijautą.
 - Trenerio, pažangos, tikslų, kalendoriaus ir nustatymų ekranuose palikti grafikai, įrašai ir veiksmai, be pasikartojančių paaiškinimų.
 - Compare saved calendar distances and recovery readings with bars, open recorded runs from the distance chart, and see recording charts before secondary activity metrics.
 - See running evidence, forecast ranges and the race preparation timeline as compact visuals, with methods on demand.

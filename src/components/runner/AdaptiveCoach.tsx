@@ -144,6 +144,8 @@ const statusLabels:Record<string,[string,string]>={
   'recovery-signals':['Keli signalai rodo, kad verta lengvinti.','Multiple signals support easing off.'],
   'injury-history':['Atsargiau dėl ankstesnės traumos.','More caution after a past injury.'],
   'threshold-guardrail':['Slenkstinė metodika ribojama saugos sumetimais.','Threshold work is constrained by safety limits.'],
+  walk:['Ėjimas','Walk'],jog:['Lengvas bėgimas','Easy jog'],
+  'initial-low-capacity':['Kol kas rinkis lengvą ėjimą, jei gali patogiai judėti.','For now, walk gently if you can move comfortably.'],
   warmup:['Apšilimas','Warm-up'],work:['Darbas','Work'],recovery:['Lengvai','Easy recovery'],cooldown:['Atvėsimas','Cool-down'],
 };
 const localDay=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
@@ -225,7 +227,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
   const reasons=workout?.reasons??[];
   const safetyHold=reasons.includes('urgent-symptoms')||reasons.includes('pain-hold')||reasons.includes('adult-scope');
   const needsCheckin=!next&&!safetyHold&&(reasons.includes('history-calibration-checkin')||reasons.includes('post-race-checkin')||reasons.includes('break-checkin'));
-  const visibleReason=['post-race-protection','break-no-load-baseline','recovery-signals','distance-and-effort','effort-and-recovery','session-effort','recent-load','limited-history'].find(k=>reasons.includes(k));
+  const visibleReason=['initial-low-capacity','pain-reduce','fatigue-reduce','post-race-protection','break-no-load-baseline','recovery-signals','distance-and-effort','effort-and-recovery','session-effort','recent-load','limited-history'].find(k=>reasons.includes(k));
   if(!read.data) return <p className="mt-3" role={read.error?'alert':'status'}>{read.error??'…'}</p>;
   const checkinForm=<form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={submit(f=>{
     void perform('/check-in','POST',{fatigue:field(f,'fatigue'),pain:f.get('pain'),breakDays:field(f,'breakDays')});
@@ -251,6 +253,9 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
       {read.error&&<p role="alert" className="text-error">{read.error}</p>}
       {workout.reasons.includes('urgent-symptoms')?<p className="ritmas-alert" role="alert">{l.urgentHint}</p>:workout.reasons.includes('pain-hold')?<p className="ritmas-alert">{l.concern}</p>:workout.reasons.includes('adult-scope')&&<p>{l.noAge}</p>}
       {!next&&!needsCheckin&&!safetyHold&&visibleReason&&<p>{item(visibleReason)}</p>}
+      {!next&&!needsCheckin&&!safetyHold&&reasons.includes('initial-background-stale')&&
+        <a className={btn.secondary} href="#/welcome">{l===lt?'Atnaujinti klausimyną':'Update questionnaire'}</a>}
+
       {needsCheckin&&<div className="mt-3"><p>{reasons.includes('post-race-checkin')?item('post-race-checkin'):reasons.includes('break-checkin')?item('break-checkin'):l.checkToStart}</p>{checkinForm}</div>}
       {suggestions.length>0&&<ol className="ritmas-plan-list">{suggestions.map(s=><li key={s.date}>
         <div className="ritmas-plan-row"><span className="ritmas-plan-date">{formatDate(s.date,{weekday:'short',month:'short',day:'numeric'})}</span>

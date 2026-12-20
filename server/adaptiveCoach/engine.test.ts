@@ -384,3 +384,135 @@ test('regular runner gets a measured-in-minutes week from completed current answ
   assert.equal(reduced.sessions.find(s=>s.date==='2027-01-14')?.minutes,0);
   assert.equal(generateAdaptive({...base,checkIns:[timed(today,{fatigue:1,pain:'worsening'})]}).sessions.filter(s=>s.minutes>0).length,0);
 });
+
+function measuredBlock(
+  input: Input, kind: NonNullable<Run['kind']>, intervals: number[], older = true,
+): Timed<Run>[] {
+  return input.runs.map(r=>{
+    const lead=Date.parse(today)-Date.parse(r.date);
+    const days=lead/86_400_000;
+    return days===5||older&&days===12 ? {...r,kind,rpe:5,intervals} : r;
+  });
+}
+function stableWellness(): Input['wellness'] {
+  return Array.from({length:24},(_,i)=>{
+    const date=addDays(today,-i);
+    return timed(date,{date,source:'owner-manual',hrvMs:50,restingHr:55,sleepS:28_800});
+  });
+}
+const loadMinutes=(p: ReturnType<typeof generateAdaptive>)=>p.sessions.reduce((n,s)=>n+s.minutes,0);
+const workMinutes=(p: ReturnType<typeof generateAdaptive>)=>p.sessions.reduce((n,s)=>n+s.qualityMinutes,0);
+
+test('planned load does not grow alongside new quality on the same recorded base',()=>{
+  const a=fixture({wellness:stableWellness()});
+  const p=generateAdaptive(a);
+  assert(p.recoveryEvidence.available>=2);
+  assert(workMinutes(p)>0);
+  assert(!p.reasons.includes('small-progression'));
+  for(const s of p.sessions.filter(s=>s.minutes>0)){
+    const back=addDays(s.date,-6);
+    const realized=a.runs.filter(r=>r.date>=back&&r.date<=s.date).reduce((n,r)=>n+(r.seconds??0)/60,0);
+    const proposed=p.sessions.filter(t=>t.date>=back&&t.date<=s.date).reduce((n,t)=>n+t.minutes,0);
+    assert(realized+proposed<=(p.stats.priorWeeklyMinutes??0));
+  }
+});
+
+test('hold a single observed tempo dose; two measured repetitions permit one bounded change',()=>{
+  const a=fixture({wellness:stableWellness()});
+  const once=generateAdaptive({...a,runs:measuredBlock(a,'tempo',[240,240],false)});
+  const repeat=generateAdaptive({...a,runs:measuredBlock(a,'tempo',[240,240])});
+  assert.equal(workMinutes(once),8);
+  assert.equal(workMinutes(repeat),10);
+  assert(repeat.reasons.includes('quality-progression'));
+  assert(!repeat.reasons.includes('small-progression'));
+  assert.equal(loadMinutes(repeat),loadMinutes(once));
+  assert.deepEqual(repeat.sessions.find(s=>s.qualityMinutes)?.rpe,once.sessions.find(s=>s.qualityMinutes)?.rpe);
+});
+
+test('duplicates, late-entered rows, and prescribed work do not support progression',()=>{
+  const a=fixture({wellness:stableWellness()});
+  const once=measuredBlock(a,'tempo',[240,240],false);
+  const recent=once.find(r=>r.kind==='tempo')!;
+  const historical=measuredBlock(a,'tempo',[240,240]).find(r=>r.kind==='tempo'&&r.date!==recent.date)!;
+  const plan=generateAdaptive({...a,runs:[...once,{...recent,id:'same-day-copy'},{...historical,knownAt:addDays(today,1)+'T12:00:00Z'}],
+    planned:[timed(addDays(today,-15),{id:'prescribed',date:historical.date,kind:'tempo',intervals:[240,240]})]});
+  assert(!plan.reasons.includes('quality-progression'));
+  assert(!plan.reasons.includes('small-progression'));
+});
+
+test('a substantial steady block in a familiar long run replaces standalone quality',()=>{
+  const a=fixture({wellness:stableWellness()});
+  const out=generateAdaptive({...a,runs:measuredBlock(a,'long',[240,240])});
+  const quality=out.sessions.filter(s=>s.qualityMinutes);
+  assert.equal(quality.length,1);
+  assert.equal(quality[0]?.kind,'long');
+  assert.equal(quality[0]?.qualityMinutes,8);
+  assert.deepEqual(quality[0]?.rpe,[4,5]);
+  assert(!quality[0]?.hr&&!quality[0]?.pace);
+  assert.equal(quality[0]?.steps?.reduce((n,x)=>n+x.minutes,0),quality[0]?.minutes);
+  assert(!out.reasons.includes('small-progression'));
+  const tired=generateAdaptive({...a,runs:measuredBlock(a,'long',[240,240]),checkIns:[timed(today,{fatigue:4,pain:'none'})]});
+  assert.equal(workMinutes(tired),0);
+});
+
+test('recent structured or reported effort protects the long day; easy strides do not',()=>{
+  const base=fixture();
+  const a={...base,runs:base.runs.map(r=>r.date===addDays(today,-6)
+    ? timed(addDays(today,-7),{...r,date:addDays(today,-7)}) : r)};
+  const day=addDays(today,-1);
+  const profile={...a.profile,minutesByDay:[90,0,65,0,65,0,0],longRunDays:[0,2]};
+  const variant=(patch:Partial<Run>)=>generateAdaptive({...a,profile,runs:a.runs.map(r=>r.date===day?{...r,...patch}:r)});
+  assert.equal(variant({kind:'easy',intervals:[20,20,20,20,20,20]}).sessions.find(s=>s.kind==='long')?.date,today);
+  for(const patch of [{kind:'intervals'} as const,{kind:'easy',perceivedActual:'hard'} as const]){
+    const p=variant(patch);
+    assert.notEqual(p.sessions.find(s=>s.kind==='long')?.date,today);
+    assert((p.sessions.find(s=>s.date===today)?.minutes??0)<=48);
+  }
+});
+
+test('a week entering taper has no novel progression or structured long event effort',()=>{
+  const a=fixture({wellness:stableWellness(),goal:timed('2026-12-01',{date:addDays(today,23),distanceM:42195})});
+  const p=generateAdaptive({...a,runs:measuredBlock(a,'long',[240,240])});
+  assert.equal(p.phase,'build');
+  assert(!p.reasons.includes('small-progression'));
+  assert(!p.reasons.includes('quality-progression'));
+  assert(!p.sessions.some(s=>s.kind==='long'&&s.qualityMinutes>0));
+  assert(p.sessions.filter(s=>s.qualityMinutes).every(s=>s.qualityMinutes<=6));
+});
+
+test('short-distance progression can add a repetition without raising rep duration or effort',()=>{
+  const base=fixture({wellness:stableWellness(),goal:timed('2026-12-01',{date:addDays(today,24),distanceM:5000})});
+  const single=generateAdaptive({...base,runs:measuredBlock(base,'intervals',[120,120,120],false)});
+  const repeat=generateAdaptive({...base,runs:measuredBlock(base,'intervals',[120,120,120])});
+  const work=(p:ReturnType<typeof generateAdaptive>)=>p.sessions.find(s=>s.qualityMinutes)?.steps?.filter(s=>s.kind==='work').map(s=>s.minutes);
+  assert.deepEqual(work(single),[2,2,2]);
+  assert.deepEqual(work(repeat),[2,2,2,2]);
+  assert.equal(loadMinutes(single),loadMinutes(repeat));
+  assert(repeat.reasons.includes('quality-progression'));
+  assert(!repeat.reasons.includes('small-progression'));
+});
+
+test('rolling marathon taper also tightens across the final seven-day boundary',()=>{
+  const a=fixture({goal:timed('2026-12-01',{date:addDays(today,8),distanceM:42195})});
+  const p=generateAdaptive(a);
+  assert.equal(p.phase,'taper');
+  const firstFinalWeek=addDays(today,1);
+  for(const s of p.sessions.filter(s=>s.minutes>0&&s.date>=firstFinalWeek)){
+    const back=addDays(s.date,-6);
+    const realized=a.runs.filter(r=>r.date>=back&&r.date<=s.date).reduce((n,r)=>n+(r.seconds??0)/60,0);
+    const proposed=p.sessions.filter(t=>t.date>=back&&t.date<=s.date).reduce((n,t)=>n+t.minutes,0);
+    assert(realized+proposed<=.55*(p.stats.priorWeeklyMinutes??0));
+  }
+  assert(p.sessions.some(s=>s.minutes>0&&s.date>=firstFinalWeek));
+});
+
+test('known long blocks do not replace a feasible separate one when the long budget is too small',()=>{
+  const base=fixture();
+  const a={...base,profile:{...base.profile,minutesByDay:[0,0,0,70,0,60,100],longRunDays:[6]}};
+  const shorter=a.runs.map(r=>({...r,seconds:[5,12,19,26].includes((Date.parse(today)-Date.parse(r.date))/86_400_000)?3600:1200}));
+  const control=generateAdaptive({...a,runs:shorter});
+  const found=generateAdaptive({...a,runs:measuredBlock({...a,runs:shorter},'long',[240,240])});
+  assert.equal(control.sessions.find(s=>s.qualityMinutes)?.kind,'tempo');
+  assert.equal(found.sessions.find(s=>s.qualityMinutes)?.kind,'tempo');
+  assert(!found.reasons.includes('controlled-long'));
+});

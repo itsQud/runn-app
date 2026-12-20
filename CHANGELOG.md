@@ -37,6 +37,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Privacy policy page (LT/EN) at `/privacy`, linked from the footer, sign-in page and app; needed to open Google sign-in to everyone.
 
 ### Changed
+- Treneris remiasi jau atliktais panašiais intervalais, nedidina jų kartu su savaitės krūviu ir palieka daugiau vietos atsistatymui.
 - RUNN plano viršuje rodoma interaktyvi pasiruošimo trasa. Bakstelėjus tašką atsidaro etapo datos ir trumpas paaiškinimas.
 - Kai naujos bėgimo istorijos nepakanka, treneris pritaiko pradinę savaitę pagal klausimyno atsakymus ir šiandienos savijautą.
 - Trenerio, pažangos, tikslų, kalendoriaus ir nustatymų ekranuose palikti grafikai, įrašai ir veiksmai, be pasikartojančių paaiškinimų.

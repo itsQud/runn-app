@@ -7,7 +7,9 @@ import { returnContext } from './returnContext.ts';
 import { goalWindows } from './macrocycle.ts';
 import { eventBlock, raceSpecificity, type TrainingFocus, type RaceBand } from './specificity.ts';
 
-export const VERSION = 'adaptive-0.4.6';
+import { calibrateBlock, familiarDose, isDemanding } from './sessionRhythm.ts';
+
+export const VERSION = 'adaptive-0.4.7';
 export type Method = 'pyramidal' | 'polarized' | 'threshold';
 export type Goal = { date: string; distanceM: number };
 export type CheckIn = { fatigue: number; pain: 'none' | 'mild' | 'worsening' | 'gait' | 'urgent'; breakDays?:number };
@@ -60,7 +62,7 @@ function recentEffort(input:Input, runs:Timed<Run>[], byDate:Map<string,Timed<Ru
       : undefined;
     const easy=plan ? ['easy','recovery','long'].includes(plan.kind) : r.hard===false;
     const highRpe=adequate(r.rpe)&&r.rpe>=7&&r.rpe<=10;
-    const hard=r.hard===true||highRpe;
+    const hard=r.hard===true||r.perceivedActual==='hard'||highRpe;
     if(hard) reportedHard=true;
     const hasHr=adequate(r.avgHr);
     let hrHigh=false;
@@ -225,9 +227,9 @@ export function generateAdaptive(input: Input): Plan {
   // A small progression is permissible only on explicitly stable build weeks. For rolling
   // scheduling, each day's capacity counts the actual loaded minutes in its preceding 6 days.
   const taperFactor = phase!=='taper' ? 1 : goalDays!<=7 ? .55 : goalDays!<=14 ? .75 : .85;
-  const stable = status==='normal' && !effort.reportedHard && !effort.noteworthyHr && phase==='build' && hints.available>=2 && hints.bad===0 && weeks.every(w=>w.length>=2) && Math.max(...totals)<=Math.min(...totals)*1.15;
-  const decisionLimit = prior!=null ? prior*taperFactor*(status==='reduced' ? .65 : stable ? 1.05 : 1) : usingStarter&&starter?starter.minutes*starter.count : historyCalibration?20:45;
-  if(stable) reasons.push('small-progression');
+  const demandHistory=filtered.filter(isDemanding);
+  const enteringTaper=goalDays!==null&&goalDays>TAPER&&goalDays-6<=TAPER;
+  const stable = !enteringTaper && !demandHistory.some(r=>daysBetween(r.date,date)<=1) && status==='normal' && !effort.reportedHard && !effort.noteworthyHr && phase==='build' && hints.available>=2 && hints.bad===0 && weeks.every(w=>w.length>=2) && Math.max(...totals)<=Math.min(...totals)*1.15;
   if (prior!=null && rollingRoom<10) reasons.push('recent-load');
   if (hints.available<2) reasons.push('limited-wellness');
   if (p.method==='threshold') reasons.push('threshold-guardrail');
@@ -237,9 +239,10 @@ export function generateAdaptive(input: Input): Plan {
   const selectedCounts=p.sessionsPerWeekOptions?.filter(n=>Number.isInteger(n)&&n>=2&&n<=7)??[];
   const previousFrequency=prior===null?3:Math.max(1,Math.floor(median(weeks.map(w=>new Set(w.map(r=>r.date)).size))));
   const capacity=Math.min(eligible.length,Math.max(0,previousFrequency-Number(daily.length>0)));
-  const target=selectedCounts.length?Math.max(0,...selectedCounts.map(n=>n-Number(daily.length>0)).filter(n=>n<=capacity)):eligible.length;
+  const target=selectedCounts.length?Math.max(0,...selectedCounts.map(n=>n-Number(daily.length>0)).filter(n=>n<=capacity)):capacity;
   const count=selectedCounts.length&&!target?Math.min(capacity,Math.min(...selectedCounts)-Number(daily.length>0)):target;
-  const preferredLong=eligible.filter(d=>count>=3&&!input.reducedDays?.includes(d)&&(!p.longRunDays?.length||p.longRunDays.includes(weekdayMon0(d))));
+  const afterDemand=(d:string)=>demandHistory.some(r=>daysBetween(r.date,d)>=0&&daysBetween(r.date,d)<2);
+  const preferredLong=eligible.filter(d=>!afterDemand(d)&&count>=3&&!input.reducedDays?.includes(d)&&(!p.longRunDays?.length||p.longRunDays.includes(weekdayMon0(d))));
   const longDay=prior!=null&&phase!=='post-race'&&status!=='reduced' ? [...preferredLong].reverse().sort((a,b)=>p.minutesByDay[weekdayMon0(b)]-p.minutesByDay[weekdayMon0(a)])[0] : undefined;
   const scheduled:string[]=longDay?[longDay]:[];
   while(scheduled.length<count) {
@@ -264,7 +267,7 @@ export function generateAdaptive(input: Input): Plan {
         // Don't fill both return slots with early dates on which the existing
         // rolling cap already makes an easy session impossible.
         const loaded=runs.filter(r=>r.date>=addDays(d,-6)&&r.date<=d).reduce((sum,r)=>sum+r.seconds!/60,0);
-        if(decisionLimit-loaded<10)continue;
+        if(prior===null||.65*prior*taperFactor-loaded<10)continue;
       }
       if(scheduled.length>=Math.min(returning?Math.max(0,count):2,Math.max(0,2-Number(daily.length>0)))) break;
       if(scheduled.length&&daysBetween(scheduled.at(-1)!,d)<2) continue;
@@ -272,18 +275,44 @@ export function generateAdaptive(input: Input): Plan {
     }
   }
   const available=eligible.filter(d=>scheduled.includes(d));
-  const lastHard=filtered.filter(r=>r.hard||(adequate(r.rpe)&&r.rpe>=7&&r.rpe<=10)).sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
-  const qualityDay=status==='normal' && (phase==='build'||phase==='taper') && available.length>=3 && ((g?.distanceM??0)<30000 || longestM!==null&&longestM>=12000)
-    ? available.find(d=>!input.reducedDays?.includes(d)&&p.minutesByDay[weekdayMon0(d)]>=35&&(!longDay||Math.abs(daysBetween(d,longDay))>=2)&&(!lastHard||daysBetween(lastHard.date,d)>=2)&&(g?daysBetween(d,g.date)>=3:true))
+  const tapering=phase==='taper'||enteringTaper;
+  const template=eventBlock(race,focus,p.method==='polarized',p.method==='threshold',tapering);
+  const dose=familiarDose(filtered,date,template.kind);
+  const longDose=familiarDose(filtered,date,'long');
+  const standaloneQuality=status==='normal' && (phase==='build'||phase==='taper') && available.length>=3 && ((g?.distanceM??0)<30000 || longestM!==null&&longestM>=12000)
+    ? available.find(d=>!input.reducedDays?.includes(d)&&p.minutesByDay[weekdayMon0(d)]>=35&&(!longDay||Math.abs(daysBetween(d,longDay))>=2)&&!afterDemand(d)&&(g?daysBetween(d,g.date)>=3:true))
     : undefined;
-  const block=eventBlock(race,focus,p.method==='polarized',p.method==='threshold',phase==='taper');
   const longShare=phase==='build'&&race ? Math.min(.43,Math.max(.28,race.longShare+
       (focus==='endurance'?.03:focus==='speed'?-.02:0))) : .35;
+  const supportsLongBlock=longDay!==undefined&&prior!==null&&longest!==null&&
+    Math.min(prior*longShare,longest,p.minutesByDay[weekdayMon0(longDay)])>=55&&(()=>{
+      const back=addDays(longDay,-6);
+      const completedMinutes=runs.filter(r=>r.date>=back&&r.date<=longDay).reduce((n,r)=>n+r.seconds!/60,0);
+      // Reserve at most the ordinary shares that might precede the long run.
+      // If the slot still cannot fit, keep the separate quality candidate.
+      const share=(1-longShare)*prior/Math.max(1,available.length-1);
+      const reserved=available.filter(d=>d>=back&&d<longDay).reduce((n,d)=>n+Math.min(share,p.minutesByDay[weekdayMon0(d)],longest),0);
+      return prior-completedMinutes-reserved>=55;
+    })();
+  const controlledLong=!tapering&&phase==='build'&&status==='normal'&&template.kind==='tempo'&&(race?.band==='marathon'||race?.band==='half')&&
+    longestM!==null&&longestM>=12000&&!!longDay&&longDose?.repeated===true&&!effort.reportedHard&&!effort.noteworthyHr&&
+    hints.bad===0&&longDose.totalMinutes>=55&&supportsLongBlock;
+  // A long run with work is the quality session, never an added second hard day.
+  const qualityDay=controlledLong?longDay:standaloneQuality;
+  const block=calibrateBlock(controlledLong?{...template,rpe:[4,5]}:template,controlledLong?longDose:dose,stable&&!controlledLong);
+  // Hold the rolling ceiling when introducing or extending quality. If the
+  // athlete has repeated the same dose, any growth budget goes to easy volume.
+  const raiseVolume=stable&&!controlledLong&&(!qualityDay||dose?.repeated===true&&!block.increasesWork);
+  const decisionLimit = prior!=null ? prior*taperFactor*(status==='reduced' ? .65 : raiseVolume ? 1.05 : 1) : usingStarter&&starter?starter.minutes*starter.count : historyCalibration?20:45;
+  if(raiseVolume)reasons.push('small-progression');
   const sessions:Session[]=[];
   // The return week also caps each session against observed typical duration;
   // a smaller weekly total alone could otherwise hide a near-usual long effort.
   const typicalRunMinutes=runs.length?median(runs.map(r=>r.seconds!/60)):null;
   const maxMinutes=returning&&typicalRunMinutes!==null?Math.min(135,Math.floor(.65*typicalRunMinutes)):135;
+  const recoveryCap=typicalRunMinutes===null?Infinity:Math.max(10,Math.floor(.8*typicalRunMinutes));
+  const closeToQuality=(d:string)=>d!==qualityDay&&qualityDay!==undefined&&Math.abs(daysBetween(qualityDay,d))===1;
+  const holdLongCap=raiseVolume&&qualityDay&&longest!==null?Math.floor(Math.min(longest,prior!*longShare)):Infinity;
   let priorSession='';
   for (const d of horizon) {
     if (g?.date===d) { sessions.push({date:d,kind:status==='hold'?'rest':'race_review',minutes:0,qualityMinutes:0}); continue; }
@@ -294,17 +323,22 @@ export function generateAdaptive(input: Input): Plan {
     const isLong = d===longDay;
     const perSession = prior===null ? (usingStarter&&starter?starter.minutes:status==='reduced'||historyCalibration?10:15) : (isLong ? longShare : (longDay?1-longShare:1)/Math.max(1,available.length-Number(!!longDay)))*decisionLimit;
     const low = input.reducedDays?.includes(d)||status==='reduced'&&check?.pain==='mild';
-    const cap=Math.min(p.minutesByDay[weekdayMon0(d)],maxMinutes,usingStarter&&starter?starter.minutes:longest??15, low?20:Infinity);
-    const mins = Math.max(0,Math.floor(Math.min(cap, perSession, decisionLimit-considered)));
+    const cap=Math.min(p.minutesByDay[weekdayMon0(d)],maxMinutes,usingStarter&&starter?starter.minutes:longest??15, low?20:Infinity,
+      afterDemand(d)||closeToQuality(d)?recoveryCap:Infinity,
+      isLong?(controlledLong?longDose?.totalMinutes??Infinity:holdLongCap):Infinity);
+    const daysLeft=g?daysBetween(d,g.date):Infinity;
+    const dayLimit=tapering&&daysLeft>0&&daysLeft<=TAPER&&prior!==null
+      ? Math.min(decisionLimit,prior*(daysLeft<=7?.55:daysLeft<=14?.75:.85)) : decisionLimit;
+    const mins = Math.max(0,Math.floor(Math.min(cap, perSession, dayLimit-considered)));
     if (mins<10) {sessions.push({date:d,kind:'rest',minutes:0,qualityMinutes:0});continue;}
     priorSession=d;
     const reps=block.reps;
-    const q=d===qualityDay&&mins>=34
-      ? Math.min(reps*block.work,Math.floor(decisionLimit*(phase==='taper'?.09:.13)),mins-22-2*(reps-1))
+    const q=d===qualityDay&&mins>=(controlledLong?55:34)
+      ? Math.min(reps*block.work,Math.floor(dayLimit*(tapering?.09:.13)),mins-22-2*(reps-1))
       : 0;
     const rep=Math.floor(q/reps);
     const rpe: [number,number] = rep ? block.rpe : [2,3];
-    const kind = rep ? block.kind : prior===null?(usingStarter&&starter?starter.kind:historyCalibration?'easy':'run_walk'):isLong?'long':'easy';
+    const kind = rep ? controlledLong?'long':block.kind : prior===null?(usingStarter&&starter?starter.kind:historyCalibration?'easy':'run_walk'):isLong?'long':'easy';
     const steps:Session['steps']=rep?[{kind:'warmup',minutes:12}]:kind==='run_walk'&&usingStarter?walkRunSteps(mins):undefined;
     if(steps&&rep){
       for(let i=0;i<reps;i++) {
@@ -313,16 +347,18 @@ export function generateAdaptive(input: Input): Plan {
       }
       steps.push({kind:'cooldown',minutes:mins-12-reps*rep-2*(reps-1)});
     }
+    if(rep&&controlledLong)reasons.push('controlled-long');
+    if(rep&&block.increasesWork&&rep*reps>(dose?dose.work*dose.reps:Infinity))reasons.push('quality-progression');
     sessions.push({date:d,kind,minutes:mins,qualityMinutes:rep*reps,rpe,
       ...(!rep&&kind!=='run_walk'&&status==='normal'&&p.easyPace?{pace:p.easyPace}:{}),
       ...(!rep&&!historyCalibration&&!usingStarter&&kind!=='run_walk'&&p.easyHr?{hr:p.easyHr}:{}),...(steps?{steps}:{})});
   }
   let proposal=sessions;
-  if(status==='normal' && phase!=='taper' && phase!=='post-race' && prior!==null && !effort.reportedHard) {
+  if(status==='normal' && !tapering && phase!=='post-race' && prior!==null && !effort.reportedHard) {
     // Older runs inform a duration only; the most recent measured workload remains the hard ceiling.
     const allKnown=distinct(input.runs.filter(r=>known(r,input.asOf)),r=>r.id);
     const baseline=habitualEasy(date,allKnown);
-    const caps=new Map(available.map(d=>[d,Math.min(p.minutesByDay[weekdayMon0(d)],maxMinutes,longest??15)]));
+    const caps=new Map(available.map(d=>[d,Math.min(p.minutesByDay[weekdayMon0(d)],maxMinutes,longest??15,afterDemand(d)||closeToQuality(d)?recoveryCap:Infinity)]));
     if(baseline) {
       const updated=applyHabitualEasy(sessions,baseline,{caps,reducedDays:input.reducedDays??[],limit:decisionLimit,actual:runs});
       if(updated){proposal=updated;reasons.push('habitual-easy');}

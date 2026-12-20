@@ -1,10 +1,11 @@
 import { addDays, daysBetween, eachDay, todayLocal, weekdayMon0 } from '../analytics/dates.ts';
 
+import { habitualEasy, applyHabitualEasy } from './habitualEasy.ts';
 import { recoveryContext } from './recoveryContext.ts';
 import { goalWindows } from './macrocycle.ts';
 import { eventBlock, raceSpecificity, type TrainingFocus, type RaceBand } from './specificity.ts';
 
-export const VERSION = 'adaptive-0.4.2';
+export const VERSION = 'adaptive-0.4.3';
 export type Method = 'pyramidal' | 'polarized' | 'threshold';
 export type Goal = { date: string; distanceM: number };
 export type CheckIn = { fatigue: number; pain: 'none' | 'mild' | 'worsening' | 'gait' | 'urgent' };
@@ -17,7 +18,7 @@ export type Timed<T> = T & { happenedAt: string; knownAt: string };
 export type Run = { kind?: 'recovery'|'easy'|'long'|'tempo'|'intervals'; id: string; date: string; seconds?: number; distanceM?: number; avgHr?: number; sources?: string[]; perceivedActual?:'easy'|'hard'; hard?: boolean; rpe?: number; intervals?: number[] };
 export type Wellness = { date: string; source: string; hrvMs?: number; restingHr?: number; sleepS?: number };
 export type PlanKind = 'rest' | 'run_walk' | 'easy' | 'long' | 'tempo' | 'intervals' | 'race_review';
-export type Session = { date: string; kind: PlanKind; minutes: number; qualityMinutes: number; rpe?: [number,number]; pace?: [number,number]; hr?: [number,number]; steps?: {kind: 'warmup'|'work'|'recovery'|'cooldown'; minutes: number}[] };
+export type Session = { date: string; kind: PlanKind; minutes: number; qualityMinutes: number; rpe?: [number,number]; habitual?: {kind:'easy'|'recovery';minutes:number;samples:number;weeks:number;approxDistanceM?:number}; pace?: [number,number]; hr?: [number,number]; steps?: {kind: 'warmup'|'work'|'recovery'|'cooldown'; minutes: number}[] };
 export type Plan = {
   version: string; date: string; asOf: string; status: 'hold' | 'reduced' | 'conservative' | 'normal';
   phase: 'foundation' | 'build' | 'taper' | 'post-race';
@@ -234,7 +235,18 @@ export function generateAdaptive(input: Input): Plan {
       ...(!rep&&kind!=='run_walk'&&status==='normal'&&p.easyPace?{pace:p.easyPace}:{}),
       ...(!rep&&!historyCalibration&&kind!=='run_walk'&&p.easyHr?{hr:p.easyHr}:{}),...(steps?{steps}:{})});
   }
-  return {version:VERSION,date,asOf:input.asOf,status,phase,raceBand:race?.band,focus,recoveryEvidence:hints,reasons,sessions,stats:{runs:filtered.length,weeksWithRuns:observed,
+  let proposal=sessions;
+  if(status==='normal' && phase!=='taper' && phase!=='post-race' && prior!==null && !effort.reportedHard) {
+    // Older runs inform a duration only; the most recent measured workload remains the hard ceiling.
+    const allKnown=distinct(input.runs.filter(r=>known(r,input.asOf)),r=>r.id);
+    const baseline=habitualEasy(date,allKnown);
+    const caps=new Map(available.map(d=>[d,Math.min(p.minutesByDay[weekdayMon0(d)],maxMinutes,longest??15)]));
+    if(baseline) {
+      const updated=applyHabitualEasy(sessions,baseline,{caps,reducedDays:input.reducedDays??[],limit:decisionLimit,actual:runs});
+      if(updated){proposal=updated;reasons.push('habitual-easy');}
+    }
+  }
+  return {version:VERSION,date,asOf:input.asOf,status,phase,raceBand:race?.band,focus,recoveryEvidence:hints,reasons,sessions:proposal,stats:{runs:filtered.length,weeksWithRuns:observed,
     priorWeeklyMinutes:prior!==null?Math.round(prior):null,longestPriorMinutes:longest!==null?Math.round(longest):null,wellnessDays:wellness.length,longestPriorMeters:longestM},limitedByHistory:prior===null};
 }
 

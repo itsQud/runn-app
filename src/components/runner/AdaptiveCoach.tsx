@@ -7,7 +7,7 @@ import { Card, Icon } from '../ui';
 import { RecoveryDecisionPanel, type RecoveryEvidence } from './RecoveryDecisionPanel';
 import { MacrocycleOutline } from './MacrocycleOutline';
 import type { Macrocycle } from '../../../server/adaptiveCoach/macrocycle';
-import { formatDate } from '../../lib/format';
+import { formatDate, formatDistance } from '../../lib/format';
 import './ritmas-today.css';
 import { btn } from '../styles';
 
@@ -16,7 +16,7 @@ type Data={
   macrocycle?:Macrocycle|null;
   profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'>;automaticHistory?:{status:'unavailable';required:'authorized-provider';policyVersion:string;targetCompletedRunDays:number;direction:'read-only'};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
   historySources?:{lookbackDays:number;ownerRecordedRuns:number;excludedProviderRunRows:number;excludedUnverifiedRunRows:number;excludedDemoRunRows:number};
-  plan?:{version:string;status:string;phase:string;recoveryEvidence?:RecoveryEvidence;reasons:string[];stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
+  plan?:{version:string;status:string;phase:string;recoveryEvidence?:RecoveryEvidence;reasons:string[];stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;habitual?:{kind:'easy'|'recovery';minutes:number;samples:number;weeks:number;approxDistanceM?:number};pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
   comparison?:{status:string;intent?:{status:'harder-than-planned'|'insufficient-evidence'|'no-clear-overrun';reasons:string[]};planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;rpe?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
 };
 const lt={
@@ -128,6 +128,7 @@ const statusLabels:Record<string,[string,string]>={
   'plan-not-known-before-run':['Planas nebuvo užfiksuotas iki bėgimo dienos.','The plan was not recorded before the activity date.'],
   'missing-effort-evidence':['Trūksta aiškaus pastangų įrašo.','No clear actual effort was recorded.'],
   'event-specific':['Artėjant startui treniruotės pritaikomos varžybų distancijai.','Sessions become specific to the race distance as race day approaches.'],
+  'habitual-easy':['Trukmė remiasi įprastais lengvais bėgimais, nepadidinus savaitės krūvio.','Duration reflects habitual easy runs without increasing the week’s load.'],
   'recent-load':['Pastarųjų dienų krūvis riboja naujas treniruotes.','Recent training constrains upcoming load.'],
   'single-recovery-signal':['Vienas rodiklis nėra diagnozė; krūvio nedidiname.','One signal is not a diagnosis; load is not increased.'],
   'recovery-signals':['Keli signalai rodo, kad verta lengvinti.','Multiple signals support easing off.'],
@@ -186,6 +187,7 @@ function RunWeekdayFields({l,profile,schedule}:{l:typeof lt;profile:Profile|null
 }
 function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
   const read=useApi<Data>('/api/adaptive-coach');
+  const units=useMe().units;
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState<string>();
   const [planRefresh,setPlanRefresh]=useState<'manual'|'run'|'duplicate'|'trial'|'trial-duplicate'|null>(null);
@@ -243,6 +245,10 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
       {suggestions.length>0&&<ol className="ritmas-plan-list">{suggestions.map(s=><li key={s.date}>
         <div className="ritmas-plan-row"><span className="ritmas-plan-date">{formatDate(s.date,{weekday:'short',month:'short',day:'numeric'})}</span>
           <strong>{item(s.kind)}</strong>{s.minutes>0&&<span className="ritmas-plan-time">{s.minutes} min.</span>}</div>
+        {s.habitual&&<p className="ritmas-overview-hint">
+          {l===lt?'Pagal tavo ankstesnius lengvus bėgimus':'From your previous easy runs'}
+          {s.habitual.approxDistanceM!=null?' · '+(l===lt?'apie ':'about ')+formatDistance(s.habitual.approxDistanceM,units):''}
+        </p>}
         {(s.pace||s.hr||s.steps)&&<details className="ritmas-session-details"><summary>{l.sessionDetails}</summary>
           {s.pace&&<span>{s.pace.join('–')} s/km </span>}{s.hr&&<span>{s.hr.join('–')} bpm</span>}
           {s.steps&&<p>{s.steps.map(x=>item(x.kind)+' '+x.minutes+' min.').join(' · ')}</p>}

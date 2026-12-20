@@ -11,7 +11,7 @@ import { all, db, get, run, tx } from '../db.ts';
 import { addDays, todayLocal } from '../analytics/dates.ts';
 import { comparePlan, generateAdaptive, known, type CheckIn, type Goal, type Planned, type Profile, type Run, type Timed, type Wellness } from '../adaptiveCoach/engine.ts';
 import { adaptiveCoachAllowed } from '../adaptiveCoach/access.ts';
-import { addConsentedRecordedRuns } from '../adaptiveCoach/recordedRuns.ts';
+import { addConsentedImportedRuns, addConsentedRecordedRuns } from '../adaptiveCoach/recordedRuns.ts';
 import { gpsRunSource } from '../adaptiveCoach/recordedRunSummary.ts';
 import { runSurfaces } from '../adaptiveCoach/runContext.ts';
 import { athleteEvidence } from '../adaptiveCoach/athleteEvidence.ts';
@@ -21,7 +21,7 @@ import { PILOT_AUTO_HISTORY_STATUS } from '../adaptiveCoach/history.ts';
 import { route } from './util.ts';
 import { t } from '../i18n.ts';
 import { getProfile } from '../onboarding.ts';
-import { isRunType, type Source } from '../activities.ts';
+import { isRunType } from '../activities.ts';
 import { legacyLongRunDays, WEEKDAYS_MON0 } from '../../src/lib/schedulePreferences.ts';
 
 let storageReady=false;
@@ -90,7 +90,7 @@ adaptiveCoachRouter.use('/adaptive-coach',requireUser,(req,res,next)=>{
 const ranges=(a: number,b: number)=>z.tuple([z.number().min(a).max(b),z.number().min(a).max(b)]).refine(([lo,hi])=>lo<=hi);
 const dates = z.iso.date();
 const configured = z.object({
-  consent: z.literal(true), useGpsRecordings:z.boolean().optional(), age: z.number().int().min(18).max(100), experienceMonths: z.number().int().min(0).max(1000),
+  consent: z.literal(true), importedHistoryConsent:z.literal(true), useGpsRecordings:z.boolean().optional(), age: z.number().int().min(18).max(100), experienceMonths: z.number().int().min(0).max(1000),
   method: z.enum(['pyramidal','polarized','threshold']), focus:z.enum(['balanced','speed','endurance']).optional(), pastInjury: z.boolean(),
   minutesByDay: z.array(z.number().int().min(0).max(180)).length(7).refine(d=>d.some(x=>x>=10)),
   easyPace: ranges(150,900).optional(), easyHr: ranges(55,220).optional(),
@@ -168,37 +168,39 @@ function stamp(day:string,now:string){
 }
 
 const sourceLookbackDays = 365;
-const excludedProviders = new Set<string>(['garmin','strava','suunto','whoop','oura'] satisfies Source[]);
+const importedSources = new Set<string>(['garmin','strava']);
 
-/** Diagnostics only. No activity IDs, payloads, measurements or day-level details leave the query. */
+/** Counts only date-bounded metadata. No activity IDs, measurements, or day-level details leave the query. */
 function historySources(runnerId: string, today: string, training: Timed<Run>[]) {
   const from = addDays(today,1-sourceLookbackDays);
   const counts = {
     lookbackDays:sourceLookbackDays,
-    ownerRecordedRuns:training.filter(r=>r.date>=from&&r.date<=today&&!r.sources?.includes(gpsRunSource)).length,
+    ownerRecordedRuns:training.filter(r=>r.date>=from&&r.date<=today&&!r.sources?.includes(gpsRunSource)&&!r.sources?.some(s=>importedSources.has(s))).length,
+    importedProviderRuns:training.filter(r=>r.date>=from&&r.date<=today&&r.sources?.some(s=>importedSources.has(s))).length,
     ...(training.some(r=>r.sources?.includes(gpsRunSource))?{ownerGpsRuns:training.filter(r=>r.sources?.includes(gpsRunSource)&&r.date>=from&&r.date<=today).length}:{}),
-    excludedProviderRunRows:0,
     excludedUnverifiedRunRows:0,
     excludedDemoRunRows:0,
   };
-  // Activity source strings in this table are not proof of owner authorship, including
-  // a hypothetical "manual" source. The demo generator uses a reserved demo- ID
-  // prefix (also excluded from training when its source is garmin or strava).
-  const groups = all<{source:string;type:string;demo:number;n:number}>(`
-    SELECT source,type,id GLOB 'demo-*' AS demo,count(*) AS n
+  // Only ids written by the Garmin/Strava import paths count as verified imports.
+  // Source labels alone do not prove a row came through those paths.
+  const groups = all<{source:string;type:string;demo:number;verified:number;n:number}>(`
+    SELECT source,type,id GLOB 'demo-*' AS demo,
+      CASE WHEN source IN ('garmin','strava')
+        AND substr(id,length(source)+2) GLOB '[1-9]*'
+        AND substr(id,length(source)+2) NOT GLOB '*[^0-9]*' THEN 1 ELSE 0 END AS verified,
+      count(*) AS n
     FROM activities
     WHERE user_id=? AND date BETWEEN ? AND ?
-    GROUP BY source,type,demo`,runnerId,from,today);
+    GROUP BY source,type,demo,verified`,runnerId,from,today);
   for (const group of groups) {
     if (!isRunType(group.type)) continue;
     if (group.demo) counts.excludedDemoRunRows+=group.n;
-    else if (excludedProviders.has(group.source)) counts.excludedProviderRunRows+=group.n;
-    else counts.excludedUnverifiedRunRows+=group.n;
+    else if (!group.verified) counts.excludedUnverifiedRunRows+=group.n;
   }
   return counts;
 }
 
-// Separate consent-bound read; no legacy activity cache, provider calls, plan writes or AI.
+// Separate athlete model: owner-recorded and consented RUNN GPS runs only; no provider calls, plan writes or AI.
 adaptiveCoachRouter.get('/adaptive-coach/athlete-model',route((req,res)=>{
   const u=req.user!;
   res.set('Cache-Control','private, no-store');
@@ -229,7 +231,8 @@ function scheduleFromOnboarding(owner:string,profile:Timed<Profile>,now:string):
 }
 function buildPrivatePreview(owner:string,now:string,profile:Timed<Profile>,firstConsentAt:string) {
   const date=todayLocal(new Date(now));
-  const training=addConsentedRecordedRuns(owner,collect<Run>(owner,'run',now),profile,now);
+  const ownerRuns=addConsentedRecordedRuns(owner,collect<Run>(owner,'run',now),profile,now);
+  const training=addConsentedImportedRuns(owner,ownerRuns,profile,now);
   const wellness=collect<Wellness>(owner,'wellness',now);
   const checkIns=collect<CheckIn>(owner,'check-in',now);
   const completedRaces=all<Timed<Goal>>(`SELECT date,distance_m AS distanceM,happened_at AS happenedAt,known_at AS knownAt

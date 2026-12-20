@@ -46,6 +46,7 @@ export interface OnboardingAnswers {
 
 export interface Profile {
   answers: OnboardingAnswers;
+  confirmedRunningBackground?: { answer: RunningBackground; knownAt: string };
   completedAt: string | null;
   dismissedAt: string | null;
 }
@@ -187,7 +188,10 @@ export function finishOnboarding(user: User, answers: OnboardingAnswers, today =
       new Date().toISOString(),
     );
   }
-  saveProfile(user.id, { ...p, completedAt: new Date().toISOString() });
+  const completedAt=new Date().toISOString();
+  const submitted=answers.runningBackground;
+  saveProfile(user.id,{...p,completedAt,
+    ...(submitted?{confirmedRunningBackground:{answer:submitted,knownAt:completedAt}}:{})});
   // The Runn trainer writes the first plan only when chosen, and not when a personal trainer owns the plan.
   const runnWrites = !adaptive && (a.coaching === 'runn' || a.coaching === 'both') && !user.coach_id;
   const warning =

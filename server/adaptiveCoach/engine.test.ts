@@ -343,3 +343,30 @@ test('missing history and future check-ins cannot start a break-return restricti
   assert.equal(sparse.returnEvidence?.confirmed,null);
   assert(!sparse.reasons.includes('reported-break-return'));
 });
+
+test('completed questionnaire differentiates four sparse-history starts without intensity',()=>{
+  const base=fixture({runs:[],goal:undefined});
+  const f=(answer:NonNullable<Input['initialBackground']>['answer'])=>
+    generateAdaptive({...base,initialBackground:timed(today,{answer})}).sessions.filter(s=>s.minutes>0);
+  const a=f({pattern:'regular',daysPerWeek:5,months:36}), b=f({pattern:'occasional',daysPerWeek:1}),
+    c=f({pattern:'returning',breakWeeks:12,oldWeeklyKm:70}),d=f({pattern:'starting',activeMinutes:15});
+  assert.deepEqual(a.map(s=>[s.kind,s.minutes]),[['easy',15]]);
+  assert.deepEqual(b.map(s=>[s.kind,s.minutes]),[['run_walk',12]]);
+  assert.deepEqual(c.map(s=>[s.kind,s.minutes]),[['run_walk',12]]);
+  assert.deepEqual(d.map(s=>[s.kind,s.minutes]),[['run_walk',15],['run_walk',15]]);
+  assert(d.every(s=>s.steps?.some(t=>t.kind==='jog')&&s.steps.reduce((n,t)=>n+t.minutes,0)===s.minutes));
+  for(const s of [...a,...b,...c,...d])assert(s.qualityMinutes===0&&!s.pace&&!s.hr);
+});
+test('completed log baseline, safety, and cutoff have priority over declared background',()=>{
+  const bg=timed(today,{answer:{pattern:'starting' as const,activeMinutes:10}});
+  const base=fixture();
+  assert.deepEqual(generateAdaptive({...base,initialBackground:bg}),generateAdaptive(base));
+  const sparse=fixture({runs:[],goal:undefined,initialBackground:bg});
+  assert(generateAdaptive({...sparse,checkIns:[]}).sessions.every(s=>s.minutes===0));
+  assert(generateAdaptive({...sparse,checkIns:[timed(today,{fatigue:1,pain:'urgent'})]}).reasons.includes('urgent-symptoms'));
+  assert(generateAdaptive({...sparse,checkIns:[timed(today,{fatigue:4,pain:'none'})]}).sessions.every(s=>s.minutes===0));
+  assert(generateAdaptive({...sparse,reducedDays:['2027-01-12']}).sessions.every(s=>s.date!=='2027-01-12'||s.minutes===0));
+  assert(generateAdaptive({...sparse,initialBackground:timed(addDays(today,1),{answer:bg.answer})}).sessions.every(s=>s.minutes===0));
+  assert(generateAdaptive({...sparse,initialBackground:timed(addDays(today,-14),{answer:bg.answer})}).reasons.includes('initial-background-stale'));
+  assert(generateAdaptive({...sparse,initialBackground:timed(today,{answer:{pattern:'starting',activeMinutes:5}})}).reasons.includes('initial-low-capacity'));
+});

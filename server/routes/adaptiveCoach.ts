@@ -226,7 +226,9 @@ function buildPrivatePreview(owner:string,now:string,profile:Timed<Profile>,firs
   const goal=goalRow?{date:goalRow.race_date,distanceM:goalRow.distance_m,happenedAt:goalRow.updated_at,knownAt:goalRow.updated_at}:undefined;
   const avail=all<{date:string;status:string}>('SELECT date,status FROM availability WHERE runner_id=? AND date BETWEEN ? AND ?',owner,date,addDays(date,6));
   const plannedRows=collect<Planned>(owner,'planned',now);
+  const declared=getProfile(owner)?.confirmedRunningBackground;
   const plan=generateAdaptive({asOf:now,date,profile,goal,checkIns,completedRaces,runs:training,wellness,planned:plannedRows,
+    initialBackground:declared?{answer:declared.answer,happenedAt:declared.knownAt,knownAt:declared.knownAt}:undefined,
     calibrationStartedOn:todayLocal(new Date(firstConsentAt)),
     blockedDays:avail.filter(a=>a.status==='unavailable').map(a=>a.date),reducedDays:avail.filter(a=>a.status==='low').map(a=>a.date)});
   return {date,training,checkIns,completedRaces,goal,plannedRows,plan};

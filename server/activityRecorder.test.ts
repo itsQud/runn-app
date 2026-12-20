@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {acceptPosition, distanceBetween, isGpsPoint, summarizeTrack, type GpsPoint, type Sport} from './activityRecorder.ts';
+import {acceptPosition, distanceBetween, isGpsPoint, summarizeTrack, type GpsPoint, type Sport} from '../src/lib/activityRecorder.ts';
 
 const metersPerDegree = Math.PI * 6_371_008.8 / 180;
 const point = (meters: number, sec: number, rest: Partial<GpsPoint> = {}): GpsPoint =>

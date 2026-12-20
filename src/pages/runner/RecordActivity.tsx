@@ -58,8 +58,8 @@ function Recorder({owner,lt,visible}:{owner:string;lt:boolean;visible:boolean}){
   const [deleting,setDeleting]=useState(false);
   const [,setTick]=useState(0);
   const [deleteConfirm,setDeleteConfirm]=useState(false);
-  const watch=useRef<number>();
-  const wake=useRef<WakeLockSentinel>();
+  const watch=useRef<number|undefined>(undefined);
+  const wake=useRef<WakeLockSentinel|undefined>(undefined);
   const epoch=useRef(0);
   const began=useRef(0);
   const crossed=useRef(false);

@@ -13,12 +13,14 @@ import { Roster } from './pages/trainer/Roster';
 import { RunnerDetail } from './pages/trainer/RunnerDetail';
 import { href, useRoute, type Route } from './router';
 import { t, useLang } from './i18n/i18n';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Onboarding } from './pages/runner/Onboarding';
 import { AdminPage } from './pages/admin/AdminPage';
 import { api } from './lib/api';
 import { MyPlansPage } from './pages/plans/MyPlans';
 import { PlanEditor } from './pages/plans/PlanEditor';
+
+const RecordActivity = lazy(() => import('./pages/runner/RecordActivity'));
 
 function NotFound() {
   return (
@@ -62,6 +64,24 @@ function RunnerRoutes({ route, isAdmin }: { route: Route; isAdmin: boolean }) {
   }
 }
 
+function RunnerContent({ route, isAdmin }: { route: Route; isAdmin: boolean }) {
+  const active = route.name === 'record';
+  const [opened, setOpened] = useState(active);
+  useEffect(() => { if (active) setOpened(true); }, [active]);
+  return (
+    <>
+      {!active && <RunnerRoutes route={route} isAdmin={isAdmin} />}
+      {(active || opened) && (
+        <div hidden={!active}>
+          <Suspense fallback={<Page><Loading /></Page>}>
+            <RecordActivity visible={active} />
+          </Suspense>
+        </div>
+      )}
+    </>
+  );
+}
+
 function TrainerRoutes({ route }: { route: Route }) {
   switch (route.name) {
     case 'home':
@@ -92,7 +112,7 @@ function SignedIn() {
         <AdminPage tab={route.tab} />
       ) : me.role === 'runner' ? (
         <IntegrationsProvider>
-          <RunnerRoutes route={route} isAdmin={Boolean(me.isAdmin)} />
+          <RunnerContent route={route} isAdmin={Boolean(me.isAdmin)} />
         </IntegrationsProvider>
       ) : (
         <TrainerRoutes route={route} />

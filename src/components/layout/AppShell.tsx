@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { href, type Route } from '../../router';
 import { DemoBadge } from '../ui';
-import { t } from '../../i18n/i18n';
+import { getLang, t } from '../../i18n/i18n';
 import { LanguageSwitch } from '../../i18n/LanguageSwitch';
 import './ritmas-shell.css';
 
@@ -25,6 +25,7 @@ function navItems(role: 'runner' | 'trainer', route: Route): NavItem[] {
   return [
     { label: t('Today'), icon: 'today', href: href.home, active: route.name === 'home' },
     { label: t('Calendar'), icon: 'calendar_month', href: href.calendar, active: route.name === 'calendar' || route.name === 'adaptive-coach' },
+    { label: getLang() === 'lt' ? 'Įrašyti' : 'Record', icon: 'record', href: href.record, active: route.name === 'record' },
     { label: t('Activities'), icon: 'directions_run', href: href.activities, active: route.name === 'activities' },
     { label: t('Goal'), icon: 'flag', href: href.progress, active: route.name === 'progress' },
     { label: t('Settings'), icon: 'settings', href: href.profile, active: route.name === 'profile' || route.name === 'coach' || route.name === 'data-sources' || route.name === 'plans' || route.name === 'plan-edit' },
@@ -112,6 +113,8 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   const me = useMe();
   const { updateMe } = useAuth();
   const items = navItems(me.role, route);
+  // Settings remains in the account menu on phones and in the desktop rail.
+  const mobileItems = me.role === 'runner' ? items.filter((item) => item.href !== href.profile) : items;
   const adminActive = route.name === 'admin';
   const adminItem = me.isAdmin ? { label: t('Admin (menu)'), icon: 'admin_panel_settings', href: href.admin, active: adminActive } : null;
   const sectionName = adminActive ? adminItem?.label : items.find((item) => item.active)?.label;
@@ -124,7 +127,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
         <ul className="ritmas-shell-rail-list">
           {items.map((item) => (
             <li key={item.href}>
-              <a href={item.href} aria-current={item.active ? 'page' : undefined} className="ritmas-shell-rail-link">
+              <a href={item.href} aria-current={item.active ? 'page' : undefined} className="ritmas-shell-rail-link" data-record={item.href === href.record || undefined}>
                 <RitmasIcon name={item.icon} filled={item.active} /> <span>{item.label}</span>
               </a>
             </li>
@@ -162,9 +165,9 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
 
       <nav aria-label={t('Main')} className="ritmas-shell-tabs">
         <ul>
-          {items.map((item) => (
+          {mobileItems.map((item) => (
             <li key={item.href}>
-              <a href={item.href} aria-current={item.active ? 'page' : undefined}>
+              <a href={item.href} aria-current={item.active ? 'page' : undefined} data-record={item.href === href.record || undefined}>
                 <span className="ritmas-shell-tab-icon"><RitmasIcon name={item.icon} filled={item.active} className="!text-[21px]" /></span>
                 <span>{item.label}</span>
               </a>

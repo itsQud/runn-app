@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 export type Route =
   | { name: 'home' }
   | { name: 'calendar' }
+  | { name: 'record' }
   | { name: 'adaptive-coach' }
   | { name: 'activities' }
   | { name: 'progress' }
@@ -33,6 +34,7 @@ export function parseHash(hash: string): Route {
   if (a === 'login' && !b) return { name: 'login' };
   if (a === 'signup' && !b) return { name: 'signup' };
   if (a === 'welcome' && !b) return { name: 'welcome' };
+  if (a === 'record' && !b) return { name: 'record' };
   if (a === 'calendar' && !b) return { name: 'calendar' };
   if (a === 'adaptive-coach' && !b) return { name: 'adaptive-coach' };
   if (a === 'activities' && !b) return { name: 'activities' };
@@ -52,6 +54,7 @@ export function parseHash(hash: string): Route {
 export const href = {
   home: '#/',
   calendar: '#/calendar',
+  record: '#/record',
   adaptiveCoach: '#/adaptive-coach',
   activities: '#/activities',
   progress: '#/progress',

@@ -57,6 +57,20 @@ CREATE TABLE IF NOT EXISTS activities (
 );
 CREATE INDEX IF NOT EXISTS activities_user_date ON activities(user_id, date);
 
+-- Owner-private GPS; do not join into shared runner activities, comparisons or integrations.
+CREATE TABLE IF NOT EXISTS activity_recordings (
+  owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
+  sport TEXT NOT NULL CHECK (sport IN ('run', 'walk')),
+  started_at INTEGER NOT NULL,
+  active_ms INTEGER NOT NULL,
+  point_count INTEGER NOT NULL,
+  points_json TEXT NOT NULL,
+  PRIMARY KEY (owner_id, id)
+);
+CREATE INDEX IF NOT EXISTS activity_recordings_owner_recent ON activity_recordings(owner_id, started_at DESC, id DESC);
+
+
 CREATE TABLE IF NOT EXISTS workouts (
   id TEXT PRIMARY KEY,
   runner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

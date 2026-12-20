@@ -138,7 +138,7 @@ public final class RunnLocationPlugin extends Plugin {
 
     @PluginMethod public void sync(PluginCall call){
         String owner=owner(call);if(owner==null)return;
-        RecordingUploadWorker.schedule(getContext(),owner);call.resolve();
+        RecordingUploadWorker.ensure(getContext(),owner);call.resolve();
     }
 
     @PluginMethod public void acknowledge(PluginCall call){
@@ -154,10 +154,6 @@ public final class RunnLocationPlugin extends Plugin {
         }
         if(!RecordingUploadWorker.tryClaim(id)){call.reject("Recording is syncing","SYNCING");return;}
         try{
-            TrackingStore.Session s=db().find(owner,id);
-            if(s!=null&&"uploaded".equals(s.state())){
-                call.reject("This recording was saved to your account","ALREADY_SAVED");return;
-            }
             db().discard(owner,id);call.resolve();
         }finally{RecordingUploadWorker.release(id);}
     }

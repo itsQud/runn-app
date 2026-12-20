@@ -3,6 +3,7 @@ import { RitmasIcon } from '../../components/layout/RitmasIcon';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { api, errorText, type Role } from '../../lib/api';
+import { nativePlatform } from '../../lib/nativeApi';
 import { getLang, t } from '../../i18n/i18n';
 import { href } from '../../router';
 import { ErrorNote, Field, Loading } from '../../components/ui';
@@ -51,11 +52,16 @@ export function OAuthErrorNote({ code }: { code: string | null }) {
 
 export function SocialButtons({ mode, role }: { mode: 'login' | 'signup'; role: Role }) {
   const [providers, setProviders] = useState<Providers>();
+  const native=nativePlatform();
   useEffect(() => {
+    if(native)return;
     api<Providers>('/api/auth/providers')
       .then(setProviders)
       .catch(() => setProviders({ google: false, apple: false }));
-  }, []);
+  }, [native]);
+  // The installed app currently supports first-party email/password. A web
+  // OAuth redirect cannot set the isolated native session cookie.
+  if(native)return null;
 
   const startUrl = (p: 'google' | 'apple') => `/api/auth/oauth/${p}/start?${new URLSearchParams({ mode, role, lang: getLang() })}`;
   const base = 'flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl px-5 py-3 font-label text-[15px] font-semibold transition-colors';

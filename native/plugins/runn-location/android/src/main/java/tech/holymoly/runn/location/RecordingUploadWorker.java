@@ -25,14 +25,16 @@ public final class RecordingUploadWorker extends Worker {
     static boolean tryClaim(String id){return IN_FLIGHT.add(id);}
     static void release(String id){IN_FLIGHT.remove(id);}
 
-    static void schedule(Context context,String owner){
+    static void schedule(Context context,String owner){ enqueue(context,owner,ExistingWorkPolicy.APPEND_OR_REPLACE); }
+    static void ensure(Context context,String owner){ enqueue(context,owner,ExistingWorkPolicy.KEEP); }
+    private static void enqueue(Context context,String owner,ExistingWorkPolicy policy){
         if(owner==null||owner.isEmpty())return;
         try{
             OneTimeWorkRequest work=new OneTimeWorkRequest.Builder(RecordingUploadWorker.class)
                 .setInputData(new Data.Builder().putString("owner",owner).build())
                 .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS).build();
-            WorkManager.getInstance(context).enqueueUniqueWork("runn.gps.sync:"+owner,ExistingWorkPolicy.APPEND_OR_REPLACE,work);
+            WorkManager.getInstance(context).enqueueUniqueWork("runn.gps.sync:"+owner,policy,work);
         }catch(IllegalStateException unavailable){
             // The journal remains pending. Authenticated next launch can retry.
         }

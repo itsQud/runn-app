@@ -123,7 +123,15 @@ public class RunnApiPlugin extends Plugin {
         if(!owner.equals(session.owner))return 403;
         JSObject headers=new JSObject();headers.put("x-runn-recording-owner",owner);
         Request.Builder request=request(apiUri("/api/recordings","POST"),"POST",recording.toString(),headers,session.token);
-        try(Response response=http.newCall(request.build()).execute()){return response.code();}
+        try(Response response=http.newCall(request.build()).execute()){
+            if(!response.isSuccessful())return response.code();
+            final String payload=readBounded(response.body()==null?null:response.body().byteStream());
+            try {
+                String saved=new JSONObject(payload).optString("id","");
+                if(saved.isEmpty()||!saved.equals(recording.optString("id","")))return 502;
+            }catch(org.json.JSONException invalid){return 502;}
+            return response.code();
+        }
     }
 
     private static String readBounded(InputStream stream) throws Exception {

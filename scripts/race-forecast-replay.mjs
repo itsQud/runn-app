@@ -9,19 +9,51 @@ import { timeForVdot, vdotFromRace } from '../server/analytics/fitness.ts';
 const DAY=86400000;
 const instant=(s)=>typeof s==='string' && /T.*(?:Z|[+-]\d\d:\d\d)$/.test(s)?Date.parse(s):NaN;
 const average=(a)=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const median=(a)=>{
+  const sorted=[...a].sort((x,y)=>x-y);
+  return sorted.length?(sorted[Math.floor((sorted.length-1)/2)]+sorted[Math.floor(sorted.length/2)])/2:null;
+};
 const validOutcome=(r)=>['owner-confirmed-official','verified-official','synthetic-fixture'].includes(r.provenance)
   && Number.isFinite(r.finishS)&&r.finishS>0&&Number.isFinite(r.distanceM)&&r.distanceM>0
   && instant(r.knownAt)>=instant(r.startAt)+r.finishS*1000;
 
-export function replayRaces({races=[],runs=[],archive=[]},horizons=[7,14]){
+// Keep each race identity separate from the chronological values of its result.
+// A corrections file is opt-in. Deleted results are excluded throughout by the caller
+// (never retain a tombstone with the deleted performance in a replay export).
+function raceTimelines(races, revisions){
   if(new Set(races.map(r=>r.key)).size!==races.length)throw Error('Duplicate race keys');
+  const timelines = new Map(races.filter(validOutcome).map(r=>[r.key,[r]]));
+  for (const rev of revisions) {
+    const versions=timelines.get(rev.key);
+    if(!versions)throw Error('Race correction requires a verified original result');
+    // Corrections may only change the finish time. Do not silently rewrite
+    // distance, start time, target-known date or provenance of the original event.
+    if(Object.keys(rev).some(k=>!['key','knownAt','finishS'].includes(k)))throw Error('Unexpected race correction field');
+    const changed={...versions[0],knownAt:rev.knownAt,finishS:rev.finishS};
+    if(!validOutcome(changed)||!(instant(changed.knownAt)>instant(versions[0].knownAt)))throw Error('Invalid race correction');
+    if(versions.some(v=>instant(v.knownAt)===instant(changed.knownAt)))throw Error('Ambiguous race observation');
+    versions.push(changed);
+  }
+  for(const versions of timelines.values()) versions.sort((a,b)=>instant(a.knownAt)-instant(b.knownAt));
+  return timelines;
+}
+
+export function replayRaces({races=[],finishRevisions=[],runs=[],archive=[]},horizons=[7,14]){
+  if (!horizons.length || new Set(horizons).size!==horizons.length ||
+      horizons.some(h=>!Number.isInteger(h)||h<1||h>90)) throw Error('Invalid cutoff');
+  const timelines=raceTimelines(races,finishRevisions);
   const cases=[];
-  for(const target of races.filter(validOutcome))for(const horizon of horizons){
-    if(!Number.isInteger(horizon)||horizon<1||horizon>90)throw Error('Invalid cutoff');
+  // Use the latest corrected finish as ground truth for scoring only, never
+  // as an input at earlier cutoffs. The target is excluded by a stable event key.
+  for(const versions of timelines.values())for(const horizon of horizons){
+    const target=versions.at(-1);
     const cutoff=instant(target.startAt)-horizon*DAY;
     if(target.targetKnownAt!=null && !(instant(target.targetKnownAt)<=cutoff))continue;
-    const history=races.filter(r=>r.key!==target.key&&validOutcome(r)&&instant(r.knownAt)<=cutoff)
-      .sort((a,b)=>instant(b.startAt)-instant(a.startAt));
+    const history=[...timelines.entries()].flatMap(([key,entries])=>{
+      if(key===target.key)return [];
+      const known=entries.findLast(r=>instant(r.knownAt)<=cutoff);
+      return known?[known]:[];
+    }).sort((a,b)=>instant(b.startAt)-instant(a.startAt));
     const observations=new Map();
     for(const run of runs){
       const recorded=instant(run.knownAt), finished=instant(run.endAt);
@@ -47,25 +79,42 @@ export function replayRaces({races=[],runs=[],archive=[]},horizons=[7,14]){
     ];
     for(const [model,point,low,high] of perModel) {
       const seconds=Number.isFinite(point)&&point>0?point:null;
-      cases.push({key:target.key,horizon, model, observedRuns:active.length, availableRaces:race.length,
+      cases.push({key:target.key,distanceM:target.distanceM,horizon, model, observedRuns:active.length, availableRaces:race.length,
         assumedTarget:target.targetKnownAt==null, actualS:target.finishS, seconds,
         errorS:seconds==null?null:seconds-target.finishS,
         intervalCovers:Number.isFinite(low)&&Number.isFinite(high)?target.finishS>=low&&target.finishS<=high:null});
     }
   }
+  const models=['ensemble','riegel','vdot','archive'];
   const metrics=[];
-  for(const model of ['ensemble','riegel','vdot','archive'])for(const horizon of horizons) {
-    const group=cases.filter(x=>x.model===model&&x.horizon===horizon), scored=group.filter(x=>x.errorS!=null);
+  const byDistance=[];
+  const paired=[];
+  function measure(group) {
+    const scored=group.filter(x=>x.errorS!=null);
     const covered=scored.filter(x=>x.intervalCovers!=null);
-    metrics.push({model,horizon,total:group.length,scored:scored.length,
-      maeS:average(scored.map(x=>Math.abs(x.errorS))),mapePct:average(scored.map(x=>100*Math.abs(x.errorS)/x.actualS)),
-      biasS:average(scored.map(x=>x.errorS)),rangeCoverage:average(covered.map(x=>Number(x.intervalCovers)))});
+    return {total:group.length,scored:scored.length,intervalScored:covered.length,
+      maeS:average(scored.map(x=>Math.abs(x.errorS))),medianAbsoluteErrorS:median(scored.map(x=>Math.abs(x.errorS))),
+      mapePct:average(scored.map(x=>100*Math.abs(x.errorS)/x.actualS)),
+      biasS:average(scored.map(x=>x.errorS)),rangeCoverage:average(covered.map(x=>Number(x.intervalCovers)))};
+  }
+  for(const model of models)for(const horizon of horizons) {
+    const group=cases.filter(x=>x.model===model&&x.horizon===horizon);
+    metrics.push({model,horizon,...measure(group)});
+    for(const distanceM of new Set(group.map(x=>x.distanceM))) {
+      byDistance.push({model,horizon,distanceM,...measure(group.filter(x=>x.distanceM===distanceM))});
+    }
+    if(model==='ensemble')continue;
+    const verifiedTargets=new Map(cases.filter(x=>x.model==='ensemble'&&x.horizon===horizon&&
+      x.errorS!=null&&!x.assumedTarget).map(x=>[x.key,x]));
+    const shared=group.filter(x=>x.errorS!=null&&verifiedTargets.has(x.key));
+    if(shared.length) paired.push({baseline:model,horizon,
+      ensemble:measure(shared.map(x=>verifiedTargets.get(x.key))),comparison:measure(shared)});
   }
   const movement=cases.filter(x=>x.horizon===7&&x.seconds!=null).flatMap(x=>{
     const past=cases.find(y=>y.horizon===14&&y.model===x.model&&y.key===x.key&&y.seconds!=null);
     return past?[{key:x.key,model:x.model,deltaS:x.seconds-past.seconds}]:[];
   });
-  return {cases,metrics,movement};
+  return {cases,metrics,byDistance,paired,movement};
 }
 
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){

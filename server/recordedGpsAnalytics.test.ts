@@ -79,7 +79,7 @@ test('GPS owner / consent / deletion through authenticated storage and coach',as
       profile?:unknown; recorded?:number; historySources?:{ownerGpsRuns?:number};
     };
     assert.deepEqual((await read()).profile,null);
-    const profile={consent:true,age:30,experienceMonths:12,method:'pyramidal',pastInjury:false,minutesByDay:[30,0,45,0,0,0,0]};
+    const profile={consent:true,importedHistoryConsent:true,age:30,experienceMonths:12,method:'pyramidal',pastInjury:false,minutesByDay:[30,0,45,0,0,0,0]};
     const opt=async(on:boolean,owner=a)=>assert.equal((await call('/adaptive-coach/profile','PUT',owner,{...profile,useGpsRecordings:on})).status,200);
     await opt(false);
     assert.equal((await read()).recorded,0);

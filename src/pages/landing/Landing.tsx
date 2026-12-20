@@ -1,10 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { PromoBanner } from '../../components/PromoBanner';
-import { getLang, locale, num, t } from '../../i18n/i18n';
+import { getLang, locale, t } from '../../i18n/i18n';
 import { LanguageSwitch } from '../../i18n/LanguageSwitch';
 import { href } from '../../router';
 import { Icon } from '../../components/ui';
-import { ConnectScene, MetricsScene, PlanScene, ProgressScene } from './Scenes';
 import { useCountUp, useInView } from './motion';
 import './ritmas-landing.css';
 
@@ -160,13 +159,12 @@ function WorksWith() {
 function HowItWorks() {
   const lt = getLang() === 'lt';
   const steps = [
-    { icon: 'sync', title: lt ? 'Visa istorija vienoje vietoje' : 'Keep your runs together', text: lt ? 'Peržiūrėk RUNN išsaugotus bėgimus. Adaptyvus treneris analizuoja jo skiltyje tavo įrašytas veiklas.' : 'See runs already saved in RUNN. The adaptive coach uses the runs you log in its own workspace.', Scene: ConnectScene },
-    { icon: 'calendar_month', title: lt ? 'Matyk savo savaitę' : 'See the week ahead', text: lt ? 'Atverk kitą treniruotę, peržiūrėk savaitę ir planuok aplink savo laisvas dienas.' : 'Open the next workout, look ahead or plan around your available days.', Scene: PlanScene },
-    { icon: 'monitor_heart', title: lt ? 'Papasakok, kaip jautiesi' : 'Check in with yourself', text: lt ? 'Pridėk savijautą ir turimus atsistatymo rodiklius. Ko nėra, RUNN nelaiko nuliu.' : 'Log how you feel and any available recovery data. Missing values are not treated as zero.', Scene: MetricsScene },
-    { icon: 'trending_up', title: lt ? 'Pastebėk pokytį' : 'Notice the progress', text: lt ? 'Pradėk nuo savaitės ir savo tikslo. Atskirame ekrane rasi detalius rodiklius.' : 'Start with the week and your goal. Open the detailed metrics when you need them.', Scene: ProgressScene },
+    { icon: 'sync', title: lt ? 'Visa istorija vienoje vietoje' : 'Keep your runs together', text: lt ? 'Peržiūrėk RUNN išsaugotus bėgimus. Adaptyvus treneris analizuoja jo skiltyje tavo įrašytas veiklas.' : 'See runs already saved in RUNN. The adaptive coach uses the runs you log in its own workspace.' },
+    { icon: 'calendar_month', title: lt ? 'Matyk savo savaitę' : 'See the week ahead', text: lt ? 'Atverk kitą treniruotę, peržiūrėk savaitę ir planuok aplink savo laisvas dienas.' : 'Open the next workout, look ahead or plan around your available days.' },
+    { icon: 'monitor_heart', title: lt ? 'Papasakok, kaip jautiesi' : 'Check in with yourself', text: lt ? 'Pridėk savijautą ir turimus atsistatymo rodiklius. Ko nėra, RUNN nelaiko nuliu.' : 'Log how you feel and any available recovery data. Missing values are not treated as zero.' },
+    { icon: 'trending_up', title: lt ? 'Pastebėk pokytį' : 'Notice the progress', text: lt ? 'Pradėk nuo savaitės ir savo tikslo. Atskirame ekrane rasi detalius rodiklius.' : 'Start with the week and your goal. Open the detailed metrics when you need them.' },
   ];
   const [active, setActive] = useState(0);
-  const Scene = steps[active].Scene;
 
   return <section id="how" className="ritmas-how" aria-labelledby="ritmas-how-title">
     <div>
@@ -183,7 +181,13 @@ function HowItWorks() {
         </li>)}
       </ol>
     </div>
-    <div aria-hidden="true" className="ritmas-how__visual"><div key={active}><Scene on /></div></div>
+    <div aria-hidden="true" className="ritmas-how__visual">
+      <div className="grid w-full max-w-sm grid-cols-2 gap-3 p-4">
+        {steps.map((s,i)=><div key={s.icon} className={'flex min-h-24 flex-col justify-center gap-2 rounded-2xl border p-3 '+(active===i?'border-primary bg-primary text-on-primary':'border-outline-variant bg-surface-container text-on-surface-variant')}>
+          <Icon name={s.icon} className="text-xl" /><span className="text-sm font-semibold">{s.title}</span>
+        </div>)}
+      </div>
+    </div>
   </section>;
 }
 
@@ -217,7 +221,7 @@ function Features() {
             </div>
           </Reveal>
           <Reveal className="md:col-span-2" delay={0.1}>
-            <FeatureCard icon="flag" title={t('Goal prediction')} text={t('Your predicted finish time next to your target, and how likely you are to make it. Updated after every run.')}>
+            <FeatureCard icon="flag" title={t('Goal prediction')} text={(getLang()==='lt'?'Finišo įvertis ir orientacinis intervalas.':'Finish estimate and indicative range.')}>
               <MiniGoal />
             </FeatureCard>
           </Reveal>
@@ -227,7 +231,7 @@ function Features() {
             </FeatureCard>
           </Reveal>
           <Reveal className="md:col-span-2" delay={0.08}>
-            <FeatureCard icon="monitoring" title={t('Fitness from heart rate')} text={t('A fitness score from your heart rate and pace sets your training paces automatically.')}>
+            <FeatureCard icon="monitoring" title={getLang()==='lt'?'Bėgimo rodikliai':'Running evidence'} text={getLang()==='lt'?'Tempas, pulsas ir krūvio eiga.':'Pace, heart rate and training load.'}>
               <MiniFitness />
             </FeatureCard>
           </Reveal>
@@ -257,137 +261,39 @@ function FeatureCard({ icon, title, text, children }: { icon: string; title: str
   );
 }
 
-const miniLabel = 'font-label text-[11px] text-on-surface-variant';
-
-/** A week of the generated plan. */
+/** Public imagery uses icons and labels, never fictitious training measurements. */
 function MiniWeek() {
-  const days = [
-    { d: t('Mon'), k: t('Easy run'), km: 8, c: 'bg-white/25' },
-    { d: t('Tue'), k: t('Rest'), km: 0, c: '' },
-    { d: t('Wed'), k: t('Tempo run'), km: 10, c: 'bg-white/45' },
-    { d: t('Thu'), k: t('Easy run'), km: 6, c: 'bg-white/25' },
-    { d: t('Sat'), k: t('Long run'), km: 18, c: 'bg-white' },
-  ];
-  return (
-    <div className="relative w-full self-end rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 lg:w-[250px]">
-      <p className="font-label text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-soft">{t('Next week')}</p>
-      <ul className="mt-3 space-y-2">
-        {days.map((x) => (
-          <li key={x.d} className="flex items-center gap-2 font-label text-xs">
-            <span className="w-7 text-white/60">{x.d}</span>
-            <span className="relative h-6 flex-1 overflow-hidden rounded-md bg-white/10">
-              {x.km > 0 && <span className={`absolute inset-y-0 left-0 rounded-md ${x.c}`} style={{ width: `${(x.km / 18) * 100}%` }} />}
-              <span className={`relative flex h-full items-center px-2 ${x.km === 18 ? 'text-brand-deep font-semibold' : 'text-white'}`}>{x.k}</span>
-            </span>
-            <span className="w-10 text-right tabular-nums text-white/80">{x.km ? `${x.km} km` : '—'}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  const rhythm=[t('Easy run'),t('Rest'),t('Tempo run'),t('Long run')];
+  return <div className="relative grid self-end grid-cols-2 gap-2 rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 lg:w-[250px]">
+    {rhythm.map((kind,i)=><div key={kind} className="flex min-w-0 flex-col gap-1 rounded-xl bg-white/10 p-2 text-xs">
+      <span aria-hidden="true" className="text-brand-soft">{['●','○','◆','▰'][i]}</span>{kind}
+    </div>)}
+  </div>;
 }
-
-/** Predicted vs target time, with the chance of making it as a ring. */
 function MiniGoal() {
-  const p = 0.72;
-  const r = 26;
-  const c = 2 * Math.PI * r;
-  return (
-    <div className="flex items-center gap-4">
-      <svg viewBox="0 0 64 64" className="h-16 w-16 flex-shrink-0 -rotate-90" role="img" aria-label={t('{p} chance of reaching the goal', { p: '72 %' })}>
-        <circle cx="32" cy="32" r={r} fill="none" stroke="var(--color-surface-container-highest)" strokeWidth="7" />
-        <circle cx="32" cy="32" r={r} fill="none" stroke="var(--color-chart)" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} />
-        <text x="32" y="37" textAnchor="middle" transform="rotate(90 32 32)" className="fill-ink font-headline text-[15px] font-semibold">72%</text>
-      </svg>
-      <dl className="grid flex-1 grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-label text-xs">
-        <dt className="text-on-surface-variant">{t('Predicted')}</dt>
-        <dd className="text-right font-semibold tabular-nums text-ink">1:43:20</dd>
-        <dt className="text-on-surface-variant">{t('Your goal')}</dt>
-        <dd className="text-right font-semibold tabular-nums text-ink">1:45:00</dd>
-        <dd className="col-span-2 mt-1 text-[11px] text-success">{t('72% chance to finish under your goal')}</dd>
-      </dl>
-    </div>
-  );
+  const lt=getLang()==='lt';
+  return <div className="flex flex-wrap gap-2 text-xs">
+    <span className="rounded-full bg-surface-container-high px-3 py-1.5">◉ {lt?'Dabartinis įvertis':'Current estimate'}</span>
+    <span className="rounded-full bg-surface-container-high px-3 py-1.5">↔ {lt?'Intervalas':'Range'}</span>
+  </div>;
 }
-
-/** Last 6 weeks: one dot per planned run. */
 function MiniAdherence() {
-  const weeks = ['ddddp', 'dddmd', 'dddd', 'ddpde', 'ddddd', 'dddd'];
-  const color: Record<string, string> = { d: 'bg-mint', p: 'bg-[#ffc24b]', m: 'bg-[#ff6b6b]', e: 'bg-[#c6d1c5]' };
-  const legend: [string, string][] = [
-    ['d', t('Completed')],
-    ['p', t('Partly')],
-    ['m', t('Missed')],
-    ['e', t('Excused')],
-  ];
-  return (
-    <div>
-      <div className="flex items-baseline justify-between">
-        <p className="font-headline text-2xl font-semibold text-ink">86%</p>
-        <p className={miniLabel}>{t('runs done as planned, 6 weeks')}</p>
-      </div>
-      <div className="mt-3 flex justify-between gap-1">
-        {weeks.map((w, i) => (
-          <div key={i} className="flex flex-col items-center gap-1">
-            {w.split('').map((s, j) => (
-              <span key={j} className={`h-2.5 w-2.5 rounded-full ${color[s]}`} />
-            ))}
-          </div>
-        ))}
-      </div>
-      <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
-        {legend.map(([k, l]) => (
-          <li key={k} className={`flex items-center gap-1 ${miniLabel}`}>
-            <span className={`h-2 w-2 rounded-full ${color[k]}`} /> {l}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  return <ul className="grid grid-cols-2 gap-2 text-xs">
+    {[[t('Completed'),'✓'],[t('Partly'),'◐'],[t('Missed'),'○'],[t('Excused'),'–']].map(([label,mark])=><li key={label} className="flex items-center gap-1.5">
+      <span className="grid h-6 w-6 place-items-center rounded-full bg-surface-container-high text-primary" aria-hidden="true">{mark}</span>{label}
+    </li>)}
+  </ul>;
 }
-
-/** Fitness score rising over 12 weeks. */
 function MiniFitness() {
-  const v = [41.2, 41.6, 41.5, 42.3, 42.8, 42.6, 43.4, 43.9, 44.1, 44.0, 44.8, 45.2];
-  const W = 200;
-  const H = 52;
-  const pts = v.map((y, i) => [(i / (v.length - 1)) * (W - 8) + 4, H - 6 - ((y - 41) / 4.5) * (H - 12)]);
-  const d = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
-  const last = pts[pts.length - 1];
-  return (
-    <div>
-      <div className="flex items-baseline justify-between">
-        <p className="font-headline text-2xl font-semibold text-ink">
-          {num(45.2, 1)} <span className="text-sm text-success">▲ {num(4, 1)}</span>
-        </p>
-        <p className={miniLabel}>{t('fitness score, 12 weeks')}</p>
-      </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full" role="img" aria-label={t('Fitness score rose from 41.2 to 45.2 in 12 weeks')}>
-        <path d={`${d}L${last[0]},${H}L4,${H}Z`} fill="var(--color-chart)" opacity="0.08" />
-        <path d={d} fill="none" stroke="var(--color-chart)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx={last[0]} cy={last[1]} r="4" fill="var(--color-chart)" stroke="var(--color-surface-container-lowest)" strokeWidth="2" />
-      </svg>
-      <p className={`mt-1 ${miniLabel}`}>{t('Easy pace now 5:38/km instead of 6:05/km')}</p>
-    </div>
-  );
+  const lt=getLang()==='lt';
+  return <div className="flex flex-wrap gap-2 text-xs">
+    {(lt?['Tempas','Pulsas','Krūvis']:['Pace','Heart rate','Load']).map((part,i)=><span key={part} className="rounded-full bg-surface-container-high px-3 py-1.5"><span aria-hidden="true">{['↗','♡','▥'][i]} </span>{part}</span>)}
+  </div>;
 }
-
-/** Marking a low day and the plan adjusting. */
 function MiniBadDay() {
-  return (
-    <div>
-      <p className={miniLabel}>{t('Thursday')}</p>
-      <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-brand-mist p-1 font-label text-[11px] font-semibold">
-        <span className="rounded-lg px-1 py-1.5 text-center text-on-surface-variant">{t('Normal')}</span>
-        <span className="rounded-lg bg-surface-container-lowest px-1 py-1.5 text-center text-primary shadow-sm">{t('Easy')}</span>
-        <span className="rounded-lg px-1 py-1.5 text-center text-on-surface-variant">{t('Can’t train')}</span>
-      </div>
-      <p className="mt-3 font-label text-[13px] font-semibold text-ink">
-        <span className="text-on-surface-variant line-through">{t('Intervals')}</span> → {t('Easy 5 km')}
-      </p>
-      <p className={`mt-1 ${miniLabel}`}>{t('Intervals moved to Saturday')}</p>
-    </div>
-  );
+  return <div className="grid grid-cols-3 gap-1.5 text-center text-xs">
+    {[t('Normal'),t('Easy'),t('Can’t train')].map(part=><span key={part} className="rounded-lg bg-surface-container-high px-1 py-2">{part}</span>)}
+  </div>;
 }
 
 function ForWho() {

@@ -29,6 +29,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Privacy policy page (LT/EN) at `/privacy`, linked from the footer, sign-in page and app; needed to open Google sign-in to everyone.
 
 ### Changed
+- See running evidence, forecast ranges and the race preparation timeline as compact visuals, with methods on demand.
 - The adaptive coach distinguishes 5K, 10K, half-marathon and marathon preparation and offers a speed, endurance or balanced priority.
 - Dark is now the default throughout RUNN; existing appearance choices remain available in Settings.
 - A shorter adaptive coach view groups optional inputs under settings and can offer brief easy calibration after a positive same-day check-in when verified training history is sparse.

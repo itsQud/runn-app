@@ -4,6 +4,7 @@ import { api, errorText, type RaceForecast, type RaceForecastDistance, type Race
 import { formatDate, formatRaceTime, parseTime } from '../../lib/format';
 import { btn, inputClass } from '../styles';
 import { Card, CardTitle, ErrorNote, Field } from '../ui';
+import { EstimateRange, InfoDetails } from '../VisualEvidence';
 
 const DISTANCES = [5000,10000,21097.5,42195];
 const distanceLabel = (distance: number) => ({
@@ -31,27 +32,42 @@ const factorLabels = () => ({
   'future-assumes-recovery':t('The race-day scenario assumes temporary fatigue has resolved.'),
 });
 
-function Estimate({ value }: { value: RaceForecastEstimate | null }) {
-  if (!value) return <p className="text-sm text-on-surface-variant">{t('Not enough evidence for an estimate.')}</p>;
+function Estimate({ value, domain, title }: { value: RaceForecastEstimate | null; domain:[number,number]; title:string }) {
+  const lt=useLang()==='lt';
+  if (!value) return <p className="text-xs text-on-surface-variant">{lt?'Duomenų nepakanka':'Insufficient data'}</p>;
+  const range=t('Indicative range: {from} to {to}', {from:shortTime(value.lowerSeconds),to:shortTime(value.upperSeconds)});
   return <div className="min-w-0">
-    <strong className="font-headline text-lg tabular-nums">{shortTime(value.seconds)}</strong>
-    <p className="text-sm text-on-surface-variant">{t('Indicative range: {from} to {to}', {from:shortTime(value.lowerSeconds),to:shortTime(value.upperSeconds)})}</p>
-    <p className="text-sm text-on-surface-variant">{value.optimisticSeconds == null ? t('Not enough evidence for an optimistic scenario.') : t('Optimistic scenario: {time}', {time:shortTime(value.optimisticSeconds)})}</p>
-    <p className="text-xs font-semibold">{value.confidence === 'moderate' ? t('Data confidence: moderate') : t('Data confidence: low')}</p>
+    <strong className="font-headline text-2xl tabular-nums">{shortTime(value.seconds)}</strong>
+    <EstimateRange lower={value.lowerSeconds} upper={value.upperSeconds} estimate={value.seconds}
+      optimistic={value.optimisticSeconds} domain={domain} label={title+' · '+range}/>
+    <div className="flex justify-between gap-2 text-xs tabular-nums text-on-surface-variant" aria-label={range}>
+      <span>{shortTime(value.lowerSeconds)}</span><span>{shortTime(value.upperSeconds)}</span>
+    </div>
+    <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+      <span className="rounded-full border border-outline-variant px-2 py-1">{value.confidence === 'moderate' ? t('Data confidence: moderate') : t('Data confidence: low')}</span>
+      {value.optimisticSeconds!=null&&<span className="rounded-full border border-outline-variant px-2 py-1">{t('Optimistic scenario: {time}', {time:shortTime(value.optimisticSeconds)})}</span>}
+    </div>
   </div>;
 }
 
 export function ForecastEstimatePair({ row, goalDate, compact }: { row: RaceForecastDistance; goalDate: string | null; compact?: boolean }) {
   const ms = methodLabels(), fs = factorLabels();
+  const values=(goalDate?[row.today,row.future]:[row.today]).flatMap(v=>v?[v.seconds,v.lowerSeconds,v.upperSeconds,v.optimisticSeconds]:[])
+    .filter((v): v is number=>typeof v==='number'&&Number.isFinite(v));
+  const min=values.length?Math.min(...values):0, max=values.length?Math.max(...values):0;
+  const pad=Math.max(15,(max-min)*.08);
+  const domain:[number,number]=[min-pad,max+pad];
+  const todayTitle=t('If you raced today');
+  const futureTitle=goalDate?t('Scenario on {date}', {date:longDate(goalDate)}):'';
+
   return <div className="grid gap-3">
     <div className="grid gap-3 min-[480px]:grid-cols-2">
-      <div><p className="text-xs font-semibold">{t('If you raced today')}</p><Estimate value={row.today} /></div>
+      <div><p className="text-xs font-semibold">{todayTitle}</p><Estimate value={row.today} title={todayTitle} domain={domain} /></div>
       {goalDate && <div>
-        <p className="text-xs font-semibold">{t('Scenario on {date}', {date:longDate(goalDate)})}</p><Estimate value={row.future} />
+        <p className="text-xs font-semibold">{futureTitle}</p><Estimate value={row.future} title={futureTitle} domain={domain} />
       </div>}
     </div>
-    {!compact && (row.methods.length > 0 || row.factors.length > 0) && <details className="text-sm">
-      <summary className="cursor-pointer font-semibold">{t('What this estimate uses')}</summary>
+    {!compact && (row.methods.length > 0 || row.factors.length > 0) && <InfoDetails label={t('What this estimate uses')}>
       <ul className="mt-2 list-disc ps-5 text-on-surface-variant">
         {row.methods.map((m,i) => <li key={m.method + m.anchorDate + i}>
           {ms[m.method as keyof typeof ms] ?? m.method}: {shortTime(m.seconds)} ({longDate(m.anchorDate)})
@@ -62,7 +78,7 @@ export function ForecastEstimatePair({ row, goalDate, compact }: { row: RaceFore
       {row.change7dS != null ? <p className="mt-2">
         {Math.abs(row.change7dS) < 60 ? t('No material change over 7 days.') : t('Change over 7 days: {change} min', {change: (row.change7dS > 0 ? '+' : '') + Math.round(row.change7dS / 60)})}
       </p> : <p className="mt-2 text-on-surface-variant">{t('No comparable 7-day baseline.')}</p>}
-    </details>}
+    </InfoDetails>}
   </div>;
 }
 
@@ -103,7 +119,7 @@ export function RaceForecastPanel({ data, runnerId, reload }: { data: RaceForeca
   }
   return <Card className="ritmas-progress-panel">
     <CardTitle>{t('Personal race forecasts')}</CardTitle>
-    <p className="mb-4 text-sm text-on-surface-variant">{t('Ranges are indicative, not calibrated probabilities. Conditions and training can change the result.')}</p>
+    <InfoDetails label={label('Apie prognozės intervalus','About forecast ranges')}>{t('Ranges are indicative, not calibrated probabilities. Conditions and training can change the result.')} {label('Peržiūrint tos pačios distancijos scenarijus, jų skalė vienoda.','Scenarios for the same distance share an axis.')}</InfoDetails>
     <div className="grid gap-3 md:grid-cols-2">
       {data.distances.map((row) => <section key={row.distanceM} className="min-w-0 rounded-xl border border-outline-variant p-3">
         <h3 className="mb-2 font-semibold">{distanceLabel(row.distanceM)}</h3>

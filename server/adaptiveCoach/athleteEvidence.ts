@@ -4,6 +4,7 @@ import { estimateCriticalSpeed, type OwnerCriticalSpeedEffort } from './critical
 import { observedLoadBaseline } from './loadBaseline.ts';
 import { comparableAerobicTrend } from './aerobicTrend.ts';
 import { assessSteadyRun } from './steadyRun.ts';
+import { ownerSpeedProfile } from './speedProfile.ts';
 
 export const EVIDENCE_VERSION = 'athlete-evidence-0.4.0';
 const windows = [7,14,28,42,90,180,365,null] as const;
@@ -13,7 +14,7 @@ type Metric = { key:string; value:number; unit:Unit; samples:number;
   provenance:{source:'owner-run'|'owner-wellness'|'owner-checkin'|'owner-confirmed-result'|'owner-goal'|'owner-trial'; type:'reported'|'derived'; firstDate:string; lastDate:string; lastKnownAt:string} };
 type Assessment = {key:Axis; score:null; status:'observed'|'insufficient'|'blocked'; confidence:'low'|'moderate'|null; metrics:Metric[]; missing:string[]};
 type RaceFinish={id:string;date:string;distanceM:number;seconds:number;knownAt:string};
-type Input={asOf:string;date:string;runs:Timed<Run & {steadyMeasurement?:Parameters<typeof assessSteadyRun>[0]}>[];trials?:OwnerCriticalSpeedEffort[];wellness:Timed<Wellness>[];checkIns:Timed<CheckIn>[];races:RaceFinish[];goal?:Timed<Goal>};
+type Input={asOf:string;date:string;runs:Timed<Run & {steadyMeasurement?:Parameters<typeof assessSteadyRun>[0]}>[];trials?:OwnerCriticalSpeedEffort[];wellness:Timed<Wellness>[];checkIns:Timed<CheckIn>[];races:RaceFinish[];configuredEasyPace?:readonly [number,number];goal?:Timed<Goal>};
 const valid=(x:unknown,min:number,max:number):x is number=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
 const distinct=<T>(a:T[], key:(x:T)=>string)=>[...new Map(a.map(x=>[key(x),x])).values()];
 const median=(x:number[])=>{const s=[...x].sort((a,b)=>a-b);return (s[(s.length-1)>>1]+s[s.length>>1])/2;};
@@ -142,6 +143,7 @@ export function athleteEvidence(input:Input){
       eligibleRunCount:eligible.length,rejectedOrDuplicate:eligible.length-runs.length},
     load:observedLoadBaseline(input.date,runs),
     aerobicTrend:comparableAerobicTrend(input.date,attempts.map(({r,result})=>({run:r,result}))),
+    speedProfile:ownerSpeedProfile({date:input.date,asOf:input.asOf,runs,results:eligibleRaces,trials,configuredEasyPace:input.configuredEasyPace}),
     quality:{steadyLogged:attempts.length,steadyUsable:steady.length,criticalSpeedStatus:model.status},
     assessments:[
       observed('aerobic',aerobic,[...(!easy.length?['comparable-context']:[]),...(!latestSteady?['timed-samples']:[])],aerobic.length?'observed':'blocked'),

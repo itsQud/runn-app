@@ -187,9 +187,10 @@ adaptiveCoachRouter.get('/adaptive-coach/athlete-model',route((req,res)=>{
   const u=req.user!;
   res.set('Cache-Control','private, no-store');
   const now=new Date().toISOString();
-  if(!collect<Profile>(u.id,'profile',now).length)return res.json({model:null});
+  const ownerProfile=collect<Profile>(u.id,'profile',now).at(-1);
+  if(!ownerProfile)return res.json({model:null});
   const r=get<{race_date:string;distance_m:number;updated_at:string}>('SELECT race_date,distance_m,updated_at FROM goals WHERE runner_id=?',u.id);
-  return res.json({model:athleteEvidence({asOf:now,date:todayLocal(new Date(now)),
+  return res.json({model:athleteEvidence({asOf:now,date:todayLocal(new Date(now)),configuredEasyPace:ownerProfile.easyPace,
     runs:collect<Run & {steadyMeasurement?:z.infer<typeof steadyMeasurement>}>(u.id,'run',now), wellness:collect<Wellness>(u.id,'wellness',now),
     checkIns:collect<CheckIn>(u.id,'check-in',now), races:listVerifiedRaceFinishes(u.id),
     trials:all<Omit<OwnerCriticalSpeedEffort,'source'|'ownerAttested'|'continuous'|'maximal'>>(`

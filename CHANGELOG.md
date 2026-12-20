@@ -9,6 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Added
+- Plot recorded race and time-trial paces separately from the observed easy-pace range and your configured pace zone.
 - Compare recently logged load and fatigue with personal context, and report a break for a more cautious return.
 - Compare a previously saved coaching suggestion with the duration of a uniquely logged run on that day.
 - See recorded distance-relevant sessions, preparation phase and past same-distance finishes beside the chosen race.

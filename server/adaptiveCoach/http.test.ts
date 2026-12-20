@@ -159,7 +159,7 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     assert.equal((await call(path+'/profile','PUT',{...preferences,consent:true},b.cookie)).status,200);
     const ownOnly=await bodyOf(await call(path+'?runnerId='+a.id,'GET',undefined,b.cookie));
     assert.deepEqual(ownOnly.historySources,{
-      lookbackDays:365,ownerRecordedRuns:0,importedProviderRuns:0,excludedUnverifiedRunRows:0,excludedDemoRunRows:0,
+      lookbackDays:365,ownerRecordedRuns:0,importedProviderRuns:0,excludedUnverifiedRunRows:1,excludedDemoRunRows:0,
     });
     assert.equal(ownOnly.plan?.stats.runs,0);
     const other=((await (await call(path+'/athlete-model?runnerId='+a.id,'GET',undefined,b.cookie)).json()) as {model:ReturnType<typeof athleteEvidence>}).model;
@@ -300,7 +300,7 @@ test('future runner rollout defaults to consent-first adaptive setup, not legacy
     assert.equal((await call('/runners/'+recent.id+'/ai-coach/plans','POST',{},recent.cookie)).status,409);
     assert.equal((await call('/runners/'+recent.id+'/garmin/plan-sync','POST',{},recent.cookie)).status,409);
     assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_events WHERE runner_id=?',recent.id)?.n,0);
-    const prof={age:31,experienceMonths:18,method:'pyramidal',focus:'endurance',pastInjury:false,minutesByDay:[30,0,45,0,0,80,40],sessionsPerWeekOptions:[2,4,5],longRunDays:[2,5],runWeekdays:[0,2,5,6]};
+    const prof={age:31,experienceMonths:18,importedHistoryConsent:true,method:'pyramidal',focus:'endurance',pastInjury:false,minutesByDay:[30,0,45,0,0,80,40],sessionsPerWeekOptions:[2,4,5],longRunDays:[2,5],runWeekdays:[0,2,5,6]};
     assert.equal((await call('/adaptive-coach/profile','PUT',{...prof,consent:true},recent.cookie)).status,200);
     assert.deepEqual((await bodyOf(await call('/adaptive-coach','GET',undefined,recent.cookie))).profile,prof);
     const start=await bodyOf(await call('/adaptive-coach','GET',undefined,recent.cookie));

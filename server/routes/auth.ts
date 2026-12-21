@@ -27,7 +27,7 @@ import { authAttempts, loginFailures } from '../rateLimit.ts';
 import { createAccount } from '../accounts.ts';
 import { num, route, str } from './util.ts';
 import { asLang, currentLang, t } from '../i18n.ts';
-import { adaptiveCoachAllowed } from '../adaptiveCoach/access.ts';
+import { runnCoachAvailable } from '../adaptiveCoach/access.ts';
 import { subscriptionInfo } from '../subscription.ts';
 import { setPlanEmails, unsubscribe, wantsPlanEmails } from '../email.ts';
 
@@ -38,9 +38,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function meResponse(user: User) {
   const coach = user.coach_id ? get<{ id: string; name: string; email: string }>('SELECT id, name, email FROM users WHERE id = ?', user.coach_id) : undefined;
   const runnTrainer = user.role === 'runner' ? subscriptionInfo(user) : null;
-  // aiCoach: the Runn trainer writes this runner's plan (subscribed, and no personal trainer owns it).
+  // aiCoach exposes the legacy Claude draft flow only outside the single self-coached RUNN coach.
   const level = user.role === 'runner' ? levelInfo(user.id) : null;
-  return { user: { ...publicUser(user), adaptiveCoachPilot: adaptiveCoachAllowed(user), aiCoach: Boolean(runnTrainer?.active && !user.coach_id), runnTrainer, level, hiddenSections: hiddenSections(user), profile: user.role === 'runner' ? profileState(user.id) : null, emailUpdates: wantsPlanEmails(user.id), planId: user.role === 'runner' ? (get<{ plan_id: string | null }>('SELECT plan_id FROM users WHERE id = ?', user.id)?.plan_id ?? null) : null }, coach: coach ?? null };
+  return { user: { ...publicUser(user), runnCoachEnabled: runnCoachAvailable(user), aiCoach: Boolean(runnTrainer?.active && !user.coach_id && !runnCoachAvailable(user)), runnTrainer, level, hiddenSections: hiddenSections(user), profile: user.role === 'runner' ? profileState(user.id) : null, emailUpdates: wantsPlanEmails(user.id), planId: user.role === 'runner' ? (get<{ plan_id: string | null }>('SELECT plan_id FROM users WHERE id = ?', user.id)?.plan_id ?? null) : null }, coach: coach ?? null };
 }
 
 /** Stops guessing: too many attempts from one address (any account) get a "wait" answer. */

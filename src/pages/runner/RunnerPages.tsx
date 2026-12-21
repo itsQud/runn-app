@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMe } from '../../auth/AuthContext';
 import type { Insights, RunnerOverview } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
-import { canOpenAdaptiveCoach, defaultsToAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
+import { canOpenRunnCoach, defaultsToRunnCoach } from '../../lib/adaptiveCoachEntry';
 import { href } from '../../router';
 import { ActivityList } from '../../components/runner/ActivityList';
 import { AiCoachCard } from '../../components/runner/AiCoach';
@@ -45,10 +45,10 @@ export function RunnerCalendarPage() {
   const [planEdits, setPlanEdits] = useState(0);
   return (
     <Page wide>
-      <PlanHeader runnerId={me.id} self hasTrainer={Boolean(me.coachId)} onChanged={() => setCalendarKey((k) => k + 1)} />
+      {!defaultsToRunnCoach(me) && <PlanHeader runnerId={me.id} self hasTrainer={Boolean(me.coachId)} onChanged={() => setCalendarKey((k) => k + 1)} />}
       {overview.data && <SevenDays runnerId={me.id} canEditPlan={canEditPlan} version={calendarKey + planEdits} onChanged={() => setCalendarKey((k) => k + 1)} />}
-      {!defaultsToAdaptiveCoach(me) && <AiCoachCard key={planEdits} compact onPlanChanged={() => setCalendarKey((k) => k + 1)} />}
-      {!defaultsToAdaptiveCoach(me) && showGarmin && overview.data && !overview.data.runner.connections.garmin && <GarminConnectLine />}
+      {!defaultsToRunnCoach(me) && <AiCoachCard key={planEdits} compact onPlanChanged={() => setCalendarKey((k) => k + 1)} />}
+      {!defaultsToRunnCoach(me) && showGarmin && overview.data && !overview.data.runner.connections.garmin && <GarminConnectLine />}
       {overview.data && (
         <CalendarView key={calendarKey} runnerId={me.id} canEditPlan={canEditPlan} canEditAvailability goal={insights.data?.goal} onChanged={() => setPlanEdits((n) => n + 1)} />
       )}
@@ -60,7 +60,7 @@ export function RunnerAdaptiveCoachPage() {
   const me=useMe();
   return <Page>
     <a className={btn.ghost} href={href.calendar}><Icon name="arrow_back" /> {t('Calendar')}</a>
-    {canOpenAdaptiveCoach(me) ? <AdaptiveCoachCard initiallyOpen /> : <p>{t('This page doesn’t exist')}</p>}
+    {canOpenRunnCoach(me) ? <AdaptiveCoachCard initiallyOpen /> : <p>{t('This page doesn’t exist')}</p>}
   </Page>;
 }
 

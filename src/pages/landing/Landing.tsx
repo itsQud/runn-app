@@ -315,7 +315,7 @@ function Pricing() {
       price: t('30 days free'),
       note: t('then 8,90 € a month · cancel any time'),
       text: t('An AI running coach every day. On its own, or next to your personal trainer.'),
-      items: [t('Daily recommendation from your sleep'), t('Auto mode re-schedules your day'), t('Insights on every run'), t('Calendar insights'), t('Plans from your past performance')],
+      items: [t('Daily recommendation from your sleep'), t('Auto mode re-schedules your day'), t('Insights on every run'), t('Calendar insights')],
       highlight: true,
     },
     {
@@ -333,7 +333,7 @@ function Pricing() {
         <Reveal className="text-center">
           <Eyebrow>{t('Pricing')}</Eyebrow>
           <h2 className="mt-4 font-headline text-4xl md:text-6xl font-semibold tracking-[-0.03em] text-ink">{t('Free to start. Fair to grow.')}</h2>
-          <p className="mx-auto mt-4 max-w-xl font-body text-lg text-on-surface-variant">{t('Runn is free for runners and trainers. The Runn trainer is the only paid extra: the first 30 days are free, then 8,90 € a month, cancel any time.')}</p>
+          <p className="mx-auto mt-4 max-w-xl font-body text-lg text-on-surface-variant">{t('Runn is free for runners and trainers. The optional RUNN Trainer subscription adds daily recommendations and activity insights for 8,90 € a month after the first 30 days. Self-coached runners get their weekly plan from the built-in RUNN coach.')}</p>
         </Reveal>
         <div className="mt-14 grid gap-5 lg:grid-cols-3 lg:items-stretch">
           {plans.map((pl, i) => (
@@ -367,10 +367,10 @@ function Pricing() {
 
 function Faq() {
   const qs: [string, string][] = [
-    [t('Is Runn really free?'), t('Yes. Runners and trainers use Runn for free. The Runn trainer is an optional extra: the first 30 days are free for every new runner, then 8,90 € a month. It gives daily recommendations from your sleep, Auto mode, insights on every run and plans from your past performance.')],
+    [t('Is Runn really free?'), t('Yes. Runners and trainers use Runn for free. The optional RUNN Trainer subscription adds daily recommendations, Auto mode and insights on every run. Self-coached runners build their weekly plan with the built-in RUNN coach.')],
     [t('Which watches and apps work?'), t('See Settings → Data sources for current availability. New Garmin links are paused until the official integration is available.')],
     [t('How does the goal prediction work?'), t('It estimates your fitness (VDOT) from recent runs and heart rate, adds the expected gain until race day based on how well you follow the plan, and adjusts for weekly volume and long runs. It is an estimate, and it explains its reasons.')],
-    [t('Do I need a trainer?'), t('No. Choose a personal trainer (enter their invite code), the Runn trainer, or both. The Runn trainer works next to a personal trainer: your trainer writes the plan, the Runn trainer reads every run and night.')],
+    [t('Do I need a trainer?'), t('No. Use the built-in RUNN coach for a weekly plan, or enter a personal trainer’s invite code. The optional RUNN Trainer subscription adds daily recommendations and activity insights; it does not replace your human trainer’s plan.')],
     [t('Is my Garmin password stored?'), t('Runn no longer asks for a Garmin password. You can disconnect an earlier Garmin link at any time.')],
   ];
   return (

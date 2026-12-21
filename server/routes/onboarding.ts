@@ -1,4 +1,4 @@
-import { adaptiveCoachAllowed } from '../adaptiveCoach/access.ts';
+import { runnCoachAvailable } from '../adaptiveCoach/access.ts';
 import { Router } from 'express';
 import { HttpError, requireRole, requireUser } from '../auth.ts';
 import { getIntegration } from '../db.ts';
@@ -7,9 +7,9 @@ import { levelInfo } from '../runnerLevel.ts';
 import { t } from '../i18n.ts';
 import { route } from './util.ts';
 
-function answersFor(user: Parameters<typeof adaptiveCoachAllowed>[0], input: unknown) {
+function answersFor(user: Parameters<typeof runnCoachAvailable>[0], input: unknown) {
   const answers=cleanAnswers(input);
-  if(adaptiveCoachAllowed(user)) delete answers.injury; // Use the separate opt-in check-in instead.
+  if(runnCoachAvailable(user)) delete answers.injury; // Use the separate opt-in check-in instead.
   return answers;
 }
 
@@ -49,7 +49,7 @@ onboardingRouter.get(
   '/me/onboarding/plan-request',
   route((req, res) => {
     const u = req.user!;
-    if (adaptiveCoachAllowed(u)) throw new HttpError(409, t('Open the adaptive coach in Calendar.'));
+    if (runnCoachAvailable(u)) throw new HttpError(409, t('Use the RUNN coach to build your weekly plan.'));
     const p = getProfile(u.id);
     if (!p?.completedAt) throw new HttpError(409, t('Answer a few questions first, then the Runn trainer can write your plan.'));
     res.json({ request: planRequestFromAnswers(p.answers, levelInfo(u.id).level) });

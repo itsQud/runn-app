@@ -179,14 +179,12 @@ function StillPayingNote() {
 }
 
 export function CoachCard() {
-  // With a personal trainer, the trainer writes the plan: no catalog choice to make.
   const me=useMe();
-  const coachId = me.coachId;
   return (
     <Card className="p-6">
       <div className="space-y-4">
         {me.stillPaying && <StillPayingNote />}
-        {!coachId && <PlanCatalog />}
+        <PlanCatalog />
         <PersonalTrainer />
       </div>
     </Card>

@@ -410,6 +410,8 @@ CREATE TABLE IF NOT EXISTS plan_requests (
 CREATE INDEX IF NOT EXISTS plan_requests_runner ON plan_requests(runner_id, status);
 CREATE INDEX IF NOT EXISTS plan_requests_coach ON plan_requests(coach_id, status);
 `);
+// What the calendar held before a plan went in ({ planId, workouts }), so the runner can go back to it.
+if (!all<{ name: string }>('PRAGMA table_info(plan_assignments)').some((c) => c.name === 'replaced')) db.exec('ALTER TABLE plan_assignments ADD COLUMN replaced TEXT');
 if (!userCols.has('plan_id')) db.exec('ALTER TABLE users ADD COLUMN plan_id TEXT');
 if (!userCols.has('plan_since')) db.exec('ALTER TABLE users ADD COLUMN plan_since TEXT');
 

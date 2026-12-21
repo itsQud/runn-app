@@ -58,9 +58,15 @@ There is one weekly plan engine for self-coached runners: `server/adaptiveCoach/
 ### Human-trainer plan workflow
 A runner linked to a human trainer keeps the trainer-owned plan and approval flow. Trainers can use the existing goal-based generator and approved plan catalog. These tools do not create a second self-coached RUNN coach path.
 
-### Switching human-trainer plans (`server/planSwitch.ts`)
+### Activating a catalog plan (`server/planSwitch.ts`)
+- The catalog is a list; a plan opens on its own page with **Activate** and **Compare**. Both have Claude write the runner's next weeks in that plan from their level and recent runs (once, shared by the two). The app says "Plan adapted to you" and does not mention AI; the privacy policy does.
+- Nothing changes in the calendar until the runner confirms the weeks. Races stay. For 7 days the runner can go back to the plan they had.
+- At most 10 plans are written per runner in 24 hours.
+- For now a runner with a trainer activates plans themselves too. `RUNN_PLAN_APPROVAL=1` brings back asking the trainer, described below.
+
+### Switching human-trainer plans
 - Human trainers can preview or assign approved catalog plans for linked runners.
-- A runner with a human trainer can request a change, with an optional note. The trainer can approve, approve with edits, or decline with a reason.
+- With `RUNN_PLAN_APPROVAL=1`, a runner with a human trainer can request a change, with an optional note. The trainer can approve, approve with edits, or decline with a reason.
 - A plan change is shown before it is applied; trainer ownership and approval remain with the linked trainer.
 - Applied plans are kept in `plan_assignments`; requests live in `plan_requests`.
 

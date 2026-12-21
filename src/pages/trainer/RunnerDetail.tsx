@@ -144,7 +144,7 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
         {tab === 'today' && <RunnerToday id={id} units={runner.units} coachNote={t('Recover well.')} />}
         {tab === 'calendar' && (
           <>
-            <PlanHeader runnerId={id} self={false} hasTrainer onChanged={() => setKey((k) => k + 1)} />
+            <PlanHeader runnerId={id} self={false} onChanged={() => setKey((k) => k + 1)} />
             <SevenDays runnerId={id} canEditPlan={canEditPlan} onChanged={() => setKey((k) => k + 1)} />
             <CalendarView runnerId={id} canEditPlan={canEditPlan} canEditAvailability={false} goal={insights.data?.goal} />
           </>

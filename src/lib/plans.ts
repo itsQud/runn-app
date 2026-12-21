@@ -67,6 +67,8 @@ export interface CatalogPlan {
 
 export interface Catalog {
   plans: CatalogPlan[];
+  /** Runn's own default plan, for its page in the catalog. */
+  balanced: PlanStyle;
   currentPlanId: string | null;
   canRate: boolean;
   rateAfterDays: number;

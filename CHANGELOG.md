@@ -10,14 +10,15 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 
 ### Removed
 - RUNN treneris ištrintas iš programėlės: savaitės pasiūlymai, savijautos žymėjimas, penki vertinimai, dienos patarimai, bėgimų įžvalgos, mityba ir mokama prenumerata. Kas dar moka už seną prenumeratą, nustatymuose gali atšaukti mokėjimą.
-- Privatumo politikoje (LT ir EN) nebėra RUNN trenerio ir jo prenumeratos. Tiksliau aprašyta, kada duomenys siunčiami Anthropic: tik rengiant plano savaičių peržiūrą.
+- Privatumo politikoje (LT ir EN) nebėra RUNN trenerio ir jo prenumeratos. Tiksliau aprašyta, kada duomenys siunčiami Anthropic: tik aktyvuojant ar lyginant planą.
 - Spalvų temų pasirinkimas nustatymuose. Visi mato vieną tamsią RUNN temą; šviesaus ir tamsaus režimo jungiklį pridėsime vėliau.
 
 ### Changed
 - Visas plano valdymas – vienoje kalendoriaus juostoje: savaitė ir mėnuo, „Atnaujinti“ ir „Ištrinti“. Trinant galima rinktis rodomą savaitę, rodomą mėnesį arba visas būsimas treniruotes.
 - „Treniruočių plano“ puslapyje liko tik tavo planas ir kalendorius su nustatymais.
-- „Igno planas“ yra įprastas katalogo planas, jį keičia tik treneris arba administratorius. Savarankiškas bėgikas planą kataloge pasirenka vienu paspaudimu, o bėgikas su treneriu pirmiausia mato savaites ir paprašo trenerio.
-- Naujo plano peržiūra aiškesnė: vienas sakinys, pagrindinių skirtumų lentelė (bėgimai, laikas, ilgiausias bėgimas, kokybiškos treniruotės) ir didelis kalendorius su perjungimu tarp naujo ir dabartinio plano.
+- „Igno planas“ yra įprastas katalogo planas, jį keičia tik treneris arba administratorius.
+- Planų kataloge paspaudus planą atsidaro jo puslapis su mygtukais „Aktyvuoti“ ir „Palyginti“. Aktyvuojant planas priderinamas prie bėgimo lygio ir paskutinių treniruočių, parodomos savaitės, o patvirtinus jos atsiranda kalendoriuje. Per 7 dienas galima grąžinti ankstesnį planą. Kol kas planą be trenerio patvirtinimo aktyvuoja ir bėgikas su treneriu.
+- Plano palyginimas aiškesnis: pagrindinių skirtumų lentelė (bėgimai, laikas, ilgiausias bėgimas, kokybiškos treniruotės) ir ar planas tinka tikslui.
 - Runner home now follows the RUNN progress-center design: seven-day distance-first cards, five separate assessments, editable coaching preferences, and dedicated goal, recovery, forecast and race screens using existing data and the single coach engine.
 
 

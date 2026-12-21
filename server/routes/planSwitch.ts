@@ -2,7 +2,6 @@
 import { Router } from 'express';
 import { HttpError, requireRole, requireUser } from '../auth.ts';
 import { aiConfigured } from '../claude.ts';
-import { hasRunnTrainer } from '../subscription.ts';
 import {
   answerRequest,
   applySwitch,
@@ -14,6 +13,7 @@ import {
   planStatus,
   previewSwitch,
   trainerRequests,
+  undoSwitch,
   type StartChoice,
 } from '../planSwitch.ts';
 import { t } from '../i18n.ts';
@@ -35,9 +35,6 @@ planSwitchRouter.post(
   route(async (req, res) => {
     const u = req.user!;
     if (!aiConfigured()) throw new HttpError(503, t('Writing plans is not set up on this server.'));
-    // A runner on their own chooses straight away (PUT /me/plan); with a personal trainer, the trainer approves the weeks.
-    if (u.role === 'runner' && !u.coach_id && !hasRunnTrainer(u))
-      throw new HttpError(402, t('Choose the plan in the catalog.'));
     const planId = req.body?.planId == null || req.body.planId === '' ? null : str(req.body.planId, 'Plan', { max: 64 });
     const start: StartChoice = req.body?.start === 'tomorrow' ? 'tomorrow' : 'monday';
     res.json({ preview: await previewSwitch(u, param(req, 'id'), planId, start) });
@@ -61,6 +58,8 @@ planSwitchRouter.post(
   '/runners/:id/plan/apply',
   route((req, res) => res.json(applySwitch(req.user!, param(req, 'id'), str(req.body?.draftId, 'Plan', { max: 64 })))),
 );
+
+planSwitchRouter.post('/runners/:id/plan/undo', route((req, res) => res.json(undoSwitch(req.user!, param(req, 'id')))));
 
 // ---------- Requests ----------
 

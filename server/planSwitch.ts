@@ -4,8 +4,8 @@
 // that style. The weeks are a normal ai_plans draft, so the runner (and their trainer) can look at them
 // before anything in the calendar changes.
 //
-//   - A runner without a personal trainer switches straight away.
-//   - A runner with a trainer asks them first (plan_requests). The trainer approves, approves with
+//   - A runner activates a plan themselves. For now that includes runners with a trainer.
+//   - With RUNN_PLAN_APPROVAL=1 a runner with a trainer asks them first (plan_requests). The trainer approves, approves with
 //     edits, or declines with a reason. After 48 hours without an answer both get a reminder; after
 //     7 days the runner may switch anyway ("enforce").
 //   - A trainer can apply any catalog plan to any of their runners.
@@ -17,11 +17,11 @@ import { HttpError, randomUUID, USER_COLUMNS, type User } from './auth.ts';
 import { all, get, getIntegration, run, tx } from './db.ts';
 import { addDays, daysBetween, isDate, startOfWeek, todayLocal } from './analytics/dates.ts';
 import type { WorkoutKind } from './analytics/compliance.ts';
-import { existingPlanCount, requestAiPlan, type AiPlan, type AiPlanRequest } from './aiCoach.ts';
+import { requestAiPlan, type AiPlan, type AiPlanRequest } from './aiCoach.ts';
 import { getProfile, planRequestFromAnswers } from './onboarding.ts';
-import { levelInfo } from './runnerLevel.ts';
-import { getPlan } from './plans.ts';
-import { getWorkouts } from './runnerData.ts';
+import { assessLevel, levelInfo, type RunnerLevel } from './runnerLevel.ts';
+import { balancedStyle, getPlan, planFitsGoal } from './plans.ts';
+import { getGoal, getWorkouts } from './runnerData.ts';
 import { pushToGarmin } from './garmin/workouts.ts';
 import { sendNotice } from './email.ts';
 import { t, withLang } from './i18n.ts';
@@ -29,6 +29,13 @@ import { t, withLang } from './i18n.ts';
 export const REMIND_AFTER_H = 48;
 export const ENFORCE_AFTER_DAYS = 7;
 const DAY_MS = 86400_000;
+/** Plans one runner can have written in 24 hours; every one is a paid request. */
+export const PLANS_PER_DAY = 10;
+/** How long after activating a plan the runner can go back to the one before. */
+export const UNDO_DAYS = 7;
+
+/** Whether a runner with a personal trainer has to ask them. Off while activating plans is being tried out. */
+export const approvalNeeded = () => process.env.RUNN_PLAN_APPROVAL === '1';
 
 export type StartChoice = 'tomorrow' | 'monday';
 export type RequestStatus = 'pending' | 'approved' | 'edited' | 'declined' | 'cancelled' | 'enforced';
@@ -77,6 +84,15 @@ interface AssignmentRow {
   applied_via: AppliedVia;
   created_at: string;
   ended_at: string | null;
+  replaced: string | null;
+}
+
+/** What the weeks were fitted to, shown next to them. */
+export interface PlanBasis {
+  level: RunnerLevel;
+  /** The last 12 weeks in short lines: weekly distance, longest run, fitness. */
+  reasons: string[];
+  goal: { name: string; date: string; distanceM: number; fits: boolean } | null;
 }
 
 export interface SwitchPreview extends AiPlan {
@@ -86,6 +102,7 @@ export interface SwitchPreview extends AiPlan {
   planId: string | null;
   planVersion: number | null;
   replacesCount: number;
+  basis: PlanBasis;
   /** What the calendar holds for the same dates now, in the same shape, for the side-by-side view. */
   current: { from: string; to: string; weeks: AiPlan['weeks']; workouts: AiPlan['workouts'] };
 }
@@ -101,6 +118,16 @@ function weekStarts(from: string, to: string) {
   const out: string[] = [];
   for (let d = startOfWeek(from); d <= to; d = addDays(d, 7)) out.push(d);
   return out;
+}
+
+function basisFor(runnerId: string, planId: string | null): PlanBasis {
+  const goal = getGoal(runnerId);
+  const style = (planId ? getPlan(planId)?.live : null) ?? balancedStyle();
+  return {
+    level: levelInfo(runnerId).level,
+    reasons: assessLevel(runnerId).reasons,
+    goal: goal && goal.raceDate >= todayLocal() ? { name: goal.raceName, date: goal.raceDate, distanceM: goal.distanceM, fits: planFitsGoal(style, goal.distanceM) } : null,
+  };
 }
 
 function toPreview(row: AiPlanRow): SwitchPreview {
@@ -119,7 +146,9 @@ function toPreview(row: AiPlanRow): SwitchPreview {
     to: row.to_date,
     planId: req.planId ?? null,
     planVersion: req.planVersion ?? null,
-    replacesCount: row.status === 'draft' ? existingPlanCount(row.runner_id, row.from_date, row.to_date) : 0,
+    // Races stay in the calendar when a plan goes in.
+    replacesCount: row.status === 'draft' ? current.filter((w) => w.kind !== 'race').length : 0,
+    basis: basisFor(row.runner_id, req.planId ?? null),
     current: {
       from: row.from_date,
       to: row.to_date,
@@ -171,6 +200,8 @@ export async function previewSwitch(actor: User, runnerId: string, planId: strin
     const p = getPlan(planId);
     if (!p?.live || p.hidden) throw new HttpError(404, t('That plan is not in the catalog.'));
   }
+  const recent = get<{ n: number }>('SELECT COUNT(*) AS n FROM ai_plans WHERE runner_id = ? AND created_at >= ?', runner.id, new Date(Date.now() - DAY_MS).toISOString())?.n ?? 0;
+  if (recent >= PLANS_PER_DAY) throw new HttpError(429, t('You can try {n} plans a day. Come back tomorrow.', { n: PLANS_PER_DAY }));
   if (writing.has(runner.id)) throw new HttpError(409, t('The plan is already being written.'));
   writing.add(runner.id);
   try {
@@ -239,10 +270,21 @@ export function cleanEditedWorkouts(input: unknown, from: string, to: string): A
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+type WorkoutRow = { id: string; runner_id: string; date: string; kind: WorkoutKind; title: string; distance_m: number | null; duration_s: number | null; pace_s_per_km: number | null; notes: string | null; updated_at: string };
+interface Replaced {
+  planId: string | null;
+  workouts: WorkoutRow[];
+}
+
+/** The watch gets the changed days; a failure here never undoes the switch. */
+function updateWatch(runnerId: string) {
+  if (getIntegration(runnerId, 'garmin')) pushToGarmin(runnerId).catch((err) => console.warn('[plan-switch] garmin', err instanceof Error ? err.message : err));
+}
+
 /**
  * Puts a draft in the calendar: planned workouts from its first to its last day are replaced (the
- * block starts tomorrow at the earliest, so nothing already run is touched), the runner's plan
- * becomes the draft's plan, and the switch is recorded.
+ * block starts tomorrow at the earliest, so nothing already run is touched; races stay), the runner's
+ * plan becomes the draft's plan, and the switch is recorded with what it replaced.
  */
 function applyDraft(row: AiPlanRow, by: User, via: AppliedVia, edited?: AiPlan['workouts']) {
   if (row.status !== 'draft') throw new HttpError(409, t('That plan was already applied or discarded.'));
@@ -254,9 +296,13 @@ function applyDraft(row: AiPlanRow, by: User, via: AppliedVia, edited?: AiPlan['
   const now = new Date().toISOString();
   const planId = req.planId ?? null;
   tx(() => {
-    run('DELETE FROM workouts WHERE runner_id = ? AND date >= ? AND date <= ?', row.runner_id, from, row.to_date);
+    const current = get<{ plan_id: string | null }>('SELECT plan_id FROM users WHERE id = ?', row.runner_id)?.plan_id ?? null;
+    const before = all<WorkoutRow>('SELECT * FROM workouts WHERE runner_id = ? AND date >= ? AND date <= ?', row.runner_id, from, row.to_date);
+    const raceDays = new Set(before.filter((w) => w.kind === 'race').map((w) => w.date));
+    const replaced = JSON.stringify({ planId: current, workouts: before.filter((w) => w.kind !== 'race') } satisfies Replaced);
+    run("DELETE FROM workouts WHERE runner_id = ? AND date >= ? AND date <= ? AND kind <> 'race'", row.runner_id, from, row.to_date);
     for (const w of workouts) {
-      if (w.date < from) continue;
+      if (w.date < from || raceDays.has(w.date)) continue;
       run(
         `INSERT INTO workouts (id, runner_id, date, kind, title, distance_m, duration_s, pace_s_per_km, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         randomUUID(),
@@ -274,11 +320,10 @@ function applyDraft(row: AiPlanRow, by: User, via: AppliedVia, edited?: AiPlan['
     if (edited) run('UPDATE ai_plans SET result = ? WHERE id = ?', JSON.stringify({ ...plan, workouts: edited }), row.id);
     run(`UPDATE ai_plans SET status = 'discarded' WHERE runner_id = ? AND status = 'applied'`, row.runner_id);
     run(`UPDATE ai_plans SET status = 'applied', applied_at = ? WHERE id = ?`, now, row.id);
-    const current = get<{ plan_id: string | null }>('SELECT plan_id FROM users WHERE id = ?', row.runner_id)?.plan_id ?? null;
     if (current !== planId) run('UPDATE users SET plan_id = ?, plan_since = ? WHERE id = ?', planId, planId ? now : null, row.runner_id);
     run('UPDATE plan_assignments SET ended_at = ? WHERE runner_id = ? AND ended_at IS NULL', now, row.runner_id);
     run(
-      `INSERT INTO plan_assignments (id, runner_id, plan_id, plan_version, ai_plan_id, start_date, end_date, applied_by, applied_via, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO plan_assignments (id, runner_id, plan_id, plan_version, ai_plan_id, start_date, end_date, applied_by, applied_via, created_at, replaced) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       randomUUID(),
       row.runner_id,
       planId,
@@ -289,24 +334,63 @@ function applyDraft(row: AiPlanRow, by: User, via: AppliedVia, edited?: AiPlan['
       by.id,
       via,
       now,
+      replaced,
     );
   });
-  // The watch gets the changed days; a failure here never undoes the switch.
-  if (getIntegration(row.runner_id, 'garmin')) pushToGarmin(row.runner_id).catch((err) => console.warn('[plan-switch] garmin', err instanceof Error ? err.message : err));
+  updateWatch(row.runner_id);
   return { applied: workouts.filter((w) => w.date >= from).length, from, to: row.to_date };
 }
 
-/** "Switch plan" (runner without a trainer) and "Apply plan" (the runner's trainer). */
+/** "Activate" (the runner) and "Apply plan" (the runner's trainer). */
 export function applySwitch(actor: User, runnerId: string, draftId: string) {
   const { runner, asTrainer } = actorFor(actor, runnerId);
-  if (!asTrainer && runner.coach_id) throw new HttpError(409, t('Ask your trainer first: they approve plan changes.'));
+  if (!asTrainer && runner.coach_id && approvalNeeded()) throw new HttpError(409, t('Ask your trainer first: they approve plan changes.'));
   const row = readDraft(draftId);
   if (!row || row.runner_id !== runner.id) throw new HttpError(404, t('That plan no longer exists.'));
   const pending = get<RequestRow>(`SELECT * FROM plan_requests WHERE ai_plan_id = ? AND status = 'pending'`, row.id);
   const result = applyDraft(row, actor, asTrainer ? 'trainer' : 'runner');
-  if (pending) resolve(pending.id, 'approved');
+  if (pending) resolve(pending.id, asTrainer ? 'approved' : 'cancelled');
+  // The runner chose for themselves: an older question to the trainer is moot.
+  if (!asTrainer) cancelRequestsForRunner(runner.id);
   if (asTrainer) void notify(runner, 'applied', { trainer: actor.name, plan: planName(JSON.parse(row.request).planId ?? null) });
   return result;
+}
+
+/** The open block the runner activated themselves in the last days, if they can still go back from it. */
+function undoable(runnerId: string): (AssignmentRow & { replaced: string }) | undefined {
+  const a = get<AssignmentRow>('SELECT * FROM plan_assignments WHERE runner_id = ? AND ended_at IS NULL ORDER BY created_at DESC LIMIT 1', runnerId);
+  const since = new Date(Date.now() - UNDO_DAYS * DAY_MS).toISOString();
+  return a?.replaced && a.applied_via === 'runner' && a.created_at >= since ? (a as AssignmentRow & { replaced: string }) : undefined;
+}
+
+/** "Go back to the previous plan": the coming days get their old sessions back; today, the past and races stay. */
+export function undoSwitch(actor: User, runnerId: string, today = todayLocal()) {
+  const { runner, asTrainer } = actorFor(actor, runnerId);
+  const a = asTrainer ? undefined : undoable(runner.id);
+  if (!a) throw new HttpError(409, t('There is no earlier plan to go back to.'));
+  const old = JSON.parse(a.replaced) as Replaced;
+  const from = a.start_date > today ? a.start_date : addDays(today, 1);
+  const now = new Date().toISOString();
+  let restored = 0;
+  tx(() => {
+    run("DELETE FROM workouts WHERE runner_id = ? AND date >= ? AND date <= ? AND kind <> 'race'", runner.id, from, a.end_date);
+    for (const w of old.workouts) {
+      if (w.date < from) continue;
+      restored += Number(
+        run(
+          'INSERT OR IGNORE INTO workouts (id, runner_id, date, kind, title, distance_m, duration_s, pace_s_per_km, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          w.id, runner.id, w.date, w.kind, w.title, w.distance_m, w.duration_s, w.pace_s_per_km, w.notes, now,
+        ).changes,
+      );
+    }
+    run('UPDATE users SET plan_id = ?, plan_since = ? WHERE id = ?', old.planId, old.planId ? now : null, runner.id);
+    run('UPDATE plan_assignments SET ended_at = ? WHERE id = ?', now, a.id);
+    if (a.ai_plan_id) run("UPDATE ai_plans SET status = 'discarded' WHERE id = ?", a.ai_plan_id);
+    // The block that ended when this one began runs on.
+    run('UPDATE plan_assignments SET ended_at = NULL WHERE id = (SELECT id FROM plan_assignments WHERE runner_id = ? AND ended_at = ? ORDER BY created_at DESC LIMIT 1)', runner.id, a.created_at);
+  });
+  updateWatch(runner.id);
+  return { restored };
 }
 
 /** Throws the draft away (the calendar stays as it is). */
@@ -485,6 +569,10 @@ export interface PlanStatus {
   /** The plan was hidden or removed from the marketplace. */
   retired: boolean;
   hasTrainer: boolean;
+  /** The runner has to ask their trainer before a plan changes. */
+  needsApproval: boolean;
+  /** The runner can still go back to the plan they had before this one. */
+  canUndo: boolean;
   trainerName: string | null;
   writing: boolean;
 }
@@ -518,6 +606,8 @@ export function planStatus(actor: User, runnerId: string, today = todayLocal()):
     updateAvailable: Boolean(p?.live && a?.plan_id === p.id && a.plan_version != null && p.liveVersion != null && p.liveVersion > a.plan_version && !p.hidden),
     retired: Boolean(planId && (!p?.live || p.hidden)),
     hasTrainer: Boolean(runner.coach_id),
+    needsApproval: Boolean(runner.coach_id) && approvalNeeded(),
+    canUndo: actor.id === runner.id && Boolean(a && undoable(runner.id)),
     trainerName: coach?.name ?? null,
     writing: writing.has(runner.id),
   };

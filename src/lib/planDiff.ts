@@ -34,11 +34,3 @@ export function planFacts(sessions: Session[], from: string, to: string): PlanFa
     qualityPerWeek: round1(runs.filter((s) => s.kind === 'tempo' || s.kind === 'intervals').length / weeks),
   };
 }
-
-/** The first sentence of the trainer's note, so the plan screen stays at one sentence. */
-export function firstSentence(text: string, max = 180): string {
-  const clean = text.replace(/\s+/g, ' ').trim();
-  const end = clean.search(/[.!?](\s|$)/);
-  const sentence = end >= 0 ? clean.slice(0, end + 1) : clean;
-  return sentence.length > max ? `${sentence.slice(0, max - 1).trimEnd()}…` : sentence;
-}

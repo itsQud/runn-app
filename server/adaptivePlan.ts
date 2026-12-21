@@ -23,9 +23,15 @@ export function adaptiveStyle(): PlanStyle {
   };
 }
 
-/** Who the plan belongs to: RUNN_ADAPTIVE_PLAN_AUTHOR_EMAIL, else the first admin in RUNN_ADMIN_EMAILS. */
+/** Ignas's account, the plan's author unless RUNN_ADAPTIVE_PLAN_AUTHOR_EMAIL names another. */
+export const DEFAULT_ADAPTIVE_PLAN_AUTHOR = 'ignas.andriukevicius@gmail.com';
+
+/** Who the plan belongs to: the configured or default author, else the first admin in RUNN_ADMIN_EMAILS. */
+function authorEmail(env: NodeJS.ProcessEnv) {
+  return (env.RUNN_ADAPTIVE_PLAN_AUTHOR_EMAIL || DEFAULT_ADAPTIVE_PLAN_AUTHOR).trim().toLowerCase();
+}
 function authorId(env: NodeJS.ProcessEnv): string | undefined {
-  const emails = [env.RUNN_ADAPTIVE_PLAN_AUTHOR_EMAIL ?? '', ...(env.RUNN_ADMIN_EMAILS ?? '').split(',')]
+  const emails = [authorEmail(env), ...(env.RUNN_ADMIN_EMAILS ?? '').split(',')]
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
   for (const email of emails) {
@@ -48,7 +54,7 @@ export function ensureAdaptivePlan(env: NodeJS.ProcessEnv = process.env) {
        VALUES (?, ?, 'approved', ?, ?, 1, 1, ?, ?, ?, ?)`,
       ADAPTIVE_PLAN_ID, author, data, data, now, now, now, now,
     );
-  } else if (env.RUNN_ADAPTIVE_PLAN_AUTHOR_EMAIL && row.author_id !== author) {
+  } else if (row.author_id !== author && get('SELECT 1 FROM users WHERE id = ? AND lower(email) = ?', author, authorEmail(env))) {
     run('UPDATE plans SET author_id = ? WHERE id = ?', author, ADAPTIVE_PLAN_ID);
   }
 }

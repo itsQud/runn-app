@@ -12,12 +12,12 @@ import { MacrocycleOutline, PreparationEvidence } from './MacrocycleOutline';
 import type { racePreparationEvidence } from '../../../server/adaptiveCoach/racePreparation';
 import type { Macrocycle } from '../../../server/adaptiveCoach/macrocycle';
 import type { returnContext } from '../../../server/adaptiveCoach/returnContext';
-import { formatDate, formatDistance } from '../../lib/format';
+import { addDays, formatDate, formatDistance } from '../../lib/format';
 import './ritmas-today.css';
 import { btn } from '../styles';
 
 type Profile={maxHr?:number|null;maxHrSource?:MaxHrSource;deviceMaxHr?:number;useGpsRecordings?:boolean;importedHistoryConsent?:boolean;focus?:'balanced'|'speed'|'endurance';age?:number;experienceMonths?:number;pastInjury:boolean;method:'pyramidal'|'polarized'|'threshold';minutesByDay:number[];runWeekdays?:number[];sessionsPerWeekOptions?:number[];longRunDays?:number[];easyPace?:[number,number];easyHr?:[number,number]};
-type Data={
+export type CoachData={
   macrocycle?:Macrocycle|null;
   racePreparation?:ReturnType<typeof racePreparationEvidence>|null;
   decisionHistory?:CoachJournal;
@@ -170,7 +170,7 @@ export function AdaptiveCoachCard({initiallyOpen=false}:{initiallyOpen?:boolean}
     {open&&<AdaptiveCoachBody l={l} item={item}/>}
   </Card>;
 }
-function RunWeekdayFields({l,profile,schedule}:{l:typeof lt;profile:Profile|null|undefined;schedule:Data['scheduleDefaults']}){
+function RunWeekdayFields({l,profile,schedule}:{l:typeof lt;profile:Profile|null|undefined;schedule:CoachData['scheduleDefaults']}){
   const firstDays=profile?.runWeekdays??(profile?WEEKDAYS_MON0.filter(n=>(profile.minutesByDay[n]??0)>=10):schedule?.runWeekdays??[]);
   const [days,setDays]=useState<number[]>(firstDays);
   const [longDays,setLongDays]=useState<number[]>(()=>[...(profile?.longRunDays??schedule?.longRunDays??[])].filter(n=>firstDays.includes(n)));
@@ -200,7 +200,7 @@ function RunWeekdayFields({l,profile,schedule}:{l:typeof lt;profile:Profile|null
   </>;
 }
 function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
-  const read=useApi<Data>('/api/adaptive-coach');
+  const read=useApi<CoachData>('/api/adaptive-coach');
   const units=useMe().units;
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState<string>();
@@ -221,7 +221,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
   const applyWeek=async(replace=false)=>{
     if(replace&&!window.confirm(l===lt?'Pakeisti išsaugotas treniruotes kalendoriuje artimiausioms 7 dienoms?':'Replace saved calendar workouts for the next 7 days?'))return;
     setBusy(true);setError(undefined);
-    try {const result=await api<{created:number;replaced:number;skipped:number}>('/api/adaptive-coach/apply',{method:'POST',json:{replace}});setApplyResult(result);read.reload();}
+    try {const result=await api<{created:number;replaced:number;skipped:number}>('/api/adaptive-coach/apply',{method:'POST',json:{replace}});setApplyResult(result);read.reload();window.dispatchEvent(new Event('runn-plan-applied'));}
     catch(e){setError(errorText(e))}finally{setBusy(false)}
   };
   const submit=(fn:(f:FormData)=>void)=>(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();fn(new FormData(e.currentTarget));};
@@ -243,7 +243,10 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     const purposes:Record<string,string>={easy:l.sessionEasyPurpose,recovery:l.sessionRecoveryPurpose,long:l.sessionLongPurpose,tempo:l.sessionTempoPurpose,intervals:l.sessionIntervalsPurpose,run_walk:l.sessionRunWalkPurpose,race_review:l.sessionRaceReviewPurpose};
     return purposes[kind]??l.sessionEasyPurpose;
   };
-  const week=suggestions;
+  const week=workout?.status==='hold'?[]:Array.from({length:7},(_,i)=>{
+    const date=addDays(workout?.date??new Date().toISOString().slice(0,10),i);
+    return workout?.sessions.find(s=>s.date===date)??{date,kind:'unknown',minutes:0,qualityMinutes:0};
+  });
   const selectedSession=week.find(s=>s.date===selectedSessionDate&&s.minutes>0)??week.find(s=>s.minutes>0);
   type WeekSession = (typeof week)[number];
   const distanceOf=(s:WeekSession)=>s.targetDistanceM??s.habitual?.approxDistanceM??s.declaredDistanceM;
@@ -306,7 +309,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
               {hrGuidance(s)&&<span className="ritmas-overview-hint">{hrGuidance(s)}</span>}
             </button>
           ):<div className="ritmas-plan-row"><span className="ritmas-plan-date">{formatDate(s.date,{weekday:'short',month:'short',day:'numeric'})}</span>
-            <strong>{item(s.kind)}</strong></div>}
+            <strong>{s.kind==='unknown'?(l===lt?'Treniruotė nepaskirta':'No workout assigned'):item(s.kind)}</strong></div>}
         </li>;
       })}</ol>}
       {selectedSession&&<section id="ritmas-selected-session" className="ritmas-session-details-card" aria-live="polite">

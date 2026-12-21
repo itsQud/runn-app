@@ -1,4 +1,4 @@
-import { adaptiveCoachAllowed } from '../adaptiveCoach/access.ts';
+import { runnCoachAvailable } from '../adaptiveCoach/access.ts';
 import express, { Router, type Request } from 'express';
 import { assertRunnerAccess, HttpError, requireRole, requireUser, type User } from '../auth.ts';
 import { get, getIntegration } from '../db.ts';
@@ -92,7 +92,7 @@ export function runnTrainerRouter(appOrigin: string) {
       const paid = subscriptionInfo(user).provider === 'stripe' && hasRunnTrainer(user);
       const { removed } = leaveRunnTrainer(user, { clearPlan: req.body?.clearPlan !== false, today: todayLocal() });
       // Take the removed sessions off the watch too (in the background).
-      if (removed && !adaptiveCoachAllowed(user) && getIntegration(user.id, 'garmin')) pushToGarmin(user.id).catch((err) => console.error('[leave] garmin', err instanceof Error ? err.message : err));
+      if (removed && !runnCoachAvailable(user) && getIntegration(user.id, 'garmin')) pushToGarmin(user.id).catch((err) => console.error('[leave] garmin', err instanceof Error ? err.message : err));
       res.json({ left: true, removed, cancelPaymentUrl: paid ? '/api/me/subscription/cancel' : null });
     }),
   );
@@ -148,7 +148,6 @@ export function runnTrainerRouter(appOrigin: string) {
     requireUser,
     route(async (req, res) => {
       const runner = assertRunnerAccess(req.user!, param(req, 'id'));
-      if (adaptiveCoachAllowed(runner)) return res.json({ active: false, autoMode: false, recommendation: null });
       const active = hasRunnTrainer(runner);
       const autoMode = Boolean(get<{ auto_mode: number }>('SELECT auto_mode FROM users WHERE id = ?', runner.id)?.auto_mode);
       if (!active) return res.json({ active, autoMode, recommendation: null });
@@ -171,7 +170,6 @@ export function runnTrainerRouter(appOrigin: string) {
     route((req, res) => {
       const runner = subscribedRunner(req);
       const action = param(req, 'action');
-      if (adaptiveCoachAllowed(runner) && action !== 'undo') throw new HttpError(409, t('Open the adaptive coach in Calendar.'));
       const self = req.user!.id === runner.id;
       const today = todayLocal();
       if (action === 'apply' && self) applyRecommendation(runner.id, today, 'applied');
@@ -211,7 +209,7 @@ export function runnTrainerRouter(appOrigin: string) {
     requireUser,
     route(async (req, res) => {
       const runner = assertRunnerAccess(req.user!, param(req, 'id'));
-      if (adaptiveCoachAllowed(runner) || !hasRunnTrainer(runner)) return res.json({ active: false, insight: null });
+      if (!hasRunnTrainer(runner)) return res.json({ active: false, insight: null });
       let insight = cachedCalendarInsight(runner);
       let error: string | null = null;
       if (!insight) {
@@ -229,7 +227,6 @@ export function runnTrainerRouter(appOrigin: string) {
     requireUser,
     route(async (req, res) => {
       const runner = subscribedRunner(req);
-      if (adaptiveCoachAllowed(runner)) return res.json({ active: false, insight: null });
       res.json({ active: true, insight: await calendarInsight(runner, true) });
     }),
   );

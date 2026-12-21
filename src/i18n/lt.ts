@@ -1207,7 +1207,6 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Weekly distance progress": "Savaitės atstumo pažanga",
   "A plan that moves with you": "Planas, kuris prisitaiko prie tavęs",
   "More from your training": "Daugiau apie tavo treniruotes",
-  "Adaptive coach": "RUNN treneris",
   "Use the RUNN coach to build your weekly plan.": "Savaitės planą sudaryk RUNN trenerio skiltyje.",
   "Set up the RUNN coach. Your activity history is used only after you consent.": "Nustatyk RUNN trenerį. Bėgimų istorija naudojama tik tau aiškiai sutikus.",
   "Daily recommendations, activity analysis and calendar insights. Your human trainer keeps ownership of your training plan.": "Dienos rekomendacijos, bėgimų analizė ir kalendoriaus įžvalgos. Treniruočių planą toliau valdo tavo asmeninis treneris.",

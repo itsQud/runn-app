@@ -91,12 +91,13 @@ adaptiveCoachRouter.use('/adaptive-coach',requireUser,(req,res,next)=>{
 });
 const ranges=(a: number,b: number)=>z.tuple([z.number().min(a).max(b),z.number().min(a).max(b)]).refine(([lo,hi])=>lo<=hi);
 const dates = z.iso.date();
+const check = z.object({fatigue:z.number().int().min(1).max(5),pain:z.enum(['none','mild','worsening','gait','urgent']),breakDays:z.number().int().min(7).max(365).optional()}).strict();
 const configured = z.object({
   consent: z.literal(true), importedHistoryConsent:z.literal(true), useGpsRecordings:z.boolean().optional(), age: z.number().int().min(18).max(100), experienceMonths: z.number().int().min(0).max(1000),
   method: z.enum(['pyramidal','polarized','threshold']), focus:z.enum(['balanced','speed','endurance']).optional(), pastInjury: z.boolean(),
   minutesByDay: z.array(z.number().int().min(0).max(180)).length(7).refine(d=>d.some(x=>x>=10)),
   easyPace: ranges(150,900).optional(), easyHr: ranges(55,220).optional(),
-  timeZone:z.string().refine(validTimeZone).optional(),
+  timeZone:z.string().refine(validTimeZone).optional(), initialCheckIn:check.optional(),
   maxHr:z.number().refine(validProfileMaxHr).nullable().optional(), maxHrSource:z.enum(maxHrSources).optional(),
   sessionsPerWeekOptions:z.array(z.number().int().min(2).max(7)).max(6).transform(a=>[...new Set(a)]).optional(),
   longRunDays:z.array(z.number().int().min(0).max(6)).max(7).transform(a=>[...new Set(a)]).optional(),
@@ -110,7 +111,6 @@ const timeTrial=z.object({
   measurement:z.enum(['marked-track','measured-course','calibrated-treadmill']),
   conditionsKey:z.string().trim().min(1).max(32).regex(/^[\p{L}\p{N} _.-]+$/u),
 }).strict();
-const check = z.object({fatigue:z.number().int().min(1).max(5),pain:z.enum(['none','mild','worsening','gait','urgent']),breakDays:z.number().int().min(7).max(365).optional()}).strict();
 const intervals = z.array(z.number().int().min(1).max(3600)).max(35);
 const steadyMeasurement=z.object({
   originalMeasurement:z.literal(true),steady:z.literal(true),flat:z.literal(true),continuous:z.literal(true),comparableConditions:z.literal(true),
@@ -303,11 +303,12 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
     const hr=onboarding?.confirmedMaxHr;
     const accountMaxHr=u.max_hr;
     const hrDefaults=hr?{maxHr:hr.maxHr,maxHrSource:hr.maxHrSource}:validProfileMaxHr(accountMaxHr)?{maxHr:accountMaxHr,maxHrSource:'unknown'}:{};
+    const focus=prefs?.aim==='faster'?'speed':prefs?.aim==='endurance'?'endurance':undefined;
     const counts=prefs?.daysOptions??(prefs?.days?[prefs.days]:[]);
     const longRunDays=prefs?.longRunWeekdays??legacyLongRunDays(prefs?.longRunDay);
     const runWeekdays=prefs?.runWeekdays??[];
     return res.json({profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS,...(macrocycle?{macrocycle}:{}),
-      ...(counts.length||longRunDays.length||runWeekdays.length||'maxHr' in hrDefaults?{scheduleDefaults:{...hrDefaults,sessionsPerWeekOptions:counts,longRunDays,...(runWeekdays.length?{runWeekdays,...(prefs?.weekdayTime?{minutesByDay:WEEKDAYS_MON0.map(d=>runWeekdays.includes(d)?Number(prefs.weekdayTime):0)}:{})}:{})}}:{})});
+      ...(counts.length||longRunDays.length||runWeekdays.length||focus||'maxHr' in hrDefaults?{scheduleDefaults:{...hrDefaults,focus,sessionsPerWeekOptions:counts,longRunDays,...(runWeekdays.length?{runWeekdays,...(prefs?.weekdayTime?{minutesByDay:WEEKDAYS_MON0.map(d=>runWeekdays.includes(d)?Number(prefs.weekdayTime):0)}:{})}:{})}}:{})});
   }
   const {date,training,checkIns,completedRaces,goal,plannedRows,plan,history}=buildPrivatePreview(u.id,now,profile,profiles[0].knownAt);
   const from=addDays(date,-30);
@@ -332,14 +333,17 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
     recorded:training.length,historySources:historySources(u.id,date,training,profile.importedHistoryConsent===true),completedRaces:completedRaces.map(({date,distanceM})=>({date,distanceM})),checkIn:checkIns.filter(c=>activityLocalDay(new Date(c.happenedAt),profile.timeZone)===date).at(-1)??null});
 }));
 adaptiveCoachRouter.put('/adaptive-coach/profile',route((req,res)=>{
-  const {consent,...profile}=valid(configured,req.body);void consent;
+  const {consent,initialCheckIn,...profile}=valid(configured,req.body);void consent;
   const now=new Date().toISOString();
   const prior=collect<Profile>(req.user!.id,'profile',now).at(-1);
   if(profile.maxHr===undefined&&prior?.maxHr!==undefined){
     profile.maxHr=prior.maxHr;profile.maxHrSource=prior.maxHrSource;
   }
   profile.timeZone??=prior?.timeZone;
-  save(req.user!.id,'profile',{...profile,maxHrConfidence:maxHrConfidence(profile)},now,now);
+  tx(()=>{
+    save(req.user!.id,'profile',{...profile,maxHrConfidence:maxHrConfidence(profile)},now,now);
+    if(!prior&&initialCheckIn)save(req.user!.id,'check-in',initialCheckIn,now,now);
+  });
   captureDecision(req.user!.id,now,'profile');
   res.json({ok:true});
 }));

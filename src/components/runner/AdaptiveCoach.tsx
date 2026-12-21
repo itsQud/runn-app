@@ -25,7 +25,7 @@ type Data={
   racePreparation?:ReturnType<typeof racePreparationEvidence>|null;
   decisionHistory?:CoachJournal;
   loggedHistory?:{days:number;from:string;through:string;runs:number;seconds:number|null;distanceM:number|null}[];
-  profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'|'maxHr'|'maxHrSource'|'deviceMaxHr'> & {minutesByDay?:number[]};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
+  profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'|'maxHr'|'maxHrSource'|'deviceMaxHr'|'focus'> & {minutesByDay?:number[]};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
   plan?:{date:string;version:string;status:string;phase:string;recoveryEvidence?:RecoveryEvidence;returnEvidence?:ReturnType<typeof returnContext>;reasons:string[];basis?:{questionnaire:boolean;recordedRuns:number};stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;rpe?:[number,number];declaredDistanceM?:number;habitual?:{kind:'easy'|'recovery'|'long';minutes:number;samples:number;weeks:number;approxDistanceM?:number};pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
   comparison?:{status:string;intent?:{status:'harder-than-planned'|'insufficient-evidence'|'no-clear-overrun';reasons:string[]};planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;rpe?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
 };
@@ -345,13 +345,20 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
       <form key={p?'saved':'setup'} className="mt-2 space-y-3" onSubmit={submit(f=>{
         const runWeekdays=selectedNumbers(f,'runDay',WEEKDAYS_MON0);
         if(!runWeekdays.length){setError(l.pickAtLeastOneDay);return;}
-        void perform('/profile','PUT',{consent:f.has('consent'),importedHistoryConsent:f.has('consent'),timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,useGpsRecordings:f.has('gps-recordings'),age:field(f,'age'),experienceMonths:field(f,'xp'),pastInjury:f.has('injury'),method:p?.method??'pyramidal',focus:f.get('focus'),runWeekdays,minutesByDay:Array.from({length:7},(_,i)=>runWeekdays.includes(i)?field(f,'d'+i):0),sessionsPerWeekOptions:selectedNumbers(f,'weekly',PLAN_COUNTS),longRunDays:selectedNumbers(f,'longDay',WEEKDAYS_MON0).filter(n=>runWeekdays.includes(n)),easyPace:range(f,'pace'),easyHr:range(f,'hr'),maxHr:f.get('maxHrChoice')==='unknown'?null:field(f,'maxHr'),maxHrSource:f.has('maxHrSource')?f.get('maxHrSource'):undefined});
+        const fatigue=field(f,'initialFatigue'),pain=f.get('initialPain');
+        if(!p&&Boolean(fatigue)!=Boolean(pain)){setError(l===lt?'Pažymėk ir nuovargį, ir ar šiuo metu skauda.':'Enter both fatigue and whether you have pain.');return;}
+        void perform('/profile','PUT',{consent:f.has('consent'),importedHistoryConsent:f.has('consent'),timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,initialCheckIn:!p&&fatigue!=null&&pain?{fatigue,pain}:undefined,useGpsRecordings:f.has('gps-recordings'),age:field(f,'age'),experienceMonths:field(f,'xp'),pastInjury:f.has('injury'),method:p?.method??'pyramidal',focus:f.get('focus'),runWeekdays,minutesByDay:Array.from({length:7},(_,i)=>runWeekdays.includes(i)?field(f,'d'+i):0),sessionsPerWeekOptions:selectedNumbers(f,'weekly',PLAN_COUNTS),longRunDays:selectedNumbers(f,'longDay',WEEKDAYS_MON0).filter(n=>runWeekdays.includes(n)),easyPace:range(f,'pace'),easyHr:range(f,'hr'),maxHr:f.get('maxHrChoice')==='unknown'?null:field(f,'maxHr'),maxHrSource:f.has('maxHrSource')?f.get('maxHrSource'):undefined});
       })}>
         <div className="grid gap-2 sm:grid-cols-3">
           <label>{l.age}<input required type="number" min={18} max={100} name="age" defaultValue={p?.age} className={inputClass}/></label>
           <label>{l.xp}<input required type="number" min={0} max={1000} name="xp" defaultValue={p?.experienceMonths} className={inputClass}/></label>
         </div>
-        <label className="block">{l.priority}<select name="focus" defaultValue={p?.focus??'balanced'} className={inputClass}><option value="balanced">{l.balanced}</option><option value="speed">{l.speed}</option><option value="endurance">{l.endurance}</option></select></label>
+        <label className="block">{l.priority}<select name="focus" defaultValue={schedule?.focus??'balanced'} className={inputClass}><option value="balanced">{l.balanced}</option><option value="speed">{l.speed}</option><option value="endurance">{l.endurance}</option></select></label>
+        {!p&&<fieldset className="grid gap-2 sm:grid-cols-2">
+          <legend className="font-semibold">{l.check}</legend>
+          <label>{l.fatigue}<input name="initialFatigue" type="number" min={1} max={5} className={inputClass}/></label>
+          <label>{l.pain}<select name="initialPain" defaultValue="" className={inputClass}><option value="">{l.select}</option>{(['none','mild','worsening','gait','urgent'] as const).map(k=><option key={k} value={k}>{l[k]}</option>)}</select></label>
+        </fieldset>}
         <MaxHrFields lt={l===lt} initial={p?.maxHr===undefined?schedule?.maxHr:p.maxHr} initialSource={p?.maxHr===undefined?schedule?.maxHrSource:p.maxHrSource} deviceMaxHr={schedule?.deviceMaxHr??p?.deviceMaxHr} inputClass={inputClass}/>
         <RunWeekdayFields l={l} profile={p} schedule={read.data.scheduleDefaults} />
         <fieldset><legend>{l.weeklyOptions}</legend><div className="flex flex-wrap gap-2">

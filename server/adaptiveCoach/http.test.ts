@@ -99,9 +99,10 @@ test('adaptive coach HTTP contract: consent, manual logs, recovery, visibility, 
     const preferences={age:35,maxHr:189,maxHrSource:'measurement',experienceMonths:24,method:'pyramidal',pastInjury:false,importedHistoryConsent:true,minutesByDay:[30,0,45,0,0,0,80]};
     assert.equal((await call(path+'/profile','PUT',{...preferences,consent:false},a.cookie)).status,400);
     assert.equal((await call(path+'/profile','PUT',{...preferences,importedHistoryConsent:undefined,consent:true},a.cookie)).status,400,'the updated consent scope is required');
-    assert.equal((await call(path+'/profile','PUT',{...preferences,consent:true},a.cookie)).status,200);
+    assert.equal((await call(path+'/profile','PUT',{...preferences,consent:true,initialCheckIn:{fatigue:2,pain:'none'}},a.cookie)).status,200);
     const empty=await bodyOf(await call(path,'GET',undefined,a.cookie));
     assert.equal((empty.profile as {maxHr:number}).maxHr,189);
+    assert.equal((empty as {checkIn?:{fatigue:number}}).checkIn?.fatigue,2);
     assert.equal('maxHrConfidence' in (empty.profile as object),false);
     assert.equal(empty.recorded,1,'only the eligible Garmin run is used, not its Strava twin');
     assert.equal(empty.plan?.stats.runs,1,'an imported run contributes to the private plan load');

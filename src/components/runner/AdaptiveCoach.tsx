@@ -207,6 +207,8 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
   const [planRefresh,setPlanRefresh]=useState<'manual'|'run'|'duplicate'|'trial'|'trial-duplicate'|null>(null);
   const [selectedSessionDate,setSelectedSessionDate]=useState<string>();
   const [applyResult,setApplyResult]=useState<{created:number;replaced:number;skipped:number}|null>(null);
+  // Without a saved profile the settings stay folded behind one short call to action.
+  const [settingsOpen,setSettingsOpen]=useState(false);
   const perform=async(path:string,method:string,json?:unknown)=>{
     setBusy(true);setError(undefined);setPlanRefresh(null);setApplyResult(null);
     try {
@@ -337,7 +339,12 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
       {applyResult&&<p role="status" className="w-full text-sm text-on-surface-variant">{l===lt?`Įrašyta ${applyResult.created}, pakeista ${applyResult.replaced}, praleista ${applyResult.skipped}.`:`Saved ${applyResult.created}, replaced ${applyResult.replaced}, skipped ${applyResult.skipped}.`}</p>}
     </div>}
     {error&&<p role="alert" className="text-error">{error}</p>}
-    <details className="ritmas-editor" open={!p || undefined}>
+    {!p&&!settingsOpen&&<section className="ritmas-plan">
+      <h2>{l===lt?'Paruošk pirmą savaitę':'Set up your first week'}</h2>
+      <p className="ritmas-overview-hint">{l===lt?'Pasirink bėgimo dienas ir laiką, ir RUNN treneris sudarys savaitę.':'Choose your running days and time, and the RUNN coach plans your week.'}</p>
+      <button type="button" className={btn.primary} onClick={()=>setSettingsOpen(true)}>{l===lt?'Pradėti':'Start'}</button>
+    </section>}
+    <details className="ritmas-editor" open={settingsOpen||undefined} onToggle={e=>setSettingsOpen((e.currentTarget as HTMLDetailsElement).open)}>
       <summary className="font-semibold">{l.settings}</summary>
       <div className="mt-3 space-y-3">
     {p&&!needsCheckin&&<details className="ritmas-editor"><summary className="font-semibold">{l.check}</summary>{checkinForm}</details>}

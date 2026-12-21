@@ -1,5 +1,6 @@
+import { easyZoneFromMeasuredMax, type MaxHrSettings } from './maxHeartRate.ts';
 import type { RunningBackground } from '../../src/lib/runningBackground.ts';
-import { addDays, daysBetween, eachDay, todayLocal, weekdayMon0 } from '../analytics/dates.ts';
+import { activityLocalDay, addDays, daysBetween, eachDay, weekdayMon0 } from '../analytics/dates.ts';
 
 import { habitualEasy, applyHabitualEasy, habitualLong, applyHabitualLong, type HabitualKind } from './habitualEasy.ts';
 import { recoveryContext } from './recoveryContext.ts';
@@ -9,17 +10,17 @@ import { eventBlock, raceSpecificity, type TrainingFocus, type RaceBand } from '
 
 import { calibrateBlock, familiarDose, isDemanding } from './sessionRhythm.ts';
 
-export const VERSION = 'adaptive-0.4.9';
+export const VERSION = 'adaptive-0.4.10';
 export type Method = 'pyramidal' | 'polarized' | 'threshold';
 export type Goal = { date: string; distanceM: number };
 export type CheckIn = { fatigue: number; pain: 'none' | 'mild' | 'worsening' | 'gait' | 'urgent'; breakDays?:number };
-export type Profile = {
+export type Profile = MaxHrSettings & {
   age?: number; experienceMonths?: number; method: Method; minutesByDay: number[];
   sessionsPerWeekOptions?: number[]; runWeekdays?: number[]; longRunDays?: number[];
-  pastInjury: boolean; useGpsRecordings?:boolean; importedHistoryConsent?:boolean; focus?: TrainingFocus; easyPace?: [number, number]; easyHr?: [number, number];
+  timeZone?:string; pastInjury: boolean; useGpsRecordings?:boolean; importedHistoryConsent?:boolean; focus?: TrainingFocus; easyPace?: [number, number]; easyHr?: [number, number];
 };
 export type Timed<T> = T & { happenedAt: string; knownAt: string };
-export type Run = { kind?: 'recovery'|'easy'|'long'|'tempo'|'intervals'; id: string; date: string; seconds?: number; distanceM?: number; avgHr?: number; sources?: string[]; perceivedActual?:'easy'|'hard'; hard?: boolean; rpe?: number; intervals?: number[] };
+export type Run = { kind?: 'recovery'|'easy'|'long'|'tempo'|'intervals'; id: string; date: string; seconds?: number; distanceM?: number; avgHr?: number; activityMaxHr?: number; sources?: string[]; perceivedActual?:'easy'|'hard'; hard?: boolean; rpe?: number; intervals?: number[] };
 export type Wellness = { date: string; source: string; hrvMs?: number; restingHr?: number; sleepS?: number };
 export type PlanKind = 'rest' | 'run_walk' | 'easy' | 'long' | 'tempo' | 'intervals' | 'race_review';
 export type Session = { date: string; kind: PlanKind; minutes: number; qualityMinutes: number; declaredDistanceM?:number; rpe?: [number,number]; habitual?: {kind:HabitualKind;minutes:number;samples:number;weeks:number;approxDistanceM?:number}; pace?: [number,number]; hr?: [number,number]; steps?: {kind: 'warmup'|'work'|'recovery'|'cooldown'|'walk'|'jog'; minutes: number}[] };
@@ -36,6 +37,7 @@ export type Input = {
   asOf: string; date: string; profile: Timed<Profile>; goal?: Timed<Goal>;
   checkIns: Timed<CheckIn>[]; runs: Timed<Run>[]; wellness: Timed<Wellness>[];
   completedRaces?:Timed<Goal>[];
+  historyCoverage?:readonly {from:string;through:string}[];
   planned?:Timed<Planned>[];
   calibrationStartedOn?: string;
   initialBackground?:Timed<{answer:RunningBackground}>;
@@ -49,6 +51,22 @@ export const known = (event: { happenedAt: string; knownAt: string }, cutoff: st
 const median = (a: number[]) => {const s=[...a].sort((x,y)=>x-y);return (s[Math.floor((s.length-1)/2)]+s[Math.floor(s.length/2)])/2;};
 const adequate = (x: number | undefined): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0;
 const distinct = <T>(arr: T[], id: (v: T) => string) => [...new Map(arr.map(v=>[id(v),v])).values()];
+/** A coverage certificate is required for every day; missing logs are not rest. */
+function closedLoadJump(input:Input){
+  const first=addDays(input.date,-weekdayMon0(input.date)-28);
+  const last=addDays(first,27);
+  const spans=input.historyCoverage??[];
+  if(!spans.length||!eachDay(first,last).every(d=>spans.some(r=>r.from<=d&&d<=r.through)))return false;
+  const rows=distinct(input.runs.filter(r=>r.date>=first&&r.date<=last&&known(r,input.asOf)&&adequate(r.seconds)),r=>r.id);
+  const weeks=Array.from({length:4},(_,i)=>rows.filter(r=>Math.floor(daysBetween(first,r.date)/7)===i));
+  if(weeks.slice(0,3).some(w=>new Set(w.map(r=>r.date)).size<2))return false;
+  const minutes=weeks.map(w=>w.reduce((n,r)=>n+r.seconds!/60,0));
+  const days=weeks.map(w=>new Set(w.map(r=>r.date)).size);
+  const baseline=median(minutes.slice(0,3));
+  const frequency=median(days.slice(0,3));
+  // Local conservative review triggers, not injury-risk or universal progression rules.
+  return (minutes[3]>=baseline*1.35&&minutes[3]-baseline>=30)||days[3]-frequency>=2;
+}
 /** Contextual signals, not health thresholds. A single high or missing HR never changes load by itself. */
 function recentEffort(input:Input, runs:Timed<Run>[], byDate:Map<string,Timed<Run>[]>) {
   const comparedPlans=(input.planned??[]).filter(p=>known(p,input.asOf));
@@ -65,18 +83,17 @@ function recentEffort(input:Input, runs:Timed<Run>[], byDate:Map<string,Timed<Ru
     const highRpe=adequate(r.rpe)&&r.rpe>=7&&r.rpe<=10;
     const hard=r.hard===true||r.perceivedActual==='hard'||highRpe;
     if(hard) reportedHard=true;
-    const hasHr=adequate(r.avgHr);
+    const hasHr=adequate(r.avgHr)&&r.avgHr>=40&&r.avgHr<=240;
     let hrHigh=false;
     const easyTop=input.profile.easyHr?.[1];
     if(easy&&hasHr&&adequate(easyTop)) hrHigh=r.avgHr!>=easyTop+8;
-    if(hrHigh) noteworthyHr=true;
     const biggerThanPlan=plan!=null&&plan.kind!=='rest'&&(
       (adequate(plan.seconds)&&adequate(r.seconds)&&r.seconds>plan.seconds*1.2)||
       (adequate(plan.distanceM)&&adequate(r.distanceM)&&r.distanceM>plan.distanceM*1.2));
     const previousMeasured=runs.filter(x=>x.date<r.date&&x.date>=addDays(r.date,-30)).map(x=>x.distanceM).filter(adequate);
     const aboveRecent=previousMeasured.length>=3&&adequate(r.distanceM)&&r.distanceM>Math.max(...previousMeasured)*1.1;
     if((aboveRecent||biggerThanPlan)&&hard) longerAndHarder=true;
-    if(hrHigh&&(hard||biggerThanPlan||aboveRecent)) disproportionate=true;
+    if(hrHigh&&(hard||biggerThanPlan||aboveRecent)){noteworthyHr=true;disproportionate=true;}
   }
   return {reportedHard,disproportionate,longerAndHarder,noteworthyHr};
 }
@@ -143,6 +160,7 @@ function walkRunSteps(minutes:number):NonNullable<Session['steps']>{
 export function generateAdaptive(input: Input): Plan {
   if (!known(input.profile,input.asOf)) throw new Error('Coach profile unavailable at decision time');
   const p=input.profile;
+  const easyHr=p.easyHr??easyZoneFromMeasuredMax(p);
   const date=input.date;
   const g=input.goal && known(input.goal,input.asOf) ? input.goal : undefined;
   const goalDays=g ? daysBetween(date,g.date):null;
@@ -162,7 +180,7 @@ export function generateAdaptive(input: Input): Plan {
   const effort=recentEffort(input, runs, byDate);
   const calibrationDay=input.calibrationStartedOn ? daysBetween(input.calibrationStartedOn,date) : Infinity;
   const calibrating=calibrationDay>=0&&calibrationDay<7;
-  const prior=observed>=3 && weeks[0].length>0 && runs.length>=6 ? Math.min(totals[0],median(totals)) : null;
+  const prior=observed>=3 && weeks[0].length>0 && runs.length>=6 ? Math.min(totals[0],median(totals.filter((_,i)=>weeks[i].length))) : null;
   const longest = runs.length ? Math.max(...runs.map(r=>r.seconds!/60)) : null;
   const measured=filtered.map(r=>r.distanceM).filter(adequate);
   const longestM = measured.length ? Math.max(...measured) : null;
@@ -212,17 +230,21 @@ export function generateAdaptive(input: Input): Plan {
     reasons.push(effort.longerAndHarder?'distance-and-effort':'effort-and-recovery');
   }
   if(status!=='hold'&&effort.reportedHard) reasons.push('session-effort');
+  if(status!=='hold'&&closedLoadJump(input)){
+    reasons.push('closed-week-load-jump');
+    if(status==='normal')status='conservative';
+  }
   // A fresh explicit positive check-in permits optional easy calibration,
   // not inferred low fitness, readiness, or a distance/recovery prescription.
   const supplied=input.initialBackground;
-  const answerAge=supplied&&known(supplied,input.asOf)?daysBetween(todayLocal(new Date(supplied.knownAt)),date):Infinity;
+  const answerAge=supplied&&known(supplied,input.asOf)?daysBetween(activityLocalDay(new Date(supplied.knownAt),p.timeZone),date):Infinity;
   const background=prior===null&&supplied&&Number.isFinite(answerAge)&&answerAge>=0?supplied.answer:undefined;
   const staleBackground=Boolean(background&&answerAge>=14);
   const starter=background?startingSession(background,date,runs):null;
   const calibrationEligible=!background && status==='normal' && prior===null && (p.experienceMonths??0)>=6
     && goalDays!==null && goalDays>7 && phase!=='post-race'
     && hints.bad===0 && !effort.reportedHard && !effort.noteworthyHr;
-  const todayCheck=check&&todayLocal(new Date(check.happenedAt))===date?check:undefined;
+  const todayCheck=check&&activityLocalDay(new Date(check.happenedAt),p.timeZone)===date?check:undefined;
   const historyCalibration=calibrationEligible && todayCheck?.pain==='none' && todayCheck.fatigue<=2;
   const usingStarter=Boolean(starter&&!staleBackground&&status==='normal'&&!returning&&!p.pastInjury&&!effort.reportedHard&&!effort.noteworthyHr&&hints.bad===0&&
     phase!=='post-race'&&!(goalDays!==null&&goalDays>=0&&goalDays<=7)&&todayCheck?.pain==='none'&&todayCheck.fatigue<=2);
@@ -256,7 +278,8 @@ export function generateAdaptive(input: Input): Plan {
   if (p.method==='threshold') reasons.push('threshold-guardrail');
   const start = daily.length ? addDays(date,1) : date;
   const horizon = eachDay(start,addDays(date,6));
-  const eligible=horizon.filter(d=>!input.blockedDays?.includes(d)&&(!historyCalibration||!input.reducedDays?.includes(d)&&(!daily.length||daysBetween(date,d)>=2))&&p.minutesByDay[weekdayMon0(d)]>=10 && (!p.runWeekdays||p.runWeekdays.includes(weekdayMon0(d))) && (!g||d<g.date||g.date<date));
+  const explicitDays=new Set((input.planned??[]).filter(p=>known(p,input.asOf)&&p.date>=date).map(p=>p.date));
+  const eligible=horizon.filter(d=>!explicitDays.has(d)&&!input.blockedDays?.includes(d)&&(!historyCalibration||!input.reducedDays?.includes(d)&&(!daily.length||daysBetween(date,d)>=2))&&p.minutesByDay[weekdayMon0(d)]>=10 && (!p.runWeekdays||p.runWeekdays.includes(weekdayMon0(d))) && (!g||d<g.date||g.date<date));
   const selectedCounts=p.sessionsPerWeekOptions?.filter(n=>Number.isInteger(n)&&n>=2&&n<=7)??[];
   const previousFrequency=prior===null?3:Math.max(1,Math.floor(median(weeks.map(w=>new Set(w.map(r=>r.date)).size))));
   const capacity=Math.min(eligible.length,Math.max(0,previousFrequency-Number(daily.length>0)));
@@ -362,7 +385,7 @@ export function generateAdaptive(input: Input): Plan {
     const rep=Math.floor(q/reps);
     const rpe: [number,number] = rep ? block.rpe : [2,3];
     const kind = rep ? controlledLong?'long':block.kind : prior===null?(usingStarter&&starter?(d===starterLong?'long':starter.kind):historyCalibration?'easy':'run_walk'):isLong?'long':'easy';
-    const steps:Session['steps']=rep?[{kind:'warmup',minutes:12}]:kind==='run_walk'&&usingStarter?walkRunSteps(mins):undefined;
+    const steps:Session['steps']=rep?[{kind:'warmup',minutes:12}]:undefined;
     if(steps&&rep){
       for(let i=0;i<reps;i++) {
         steps.push({kind:'work',minutes:rep});
@@ -375,7 +398,7 @@ export function generateAdaptive(input: Input): Plan {
     sessions.push({date:d,kind,minutes:mins,qualityMinutes:rep*reps,rpe,
       ...(usingStarter&&starter?.declaredDistanceM!=null&&mins===starter.minutes?{declaredDistanceM:starter.declaredDistanceM}:{}),
       ...(!rep&&kind!=='run_walk'&&status==='normal'&&p.easyPace?{pace:p.easyPace}:{}),
-      ...(!rep&&!historyCalibration&&!usingStarter&&kind!=='run_walk'&&p.easyHr?{hr:p.easyHr}:{}),...(steps?{steps}:{})});
+      ...(!rep&&!historyCalibration&&!usingStarter&&kind!=='run_walk'&&easyHr?{hr:easyHr}:{}),...(steps?{steps}:{})});
   }
   let proposal=sessions;
   if(status==='normal' && !tapering && phase!=='post-race' && prior!==null && !effort.reportedHard) {
@@ -391,6 +414,12 @@ export function generateAdaptive(input: Input): Plan {
     const longBaseline=habitualLong(date,allKnown,context);
     if(longBaseline)proposal=applyHabitualLong(proposal,longBaseline,input.reducedDays??[]);
   }
+  proposal=proposal.map(s=>{
+    if(s.minutes<=0||s.qualityMinutes>0)return s;
+    if(s.kind==='run_walk')return {...s,steps:walkRunSteps(s.minutes)};
+    const warmup=Math.min(10,Math.floor(s.minutes/4)),cooldown=Math.min(8,Math.floor(s.minutes/4));
+    return {...s,steps:[{kind:'warmup',minutes:warmup},{kind:'work',minutes:s.minutes-warmup-cooldown},{kind:'cooldown',minutes:cooldown}]};
+  });
   return {version:VERSION,date,asOf:input.asOf,status,phase,raceBand:race?.band,focus,recoveryEvidence:hints,returnEvidence,reasons,sessions:proposal,stats:{runs:filtered.length,weeksWithRuns:observed,
     priorWeeklyMinutes:prior!==null?Math.round(prior):null,longestPriorMinutes:longest!==null?Math.round(longest):null,wellnessDays:wellness.length,longestPriorMeters:longestM},limitedByHistory:prior===null,
     ...(usingStarter||runs.length>0?{basis:{questionnaire:usingStarter,recordedRuns:runs.length}}:{})};

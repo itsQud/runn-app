@@ -1,3 +1,4 @@
+import { MaxHrFields, type MaxHrSource } from '../../components/runner/MaxHrFields';
 import { readRunningBackground, type RunningBackground, type RunningPattern } from '../../lib/runningBackground';
 import { RunningBackgroundFields } from '../../components/runner/RunningBackgroundFields';
 // Runner onboarding retains the existing progression and saves; Ritmas owns presentation only.
@@ -35,6 +36,8 @@ interface Race {
   targetTimeS: number | null;
 }
 interface Answers {
+  maxHr?: number | null;
+  maxHrSource?: MaxHrSource;
   coaching?: 'runn' | 'trainer' | 'both' | 'later';
   hasRace?: boolean;
   runningBackground?: RunningBackground;
@@ -52,6 +55,7 @@ interface Answers {
   watch?: 'garmin' | 'strava' | 'none';
 }
 interface OnboardingState {
+  deviceMaxHr?: number;
   profile: { answers: Answers } | null;
   suggestions: { weeklyKm: number; longestKm: number; answers: Pick<Answers, 'weeklyKm' | 'longest'> } | null;
   connected: { garmin: boolean; strava: boolean };
@@ -164,7 +168,7 @@ function Wizard() {
     const s: string[] = ['runningPattern', 'runningBackground', 'race'];
     if (a.hasRace) s.push('raceForm');
     if (!a.hasRace) s.push('aim'); // a clear race goal says what they want
-    s.push('load', 'schedule');
+    s.push('load', 'maxHr', 'schedule');
     if(!adaptiveEligible)s.push('injury');
     if (watchAsked) s.push('watch');
     // Chose Garmin: sign in right here (or skip it for later).
@@ -190,6 +194,7 @@ function Wizard() {
     aim: Boolean(x.aim),
     load: Boolean(x.weeklyKm && (x.weeklyKm === 'none' || x.longest)),
     schedule: Boolean(runningDaysFor(x).length && (countsFor(x).length || runningDaysFor(x).length===1) && x.weekdayTime),
+    maxHr: x.maxHr !== undefined,
     injury: Boolean(x.injury),
     watch: Boolean(x.watch),
     garmin: garmin.connected,
@@ -505,6 +510,9 @@ function Wizard() {
           )}
         </>
       );
+      break;
+    case 'maxHr':
+      body = (<><MaxHrFields lt={lt} initial={a.maxHr} initialSource={a.maxHrSource} deviceMaxHr={state.deviceMaxHr} inputClass={inputClass} onAnswer={(maxHr,maxHrSource)=>setA(x=>({...x,maxHr,maxHrSource}))}/>{continueButton}</>);
       break;
     case 'schedule':
       body = (

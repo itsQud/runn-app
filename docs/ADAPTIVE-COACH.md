@@ -78,3 +78,27 @@ Explicit pace settings, taper, reduced days and verified actual history take pri
 The coach does not ingest already cached Garmin/Strava rows without verified permission
 for this particular use. No provider API requests or provider authorization are added.
 The coach PDF remains a source of general session rhythm only, not athlete inputs.
+
+## Pulse provenance and history coverage
+
+The runner may enter a profile Max HR or explicitly leave it unknown. The source
+and confidence are separate from the per-activity peak. A peak above the configured
+value is an internal review signal, not a profile update or intensity classification.
+An explicit easy HR range takes priority. An independently measured maximum may
+provide the same percentage-of-maximum guidance used by RUNN; an unverified
+estimate does not prescribe a range. RPE and the talk test stay available.
+
+The private coach counts observed runs in the previous 7, 14, 28 and 42 local days.
+Cached consented data informs the live preview, not historical replay, and never
+establishes complete calendar coverage. A closed-week change signal is used only
+when each day in the comparison is certified by an eligible source. Existing
+imports do not certify empty days; an account-level sync date is not coverage.
+The coach reads eligible cached Garmin rows with existing first-party consent and
+makes no provider calls. Strava sync/display is untouched; the adaptive coach does
+not consume its data without confirmed authorization for this use. No weekly time
+in HR zones is inferred from run-average or maximum HR.
+
+Only explicitly comparable, continuous, steady measurements qualify for adaptive
+drift. The activity view no longer presents drift from arbitrary halves or offers
+unverified causes. The planned steps are duration-balanced and do not replace
+existing coach-authored calendar entries.

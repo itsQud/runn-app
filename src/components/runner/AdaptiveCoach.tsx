@@ -1,3 +1,4 @@
+import { MaxHrFields, type MaxHrSource } from './MaxHrFields';
 import { useState, type FormEvent } from 'react';
 import { useApi } from '../../lib/useApi';
 import { api, errorText } from '../../lib/api';
@@ -17,13 +18,14 @@ import { addDays, formatDate, formatDistance } from '../../lib/format';
 import './ritmas-today.css';
 import { btn } from '../styles';
 
-type Profile={useGpsRecordings?:boolean;importedHistoryConsent?:boolean;focus?:'balanced'|'speed'|'endurance';age?:number;experienceMonths?:number;pastInjury:boolean;method:'pyramidal'|'polarized'|'threshold';minutesByDay:number[];runWeekdays?:number[];sessionsPerWeekOptions?:number[];longRunDays?:number[];easyPace?:[number,number];easyHr?:[number,number]};
+type Profile={maxHr?:number|null;maxHrSource?:MaxHrSource;deviceMaxHr?:number;useGpsRecordings?:boolean;importedHistoryConsent?:boolean;focus?:'balanced'|'speed'|'endurance';age?:number;experienceMonths?:number;pastInjury:boolean;method:'pyramidal'|'polarized'|'threshold';minutesByDay:number[];runWeekdays?:number[];sessionsPerWeekOptions?:number[];longRunDays?:number[];easyPace?:[number,number];easyHr?:[number,number]};
 type Data={
   weeklyMix?:WeeklyMix;
   macrocycle?:Macrocycle|null;
   racePreparation?:ReturnType<typeof racePreparationEvidence>|null;
   decisionHistory?:CoachJournal;
-  profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'> & {minutesByDay?:number[]};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
+  loggedHistory?:{days:number;from:string;through:string;runs:number;seconds:number|null;distanceM:number|null}[];
+  profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'|'maxHr'|'maxHrSource'|'deviceMaxHr'|'focus'> & {minutesByDay?:number[]};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
   plan?:{date:string;version:string;status:string;phase:string;recoveryEvidence?:RecoveryEvidence;returnEvidence?:ReturnType<typeof returnContext>;reasons:string[];basis?:{questionnaire:boolean;recordedRuns:number};stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;rpe?:[number,number];declaredDistanceM?:number;habitual?:{kind:'easy'|'recovery'|'long';minutes:number;samples:number;weeks:number;approxDistanceM?:number};pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
   comparison?:{status:string;intent?:{status:'harder-than-planned'|'insufficient-evidence'|'no-clear-overrun';reasons:string[]};planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;rpe?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
 };
@@ -55,7 +57,7 @@ const lt={
   coachLabel:'RUNN planas', intro:'Kitas žingsnis, tavo ritmu.', why:'Kodėl toks pasiūlymas?', sessionDetails:'Treniruotės detalės', chooseWorkout:'Pasirink treniruotę, kad pamatytum jos aprašą.', sessionPurpose:'Paskirtis', sessionDuration:'Trukmė', sessionEffort:'Pastangos', sessionPace:'Tempo gairės', sessionHr:'Pulso gairės', sessionDistance:'Atstumo orientyras', sessionStructure:'Treniruotės dalys', sessionNoPace:'Tempo gairės nenurodytos, nes nėra pakankamai palyginamų įrašų. Bėk pagal pastangas; lengvame bėgime turi galėti kalbėti pilnais sakiniais.', sessionEasyPurpose:'Aerobinė ištvermė. Bėk tolygiai ir lengvai – pastanga 2–3/10, kad galėtum kalbėti pilnais sakiniais.', sessionRecoveryPurpose:'Atsistatymas. Bėk dar lengviau ir trumpiau nei įprastai; jei nuovargis ar skausmas didėja, lėtink arba praleisk.', sessionLongPurpose:'Ištvermė. Bėk ilgiau, bet išlaikyk pokalbio tempą; finišuok jausdamas, kad galėtum tęsti.', sessionTempoPurpose:'Kontroliuojamas greitesnis darbas. Sunkus, bet valdomas; ne sprintas. Laikykis žemiau pateiktos dalių sekos.', sessionIntervalsPurpose:'Greitesnes atkarpas bėk vienodu ritmu, tarp jų lengvai atsistatyk. Pirmų atkarpų nebėk greičiau už paskutines.', sessionRunWalkPurpose:'Pradėk arba atnaujink bėgimą saugiai, kaitaliodamas lengvą bėgimą ir ėjimą pagal nurodytas atkarpas.', sessionRaceReviewPurpose:'Tai varžybų dienos žymėjimas, o ne įprasta treniruotė. Vadovaukis atskiru varžybų planu.', sessionInitialWeekTitle:'Kalibravimo savaitė', sessionInitialWeekNote:'Visi bėgimai šią savaitę sąmoningai lengvi: neturime pakankamai naujų bėgimų tavo krūviui tiksliai įvertinti. Laikomės anketoje nurodyto dažnio ir trukmės; bėk pokalbio tempu, 2–3/10. Užregistruok atliktus bėgimus, kad kitas pasiūlymas remtųsi faktiniu krūviu.', nextRun:'Kitas bėgimas', noRun:'Bėgimas dar nesiūlomas', extra:'Papildomi treniruočių nustatymai',
   title:'Adaptyvus treneris (bandomoji versija)', show:'Atverti', options:'Profilis ir sutikimas', age:'Amžius', xp:'Bėgimo patirtis (mėn.)', method:'Metodika',
   pyramid:'Piramidinė', polarized:'Poliarizuota', threshold:'Slenkstinė (ribota)', injured:'Anksčiau patyriau bėgimo traumą',
-  consent:'Sutinku, kad RUNN mano asmeniniams treniruočių pasiūlymams naudotų anketos atsakymus, šiame profilyje įrašytus duomenis ir jau RUNN išsaugotus bėgimus, įskaitant iš Garmin ar Strava importuotus įrašus. Adaptyvaus trenerio duomenis galiu ištrinti.', save:'Išsaugoti',
+  consent:'Sutinku, kad RUNN mano asmeniniams treniruočių pasiūlymams naudotų anketos atsakymus, šiame profilyje įrašytus duomenis ir jau RUNN išsaugotus bėgimus, įskaitant leidžiamus importuotus įrašus. Adaptyvaus trenerio duomenis galiu ištrinti.', save:'Išsaugoti',
   private:'Pasiūlymai kalendoriuje pažymėti atskirai. Jie nekeičia išsaugotų treniruočių ir nesiunčiami į laikrodį.',
   completedRace:'Pridėti įvykusias varžybas', completedNote:'Įrašyk tik varžybas, kurias iš tikrųjų bėgai. Tai nekeičia būsimo tikslo.', planned:'Įrašyti savo suplanuotą treniruotę', plannedKind:'Treniruotės tipas', steps:'Darbo intervalai (sek., per kablelį)', plannedPace:'Planuotas tempas (sek./km)', check:'Šiandienos savijauta', fatigue:'Nuovargis (1–5)', pain:'Skausmas ar simptomai', none:'Nėra', mild:'Jaučiamas nedidelis skausmas',
   worsening:'Stiprėjantis skausmas', gait:'Skausmas keičia žingsnį', urgent:'Krūtinės skausmas, alpimas ar neįprastai stiprus dusulys',
@@ -98,7 +100,7 @@ const en:typeof lt={
   coachLabel:'RUNN plan', intro:'Your next step, at your pace.', why:'Why this suggestion?', sessionDetails:'Workout details', chooseWorkout:'Select a run to see its details.', sessionPurpose:'Purpose', sessionDuration:'Duration', sessionEffort:'Effort', sessionPace:'Pace guidance', sessionHr:'Heart-rate guidance', sessionDistance:'Distance estimate', sessionStructure:'Session structure', sessionNoPace:'No target pace is shown because there are not enough comparable records. Run by effort; on an easy run you should be able to speak in full sentences.', sessionEasyPurpose:'Aerobic endurance. Keep the run relaxed and even at RPE 2–3/10, easy enough to speak in full sentences.', sessionRecoveryPurpose:'Recovery. Keep it gentler and shorter than a normal easy run; slow down or skip if fatigue or pain increases.', sessionLongPurpose:'Endurance. Run longer while staying conversational; finish feeling you could continue.', sessionTempoPurpose:'Controlled faster work. Hard but manageable, never a sprint. Follow the session structure below.', sessionIntervalsPurpose:'Run faster repetitions evenly with easy recovery between them. Do not start faster than you can finish.', sessionRunWalkPurpose:'Build or resume running safely by alternating easy jogging and walking as listed below.', sessionRaceReviewPurpose:'This marks race day rather than a regular workout. Follow your separate race plan.', sessionInitialWeekTitle:'Calibration week', sessionInitialWeekNote:'Every run this week is intentionally easy: there is not enough recent run history to assess your current load reliably. We are using the frequency and duration from your answers; keep a conversational effort (2–3/10). Log completed runs so the next suggestion can respond to your training.', nextRun:'Next run', noRun:'No run suggested yet', extra:'Additional training preferences',
   title:'Adaptive coach (beta)',show:'Open',options:'Profile and consent',age:'Age',xp:'Running experience (months)',method:'Method',
   pyramid:'Pyramidal',polarized:'Polarized',threshold:'Threshold (limited)',injured:'I have had a running injury',
-  consent:'I agree RUNN may use my questionnaire answers, entries in this profile, and runs already saved in RUNN, including runs imported from Garmin or Strava, for private training suggestions. I can delete my adaptive coach data.',save:'Save',
+  consent:'I agree RUNN may use my questionnaire answers, entries in this profile, and runs already saved in RUNN, including permitted imported runs, for private training suggestions. I can delete my adaptive coach data.',save:'Save',
   private:'Suggestions are labeled separately in the calendar. They do not edit saved workouts or go to your watch.',
   completedRace:'Log a completed race', completedNote:'Only log races you actually ran. This does not change your next goal.', planned:'Log your original planned workout', plannedKind:'Session type', steps:'Work intervals (seconds, comma separated)', plannedPace:'Planned pace (seconds/km)', check:'How you feel today',fatigue:'Fatigue (1–5)',pain:'Pain or symptoms',none:'None',mild:'Mild pain',worsening:'Worsening pain',gait:'Pain changes my gait',
   urgent:'Chest pain, fainting or unusual severe breathlessness',add:'Log your completed run',date:'Date',time:'Duration (minutes)',dist:'Distance (km)',hr:'Average heart rate',
@@ -242,8 +244,6 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     return workout.sessions.find(s=>s.date===date)??{date,kind:'already-recorded',minutes:0};
   }) : [];
   const selectedSession=workout?.sessions.find(s=>s.date===selectedSessionDate&&s.minutes>0);
-  const initialEasyWeek=Boolean(workout?.basis?.questionnaire&&workout.basis.recordedRuns===0&&
-    workout.sessions.filter(s=>s.minutes>0).length>=2&&workout.sessions.filter(s=>s.minutes>0).every(s=>s.kind==='easy'));
   const reasons=workout?.reasons??[];
   const safetyHold=reasons.includes('urgent-symptoms')||reasons.includes('pain-hold')||reasons.includes('adult-scope');
   const needsCheckin=!next&&!safetyHold&&(reasons.includes('history-calibration-checkin')||reasons.includes('post-race-checkin')||reasons.includes('break-checkin'));
@@ -273,10 +273,6 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
           ...(workout.basis.recordedRuns?[workout.basis.recordedRuns+(l===lt?' bėg.':' runs')]:[])].join(' · ')}
       </p>}
       {next&&workout.status==='reduced'&&visibleReason&&<p className="ritmas-overview-hint">{item(visibleReason)}</p>}
-      {initialEasyWeek&&<aside className="ritmas-plan-context" aria-label={l.sessionInitialWeekTitle}>
-        <p className="ritmas-kicker">{l.sessionInitialWeekTitle}</p>
-        <p>{l.sessionInitialWeekNote}</p>
-      </aside>}
       {next&&workout.returnEvidence?.confirmed?.active&&<p className="ritmas-plan-badge">{item('reported-break-return')}</p>}
       <p role="status" className="sr-only">{planRefresh&&(planRefresh==='run'?l.runSaved+' ':planRefresh==='duplicate'?l.runDuplicate+' ':planRefresh==='trial'?l.trialSaved+' ':planRefresh==='trial-duplicate'?l.trialDupe+' ':'')}
         {read.loading?l.pendingPlan:!read.error&&planRefresh?l.updatedPlan:''}</p>
@@ -319,17 +315,22 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
           {'habitual' in selectedSession&&(selectedSession.habitual?.approxDistanceM??selectedSession.declaredDistanceM)!=null&&
             <div><span>{l.sessionDistance}</span><strong>{formatDistance((selectedSession.habitual?.approxDistanceM??selectedSession.declaredDistanceM)!,units)}</strong></div>}
         </div>
-        {!selectedSession.pace&&(selectedSession.kind==='easy'||selectedSession.kind==='recovery'||selectedSession.kind==='long')&&
-          <p className="ritmas-overview-hint">{l.sessionNoPace}</p>}
         {selectedSession.steps&&selectedSession.steps.length>0&&<div>
           <p className="ritmas-kicker">{l.sessionStructure}</p>
           <ol className="ritmas-session-steps">{selectedSession.steps.map((step,i)=><li key={i}>
-            <span>{item(step.kind)}</span><strong>{duration(step.minutes)}</strong>
+            <span>{step.kind==='work'&&selectedSession.qualityMinutes===0?(l===lt?'Pokalbio tempu':'Conversational pace'):item(step.kind)}</span><strong>{duration(step.minutes)}</strong>
           </li>)}</ol>
         </div>}
       </section>}
     </section>}
     {p&&read.data.weeklyMix&&<WeeklyTrainingMix mix={read.data.weeklyMix} lang={l===lt?'lt':'en'}/>}
+    {p&&Boolean(read.data.loggedHistory?.length)&&<details className="ritmas-editor">
+      <summary className="font-semibold">{l===lt?'Įrašyti bėgimai':'Logged runs'}</summary>
+      <dl className="grid gap-3 sm:grid-cols-2">{read.data.loggedHistory?.map(w=><div key={w.days}>
+        <dt>{formatDate(w.from,{month:'short',day:'numeric'})} – {formatDate(w.through,{month:'short',day:'numeric'})}</dt>
+        <dd>{w.runs} {l===lt?'bėg.':'runs'}{w.seconds!==null?' · '+duration(Math.round(w.seconds/60)):''}{w.distanceM!==null?' · '+formatDistance(w.distanceM,units):''}</dd>
+      </div>)}</dl>
+    </details>}
     {p&&!needsCheckin&&<details className="ritmas-editor"><summary className="font-semibold">{l.check}</summary>{checkinForm}</details>}
     {p&&workout?.recoveryEvidence&&<RecoveryDecisionPanel evidence={workout.recoveryEvidence} returnEvidence={workout.returnEvidence} reasons={workout.reasons} status={workout.status} lt={l===lt} reasonLabel={item}/>}
     {p&&read.data.decisionHistory&&<CoachDecisionJournal history={read.data.decisionHistory} lt={l===lt} busy={busy} item={item}
@@ -344,13 +345,21 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
       <form key={p?'saved':'setup'} className="mt-2 space-y-3" onSubmit={submit(f=>{
         const runWeekdays=selectedNumbers(f,'runDay',WEEKDAYS_MON0);
         if(!runWeekdays.length){setError(l.pickAtLeastOneDay);return;}
-        void perform('/profile','PUT',{consent:f.has('consent'),importedHistoryConsent:f.has('consent'),useGpsRecordings:f.has('gps-recordings'),age:field(f,'age'),experienceMonths:field(f,'xp'),pastInjury:f.has('injury'),method:p?.method??'pyramidal',focus:f.get('focus'),runWeekdays,minutesByDay:Array.from({length:7},(_,i)=>runWeekdays.includes(i)?field(f,'d'+i):0),sessionsPerWeekOptions:selectedNumbers(f,'weekly',PLAN_COUNTS),longRunDays:selectedNumbers(f,'longDay',WEEKDAYS_MON0).filter(n=>runWeekdays.includes(n)),easyPace:range(f,'pace'),easyHr:range(f,'hr')});
+        const fatigue=field(f,'initialFatigue'),pain=f.get('initialPain');
+        if(!p&&Boolean(fatigue)!=Boolean(pain)){setError(l===lt?'Pažymėk ir nuovargį, ir ar šiuo metu skauda.':'Enter both fatigue and whether you have pain.');return;}
+        void perform('/profile','PUT',{consent:f.has('consent'),importedHistoryConsent:f.has('consent'),timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,initialCheckIn:!p&&fatigue!=null&&pain?{fatigue,pain}:undefined,useGpsRecordings:f.has('gps-recordings'),age:field(f,'age'),experienceMonths:field(f,'xp'),pastInjury:f.has('injury'),method:p?.method??'pyramidal',focus:f.get('focus'),runWeekdays,minutesByDay:Array.from({length:7},(_,i)=>runWeekdays.includes(i)?field(f,'d'+i):0),sessionsPerWeekOptions:selectedNumbers(f,'weekly',PLAN_COUNTS),longRunDays:selectedNumbers(f,'longDay',WEEKDAYS_MON0).filter(n=>runWeekdays.includes(n)),easyPace:range(f,'pace'),easyHr:range(f,'hr'),maxHr:f.get('maxHrChoice')==='unknown'?null:field(f,'maxHr'),maxHrSource:f.has('maxHrSource')?f.get('maxHrSource'):undefined});
       })}>
         <div className="grid gap-2 sm:grid-cols-3">
           <label>{l.age}<input required type="number" min={18} max={100} name="age" defaultValue={p?.age} className={inputClass}/></label>
           <label>{l.xp}<input required type="number" min={0} max={1000} name="xp" defaultValue={p?.experienceMonths} className={inputClass}/></label>
         </div>
-        <label className="block">{l.priority}<select name="focus" defaultValue={p?.focus??'balanced'} className={inputClass}><option value="balanced">{l.balanced}</option><option value="speed">{l.speed}</option><option value="endurance">{l.endurance}</option></select></label>
+        <label className="block">{l.priority}<select name="focus" defaultValue={schedule?.focus??'balanced'} className={inputClass}><option value="balanced">{l.balanced}</option><option value="speed">{l.speed}</option><option value="endurance">{l.endurance}</option></select></label>
+        {!p&&<fieldset className="grid gap-2 sm:grid-cols-2">
+          <legend className="font-semibold">{l.check}</legend>
+          <label>{l.fatigue}<input name="initialFatigue" type="number" min={1} max={5} className={inputClass}/></label>
+          <label>{l.pain}<select name="initialPain" defaultValue="" className={inputClass}><option value="">{l.select}</option>{(['none','mild','worsening','gait','urgent'] as const).map(k=><option key={k} value={k}>{l[k]}</option>)}</select></label>
+        </fieldset>}
+        <MaxHrFields lt={l===lt} initial={p?.maxHr===undefined?schedule?.maxHr:p.maxHr} initialSource={p?.maxHr===undefined?schedule?.maxHrSource:p.maxHrSource} deviceMaxHr={schedule?.deviceMaxHr??p?.deviceMaxHr} inputClass={inputClass}/>
         <RunWeekdayFields l={l} profile={p} schedule={read.data.scheduleDefaults} />
         <fieldset><legend>{l.weeklyOptions}</legend><div className="flex flex-wrap gap-2">
           {PLAN_COUNTS.map(n=><label key={n} className="flex items-center gap-1 rounded-lg border border-outline-variant px-3 py-2"><input name="weekly" type="checkbox" value={n} defaultChecked={schedule?.sessionsPerWeekOptions?.includes(n)}/>{n}</label>)}
@@ -377,12 +386,13 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         const {context,missingDevice}=readRunContext(f);
         if(missingDevice){setError(l===lt?'Įrašyk dinamikos matavimo įrenginį.':'Enter the device used to measure running dynamics.');return;}
         const steadyMeasurement=lines.length?{originalMeasurement:true,steady:true,flat:true,continuous:true,comparableConditions:true,comparisonGroup:field(f,'steadyGroup'),splits:measurements}:undefined;
-        void perform('/runs','POST',{ownData:f.has('owned'),runs:[{date:f.get('date'),kind:f.get('kind')||undefined,seconds:Math.round((field(f,'time')??0)*60),distanceM:km==null?undefined:km*1000,avgHr:field(f,'hr'),rpe:field(f,'rpe'),perceivedActual:intended==='easy'||intended==='hard'?intended:undefined,hard:intended==='easy'?false:intended==='hard'?true:undefined,intervals:split(f),steadyMeasurement,context}]});})}>
+        void perform('/runs','POST',{ownData:f.has('owned'),runs:[{date:f.get('date'),kind:f.get('kind')||undefined,seconds:Math.round((field(f,'time')??0)*60),distanceM:km==null?undefined:km*1000,avgHr:field(f,'hr'),activityMaxHr:field(f,'activityMaxHr'),rpe:field(f,'rpe'),perceivedActual:intended==='easy'||intended==='hard'?intended:undefined,hard:intended==='easy'?false:intended==='hard'?true:undefined,intervals:split(f),steadyMeasurement,context}]});})}>
         <label>{l.date}<input name="date" type="date" required max={localDay()} defaultValue={localDay()} className={inputClass}/></label>
         <label>{l.plannedKind}<select name="kind" className={inputClass}><option value="">{l.unknownLoad}</option>{(['recovery','easy','long','tempo','intervals'] as const).map(k=><option key={k} value={k}>{item(k)}</option>)}</select></label>
         <label>{l.time}<input name="time" type="number" required min={1} max={1080} step={0.1} className={inputClass}/></label>
         <label>{l.dist}<input name="km" type="number" min={0.01} max={200} step={0.01} className={inputClass}/></label>
         <label>{l.hr}<input name="hr" type="number" min={40} max={240} className={inputClass}/></label>
+        <label>{l===lt?"Veiklos pulso pikas (bpm)":"Activity peak heart rate (bpm)"}<input name="activityMaxHr" type="number" min={40} max={240} className={inputClass}/></label>
         <label className="sm:col-span-2">{l.intendedLoad}<select name="intended" defaultValue="unknown" className={inputClass}>
           <option value="unknown">{l.unknownLoad}</option><option value="easy">{l.easyLoad}</option><option value="hard">{l.hardLoad}</option>
         </select></label>
@@ -434,6 +444,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         <label>{l.dist}<input name="km" type="number" min={0.01} max={200} step={0.01} className={inputClass}/></label>
         <label>{l.plannedPace}<input name="pace" type="number" min={130} max={1200} className={inputClass}/></label>
         <label>{l.hr}<input name="hr" type="number" min={40} max={240} className={inputClass}/></label>
+        <label>{l===lt?"Veiklos pulso pikas (bpm)":"Activity peak heart rate (bpm)"}<input name="activityMaxHr" type="number" min={40} max={240} className={inputClass}/></label>
         <label className="sm:col-span-3">{l.steps}<input name="steps" maxLength={150} className={inputClass}/></label>
         <label className="sm:col-span-3"><input name="owned" type="checkbox" required/> {l.owned}</label>
         <button className={btn.secondary} disabled={busy}>{l.save}</button>

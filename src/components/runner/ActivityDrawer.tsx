@@ -131,14 +131,18 @@ function HrZones({ time, hr, maxHr }: { time: number[]; hr: (number | null)[]; m
     const secs = [0, 0, 0, 0, 0];
     for (let i = 1; i < hr.length; i++) {
       const v = hr[i];
-      if (v == null) continue;
-      const f = v / maxHr;
-      const z = bounds.findIndex((b, j) => j < 5 && f >= b && f < bounds[j + 1]);
-      if (z >= 0) secs[z] += Math.min(30, time[i] - time[i - 1]);
+      const prior=hr[i-1];
+      const dt=time[i]-time[i-1];
+      if(v==null||prior==null||v<40||v>240||prior<40||prior>240||!Number.isFinite(dt)||dt<=0||dt>15)continue;
+      const f = (v+prior)/2 / maxHr;
+      const z = bounds.findIndex((b, j) => j < 5 && f >= (j===0?0:b) && f < bounds[j + 1]);
+      if (z >= 0) secs[z] += dt;
     }
-    const total = secs.reduce((s, v) => s + v, 0) || 1;
+    const total = secs.reduce((s, v) => s + v, 0);
+    if(total<300||total<.8*(time.at(-1)!-time[0]))return [];
     return secs.map((s, i) => ({ zone: i + 1, secs: s, share: s / total, from: Math.round(bounds[i] * maxHr), to: i < 4 ? Math.round(bounds[i + 1] * maxHr) - 1 : maxHr }));
   }, [time, hr, maxHr]);
+  if(!zones.length)return null;
   return (
     <ul className="space-y-2">
       {zones.map((z) => (
@@ -174,43 +178,7 @@ interface Finding {
 function conditionFindings(d: Details, isRun: boolean, maxHr: number | null, vdot: number | null): Finding[] {
   const out: Finding[] = [];
   const hr = d.series.heartRate;
-  const speed = d.series.speed;
-  const dur = d.time.length ? d.time[d.time.length - 1] - d.time[0] : 0;
-
-  // Aerobic base: on a steady run of 20+ minutes, how much more heart rate the same pace costs at the end.
-  if (isRun && hr && speed && dur >= 20 * 60) {
-    const half = d.time[0] + dur / 2;
-    const start = d.time[0] + Math.min(600, dur * 0.15); // skip the warm-up
-    const eff = (from: number, to: number) => {
-      let sp = 0;
-      let h = 0;
-      let n = 0;
-      for (let i = 0; i < d.time.length; i++) {
-        if (d.time[i] < from || d.time[i] >= to || hr[i] == null || speed[i] == null || speed[i]! < 1) continue;
-        sp += speed[i]!;
-        h += hr[i]!;
-        n++;
-      }
-      return n > 30 ? sp / h : null;
-    };
-    const e1 = eff(start, half);
-    const e2 = eff(half, d.time[0] + dur);
-    if (e1 && e2) {
-      const drift = Math.round((1 - e2 / e1) * 1000) / 10;
-      const tone = drift < 5 ? 'good' : drift < 10 ? 'ok' : 'bad';
-      out.push({
-        tone,
-        title: t('Aerobic base'),
-        text:
-          tone === 'good'
-            ? t('Heart rate stayed steady for the pace (drift {n} %): a good aerobic base.', { n: num(Math.max(0, drift), 1) })
-            : tone === 'ok'
-              ? t('Heart rate crept up {n} % for the same pace in the second half. More easy runs will help.', { n: num(drift, 1) })
-              : t('Heart rate rose {n} % for the same pace: tiredness, heat or too little easy running.', { n: num(drift, 1) }),
-      });
-    }
-  }
-
+  // Unknown session structure, stops and conditions cannot establish steady-run drift.
   // Effort: where the heart rate spent its time.
   if (hr && maxHr) {
     const secs = [0, 0, 0, 0, 0];
@@ -370,11 +338,12 @@ export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: st
 
   const d = data?.details ?? null;
   const a = data?.activity;
+  const profileMaxHr=data?.maxHr;
   const catalog = useMemo(() => metricCatalog(units), [units]);
   const metrics = useMemo<MetricMeta[]>(() => {
     if (!d) return [];
     const isRun = a?.isRun ?? true;
-    const maxHr = data?.maxHr ?? d.summary.maxHr;
+    const maxHr = data?.maxHr;
     // Pace and running form say nothing for strength, cycling or other non-runs.
     const runOnly = new Set(['speed', 'gradeAdjustedSpeed', 'groundContactTime', 'groundContactBalance', 'verticalOscillation', 'verticalRatio', 'strideLength']);
     const keys = Object.keys(d.series)
@@ -440,7 +409,7 @@ export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: st
 
           {data && !d && <p className="text-sm font-body text-on-surface-variant">{t('No detailed recording is available for this activity.')}</p>}
 
-          {d && a && <ConditionPanel details={d} isRun={a.isRun} maxHr={data?.maxHr ?? s.maxHr ?? null} vdot={data?.vdot ?? null} />}
+          {d && a && <ConditionPanel details={d} isRun={a.isRun} maxHr={data?.maxHr ?? null} vdot={data?.vdot ?? null} />}
 
           {d && (
             <div className="grid gap-8 xl:grid-cols-[1fr_380px]">
@@ -488,11 +457,11 @@ export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: st
                     </p>
                   </section>
                 )}
-                {d.series.heartRate && (data?.maxHr ?? s.maxHr) && (
+                {d.series.heartRate && profileMaxHr && (
                   <section className="space-y-3">
                     <h3 className="font-headline text-lg text-on-surface">{t('Heart rate zones')}</h3>
-                    <HrZones time={d.time} hr={d.series.heartRate} maxHr={(data?.maxHr ?? s.maxHr)!} />
-                    <p className="text-xs font-label text-on-surface-variant">{t('Garmin zones: % of your max heart rate ({n} bpm).', { n: num((data?.maxHr ?? s.maxHr)!, 0) })}</p>
+                    <HrZones time={d.time} hr={d.series.heartRate} maxHr={profileMaxHr} />
+                    <p className="text-xs font-label text-on-surface-variant">{t('Garmin zones: % of your max heart rate ({n} bpm).', { n: num(profileMaxHr, 0) })}</p>
                   </section>
                 )}
               </aside>

@@ -102,3 +102,12 @@ Only explicitly comparable, continuous, steady measurements qualify for adaptive
 drift. The activity view no longer presents drift from arbitrary halves or offers
 unverified causes. The planned steps are duration-balanced and do not replace
 existing coach-authored calendar entries.
+
+### Actionable easy starts
+
+A complete recent regular-running questionnaire or at least two eligible recorded days
+over 14 closed days (including one in the last seven) can support a conservative easy
+preview without daily check-in. Missing wellbeing is not a positive observation. Sparse
+history never unlocks hard work or inferred HR/pace. Medical holds, reported breaks,
+recent races and late-taper safeguards still take priority. Workout steps appear in the
+main plan; the weekly mix calculation remains available internally.

@@ -8,19 +8,16 @@ import { Card } from '../ui';
 import { CoachDecisionJournal, type CoachJournal } from './CoachDecisionJournal';
 import { RecoveryDecisionPanel, type RecoveryEvidence } from './RecoveryDecisionPanel';
 import { RunContextFields, readRunContext } from './RunContextPanel';
-import { WeeklyTrainingMix } from './WeeklyTrainingMix';
-import type { WeeklyMix } from '../../../server/adaptiveCoach/weeklyTrainingMix';
 import { MacrocycleOutline, PreparationEvidence } from './MacrocycleOutline';
 import type { racePreparationEvidence } from '../../../server/adaptiveCoach/racePreparation';
 import type { Macrocycle } from '../../../server/adaptiveCoach/macrocycle';
 import type { returnContext } from '../../../server/adaptiveCoach/returnContext';
-import { addDays, formatDate, formatDistance } from '../../lib/format';
+import { formatDate, formatDistance } from '../../lib/format';
 import './ritmas-today.css';
 import { btn } from '../styles';
 
 type Profile={maxHr?:number|null;maxHrSource?:MaxHrSource;deviceMaxHr?:number;useGpsRecordings?:boolean;importedHistoryConsent?:boolean;focus?:'balanced'|'speed'|'endurance';age?:number;experienceMonths?:number;pastInjury:boolean;method:'pyramidal'|'polarized'|'threshold';minutesByDay:number[];runWeekdays?:number[];sessionsPerWeekOptions?:number[];longRunDays?:number[];easyPace?:[number,number];easyHr?:[number,number]};
 type Data={
-  weeklyMix?:WeeklyMix;
   macrocycle?:Macrocycle|null;
   racePreparation?:ReturnType<typeof racePreparationEvidence>|null;
   decisionHistory?:CoachJournal;
@@ -239,14 +236,12 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     const purposes:Record<string,string>={easy:l.sessionEasyPurpose,recovery:l.sessionRecoveryPurpose,long:l.sessionLongPurpose,tempo:l.sessionTempoPurpose,intervals:l.sessionIntervalsPurpose,run_walk:l.sessionRunWalkPurpose,race_review:l.sessionRaceReviewPurpose};
     return purposes[kind]??l.sessionEasyPurpose;
   };
-  const week=workout&&workout.status!=='hold' ? Array.from({length:7},(_,i)=>{
-    const date=addDays(workout.date,i);
-    return workout.sessions.find(s=>s.date===date)??{date,kind:'already-recorded',minutes:0};
-  }) : [];
-  const selectedSession=workout?.sessions.find(s=>s.date===selectedSessionDate&&s.minutes>0);
+  const week=suggestions;
+  const selectedSession=week.find(s=>s.date===selectedSessionDate&&s.minutes>0)??week.find(s=>s.minutes>0);
   const reasons=workout?.reasons??[];
   const safetyHold=reasons.includes('urgent-symptoms')||reasons.includes('pain-hold')||reasons.includes('adult-scope');
   const needsCheckin=!next&&!safetyHold&&(reasons.includes('history-calibration-checkin')||reasons.includes('post-race-checkin')||reasons.includes('break-checkin'));
+  const needsBackground=!next&&!needsCheckin&&!safetyHold&&(reasons.includes('initial-background-stale')||reasons.includes('initial-background-incomplete')||reasons.includes('limited-history')&&!reasons.includes('initial-low-capacity')&&!reasons.includes('break-no-load-baseline'));
   const visibleReason=['initial-low-capacity','pain-reduce','fatigue-reduce','post-race-protection','break-no-load-baseline','recovery-signals','distance-and-effort','effort-and-recovery','session-effort','recent-load','limited-history'].find(k=>reasons.includes(k));
   if(!read.data) return <p className="mt-3" role={read.error?'alert':'status'}>{read.error??'…'}</p>;
   const checkinForm=<form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={submit(f=>{
@@ -262,31 +257,23 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     {p&&workout&&<section className="ritmas-plan" aria-busy={read.loading||busy}>
       <div className="ritmas-plan-lead">
         <div><p className="ritmas-kicker">{l.plan}</p>
-          <h2>{workout.status==='hold' ? l.noRun : l===lt?'Savaitės planas':'Weekly plan'}</h2>
+          <h2>{l===lt?'Savaitės planas':'Weekly plan'}</h2>
           {week.length>0&&<p className="ritmas-overview-hint">{week.filter(s=>s.minutes>0).length} {l===lt?'tren.':'workouts'} · {duration(week.reduce((n,s)=>n+s.minutes,0))}</p>}
         </div>
         <button type="button" className={btn.secondary} disabled={read.loading||busy}
           onClick={()=>{setError(undefined);setPlanRefresh('manual');read.reload();}} aria-label={l.refreshPlan}>{l.update}</button>
       </div>
-      {next&&workout.basis&&<p className="ritmas-overview-hint">
-        {[...(workout.basis.questionnaire?[l===lt?'Pagal anketą':'From questionnaire']:[]),
-          ...(workout.basis.recordedRuns?[workout.basis.recordedRuns+(l===lt?' bėg.':' runs')]:[])].join(' · ')}
-      </p>}
       {next&&workout.status==='reduced'&&visibleReason&&<p className="ritmas-overview-hint">{item(visibleReason)}</p>}
-      {next&&workout.returnEvidence?.confirmed?.active&&<p className="ritmas-plan-badge">{item('reported-break-return')}</p>}
       <p role="status" className="sr-only">{planRefresh&&(planRefresh==='run'?l.runSaved+' ':planRefresh==='duplicate'?l.runDuplicate+' ':planRefresh==='trial'?l.trialSaved+' ':planRefresh==='trial-duplicate'?l.trialDupe+' ':'')}
         {read.loading?l.pendingPlan:!read.error&&planRefresh?l.updatedPlan:''}</p>
       {read.error&&<p role="alert" className="text-error">{read.error}</p>}
       {workout.reasons.includes('urgent-symptoms')?<p className="ritmas-alert" role="alert">{l.urgentHint}</p>:workout.reasons.includes('pain-hold')?<p className="ritmas-alert">{l.concern}</p>:workout.reasons.includes('adult-scope')&&<p>{l.noAge}</p>}
-      {!next&&!needsCheckin&&!safetyHold&&visibleReason&&<p>{item(visibleReason)}</p>}
-      {!next&&!needsCheckin&&!safetyHold&&(reasons.includes('initial-background-stale')||reasons.includes('initial-background-incomplete'))&&
-        <div><p className="ritmas-overview-hint">{reasons.includes('initial-background-stale')
-          ?(l===lt?'Patikslink, kaip bėgioji dabar.':'Update your current running habits.')
-          :(l===lt?'Patikslink įprastą bėgimo trukmę, dažnumą arba paskutinį bėgimą.':'Add your usual run duration, frequency or last run.')}</p>
-          <a className={btn.secondary} href="#/welcome">{l===lt?'Atnaujinti klausimyną':'Update questionnaire'}</a></div>}
-
+      {needsBackground&&<div className="space-y-2">
+        <p>{l===lt?'Patikslink, kaip dažnai ir kiek laiko dabar bėgi.':'Add your current running frequency and typical run duration.'}</p>
+        <a className={btn.secondary} href="#/welcome">{l===lt?'Atnaujinti klausimyną':'Update questionnaire'}</a>
+      </div>}
+      {!next&&!needsCheckin&&!needsBackground&&!safetyHold&&<p>{visibleReason?item(visibleReason):(l===lt?'Šiam laikotarpiui nėra suplanuotų bėgimų.':'There are no suggested runs in this period.')}</p>}
       {needsCheckin&&<div className="mt-3"><p>{reasons.includes('post-race-checkin')?item('post-race-checkin'):reasons.includes('break-checkin')?item('break-checkin'):l.checkToStart}</p>{checkinForm}</div>}
-      {week.some(s=>s.minutes>0)&&<p className="ritmas-overview-hint">{l.chooseWorkout}</p>}
       {week.length>0&&<ol className="ritmas-plan-list">{week.map(s=>{
         const approximateDistance='habitual' in s?(s.habitual?.approxDistanceM??s.declaredDistanceM):undefined;
         const isSelected=selectedSession?.date===s.date;
@@ -299,7 +286,7 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
               {approximateDistance!=null&&<span className="ritmas-overview-hint">{l.sessionDistance}: {formatDistance(approximateDistance,units)}</span>}
             </button>
           ):<div className="ritmas-plan-row"><span className="ritmas-plan-date">{formatDate(s.date,{weekday:'short',month:'short',day:'numeric'})}</span>
-            <strong>{s.kind==='already-recorded'?(l===lt?'Bėgimas įrašytas':'Run logged'):item(s.kind)}</strong></div>}
+            <strong>{item(s.kind)}</strong></div>}
         </li>;
       })}</ol>}
       {selectedSession&&<section id="ritmas-selected-session" className="ritmas-session-details-card" aria-live="polite">
@@ -323,23 +310,12 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         </div>}
       </section>}
     </section>}
-    {p&&read.data.weeklyMix&&<WeeklyTrainingMix mix={read.data.weeklyMix} lang={l===lt?'lt':'en'}/>}
-    {p&&Boolean(read.data.loggedHistory?.length)&&<details className="ritmas-editor">
-      <summary className="font-semibold">{l===lt?'Įrašyti bėgimai':'Logged runs'}</summary>
-      <dl className="grid gap-3 sm:grid-cols-2">{read.data.loggedHistory?.map(w=><div key={w.days}>
-        <dt>{formatDate(w.from,{month:'short',day:'numeric'})} – {formatDate(w.through,{month:'short',day:'numeric'})}</dt>
-        <dd>{w.runs} {l===lt?'bėg.':'runs'}{w.seconds!==null?' · '+duration(Math.round(w.seconds/60)):''}{w.distanceM!==null?' · '+formatDistance(w.distanceM,units):''}</dd>
-      </div>)}</dl>
-    </details>}
-    {p&&!needsCheckin&&<details className="ritmas-editor"><summary className="font-semibold">{l.check}</summary>{checkinForm}</details>}
-    {p&&workout?.recoveryEvidence&&<RecoveryDecisionPanel evidence={workout.recoveryEvidence} returnEvidence={workout.returnEvidence} reasons={workout.reasons} status={workout.status} lt={l===lt} reasonLabel={item}/>}
-    {p&&read.data.decisionHistory&&<CoachDecisionJournal history={read.data.decisionHistory} lt={l===lt} busy={busy} item={item}
-      act={on=>void perform('/decision-history',on?'PUT':'DELETE',on?{consent:true}:undefined)}/>}
-    {p&&read.data.racePreparation&&<PreparationEvidence e={read.data.racePreparation} lang={l===lt?'lt':'en'}/>}
     {error&&<p role="alert" className="text-error">{error}</p>}
     <details className="ritmas-editor" open={!p || undefined}>
       <summary className="font-semibold">{l.settings}</summary>
       <div className="mt-3 space-y-3">
+    {p&&!needsCheckin&&<details className="ritmas-editor"><summary className="font-semibold">{l.check}</summary>{checkinForm}</details>}
+
     <details className="ritmas-editor" open={!p}>
       <summary className="font-semibold">{l.options}</summary>
       <form key={p?'saved':'setup'} className="mt-2 space-y-3" onSubmit={submit(f=>{
@@ -374,7 +350,21 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         <button className={btn.primary} disabled={busy}>{l.save}</button>
       </form>
     </details>
-    {p&&<>
+    {p&&<details className="ritmas-subdetails">
+      <summary>{l===lt?'Duomenys ir istorija':'Data and history'}</summary>
+      <div className="mt-2 space-y-3">
+    {p&&Boolean(read.data.loggedHistory?.length)&&<details className="ritmas-editor">
+      <summary className="font-semibold">{l===lt?'Įrašyti bėgimai':'Logged runs'}</summary>
+      <dl className="grid gap-3 sm:grid-cols-2">{read.data.loggedHistory?.map(w=><div key={w.days}>
+        <dt>{formatDate(w.from,{month:'short',day:'numeric'})} – {formatDate(w.through,{month:'short',day:'numeric'})}</dt>
+        <dd>{w.runs} {l===lt?'bėg.':'runs'}{w.seconds!==null?' · '+duration(Math.round(w.seconds/60)):''}{w.distanceM!==null?' · '+formatDistance(w.distanceM,units):''}</dd>
+      </div>)}</dl>
+    </details>}
+    {p&&workout?.recoveryEvidence&&<RecoveryDecisionPanel evidence={workout.recoveryEvidence} returnEvidence={workout.returnEvidence} reasons={workout.reasons} status={workout.status} lt={l===lt} reasonLabel={item}/>}
+    {p&&read.data.decisionHistory&&<CoachDecisionJournal history={read.data.decisionHistory} lt={l===lt} busy={busy} item={item}
+      act={on=>void perform('/decision-history',on?'PUT':'DELETE',on?{consent:true}:undefined)}/>}
+    {p&&read.data.racePreparation&&<PreparationEvidence e={read.data.racePreparation} lang={l===lt?'lt':'en'}/>}
+
       <details className="ritmas-editor"><summary className="font-semibold">{l.add} · {read.data.recorded??0}</summary><form className="mt-2 grid gap-2 sm:grid-cols-4" onSubmit={submit(f=>{const km=field(f,'km'),intended=f.get('intended');
         const text=String(f.get('steadySplits')??'').trim();
         const lines=text?text.split(/\r?\n/):[];
@@ -444,7 +434,6 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         <label>{l.dist}<input name="km" type="number" min={0.01} max={200} step={0.01} className={inputClass}/></label>
         <label>{l.plannedPace}<input name="pace" type="number" min={130} max={1200} className={inputClass}/></label>
         <label>{l.hr}<input name="hr" type="number" min={40} max={240} className={inputClass}/></label>
-        <label>{l===lt?"Veiklos pulso pikas (bpm)":"Activity peak heart rate (bpm)"}<input name="activityMaxHr" type="number" min={40} max={240} className={inputClass}/></label>
         <label className="sm:col-span-3">{l.steps}<input name="steps" maxLength={150} className={inputClass}/></label>
         <label className="sm:col-span-3"><input name="owned" type="checkbox" required/> {l.owned}</label>
         <button className={btn.secondary} disabled={busy}>{l.save}</button>
@@ -464,7 +453,8 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         {c.delta&&<p>Δ {diff(c.delta.distanceM,1000,'km')} · {diff(c.delta.durationS,60,'min.')} · {diff(c.delta.paceSPerKm,1,'s/km')} · {diff(c.delta.avgHr,1,'bpm')}{c.delta.intervalCount!=null&&<> · Δ {c.delta.intervalCount} × {c.delta.intervalDurationS?.join(', ')} s</>}</p>}
       </li>)}</ul>}</details>
       <button className={btn.secondary} type="button" disabled={busy} onClick={()=>{if(window.confirm(l.confirm))void perform('','DELETE')}}>{l.delete}</button>
-    </>}
+      </div>
+    </details>}
       </div>
     </details>
   </div>;

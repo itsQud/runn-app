@@ -598,3 +598,48 @@ test('explicit calendar days are untouched and structured proposals exactly sum 
     assert.equal(s.steps?.reduce((n,x)=>n+x.minutes,0),s.minutes);
   }
 });
+
+test('credible partial history unlocks a conservative easy preview without a daily check-in',()=>{
+  const runs=[-9,-3].map((offset,i)=>{
+    const date=addDays(today,offset);
+    return timed(date,{id:String(i),date,seconds:2400,distanceM:7000,sources:['owner-manual']});
+  });
+  const base=fixture({runs,checkIns:[]});
+  const p=generateAdaptive(base);
+  assert(p.reasons.includes('sparse-recent-easy-start'));
+  assert.equal(p.status,'conservative');
+  assert.equal(p.stats.priorWeeklyMinutes,null);
+  assert.equal(p.basis?.questionnaire,false);
+  assert.deepEqual(p.sessions.filter(s=>s.minutes).map(s=>[s.kind,s.minutes,s.qualityMinutes]),[['easy',40,0]]);
+  for(const a of [
+    {...base,runs:runs.map((r,i)=>({...r,date:runs[0].date,id:'duplicate'+i}))},
+    {...base,runs:runs.map(r=>({...r,sources:['garmin']}))},
+    {...base,checkIns:[timed(today,{pain:'gait' as const,fatigue:1})]},
+    {...base,checkIns:[timed(today,{pain:'none' as const,fatigue:4})]},
+    {...base,goal:timed(today,{date:addDays(today,4),distanceM:42195})},
+    {...base,profile:{...base.profile,pastInjury:true}},
+    {...base,completedRaces:[timed(addDays(today,-2),{date:addDays(today,-2),distanceM:42195})]},
+  ])assert(a.runs.length&&generateAdaptive(a).sessions.every(s=>s.minutes===0));
+});
+
+test('fresh complete declared regular schedule does not depend on daily well-being',()=>{
+  const p=generateAdaptive(fixture({runs:[],checkIns:[],initialBackground:timed(today,{answer:{pattern:'regular',daysPerWeek:3,typicalMinutes:45}})}));
+  assert.equal(p.status,'conservative');
+  assert.equal(p.basis?.questionnaire,true);
+  assert.deepEqual(p.sessions.filter(s=>s.minutes).map(s=>[s.kind,s.minutes,s.qualityMinutes]),[['easy',45,0],['easy',45,0],['easy',45,0]]);
+});
+
+
+test('consented local Garmin cache can seed only the conservative sparse starter',()=>{
+  const runs=[-9,-3].map((offset,i)=>{
+    const date=addDays(today,offset);
+    return timed(date,{id:'runn-import:garmin-'+(i+1),date,seconds:2640,distanceM:7400,sources:['garmin']});
+  });
+  const base=fixture({runs,checkIns:[]});
+  const p=generateAdaptive({...base,profile:{...base.profile,importedHistoryConsent:true}});
+  assert(p.reasons.includes('sparse-recent-easy-start'));
+  assert(p.sessions.some(s=>s.minutes>=30));
+  assert(p.sessions.every(s=>!s.pace&&!s.hr&&s.qualityMinutes===0));
+  const noConsent=generateAdaptive({...base,profile:{...base.profile,importedHistoryConsent:false}});
+  assert(!noConsent.reasons.includes('sparse-recent-easy-start'));
+});

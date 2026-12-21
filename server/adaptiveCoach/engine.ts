@@ -1,3 +1,4 @@
+import { isOwnerRunSource } from './recordedRunSummary.ts';
 import { easyZoneFromMeasuredMax, type MaxHrSettings } from './maxHeartRate.ts';
 import type { RunningBackground } from '../../src/lib/runningBackground.ts';
 import { activityLocalDay, addDays, daysBetween, eachDay, weekdayMon0 } from '../analytics/dates.ts';
@@ -10,7 +11,7 @@ import { eventBlock, raceSpecificity, type TrainingFocus, type RaceBand } from '
 
 import { calibrateBlock, familiarDose, isDemanding } from './sessionRhythm.ts';
 
-export const VERSION = 'adaptive-0.4.10';
+export const VERSION = 'adaptive-0.4.11';
 export type Method = 'pyramidal' | 'polarized' | 'threshold';
 export type Goal = { date: string; distanceM: number };
 export type CheckIn = { fatigue: number; pain: 'none' | 'mild' | 'worsening' | 'gait' | 'urgent'; breakDays?:number };
@@ -240,19 +241,38 @@ export function generateAdaptive(input: Input): Plan {
   const answerAge=supplied&&known(supplied,input.asOf)?daysBetween(activityLocalDay(new Date(supplied.knownAt),p.timeZone),date):Infinity;
   const background=prior===null&&supplied&&Number.isFinite(answerAge)&&answerAge>=0?supplied.answer:undefined;
   const staleBackground=Boolean(background&&answerAge>=14);
-  const starter=background?startingSession(background,date,runs):null;
+  const declaredStarter=background&&!staleBackground?startingSession(background,date,runs):null;
+  // Partial evidence can establish a repeatable, short easy dose, but not a
+  // weekly baseline, a target pace/HR, or permission to train hard.
+  const sparseDays=new Map<string,number>();
+  if(prior===null)for(const r of runs){
+    const authorizedImport=p.importedHistoryConsent===true&&r.sources?.length===1&&r.sources[0]==='garmin'
+      &&/^runn-import:garmin-[1-9]\d*$/.test(r.id);
+    if(r.date>=date||r.date<addDays(date,-14)||!(isOwnerRunSource(r.sources)||authorizedImport)||isDemanding(r)||r.seconds!<600||r.seconds!>10800)continue;
+    const mins=Math.floor(r.seconds!/60);
+    sparseDays.set(r.date,Math.min(sparseDays.get(r.date)??Infinity,mins));
+  }
+  const sparseStarter:Starter|null=sparseDays.size>=2&&[...sparseDays.keys()].some(d=>d>=addDays(date,-7))
+    ? {kind:'easy',minutes:Math.min(60,Math.floor(median([...sparseDays.values()]))),count:2}:null;
+  const starter=declaredStarter??sparseStarter;
+  const fromSparse=starter!==null&&starter===sparseStarter;
+  const completeRegular=background?.pattern==='regular'&&!declaredBreak(background,date)&&
+    (background.typicalMinutes??0)>=10&&(background.daysPerWeek??0)>0&&declaredStarter?.kind==='easy';
   const calibrationEligible=!background && status==='normal' && prior===null && (p.experienceMonths??0)>=6
     && goalDays!==null && goalDays>7 && phase!=='post-race'
     && hints.bad===0 && !effort.reportedHard && !effort.noteworthyHr;
   const todayCheck=check&&activityLocalDay(new Date(check.happenedAt),p.timeZone)===date?check:undefined;
   const historyCalibration=calibrationEligible && todayCheck?.pain==='none' && todayCheck.fatigue<=2;
-  const usingStarter=Boolean(starter&&!staleBackground&&status==='normal'&&!returning&&!p.pastInjury&&!effort.reportedHard&&!effort.noteworthyHr&&hints.bad===0&&
-    phase!=='post-race'&&!(goalDays!==null&&goalDays>=0&&goalDays<=7)&&todayCheck?.pain==='none'&&todayCheck.fatigue<=2);
+  const canProceedWithoutDailyCheck=(fromSparse||completeRegular) && recent?.pain!=='mild'
+    && !(check && (check.pain!=='none'||check.fatigue>2));
+  const usingStarter=Boolean(starter&&status==='normal'&&!returning&&!p.pastInjury&&!effort.reportedHard&&!effort.noteworthyHr&&hints.bad===0&&
+    phase!=='post-race'&&!(goalDays!==null&&goalDays>=0&&goalDays<=7)&&
+    (canProceedWithoutDailyCheck||todayCheck?.pain==='none'&&todayCheck.fatigue<=2));
   if(usingStarter){
-    status='conservative';reasons.push('initial-easy-start');
+    status='conservative';reasons.push(fromSparse?'sparse-recent-easy-start':'initial-easy-start');
   } else if(background&&status!=='hold'){
     status='hold';
-    reasons.push(staleBackground?'initial-background-stale':!starter?(background.pattern==='regular'?'initial-background-incomplete':'initial-low-capacity'):!todayCheck?'history-calibration-checkin':check?.pain==='mild'?'pain-reduce':
+    reasons.push(staleBackground?'initial-background-stale':!declaredStarter?(background.pattern==='regular'?'initial-background-incomplete':'initial-low-capacity'):!todayCheck?'history-calibration-checkin':check?.pain==='mild'?'pain-reduce':
       (check?.fatigue??0)>=3?'fatigue-reduce':'limited-history');
   } else if(historyCalibration){
     status='conservative';reasons.push('limited-history','history-calibration');
@@ -357,7 +377,7 @@ export function generateAdaptive(input: Input): Plan {
   const recoveryCap=typicalRunMinutes===null?Infinity:Math.max(10,Math.floor(.8*typicalRunMinutes));
   const closeToQuality=(d:string)=>d!==qualityDay&&qualityDay!==undefined&&Math.abs(daysBetween(qualityDay,d))===1;
   const holdLongCap=raiseVolume&&qualityDay&&longest!==null?Math.floor(Math.min(longest,prior!*longShare)):Infinity;
-  const starterLong=usingStarter&&starter?.longConfirmed&&Boolean(race)&&available.length>=3 ?
+  const starterLong=usingStarter&&todayCheck?.pain==='none'&&starter?.longConfirmed&&Boolean(race)&&available.length>=3 ?
     [...available].reverse().find(d=>p.longRunDays?.includes(weekdayMon0(d))&&p.minutesByDay[weekdayMon0(d)]>=starter.minutes) : undefined;
   let priorSession='';
   for (const d of horizon) {
@@ -422,7 +442,7 @@ export function generateAdaptive(input: Input): Plan {
   });
   return {version:VERSION,date,asOf:input.asOf,status,phase,raceBand:race?.band,focus,recoveryEvidence:hints,returnEvidence,reasons,sessions:proposal,stats:{runs:filtered.length,weeksWithRuns:observed,
     priorWeeklyMinutes:prior!==null?Math.round(prior):null,longestPriorMinutes:longest!==null?Math.round(longest):null,wellnessDays:wellness.length,longestPriorMeters:longestM},limitedByHistory:prior===null,
-    ...(usingStarter||runs.length>0?{basis:{questionnaire:usingStarter,recordedRuns:runs.length}}:{})};
+    ...(usingStarter||runs.length>0?{basis:{questionnaire:usingStarter&&!fromSparse,recordedRuns:runs.length}}:{})};
 }
 
 export type Planned = { id: string; date: string; kind: string; seconds?: number; distanceM?: number; pace?: number; avgHr?: number; intervals?: number[] };

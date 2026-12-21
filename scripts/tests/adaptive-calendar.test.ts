@@ -51,6 +51,6 @@ test('rejects unsupported kinds and invalid durations, does not overwrite existi
       {date: today, kind: 'long', minutes: 50},
     ]},
   }, today, [displayedDay]);
-  assert.deepEqual([...result.values()], [{date: today, kind: 'easy', minutes: 25}]);
+  assert.deepEqual([...result.values()], [], 'a saved workout takes precedence over a preview');
   assert.equal(displayedDay.workout, workout);
 });

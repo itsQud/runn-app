@@ -43,32 +43,26 @@ What works and stays: the design language (Lexend/Manrope, blue/green palette), 
 - Email + password sign-up with a role (runner or trainer). Passwords hashed with scrypt; HTTP-only session cookie.
 - A runner has at most one trainer. A trainer has a permanent **invite code**; the runner enters it in Settings → Coach.
 - A trainer can only see and edit runners linked to them.
-- A runner without a trainer can coach themselves or switch on the **Runn coach** (Settings → Coach). Joining a human trainer turns it off.
+- A runner without a trainer uses the built-in **RUNN coach** (Settings → Coach). Joining a human trainer moves plan ownership to that trainer.
 
-### Runn coach
-The runner asks for a block (2–12 weeks, training days per week, long-run day, favourite speed work) and picks who writes it. Either way the plan is a **draft** until the runner approves it; approving replaces planned workouts in that window. The runner can re-plan any time from their latest runs.
+### RUNN coach
+There is one weekly plan engine for self-coached runners: `server/adaptiveCoach/engine.ts`. The app shows it as **RUNN coach**; “adaptive coach” is an internal module name, not a second product or plan path.
 
-**Simple Runn program (free, built in, no key, no network)** — `server/analytics/simpleCoach.ts`
-- Start volume = recent reality: 6-week average weighted toward the last two weeks. After a quiet fortnight it eases back in; brand-new runners start at ~3.5 km per run.
-- Growth per week from plan adherence: under 60% → hold steady (and 10% lighter), 60–80% → +5%, above 80% → +8%. Every 4th week is 25% lighter.
-- Long run starts from the recent longest run and grows 1.5 km a week up to a cap (32 km marathon, 21 half, 16 10K). Goal races get a taper, race-pace sessions and the race on its date.
-- One speed session a week in the runner's favourite style (intervals, sprints, hills, tempo or mixed), two at 5+ days when adherence is good. Never two hard days in a row.
-- Paces from current fitness (VDOT); effort cues when there is no fitness estimate.
-- Can't-train days stay free (a long run or speed session moves to a free day nearby); low days become short recovery runs. Every change is listed.
+- The engine builds a rolling seven-day plan using the runner's selected goal, available days and time, onboarding answers, check-ins, completed runs, and only activity history the runner explicitly approved for this use.
+- An unknown input stays unknown. Profile Max HR, device settings and a per-activity recorded peak are kept separate. The planner does not invent a heart-rate zone from one run.
+- The plan preview explains each session's purpose, duration, effort and available pace/heart-rate range. Missing evidence is handled as missing, rather than filled with a generic pace or distance.
+- Selecting **Add week to calendar** saves the proposed sessions. Existing calendar workouts stay in place by default. **Replace next week** requires an explicit confirmation; dates with a completed run are protected.
+- The self-coached calendar, onboarding and plan endpoints all lead to this engine. The former Simple Runn and Claude weekly-plan choices are not alternate self-coached plan writers. The old `simpleCoach.ts` implementation is retained only for shared types and has no active plan-generation call site.
+- The optional RUNN Trainer subscription keeps its activity insights and daily recommendation features. Those are not another weekly plan generator.
 
-**AI coach (optional)**
-- The runner asks for a block (2–12 weeks, training days per week, long-run day, a free-text note). The server sends Claude (`claude-opus-5-5`) the runner's last 6 weeks: runs, weekly planned vs actual, plan adherence, fitness (VDOT) with training paces, the goal and the app's prediction, and every plan date with the runner's availability marks.
-- Claude returns a structured plan (assessment, message to the runner, week focus, workouts). The server then enforces hard rules: dates inside the window, nothing on "can't train" days, only short recovery runs on "low" days, "race" only on race day, distances and paces within sane limits. Every change it makes is listed for the runner.
-- The plan is a **draft** until the runner approves it; approving replaces planned workouts in that window. The runner can re-plan any time from their latest runs.
-- Needs an Anthropic API key with billing: `ANTHROPIC_API_KEY` in `.env.local`, or entered once in the app (kept on the server, never sent back to the browser). A plan costs roughly $0.10–0.30 (Opus 5.5 at $4 / $20 per million tokens); the actual cost is shown on each AI plan. With no credit on the account the runner gets a plain explanation, a billing link and a one-click switch to the free program.
+### Human-trainer plan workflow
+A runner linked to a human trainer keeps the trainer-owned plan and approval flow. Trainers can use the existing goal-based generator and approved plan catalog. These tools do not create a second self-coached RUNN coach path.
 
-### Switching plans (server/planSwitch.ts)
-- The Calendar shows the runner's plan (name, author, "week 3 of 8") and **Explore plans**: every approved catalog plan, those that fit the goal first. Settings → Trainer opens the same flow.
-- **Try it on**: the Runn trainer writes the runner's next weeks (4–8, from the wizard answers) in the chosen plan, starting next Monday or tomorrow. It is a normal draft, shown next to what the calendar holds now. Nothing changes until the switch.
-- **No personal trainer**: Switch plan replaces planned sessions from the start date (never the past) and sends the changed days to Garmin.
-- **With a personal trainer**: the runner asks them, with an optional note. The trainer approves, approves with edits (type, title, distance, removing days) or declines with a required reason. One open request per runner; a new one replaces the old. Both get an email after 48 hours without an answer; after 7 days the runner may **Switch anyway** (the trainer is told). No switch anyway after a decline.
-- **Trainer applies a plan**: from a runner's Calendar tab, same try-on, no approval needed. Open requests are listed at the top of the roster.
-- Every applied plan is kept in `plan_assignments` (who applied it, how, which version); requests live in `plan_requests`. Leaving or changing trainer cancels an open request.
+### Switching human-trainer plans (`server/planSwitch.ts`)
+- Human trainers can preview or assign approved catalog plans for linked runners.
+- A runner with a human trainer can request a change, with an optional note. The trainer can approve, approve with edits, or decline with a reason.
+- A plan change is shown before it is applied; trainer ownership and approval remain with the linked trainer.
+- Applied plans are kept in `plan_assignments`; requests live in `plan_requests`.
 
 ### Planned workout (one per runner per day)
 `kind`: easy · long · tempo · intervals · recovery · race · rest. Optional target distance, target duration, target pace, and notes for the runner.
@@ -110,7 +104,7 @@ These are estimates and the app labels them that way.
 
 ### Languages
 - Lithuanian is the default; English is the alternative. English text is the key; Lithuanian lives in `src/i18n/lt.ts` (screens) and `server/lt.ts` (server). Lithuanian plurals use three forms (1 / 2–9 / 0 and 10–20).
-- The web app sends `X-Runn-Lang` with every request, so server errors, predictions, generated plans and Simple program texts come back in that language; the AI coach is asked to write in it.
+- The web app sends `X-Runn-Lang` with every request, so server errors, predictions, generated plans and RUNN coach texts come back in that language; Claude-backed trainer drafts are asked to use it.
 - The account remembers the choice. Saved plan text is stored in the language it was written in; standard titles and notes are shown in the current language when they match the dictionary.
 - `npm run i18n:check` lists any text missing from the dictionaries.
 

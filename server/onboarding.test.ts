@@ -29,7 +29,7 @@ test('first plan: weeks, days within the level limit, careful after injury', () 
   assert.equal(planRequestFromAnswers({ aim: 'regular' }, 'recreational', today).weeks, 4);
 });
 
-test('finishing saves level, race goal ("just finish" gets an estimated time) and the profile', () => {
+test('self-coached onboarding saves level, race goal and profile for RUNN coach', () => {
   const u = createAccount({ name: 'Wizard Runner', email: `wiz-${Date.now()}@example.com`, role: 'runner', password: 'password1' });
   saveAnswers(u.id, { coaching: 'runn' });
   const answers = cleanAnswers({
@@ -47,7 +47,7 @@ test('finishing saves level, race goal ("just finish" gets an estimated time) an
   const out = finishOnboarding(u, answers);
   assert.equal(out.level, 'intermediate');
   assert.equal(levelInfo(u.id).level, 'intermediate');
-  assert.ok(out.request);
+  assert.equal(out.request,null,'the built-in RUNN coach owns the weekly plan');
   const goal = getGoal(u.id)!;
   assert.equal(goal.surface, 'trail');
   assert.equal(goal.finishOnly, true);
@@ -80,7 +80,8 @@ test('schedule checkbox answers round-trip and retain all alternatives across re
   const resumed=getProfile(u.id)!.answers;
   assert.deepEqual(resumed.daysOptions,[2,3,4,5]);
   assert.deepEqual(resumed.longRunWeekdays,[0,2,5,6]);
-  const draft=finishOnboarding(u,resumed).request!;
+  assert.equal(finishOnboarding(u,resumed).request,null,'self-coached runners do not get a second weekly-plan writer');
+  const draft=planRequestFromAnswers(resumed,levelInfo(u.id).level);
   assert.equal(draft.daysPerWeek,3,'all options are alternatives, not five assigned days');
   assert.deepEqual(draft.daysPerWeekOptions,[2,3,4,5]);
   assert.deepEqual(draft.longRunDays,[0,2,5,6]);

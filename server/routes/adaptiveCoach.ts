@@ -11,8 +11,8 @@ import { z } from 'zod';
 import { HttpError, randomUUID, requireRole, requireUser } from '../auth.ts';
 import { all, db, get, run, tx } from '../db.ts';
 import { activityLocalDay, addDays, todayLocal, validTimeZone } from '../analytics/dates.ts';
-import { comparePlan, generateAdaptive, known, type CheckIn, type Goal, type Planned, type Profile, type Run, type Timed, type Wellness } from '../adaptiveCoach/engine.ts';
-import { adaptiveCoachAllowed } from '../adaptiveCoach/access.ts';
+import { comparePlan, generateAdaptive, known, type CheckIn, type Goal, type Planned, type Profile, type Run, type Session, type Timed, type Wellness } from '../adaptiveCoach/engine.ts';
+import { runnCoachAvailable } from '../adaptiveCoach/access.ts';
 import { addConsentedImportedRuns, addConsentedRecordedRuns } from '../adaptiveCoach/recordedRuns.ts';
 import { gpsRunSource } from '../adaptiveCoach/recordedRunSummary.ts';
 import { runSurfaces } from '../adaptiveCoach/runContext.ts';
@@ -23,7 +23,7 @@ import { PILOT_AUTO_HISTORY_STATUS } from '../adaptiveCoach/history.ts';
 import { route } from './util.ts';
 import { t } from '../i18n.ts';
 import { getProfile } from '../onboarding.ts';
-import { isRunType } from '../activities.ts';
+import { isRunType, listActivities } from '../activities.ts';
 import { legacyLongRunDays, WEEKDAYS_MON0 } from '../../src/lib/schedulePreferences.ts';
 
 let storageReady=false;
@@ -85,7 +85,7 @@ adaptiveCoachRouter.delete('/adaptive-coach/decision-history',requireUser,requir
   res.json({ok:true});
 }));
 adaptiveCoachRouter.use('/adaptive-coach',requireUser,(req,res,next)=>{
-  if(!adaptiveCoachAllowed(req.user!))return res.status(404).json({error:t('Not found.')});
+  if(!runnCoachAvailable(req.user!))return res.status(404).json({error:t('Not found.')});
   ensurePilotStorage();
   next();
 });
@@ -147,7 +147,7 @@ type Kind='profile'|'check-in'|'run'|'planned'|'wellness';
 type Row = {id:string;happened_at:string;known_at:string;payload:string;kind:Kind};
 function valid<T>(schema:z.ZodType<T>, input: unknown): T {
   const d=schema.safeParse(input);
-  if (!d.success) throw new HttpError(400,t('Check the adaptive coach fields.'));
+  if (!d.success) throw new HttpError(400,t('Check the RUNN coach fields.'));
   return d.data;
 }
 function collect<T>(id:string, kind:Kind, cutoff:string):Timed<T>[]{
@@ -161,7 +161,7 @@ function save<T extends object>(runner:string,kind:Kind,data:T,happenedAt:string
 }
 function optIn(id:string,now:string){
   const profile=collect<Profile>(id,'profile',now).at(-1);
-  if(!profile) throw new HttpError(409,t('Enable adaptive coach first.'));
+  if(!profile) throw new HttpError(409,t('Enable the RUNN coach first.'));
   return profile;
 }
 function stamp(day:string,now:string,zone?:string){
@@ -332,6 +332,66 @@ adaptiveCoachRouter.get('/adaptive-coach',route((req,res)=>{
     loggedHistory:history.windows.filter(w=>w.observedRuns>0).map(w=>({days:w.days,from:w.from,through:w.through,runs:w.observedRuns,seconds:w.durationRecords===w.observedRuns?w.observedSeconds:null,distanceM:w.distanceRecords===w.observedRuns?w.observedDistanceM:null})),
     recorded:training.length,historySources:historySources(u.id,date,training,profile.importedHistoryConsent===true),completedRaces:completedRaces.map(({date,distanceM})=>({date,distanceM})),checkIn:checkIns.filter(c=>activityLocalDay(new Date(c.happenedAt),profile.timeZone)===date).at(-1)??null});
 }));
+adaptiveCoachRouter.post('/adaptive-coach/apply',route((req,res)=>{
+  const body=valid(z.object({replace:z.boolean().optional()}).strict(),req.body);
+  const replace=body.replace===true;
+  const now=new Date().toISOString(),owner=req.user!.id;
+  const profiles=collect<Profile>(owner,'profile',now);
+  const profile=profiles.at(-1);
+  if(!profile)throw new HttpError(409,t('Enable the RUNN coach first.'));
+  const {date,plan}=buildPrivatePreview(owner,now,profile,profiles[0].knownAt);
+  const to=addDays(date,6);
+  if(plan.status==='hold')throw new HttpError(409,t('No RUNN coach sessions are ready to add to your calendar.'));
+  const sessions=plan.sessions.filter(s=>s.date>=date&&s.date<=to&&s.minutes>0&&s.kind!=='rest'&&s.kind!=='race_review');
+  if(!sessions.length)throw new HttpError(409,t('No RUNN coach sessions are ready to add to your calendar.'));
+  const actualDays=new Set([
+    ...listActivities(owner,{from:date,to}).filter(a=>a.isRun).map(a=>a.date),
+    ...collect<Run>(owner,'run',now).map(r=>r.date).filter(day=>day>=date&&day<=to),
+  ]);
+  if(!sessions.some(s=>!actualDays.has(s.date)))throw new HttpError(409,t('No RUNN coach sessions are ready to add to your calendar.'));
+
+  const paceLabel=(s:number)=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  const stepLabels:Record<NonNullable<Session['steps']>[number]['kind'],string>={
+    warmup:t('Warm-up'),work:t('Work'),recovery:t('Recovery'),cooldown:t('Cool-down'),walk:t('Walk'),jog:t('Jog'),
+  };
+  let created=0,replaced=0,skipped=0;
+  tx(()=>{
+    if(replace)for(let i=0;i<7;i++){
+      const day=addDays(date,i);
+      if(actualDays.has(day))continue;
+      const result=run('DELETE FROM workouts WHERE runner_id=? AND date=?',owner,day);
+      replaced+=Number(result.changes);
+    }
+    for(const session of sessions){
+      if(actualDays.has(session.date)){skipped++;continue;}
+      const existing=get<{id:string}>('SELECT id FROM workouts WHERE runner_id=? AND date=?',owner,session.date);
+      if(existing&&!replace){skipped++;continue;}
+      if(existing){run('DELETE FROM workouts WHERE runner_id=? AND date=?',owner,session.date);replaced++;}
+      if(session.kind==='rest'||session.kind==='race_review')continue;
+      const kind=session.kind==='run_walk'?'easy':session.kind;
+      const title=session.kind==='run_walk'?t('Run–walk'):({
+        easy:t('Easy run'),long:t('Long run'),tempo:t('Tempo run'),intervals:t('Intervals'),recovery:t('Recovery run'),
+      } as const)[kind];
+      const steps=session.steps?.map(step=>stepLabels[step.kind]+' '+step.minutes+' '+t('min')).join(' · ');
+      const notes=[
+        session.rpe? t('Effort')+': '+session.rpe.join('–')+'/10':undefined,
+        session.pace? t('Pace guidance')+': '+session.pace.map(paceLabel).join('–')+' min/km':undefined,
+        session.hr? t('Heart rate guidance')+': '+session.hr.join('–')+' bpm':undefined,
+        steps? t('Structure')+': '+steps:undefined,
+      ].filter((x):x is string=>Boolean(x)).join('\n')||null;
+      const distanceM=session.declaredDistanceM??null;
+      const seconds=session.minutes*60;
+      run(
+        'INSERT INTO workouts (id,runner_id,date,kind,title,distance_m,duration_s,pace_s_per_km,notes,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        randomUUID(),owner,session.date,kind,title,distanceM,seconds,null,notes,now,
+      );
+      const plannedId=randomUUID();
+      save(owner,'planned',{date:session.date,kind,seconds,...(distanceM==null?{}:{distanceM})},now,now,plannedId);
+      created++;
+    }
+  });
+  res.json({created,replaced,skipped,from:date,to});
+}));
 adaptiveCoachRouter.put('/adaptive-coach/profile',route((req,res)=>{
   const {consent,initialCheckIn,...profile}=valid(configured,req.body);void consent;
   const now=new Date().toISOString();
@@ -367,7 +427,7 @@ adaptiveCoachRouter.post('/adaptive-coach/time-trial',route((req,res)=>{
   const find=get<{elapsed_s:number;distance_m:number;measurement:string;conditions_key:string}>(
     'SELECT elapsed_s,distance_m,measurement,conditions_key FROM adaptive_coach_time_trials WHERE runner_id=? AND ended_at=?',u,at);
   if(find&&(find.elapsed_s!==x.elapsedS||find.distance_m!==x.distanceM||find.measurement!==x.measurement||find.conditions_key!==x.conditionsKey))
-    throw new HttpError(409,t('Check the adaptive coach fields.'));
+    throw new HttpError(409,t('Check the RUNN coach fields.'));
   const outcome=run(`INSERT OR IGNORE INTO adaptive_coach_time_trials
     (runner_id,id,ended_at,known_at,elapsed_s,distance_m,measurement,conditions_key) VALUES (?,?,?,?,?,?,?,?)`,
     u,randomUUID(),at,now,x.elapsedS,x.distanceM,x.measurement,x.conditionsKey);

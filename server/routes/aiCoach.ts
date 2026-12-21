@@ -1,4 +1,4 @@
-import { adaptiveCoachAllowed } from '../adaptiveCoach/access.ts';
+import { runnCoachAvailable } from '../adaptiveCoach/access.ts';
 import { Router, type Request } from 'express';
 import { HttpError, randomUUID, requireRole, requireUser, type User } from '../auth.ts';
 import { all, get, run, tx } from '../db.ts';
@@ -57,6 +57,16 @@ aiCoachRouter.get(
   route((req, res) => {
     const u = req.user!;
     if (param(req, 'id') !== u.id) throw new HttpError(403, t('You can only see your own AI coach.'));
+    if (runnCoachAvailable(u)) {
+      return res.json({
+        enabled: false,
+        configured: aiConfigured(),
+        hasGoal: Boolean(getGoal(u.id)),
+        generating: false,
+        draft: null,
+        current: null,
+      });
+    }
     const rows = all<PlanRow>(
       `SELECT * FROM ai_plans WHERE runner_id = ? AND status != 'discarded' ORDER BY created_at DESC LIMIT 5`,
       u.id,
@@ -64,7 +74,7 @@ aiCoachRouter.get(
     const draft = rows.find((r) => r.status === 'draft');
     const current = rows.find((r) => r.status === 'applied');
     res.json({
-      enabled: !adaptiveCoachAllowed(u) && hasRunnTrainer(u) && !u.coach_id,
+      enabled: !runnCoachAvailable(u) && hasRunnTrainer(u) && !u.coach_id,
       configured: aiConfigured(),
       hasGoal: Boolean(getGoal(u.id)),
       generating: generating.has(u.id),
@@ -77,7 +87,7 @@ aiCoachRouter.get(
 aiCoachRouter.post(
   '/runners/:id/ai-coach/plans',
   route(async (req, res) => {
-    if (adaptiveCoachAllowed(req.user!)) throw new HttpError(409, t('Open the adaptive coach in Calendar.'));
+    if (runnCoachAvailable(req.user!)) throw new HttpError(409, t('Use the RUNN coach to build your weekly plan.'));
     const runner = aiRunner(req);
     const request: AiPlanRequest = {
       engine: 'ai',
@@ -131,7 +141,7 @@ function draftFor(req: Request, runner: User) {
 aiCoachRouter.post(
   '/runners/:id/ai-coach/plans/:planId/apply',
   route((req, res) => {
-    if (adaptiveCoachAllowed(req.user!)) throw new HttpError(409, t('Open the adaptive coach in Calendar.'));
+    if (runnCoachAvailable(req.user!)) throw new HttpError(409, t('Use the RUNN coach to build your weekly plan.'));
     const runner = aiRunner(req);
     const row = draftFor(req, runner);
     const plan = JSON.parse(row.result) as AiPlan;

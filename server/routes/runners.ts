@@ -1,6 +1,6 @@
 import { maxHrConfidence, validProfileMaxHr, type MaxHrSettings } from '../adaptiveCoach/maxHeartRate.ts';
 import { cancelRequestsForRunner } from '../planSwitch.ts';
-import { adaptiveCoachAllowed } from '../adaptiveCoach/access.ts';
+import { runnCoachAvailable } from '../adaptiveCoach/access.ts';
 import { Router, type Request } from 'express';
 import { assertRunnerAccess, HttpError, randomUUID, requireRole, requireUser, USER_COLUMNS, type User } from '../auth.ts';
 import { all, get, getIntegration, run, tx } from '../db.ts';
@@ -250,7 +250,7 @@ runnersRouter.post(
   '/runners/:id/plan/generate',
   route((req, res) => {
     const runner = runnerFor(req);
-    if (runner.id === req.user!.id && adaptiveCoachAllowed(runner)) throw new HttpError(409, t('Open the adaptive coach in Calendar.'));
+    if (runner.id === req.user!.id && runnCoachAvailable(runner)) throw new HttpError(409, t('Use the RUNN coach to build your weekly plan.'));
     assertPlanEditor(req, runner);
     const goal = getGoal(runner.id);
     if (!goal) throw new HttpError(400, t('Set a goal race first; the plan is built toward it.'));
@@ -323,7 +323,7 @@ runnersRouter.post(
   '/runners/:id/garmin/plan-sync',
   route(async (req, res) => {
     const runner = garminRunner(req);
-    if (adaptiveCoachAllowed(runner)) throw new HttpError(409, t('The adaptive coach does not send workouts to Garmin.'));
+    if (runnCoachAvailable(runner)) throw new HttpError(409, t('The RUNN coach does not send workouts to Garmin.'));
     if (!getIntegration(runner.id, 'garmin')) throw new HttpError(400, t('Connect Garmin first.'));
     const result = await pushToGarmin(runner.id);
     res.json({ ...result, status: syncStatus(runner.id) });

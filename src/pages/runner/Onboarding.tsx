@@ -8,7 +8,7 @@ import { useAuth, useMe } from '../../auth/AuthContext';
 import { api, errorText } from '../../lib/api';
 import { addDays, formatDate, todayIso } from '../../lib/format';
 import { legacyLongRunDays, ONBOARDING_COUNTS, ONBOARDING_SESSION_TIERS, toggleChoice, WEEKDAYS_MON0, type OnboardingCount, type OnboardingSessionTier, type Weekday } from '../../lib/schedulePreferences';
-import { canOpenAdaptiveCoach, defaultsToAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
+import { canOpenRunnCoach, defaultsToRunnCoach } from '../../lib/adaptiveCoachEntry';
 import { href } from '../../router';
 import { getLang, t } from '../../i18n/i18n';
 import './ritmas-onboarding.css';
@@ -147,21 +147,21 @@ function Wizard() {
   const [otherKm, setOtherKm] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  // After the last question: the plan request (or null when no Runn trainer plan is written).
-  const adaptiveEligible=canOpenAdaptiveCoach(me);
-  const adaptiveDefault=defaultsToAdaptiveCoach(me);
+  // After the last question: a trainer-managed plan request, if this account uses that workflow.
+  const runnCoachAvailable=canOpenRunnCoach(me);
+  const runnCoachDefault=defaultsToRunnCoach(me);
   const [finished, setFinished] = useState<{ request: Record<string, unknown> | null } | null>(null);
 
   useEffect(() => {
     void api<OnboardingState>('/api/me/onboarding').then((s) => {
       setState(s);
-      setA({ ...(!adaptiveEligible ? s.suggestions?.answers ?? {} : {}), ...(s.profile?.answers ?? {}) });
+      setA({ ...(!runnCoachAvailable ? s.suggestions?.answers ?? {} : {}), ...(s.profile?.answers ?? {}) });
     });
-  }, [adaptiveEligible]);
+  }, [runnCoachAvailable]);
 
   const setRace = (patch: Partial<Race>) =>
     setA((x) => ({ ...x, race: { name: '', date: '', distanceM: 0, surface: 'road', targetTimeS: null, ...x.race, ...patch } }));
-  const watchAsked = !adaptiveEligible && state && !state.connected.garmin && !state.connected.strava;
+  const watchAsked = !runnCoachAvailable && state && !state.connected.garmin && !state.connected.strava;
 
   // Order: race → aim → running now → schedule → injury → watch → who plans.
   const screens = useMemo(() => {
@@ -169,13 +169,13 @@ function Wizard() {
     if (a.hasRace) s.push('raceForm');
     if (!a.hasRace) s.push('aim'); // a clear race goal says what they want
     s.push('load', 'maxHr', 'schedule');
-    if(!adaptiveEligible)s.push('injury');
+    if(!runnCoachAvailable)s.push('injury');
     if (watchAsked) s.push('watch');
     // Chose Garmin: sign in right here (or skip it for later).
     if (watchAsked && garmin.legacySignInAvailable === true && a.watch === 'garmin') s.push('garmin');
     s.push('coaching');
     return s;
-  }, [a.hasRace, a.watch, adaptiveEligible, watchAsked, garmin.legacySignInAvailable]);
+  }, [a.hasRace, a.watch, runnCoachAvailable, watchAsked, garmin.legacySignInAvailable]);
   const currentStep = Math.min(step, screens.length - 1);
   const screen = screens[currentStep];
   const lt = getLang() === 'lt';
@@ -278,17 +278,17 @@ function Wizard() {
     setBusy(true);
     setError(undefined);
     try {
-      // Choosing the Runn trainer starts the free first month (or nothing, if it is already on).
-      if (!adaptiveEligible && answers.coaching === 'runn' && !me.runnTrainer?.active && me.runnTrainer?.trialAvailable) {
+      // The optional RUNN Trainer subscription starts its trial; the built-in weekly coach is available separately.
+      if (!runnCoachAvailable && answers.coaching === 'runn' && !me.runnTrainer?.active && me.runnTrainer?.trialAvailable) {
         await api('/api/me/subscription/checkout', { method: 'POST' });
       }
       const out = await api<{ request: Record<string, unknown> | null }>('/api/me/onboarding/finish', { method: 'POST', json: { answers } });
       await refreshMe();
-      if(adaptiveDefault&&(answers.coaching==='runn'||answers.coaching==='both')){
+      if(runnCoachDefault&&(answers.coaching==='runn'||answers.coaching==='both')){
         window.location.hash=href.adaptiveCoach;
         return;
       }
-      setFinished({request:adaptiveEligible?null:out.request});
+      setFinished({request:runnCoachAvailable?null:out.request});
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -519,7 +519,7 @@ function Wizard() {
         <>
           <Question
             label={t('Which weekdays can you run?')}
-            note={adaptiveEligible?t('Choose every day you are available. You can set minutes for each day in the adaptive coach.'):t('Select all options that work for you.')}
+            note={runnCoachAvailable?t('Choose every day you are available. You can set minutes for each day in the RUNN coach.'):t('Select all options that work for you.')}
             values={runningDaysFor(a)}
             cols={3}
             onChange={(v: Weekday) => {
@@ -547,7 +547,7 @@ function Wizard() {
             options={weekdayOptions.map(o=>({...o,disabled:!runningDaysFor(a).includes(o.value)}))}
           />
           <Question
-            label={adaptiveEligible?(lt?'Kiek laiko gali skirti vienam bėgimui?':'How much time can you spend on one run?'):t('Time for a run on a weekday?')}
+            label={runnCoachAvailable?(lt?'Kiek laiko gali skirti vienam bėgimui?':'How much time can you spend on one run?'):t('Time for a run on a weekday?')}
             value={a.weekdayTime}
             cols={3}
             delay={0.16}
@@ -634,18 +634,18 @@ function Wizard() {
     case 'coaching':
       body = (
         <>
-          {!busy && !adaptiveEligible && <PlanPickerCompact />}
+          {!busy && !runnCoachAvailable && <PlanPickerCompact />}
           <Question
             label={t('Who will plan your training?')}
             value={a.coaching === 'both' ? 'runn' : a.coaching}
             cols={1}
             onChange={(v) => pick({ coaching: v })}
             options={[
-              ...(!adaptiveEligible || adaptiveDefault ? [{
+              ...(!runnCoachAvailable || runnCoachDefault ? [{
                 value: 'runn' as const,
-                label: adaptiveDefault ? t('Adaptive coach') : t('Runn trainer'),
+                label: runnCoachDefault ? t('Runn coach') : t('Runn trainer'),
                 icon: 'neurology',
-                text: adaptiveEligible ? t('Set up your private coaching preview. Nothing is activated until you consent.') : t('Reads your sleep and every run, and writes your plan from them. First 30 days free.'),
+                text: runnCoachAvailable ? t('Set up the RUNN coach. Your activity history is used only after you consent.') : t('Daily recommendations, activity analysis and calendar insights. Your human trainer keeps ownership of your training plan.'),
               }] : []),
               { value: 'trainer', label: t('Enter a trainer’s code'), icon: 'sports', text: t('Your personal trainer writes the plan.') },
               { value: 'later', label: t('I’ll decide later'), icon: 'schedule' },
@@ -666,7 +666,7 @@ function Wizard() {
             ))}
           {busy && a.coaching === 'runn' && (
             <p className="wizard-rise flex items-center gap-2 text-primary">
-              <Icon name="progress_activity" className="text-xl animate-spin" /> {adaptiveEligible ? t('Saving…') : t('Writing your plan…')}
+              <Icon name="progress_activity" className="text-xl animate-spin" /> {runnCoachAvailable ? t('Saving…') : t('Writing your plan…')}
             </p>
           )}
         </>

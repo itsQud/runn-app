@@ -57,7 +57,7 @@ export interface Me {
   /** The Runn trainer writes this runner's plan (subscribed, no personal trainer). */
   aiCoach: boolean;
   /** Private server-side allowlist capability for the signed-in user only. */
-  adaptiveCoachPilot?: boolean;
+  runnCoachEnabled?: boolean;
   runnTrainer: RunnTrainerInfo | null;
   level?: RunnerLevelInfo | null;
   language: 'lt' | 'en';

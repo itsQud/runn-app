@@ -1,4 +1,4 @@
-import { adaptiveCoachAllowed } from './adaptiveCoach/access.ts';
+import { runnCoachAvailable } from './adaptiveCoach/access.ts';
 // "Sync" in three steps, each reported on its own so the runner sees what happened:
 //   1. import    – runs (Garmin, Strava, Suunto) plus sleep and recovery (Garmin or Suunto)
 //   2. plan      – the Runn trainer reads the new data and recommends today (may change it in Auto mode)
@@ -45,7 +45,7 @@ export function syncEverything(runner: User): Promise<SyncRun> {
 }
 
 async function syncSteps(runner: User): Promise<SyncRun> {
-  const adaptive = adaptiveCoachAllowed(runner);
+  const selfCoached = runnCoachAvailable(runner);
   const garminOn = Boolean(getIntegration(runner.id, 'garmin'));
   const stravaOn = Boolean(getIntegration(runner.id, 'strava'));
   const suuntoOn = Boolean(getIntegration(runner.id, 'suunto'));
@@ -72,7 +72,7 @@ async function syncSteps(runner: User): Promise<SyncRun> {
   }
 
   // Missed sessions on a catalog plan: moved or skipped by the plan creator's rules (server/missedSessions.ts).
-  if (!adaptive && hasRunnTrainer(runner) && !runner.coach_id) {
+  if (!selfCoached && hasRunnTrainer(runner) && !runner.coach_id) {
     try {
       handleMissedSessions(runner.id);
     } catch (err) {
@@ -80,12 +80,10 @@ async function syncSteps(runner: User): Promise<SyncRun> {
     }
   }
 
-  // 2. Plan: the Runn trainer reads the new data (once a day; Auto mode may change today's session).
+  // 2. Daily check: the optional RUNN Trainer reviews today's saved workout after sync.
   let plan: SyncStep;
-  if (adaptive) {
-    plan = { state: 'skipped', detail: t('Open the adaptive coach in Calendar.') };
-  } else if (!hasRunnTrainer(runner)) {
-    plan = { state: 'skipped', detail: runner.coach_id ? t('Your trainer updates the plan.') : t('The plan is updated by the Runn trainer, which isn’t on.') };
+  if (!hasRunnTrainer(runner)) {
+    plan = { state: 'skipped', detail: runner.coach_id ? t('Your trainer updates the plan.') : t('Open the RUNN coach in Calendar.') };
   } else {
     try {
       const rec = await dailyRecommendation(runner);
@@ -103,8 +101,8 @@ async function syncSteps(runner: User): Promise<SyncRun> {
 
   // 3. Send the next days to the Garmin watch.
   let garmin: SyncRun['garmin'];
-  if (adaptive) {
-    garmin = { state: 'skipped', detail: t('The adaptive coach does not send workouts to Garmin.'), created: 0, updated: 0, removed: 0 };
+  if (selfCoached) {
+    garmin = { state: 'skipped', detail: t('The RUNN coach does not send workouts to Garmin.'), created: 0, updated: 0, removed: 0 };
   } else if (!garminOn) {
     garmin = { state: 'skipped', detail: t('Connect Garmin to get the plan on your watch.'), created: 0, updated: 0, removed: 0 };
   } else {

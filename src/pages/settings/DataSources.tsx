@@ -165,7 +165,7 @@ export const DataSources = () => {
             legacy
           >
             <div className="space-y-2 rounded-lg bg-surface-container-low p-4 text-sm">
-              <p>{t('Garmin history is not available in the adaptive coach.')}</p>
+              <p>{t('Saved Garmin runs are used only after you give explicit consent.')}</p>
               {Boolean(garmin.storedRuns) && <p>{t('Stored Garmin runs: {count}', {count:garmin.storedRuns??0})} · {garmin.firstRunDate} – {garmin.lastRunDate}</p>}
               {garmin.lastAttempt === 'not-authorized' && <p>{t('Garmin did not authorize the last activity request.')}</p>}
               {garmin.lastAttempt === 'rate-limited' && <p>{t('Garmin rate-limited the last activity request.')}</p>}

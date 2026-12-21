@@ -1,11 +1,9 @@
-// Writing a Runn trainer plan from the runner's wizard answers, in the wizard's look: a white full
-// screen, changing status lines while the Runn trainer works, then the success page (first weeks at
-// a glance) and "Start", which puts the plan in the calendar and sends it to the Garmin watch.
-// Used at the end of the new-runner wizard and by "Build plan" in the calendar.
+// Legacy Claude-backed plan screen for trainer-managed flows and demo accounts.
+// Self-coached runners are redirected to the single RUNN coach below.
 import { useEffect, useRef, useState } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { api, errorText, type AiPlan } from '../../lib/api';
-import { canOpenAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
+import { canOpenRunnCoach } from '../../lib/adaptiveCoachEntry';
 import { href } from '../../router';
 import { t } from '../../i18n/i18n';
 import { PlanWeeks } from './PlanWeeks';
@@ -58,11 +56,11 @@ type PlanBuildProps={
 export function PlanBuildScreen(props:PlanBuildProps) {
   const me=useMe();
   // Never mount the legacy builder for an eligible account, even from a stale button.
-  if(canOpenAdaptiveCoach(me)&&!props.allSetOnly)return (
+  if(canOpenRunnCoach(me)&&!props.allSetOnly)return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-surface p-5">
       <div className="space-y-4 text-center">
-        <p>{t('Set up your private coaching preview. Nothing is activated until you consent.')}</p>
-        <a className="inline-flex rounded-xl bg-primary px-4 py-3 font-semibold text-on-primary" href={href.adaptiveCoach} onClick={props.onClose}>{t('Adaptive coach')}</a>
+        <p>{t('Set up the RUNN coach. Your activity history is used only after you consent.')}</p>
+        <a className="inline-flex rounded-xl bg-primary px-4 py-3 font-semibold text-on-primary" href={href.adaptiveCoach} onClick={props.onClose}>{t('Runn coach')}</a>
       </div>
     </div>
   );

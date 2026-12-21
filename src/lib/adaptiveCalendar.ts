@@ -1,4 +1,4 @@
-/** The calendar reads the private coach preview; it never creates calendar workout records. */
+/** Maps the private RUNN coach proposal to empty calendar cells; applying workouts is a separate explicit action. */
 const sessionLabels = {
   run_walk: ['Lengvas bėgimas su ėjimu', 'Easy run–walk'],
   easy: ['Lengvas bėgimas', 'Easy run'],
@@ -27,14 +27,14 @@ export const adaptiveCalendarLabel = (kind: AdaptiveCalendarSession['kind'], lit
 export function visibleAdaptiveCalendarSessions(
   response: AdaptiveCalendarPreview | undefined,
   today: string,
-  days: ReadonlyArray<{date: string; availability?: {status: string} | null; activities: ReadonlyArray<{isRun: boolean}>}>,
+  days: ReadonlyArray<{date: string; workout?: unknown | null; availability?: {status: string} | null; activities: ReadonlyArray<{isRun: boolean}>}>,
 ): Map<string, AdaptiveCalendarSession> {
   const result = new Map<string, AdaptiveCalendarSession>();
   const { plan, profile } = response ?? {};
   if (!profile || !plan || plan.date !== today || !['normal', 'reduced', 'conservative'].includes(plan.status) || !Array.isArray(plan.sessions)) return result;
 
   const eligible = new Set(days
-    .filter((d) => d.date >= today && d.availability?.status !== 'unavailable' && !d.activities.some((activity) => activity.isRun))
+    .filter((d) => d.date >= today && !d.workout && d.availability?.status !== 'unavailable' && !d.activities.some((activity) => activity.isRun))
     .map((d) => d.date));
   for (const session of plan.sessions) {
     if (!session || !eligible.has(session.date) || !Object.hasOwn(sessionLabels, session.kind) ||

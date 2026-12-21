@@ -1,6 +1,6 @@
 import { maxHrSources, validProfileMaxHr, type MaxHrSettings } from './adaptiveCoach/maxHeartRate.ts';
 import { readRunningBackground, type RunningBackground } from '../src/lib/runningBackground.ts';
-import { adaptiveCoachAllowed } from './adaptiveCoach/access.ts';
+import { runnCoachAvailable } from './adaptiveCoach/access.ts';
 // New-runner wizard: a handful of multiple-choice answers become the runner's profile (level, goal,
 // days, long-run day, time per weekday session, injuries, favourite speed work), and from it the
 // request for the first Runn trainer plan. The answers are kept on users.profile.
@@ -146,7 +146,7 @@ export function saveAnswers(userId: string, answers: OnboardingAnswers, dismisse
 
 /** Numbers from Garmin/Strava to suggest answers (null when there are fewer than 4 weeks of runs). */
 export function suggestions(user: User, today = todayLocal()) {
-  if (adaptiveCoachAllowed(user)) return null; // No reading provider history for adaptive onboarding.
+  if (runnCoachAvailable(user)) return null; // No reading provider history for adaptive onboarding.
   const ins = buildInsights(user, today);
   const enough = ins.weeks.filter((w) => w.actualDistanceM > 0).length >= 4;
   if (!enough) return null;
@@ -168,7 +168,7 @@ export function suggestions(user: User, today = todayLocal()) {
  * Returns the request for the first plan, or null when a personal trainer writes the plan.
  */
 export function finishOnboarding(user: User, answers: OnboardingAnswers, today = todayLocal()) {
-  const adaptive = adaptiveCoachAllowed(user);
+  const adaptive = runnCoachAvailable(user);
   const p = saveAnswers(user.id, answers);
   const a = p.answers;
   const level = levelFromAnswers(a);
@@ -199,7 +199,7 @@ export function finishOnboarding(user: User, answers: OnboardingAnswers, today =
       longRunDays:(a.longRunWeekdays??legacyLongRunDays(a.longRunDay)).filter(d=>a.runWeekdays!.includes(d)),
       sessionsPerWeekOptions:a.daysOptions??(a.days?[a.days]:[]),...(a.weekdayTime?{minutes:Number(a.weekdayTime)}:{})}}:{}),
     ...(submitted?{confirmedRunningBackground:{answer:submitted,knownAt:completedAt}}:{})});
-  // The Runn trainer writes the first plan only when chosen, and not when a personal trainer owns the plan.
+  // The built-in RUNN coach owns self-coached weekly plans; queue the legacy draft only outside that path.
   const runnWrites = !adaptive && (a.coaching === 'runn' || a.coaching === 'both') && !user.coach_id;
   const warning =
     a.race && a.race.distanceM >= 42000 && level === 'beginner' && daysBetween(today, a.race.date) < 16 * 7 ? 'marathon_too_soon' : null;

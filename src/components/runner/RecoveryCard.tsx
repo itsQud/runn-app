@@ -417,9 +417,9 @@ export function RecoveryCard({
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-[11px] md:text-xs font-label text-on-surface-variant">
-            {self ? t('Your trainer sees this too, and the next plan from Runn starts easier.') : t('The runner sees this too. Consider an easier day.')}
-          </p>
+          {!self && (
+            <p className="mt-2 text-[11px] md:text-xs font-label text-on-surface-variant">{t('The runner sees this too. Consider an easier day.')}</p>
+          )}
           {self && hardToday && !todayFlagged && (
             <button type="button" className={`${btn.secondary} ${btnCompact} mt-3`} disabled={busy} onClick={() => void makeEasy()}>
               <Icon name="battery_3_bar" className="!text-[16px]" /> {t('Make today easy instead of “{title}”', { title: hardToday })}

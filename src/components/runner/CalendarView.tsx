@@ -13,7 +13,7 @@ import { StatusIcon } from './status';
 import { DAY_STATUS } from './statusMeta';
 import { num, stored, t, tMaybe, tn, useLang } from '../../i18n/i18n';
 import { PlanBuildScreen } from '../../pages/runner/PlanBuild';
-import { canOpenAdaptiveCoach, defaultsToAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
+import { canOpenRunnCoach, defaultsToRunnCoach } from '../../lib/adaptiveCoachEntry';
 import { adaptiveCalendarLabel, visibleAdaptiveCalendarSessions, type AdaptiveCalendarPreview } from '../../lib/adaptiveCalendar';
 import { href } from '../../router';
 import { useIntegrationsOptional } from '../../integrations/IntegrationsContext';
@@ -42,7 +42,7 @@ interface Props {
 export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal, onChanged }: Props) {
   const changed = () => {
     reload();
-    if (adaptiveEligible && view === 'week') adaptive.reload();
+    if (runnCoachAvailable && view === 'week') adaptive.reload();
     onChanged?.();
   };
   const me = useMe();
@@ -66,9 +66,9 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
   const [generating, setGenerating] = useState(false);
   const [building, setBuilding] = useState(false);
   const { garmin } = useIntegrationsOptional();
-  const adaptiveDefault=me.id===runnerId&&defaultsToAdaptiveCoach(me);
-  const adaptiveEligible=me.id===runnerId&&canOpenAdaptiveCoach(me);
-  const adaptive=useApi<AdaptiveCalendarPreview>(adaptiveEligible && view === 'week' ? '/api/adaptive-coach' : null);
+  const runnCoachDefault=me.id===runnerId&&defaultsToRunnCoach(me);
+  const runnCoachAvailable=me.id===runnerId&&canOpenRunnCoach(me);
+  const adaptive=useApi<AdaptiveCalendarPreview>(runnCoachAvailable && view === 'week' ? '/api/adaptive-coach' : null);
   const ownRunnPlan = me.id === runnerId && me.role === 'runner' && Boolean(me.runnTrainer?.active) && !me.coachId;
   const [toast, setToast] = useState<string>();
   const [actionError, setActionError] = useState<string>();
@@ -80,11 +80,11 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
   const monthKey = month.slice(0, 7);
   const weekDays=days.filter((d) => d.date >= weekStart && d.date <= weekEnd);
   const suggestions=visibleAdaptiveCalendarSessions(
-    adaptiveEligible && view === 'week' && !adaptive.loading && !adaptive.error ? adaptive.data : undefined,
+    runnCoachAvailable && view === 'week' && !adaptive.loading && !adaptive.error ? adaptive.data : undefined,
     today,
     weekDays,
   );
-  const proposalLabel=lithuanian ? 'Adaptyvaus trenerio pasiūlymas' : 'Adaptive coach suggestion';
+  const proposalLabel=lithuanian ? 'RUNN trenerio pasiūlymas' : 'RUNN coach suggestion';
   const savedWorkoutLabel=lithuanian ? 'Kalendoriuje išsaugota treniruotė' : 'Saved calendar workout';
 
 
@@ -158,11 +158,11 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
               <button type="button" className={btn.secondary} onClick={() => void clearFuture()}>
                 <Icon name="delete_sweep" className="text-base" /> {t('Clear upcoming')}
               </button>
-              {!adaptiveDefault && <button
+              {!runnCoachDefault && <button
                 type="button"
                 className={btn.primary}
                 onClick={() => {
-                  // The runner's own Runn trainer plan uses the wizard answers; trainers keep the plan builder.
+                  // Human-trainer plan tools remain available outside the self-coached RUNN coach.
                   if (ownRunnPlan) {
                     if (me.profile?.completed) setBuilding(true);
                     else window.location.hash = href.welcome;
@@ -173,7 +173,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
               </button>}
             </>
           )}
-          {adaptiveEligible && <a className={btn.primary} href={href.adaptiveCoach}><Icon name="auto_awesome" className="text-base" /> {t('Adaptive coach')}</a>}
+          {runnCoachAvailable && <a className={btn.primary} href={href.adaptiveCoach}><Icon name="auto_awesome" className="text-base" /> {t('Runn coach')}</a>}
         </div>
       </div>
 

@@ -52,15 +52,15 @@ const lt={
   rpe:'Pastangos po bėgimo (1–10, neprivaloma)', rpeHint:'1 – labai lengva, 10 – didžiausios pastangos.',
   weeklyOptions:'Kiek kartų per savaitę gali bėgti?', longOptions:'Kuriomis dienomis tinka ilgasis bėgimas?', pickHint:'Gali pažymėti kelis variantus. Jei nieko nepažymėsi, šiame klausime pirmenybės nebus.',
   coachLabel:'RUNN planas', intro:'Kitas žingsnis, tavo ritmu.', why:'Kodėl toks pasiūlymas?', sessionDetails:'Treniruotės detalės', chooseWorkout:'Pasirink treniruotę, kad pamatytum jos aprašą.', sessionPurpose:'Paskirtis', sessionDuration:'Trukmė', sessionEffort:'Pastangos', sessionPace:'Tempo gairės', sessionHr:'Pulso gairės', sessionDistance:'Atstumo orientyras', sessionStructure:'Treniruotės dalys', sessionNoPace:'Tempo gairės nenurodytos, nes nėra pakankamai palyginamų įrašų. Bėk pagal pastangas; lengvame bėgime turi galėti kalbėti pilnais sakiniais.', sessionEasyPurpose:'Aerobinė ištvermė. Bėk tolygiai ir lengvai – pastanga 2–3/10, kad galėtum kalbėti pilnais sakiniais.', sessionRecoveryPurpose:'Atsistatymas. Bėk dar lengviau ir trumpiau nei įprastai; jei nuovargis ar skausmas didėja, lėtink arba praleisk.', sessionLongPurpose:'Ištvermė. Bėk ilgiau, bet išlaikyk pokalbio tempą; finišuok jausdamas, kad galėtum tęsti.', sessionTempoPurpose:'Kontroliuojamas greitesnis darbas. Sunkus, bet valdomas; ne sprintas. Laikykis žemiau pateiktos dalių sekos.', sessionIntervalsPurpose:'Greitesnes atkarpas bėk vienodu ritmu, tarp jų lengvai atsistatyk. Pirmų atkarpų nebėk greičiau už paskutines.', sessionRunWalkPurpose:'Pradėk arba atnaujink bėgimą saugiai, kaitaliodamas lengvą bėgimą ir ėjimą pagal nurodytas atkarpas.', sessionRaceReviewPurpose:'Tai varžybų dienos žymėjimas, o ne įprasta treniruotė. Vadovaukis atskiru varžybų planu.', sessionInitialWeekTitle:'Kalibravimo savaitė', sessionInitialWeekNote:'Visi bėgimai šią savaitę sąmoningai lengvi: neturime pakankamai naujų bėgimų tavo krūviui tiksliai įvertinti. Laikomės anketoje nurodyto dažnio ir trukmės; bėk pokalbio tempu, 2–3/10. Užregistruok atliktus bėgimus, kad kitas pasiūlymas remtųsi faktiniu krūviu.', nextRun:'Kitas bėgimas', noRun:'Bėgimas dar nesiūlomas', extra:'Papildomi treniruočių nustatymai',
-  title:'Adaptyvus treneris (bandomoji versija)', show:'Atverti', options:'Profilis ir sutikimas', age:'Amžius', xp:'Bėgimo patirtis (mėn.)', method:'Metodika',
+  title:'RUNN treneris', show:'Atverti', options:'Profilis ir sutikimas', age:'Amžius', xp:'Bėgimo patirtis (mėn.)', method:'Metodika',
   pyramid:'Piramidinė', polarized:'Poliarizuota', threshold:'Slenkstinė (ribota)', injured:'Anksčiau patyriau bėgimo traumą',
-  consent:'Sutinku, kad RUNN mano asmeniniams treniruočių pasiūlymams naudotų anketos atsakymus, šiame profilyje įrašytus duomenis ir jau RUNN išsaugotus bėgimus, įskaitant leidžiamus importuotus įrašus. Adaptyvaus trenerio duomenis galiu ištrinti.', save:'Išsaugoti',
-  private:'Pasiūlymai kalendoriuje pažymėti atskirai. Jie nekeičia išsaugotų treniruočių ir nesiunčiami į laikrodį.',
+  consent:'Sutinku, kad RUNN mano asmeniniams treniruočių pasiūlymams naudotų anketos atsakymus, šiame profilyje įrašytus duomenis ir jau RUNN išsaugotus bėgimus, įskaitant leidžiamus importuotus įrašus. RUNN trenerio duomenis galiu ištrinti.', save:'Išsaugoti',
+  private:'Pasiūlymas keičiasi pagal tavo duomenis. Į kalendorių įtraukiamas tik paspaudus mygtuką.',
   completedRace:'Pridėti įvykusias varžybas', completedNote:'Įrašyk tik varžybas, kurias iš tikrųjų bėgai. Tai nekeičia būsimo tikslo.', planned:'Įrašyti savo suplanuotą treniruotę', plannedKind:'Treniruotės tipas', steps:'Darbo intervalai (sek., per kablelį)', plannedPace:'Planuotas tempas (sek./km)', check:'Šiandienos savijauta', fatigue:'Nuovargis (1–5)', pain:'Skausmas ar simptomai', none:'Nėra', mild:'Jaučiamas nedidelis skausmas',
   worsening:'Stiprėjantis skausmas', gait:'Skausmas keičia žingsnį', urgent:'Krūtinės skausmas, alpimas ar neįprastai stiprus dusulys',
   add:'Įrašyti savo atliktą treniruotę', date:'Data', time:'Trukmė (min.)', dist:'Atstumas (km)', hr:'Vidutinis pulsas',
   owned:'Tai mano paties įrašas, ne iš Garmin ar Strava API.', delete:'Išjungti ir ištrinti mano įrašus',
-  confirm:'Ištrinti adaptyvaus trenerio profilį ir įrašus? RUNN kalendorius išliks.',
+  confirm:'Ištrinti RUNN trenerio profilį ir įrašus? RUNN kalendorius išliks.',
   sleep:'Miegas (val.)', rhr:'Ramybės pulsas', recovery:'Atsistatymo rodikliai', hrv:'HRV (ms)', source:'Matavimo šaltinis ir kontekstas (visada tas pats)',
   sourceHint:'Pvz., laikrodis A / nakties RMSSD', past:'Planas ir faktas: paskutinės 30 dienų', goal:'Tikslas iš RUNN kalendoriaus',
   empty:'Treniruotėms palyginti dar trūksta įrašų.', plan:'Artimiausios 7 dienos', wellness:'Fizinė savijauta svarbiau už laikrodžio įvertį.',
@@ -95,14 +95,14 @@ const en:typeof lt={
   rpe:'Effort after the run (1–10, optional)', rpeHint:'1 = very easy, 10 = maximal effort.',
   weeklyOptions:'How many runs per week work for you?', longOptions:'Which days work for a long run?', pickHint:'Select multiple options if they work for you. Leave blank for no preference.',
   coachLabel:'RUNN plan', intro:'Your next step, at your pace.', why:'Why this suggestion?', sessionDetails:'Workout details', chooseWorkout:'Select a run to see its details.', sessionPurpose:'Purpose', sessionDuration:'Duration', sessionEffort:'Effort', sessionPace:'Pace guidance', sessionHr:'Heart-rate guidance', sessionDistance:'Distance estimate', sessionStructure:'Session structure', sessionNoPace:'No target pace is shown because there are not enough comparable records. Run by effort; on an easy run you should be able to speak in full sentences.', sessionEasyPurpose:'Aerobic endurance. Keep the run relaxed and even at RPE 2–3/10, easy enough to speak in full sentences.', sessionRecoveryPurpose:'Recovery. Keep it gentler and shorter than a normal easy run; slow down or skip if fatigue or pain increases.', sessionLongPurpose:'Endurance. Run longer while staying conversational; finish feeling you could continue.', sessionTempoPurpose:'Controlled faster work. Hard but manageable, never a sprint. Follow the session structure below.', sessionIntervalsPurpose:'Run faster repetitions evenly with easy recovery between them. Do not start faster than you can finish.', sessionRunWalkPurpose:'Build or resume running safely by alternating easy jogging and walking as listed below.', sessionRaceReviewPurpose:'This marks race day rather than a regular workout. Follow your separate race plan.', sessionInitialWeekTitle:'Calibration week', sessionInitialWeekNote:'Every run this week is intentionally easy: there is not enough recent run history to assess your current load reliably. We are using the frequency and duration from your answers; keep a conversational effort (2–3/10). Log completed runs so the next suggestion can respond to your training.', nextRun:'Next run', noRun:'No run suggested yet', extra:'Additional training preferences',
-  title:'Adaptive coach (beta)',show:'Open',options:'Profile and consent',age:'Age',xp:'Running experience (months)',method:'Method',
+  title:'RUNN coach',show:'Open',options:'Profile and consent',age:'Age',xp:'Running experience (months)',method:'Method',
   pyramid:'Pyramidal',polarized:'Polarized',threshold:'Threshold (limited)',injured:'I have had a running injury',
-  consent:'I agree RUNN may use my questionnaire answers, entries in this profile, and runs already saved in RUNN, including permitted imported runs, for private training suggestions. I can delete my adaptive coach data.',save:'Save',
-  private:'Suggestions are labeled separately in the calendar. They do not edit saved workouts or go to your watch.',
+  consent:'I agree RUNN may use my questionnaire answers, entries in this profile, and runs already saved in RUNN, including permitted imported runs, for private training suggestions. I can delete my RUNN coach data.',save:'Save',
+  private:'Pasiūlymas sudaromas pagal tavo duomenis. Į kalendorių įtraukiamas tik tau pasirinkus.',
   completedRace:'Log a completed race', completedNote:'Only log races you actually ran. This does not change your next goal.', planned:'Log your original planned workout', plannedKind:'Session type', steps:'Work intervals (seconds, comma separated)', plannedPace:'Planned pace (seconds/km)', check:'How you feel today',fatigue:'Fatigue (1–5)',pain:'Pain or symptoms',none:'None',mild:'Mild pain',worsening:'Worsening pain',gait:'Pain changes my gait',
   urgent:'Chest pain, fainting or unusual severe breathlessness',add:'Log your completed run',date:'Date',time:'Duration (minutes)',dist:'Distance (km)',hr:'Average heart rate',
   owned:'This is my original entry, not data from a Garmin or Strava API.',delete:'Disable and delete my entries',
-  confirm:'Delete your adaptive coach profile and entries? Your RUNN calendar will not be changed.',
+  confirm:'Delete your RUNN coach profile and entries? Your RUNN calendar will not be changed.',
   sleep:'Sleep (hours)',rhr:'Resting heart rate',recovery:'Recovery signals',hrv:'HRV (ms)',source:'Measurement source and context (keep consistent)',
   sourceHint:'Example: Watch A / overnight RMSSD',past:'Plan vs. actual: past 30 days',goal:'Goal from RUNN calendar',
   empty:'Not enough entries to compare workouts.', plan:'Next 7 days',wellness:'How you feel matters more than a watch score.',
@@ -206,8 +206,9 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
   const [error,setError]=useState<string>();
   const [planRefresh,setPlanRefresh]=useState<'manual'|'run'|'duplicate'|'trial'|'trial-duplicate'|null>(null);
   const [selectedSessionDate,setSelectedSessionDate]=useState<string>();
+  const [applyResult,setApplyResult]=useState<{created:number;replaced:number;skipped:number}|null>(null);
   const perform=async(path:string,method:string,json?:unknown)=>{
-    setBusy(true);setError(undefined);setPlanRefresh(null);
+    setBusy(true);setError(undefined);setPlanRefresh(null);setApplyResult(null);
     try {
       const result=await api<{inserted?:number}>('/api/adaptive-coach'+path,{method,json});
       if(path==='/time-trial')setPlanRefresh(result?.inserted===0?'trial-duplicate':'trial');
@@ -216,6 +217,12 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     }
     catch(e){setError(errorText(e))}
     finally{setBusy(false)}
+  };
+  const applyWeek=async(replace=false)=>{
+    if(replace&&!window.confirm(l===lt?'Pakeisti išsaugotas treniruotes kalendoriuje artimiausioms 7 dienoms?':'Replace saved calendar workouts for the next 7 days?'))return;
+    setBusy(true);setError(undefined);
+    try {const result=await api<{created:number;replaced:number;skipped:number}>('/api/adaptive-coach/apply',{method:'POST',json:{replace}});setApplyResult(result);read.reload();}
+    catch(e){setError(errorText(e))}finally{setBusy(false)}
   };
   const submit=(fn:(f:FormData)=>void)=>(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();fn(new FormData(e.currentTarget));};
   const p=read.data?.profile;
@@ -321,6 +328,11 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
         </div>}
       </section>}
     </section>}
+    {p&&workout&&week.some(s=>s.minutes>0&&s.kind!=='race_review')&&<div className="flex flex-wrap items-center gap-2">
+      <button type="button" className={btn.primary} disabled={busy||read.loading} onClick={()=>void applyWeek(false)}>{l===lt?'Įtraukti savaitę į kalendorių':'Add week to calendar'}</button>
+      <button type="button" className={btn.secondary} disabled={busy||read.loading} onClick={()=>void applyWeek(true)}>{l===lt?'Pakeisti artimiausią savaitę':'Replace next week'}</button>
+      {applyResult&&<p role="status" className="w-full text-sm text-on-surface-variant">{l===lt?`Įrašyta ${applyResult.created}, pakeista ${applyResult.replaced}, praleista ${applyResult.skipped}.`:`Saved ${applyResult.created}, replaced ${applyResult.replaced}, skipped ${applyResult.skipped}.`}</p>}
+    </div>}
     {error&&<p role="alert" className="text-error">{error}</p>}
     <details className="ritmas-editor" open={!p || undefined}>
       <summary className="font-semibold">{l.settings}</summary>

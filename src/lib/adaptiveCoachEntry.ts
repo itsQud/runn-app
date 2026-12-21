@@ -1,3 +1,3 @@
-type CoachCapability = { role:'runner'|'trainer'; adaptiveCoachPilot?:boolean; coachId?:string|null };
-export const canOpenAdaptiveCoach = (me:CoachCapability):boolean => me.role==='runner'&&me.adaptiveCoachPilot===true;
-export const defaultsToAdaptiveCoach = (me:CoachCapability):boolean => canOpenAdaptiveCoach(me)&&!me.coachId;
+type CoachCapability = { role:'runner'|'trainer'; runnCoachEnabled?:boolean; coachId?:string|null };
+export const canOpenRunnCoach = (me:CoachCapability):boolean => me.role==='runner'&&me.runnCoachEnabled===true;
+export const defaultsToRunnCoach = (me:CoachCapability):boolean => canOpenRunnCoach(me)&&!me.coachId;

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { errorText, type Units } from '../../lib/api';
-import { canOpenAdaptiveCoach, defaultsToAdaptiveCoach } from '../../lib/adaptiveCoachEntry';
+import { canOpenRunnCoach, defaultsToRunnCoach } from '../../lib/adaptiveCoachEntry';
 import { RunnTrainerSettings } from '../../components/runner/RunnTrainer';
 import { PlanCatalog } from '../plans/PlanCatalog';
 import { RunnerLevelCard } from '../../components/runner/RunnerLevelCard';
@@ -159,13 +159,13 @@ export function CoachCard() {
   // With a personal trainer, the trainer writes the plan: no catalog choice to make.
   const me=useMe();
   const coachId = me.coachId;
-  const adaptive=canOpenAdaptiveCoach(me);
+  const runnCoachAvailable=canOpenRunnCoach(me);
   return (
     <Card className="p-6">
       <div id="runn-trainer" className="space-y-4">
-        {adaptive && <a className={defaultsToAdaptiveCoach(me)?btn.primary:btn.secondary} href={href.adaptiveCoach}>{t('Adaptive coach')}</a>}
-        {(!adaptive || me.runnTrainer?.active) && <RunnTrainerSettings />}
-        {!coachId && !adaptive && <PlanCatalog />}
+        {runnCoachAvailable && <a className={defaultsToRunnCoach(me)?btn.primary:btn.secondary} href={href.adaptiveCoach}>{t('Runn coach')}</a>}
+        {(!runnCoachAvailable || me.runnTrainer?.active) && <RunnTrainerSettings />}
+        {!coachId && !runnCoachAvailable && <PlanCatalog />}
         <PersonalTrainer />
       </div>
     </Card>

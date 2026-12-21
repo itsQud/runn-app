@@ -352,30 +352,33 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     <details className="ritmas-editor" open={!p}>
       <summary className="font-semibold">{l.options}</summary>
       <form key={p?'saved':'setup'} className="mt-2 space-y-3" onSubmit={submit(f=>{
-        const runWeekdays=selectedNumbers(f,'runDay',WEEKDAYS_MON0);
-        if(!runWeekdays.length){setError(l.pickAtLeastOneDay);return;}
+        // Once set up, a runner edits personal facts only; the plan settings go back unchanged.
+        const runWeekdays=p?p.runWeekdays:selectedNumbers(f,'runDay',WEEKDAYS_MON0);
+        if(!p&&!runWeekdays?.length){setError(l.pickAtLeastOneDay);return;}
         const fatigue=field(f,'initialFatigue'),pain=f.get('initialPain');
         if(!p&&Boolean(fatigue)!=Boolean(pain)){setError(l===lt?'Pažymėk ir nuovargį, ir ar šiuo metu skauda.':'Enter both fatigue and whether you have pain.');return;}
-        void perform('/profile','PUT',{consent:f.has('consent'),importedHistoryConsent:f.has('consent'),timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,initialCheckIn:!p&&fatigue!=null&&pain?{fatigue,pain}:undefined,useGpsRecordings:f.has('gps-recordings'),age:field(f,'age'),experienceMonths:field(f,'xp'),pastInjury:f.has('injury'),method:p?.method??'pyramidal',focus:f.get('focus'),runWeekdays,minutesByDay:Array.from({length:7},(_,i)=>runWeekdays.includes(i)?field(f,'d'+i):0),sessionsPerWeekOptions:selectedNumbers(f,'weekly',PLAN_COUNTS),longRunDays:selectedNumbers(f,'longDay',WEEKDAYS_MON0).filter(n=>runWeekdays.includes(n)),easyPace:range(f,'pace'),easyHr:range(f,'hr'),maxHr:f.get('maxHrChoice')==='unknown'?null:field(f,'maxHr'),maxHrSource:f.has('maxHrSource')?f.get('maxHrSource'):undefined});
+        void perform('/profile','PUT',{consent:f.has('consent'),importedHistoryConsent:f.has('consent'),timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,initialCheckIn:!p&&fatigue!=null&&pain?{fatigue,pain}:undefined,useGpsRecordings:f.has('gps-recordings'),age:field(f,'age'),experienceMonths:field(f,'xp'),pastInjury:f.has('injury'),method:p?.method??'pyramidal',focus:p?p.focus:f.get('focus'),runWeekdays,minutesByDay:p?p.minutesByDay:Array.from({length:7},(_,i)=>runWeekdays?.includes(i)?field(f,'d'+i):0),sessionsPerWeekOptions:p?p.sessionsPerWeekOptions:selectedNumbers(f,'weekly',PLAN_COUNTS),longRunDays:p?p.longRunDays:selectedNumbers(f,'longDay',WEEKDAYS_MON0).filter(n=>runWeekdays?.includes(n)),easyPace:p?p.easyPace:range(f,'pace'),easyHr:p?p.easyHr:range(f,'hr'),maxHr:f.get('maxHrChoice')==='unknown'?null:field(f,'maxHr'),maxHrSource:f.has('maxHrSource')?f.get('maxHrSource'):undefined});
       })}>
         <div className="grid gap-2 sm:grid-cols-3">
           <label>{l.age}<input required type="number" min={18} max={100} name="age" defaultValue={p?.age} className={inputClass}/></label>
           <label>{l.xp}<input required type="number" min={0} max={1000} name="xp" defaultValue={p?.experienceMonths} className={inputClass}/></label>
         </div>
-        <label className="block">{l.priority}<select name="focus" defaultValue={schedule?.focus??'balanced'} className={inputClass}><option value="balanced">{l.balanced}</option><option value="speed">{l.speed}</option><option value="endurance">{l.endurance}</option></select></label>
+        {!p&&<label className="block">{l.priority}<select name="focus" defaultValue={schedule?.focus??'balanced'} className={inputClass}><option value="balanced">{l.balanced}</option><option value="speed">{l.speed}</option><option value="endurance">{l.endurance}</option></select></label>}
         {!p&&<fieldset className="grid gap-2 sm:grid-cols-2">
           <legend className="font-semibold">{l.check}</legend>
           <label>{l.fatigue}<input name="initialFatigue" type="number" min={1} max={5} className={inputClass}/></label>
           <label>{l.pain}<select name="initialPain" defaultValue="" className={inputClass}><option value="">{l.select}</option>{(['none','mild','worsening','gait','urgent'] as const).map(k=><option key={k} value={k}>{l[k]}</option>)}</select></label>
         </fieldset>}
         <MaxHrFields lt={l===lt} initial={p?.maxHr===undefined?schedule?.maxHr:p.maxHr} initialSource={p?.maxHr===undefined?schedule?.maxHrSource:p.maxHrSource} deviceMaxHr={schedule?.deviceMaxHr??p?.deviceMaxHr} inputClass={inputClass}/>
+        {p?<p className="text-on-surface-variant">{l===lt?'Plano nustatymus (dienas, laiką, bėgimų skaičių ir kryptį) keičia plano treneris.':'The plan’s trainer changes the plan settings (days, time, number of runs and focus).'}</p>:<>
         <RunWeekdayFields l={l} profile={p} schedule={read.data.scheduleDefaults} />
         <fieldset><legend>{l.weeklyOptions}</legend><div className="flex flex-wrap gap-2">
           {PLAN_COUNTS.map(n=><label key={n} className="flex items-center gap-1 rounded-lg border border-outline-variant px-3 py-2"><input name="weekly" type="checkbox" value={n} defaultChecked={schedule?.sessionsPerWeekOptions?.includes(n)}/>{n}</label>)}
         </div></fieldset>
         <details className="ritmas-subdetails"><summary>{l.extra}</summary>
-        <div className="grid gap-2 sm:grid-cols-2">{([['pace',l.paceRange,p?.easyPace,150,900],['hr',l.hrRange,p?.easyHr,55,220]] as const).map(([k,title,val,min,max])=>
-          <fieldset key={k}><legend>{title}</legend><div className="grid grid-cols-2 gap-2"><input aria-label={title+' min'} type="number" min={min} max={max} name={k+'lo'} defaultValue={val?.[0]} className={inputClass}/><input aria-label={title+' max'} type="number" min={min} max={max} name={k+'hi'} defaultValue={val?.[1]} className={inputClass}/></div></fieldset>)}</div></details>
+        <div className="grid gap-2 sm:grid-cols-2">{([['pace',l.paceRange,150,900],['hr',l.hrRange,55,220]] as const).map(([k,title,min,max])=>
+          <fieldset key={k}><legend>{title}</legend><div className="grid grid-cols-2 gap-2"><input aria-label={title+' min'} type="number" min={min} max={max} name={k+'lo'} className={inputClass}/><input aria-label={title+' max'} type="number" min={min} max={max} name={k+'hi'} className={inputClass}/></div></fieldset>)}</div></details>
+        </>}
         <label className="flex items-start gap-2"><input name="injury" type="checkbox" defaultChecked={p?.pastInjury}/>{l.injured}</label>
         <label className="flex items-start gap-2"><input name="gps-recordings" type="checkbox" defaultChecked={p?.useGpsRecordings??false}/>
           {l===lt?'Naudoti mano išsaugotų RUNN GPS bėgimų trukmę ir atstumą privačiam planui':'Use the time and distance of my saved RUNN GPS runs for my private plan'}</label>

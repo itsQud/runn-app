@@ -53,6 +53,17 @@ test('Igno planas: migration, catalog row, author and who the RUNN coach plans f
   ensureAdaptivePlan({ RUNN_ADAPTIVE_PLAN_AUTHOR_EMAIL: 'ap_admin@example.invalid' });
   assert.equal(get<{ author_id: string }>('SELECT author_id FROM plans WHERE id = ?', ADAPTIVE_PLAN_ID)?.author_id, 'ap_admin');
 
+  // An author who is only a runner cannot own it: the admin gets it, and the author gets it back as a trainer.
+  const owner = () => get<{ author_id: string }>('SELECT author_id FROM plans WHERE id = ?', ADAPTIVE_PLAN_ID)?.author_id;
+  insert('ap_ignas', 'runner');
+  const env = { RUNN_ADAPTIVE_PLAN_AUTHOR_EMAIL: 'ap_ignas@example.invalid', RUNN_ADMIN_EMAILS: 'ap_admin@example.invalid' };
+  run('UPDATE plans SET author_id = ? WHERE id = ?', 'ap_ignas', ADAPTIVE_PLAN_ID);
+  ensureAdaptivePlan(env);
+  assert.equal(owner(), 'ap_admin');
+  run(`UPDATE users SET role = 'trainer' WHERE id = 'ap_ignas'`);
+  ensureAdaptivePlan(env);
+  assert.equal(owner(), 'ap_ignas');
+
   // It is never written ahead, and runners with a trainer cannot pick it.
   assert.throws(() => catalogPlanForWriting(ADAPTIVE_PLAN_ID), /not written ahead/);
   assert.throws(() => choosePlan(user('ap_coached'), ADAPTIVE_PLAN_ID), /without a trainer/);

@@ -280,6 +280,12 @@ test('self-coached runners default to the single consent-first RUNN coach',async
     const prof={age:31,experienceMonths:18,importedHistoryConsent:true,method:'pyramidal',focus:'endurance',pastInjury:false,minutesByDay:[30,0,45,0,0,80,40],sessionsPerWeekOptions:[2,4,5],longRunDays:[2,5],runWeekdays:[0,2,5,6]};
     assert.equal((await call('/adaptive-coach/profile','PUT',{...prof,consent:true},recent.cookie)).status,200);
     assert.deepEqual((await bodyOf(await call('/adaptive-coach','GET',undefined,recent.cookie))).profile,prof);
+    // The runner cannot change plan settings after setup, but can still update personal facts.
+    for(const change of [{runWeekdays:[0],minutesByDay:[30,0,0,0,0,0,0],longRunDays:[]},{focus:'speed'},{sessionsPerWeekOptions:[7]},{easyHr:[120,140]},{method:'threshold'}])
+      assert.equal((await call('/adaptive-coach/profile','PUT',{...prof,...change,consent:true},recent.cookie)).status,403);
+    assert.deepEqual((await bodyOf(await call('/adaptive-coach','GET',undefined,recent.cookie))).profile,prof);
+    assert.equal((await call('/adaptive-coach/profile','PUT',{...prof,age:32,consent:true},recent.cookie)).status,200);
+    assert.deepEqual((await bodyOf(await call('/adaptive-coach','GET',undefined,recent.cookie))).profile,{...prof,age:32});
     const start=await bodyOf(await call('/adaptive-coach','GET',undefined,recent.cookie));
     assert(start.plan?.reasons.includes('first-week-calibration'));
     const completeAnswers={coaching:'runn',daysOptions:[3],runWeekdays:[0,1,2,3,4,5,6],longRunWeekdays:[6],

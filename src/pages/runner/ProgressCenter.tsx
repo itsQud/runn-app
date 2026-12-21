@@ -10,7 +10,7 @@ import { Card, ErrorNote, Loading, Modal, Page } from '../../components/ui';
 import { btn, inputClass, SERIES } from '../../components/styles';
 import { GroupedBarChart, Legend } from '../../components/charts';
 import { FiveAssessments } from '../../components/runner/FiveAssessments';
-import { CoachPreferences } from '../../components/runner/CoachPreferences';
+import { CoachCheckIn } from '../../components/runner/CoachCheckIn';
 import { GoalCard } from '../../components/runner/GoalCard';
 import { GoalEditor } from '../../components/runner/GoalEditor';
 import { RecoveryCard } from '../../components/runner/RecoveryCard';
@@ -26,13 +26,12 @@ import { DayModal } from '../../components/runner/DayModal';
 import { centerWeek, coachDistance, coachHeartRate } from '../../lib/progressCenter';
 import './progress-center.css';
 
-export function CenterHeader({title,onSettings}:{title:string;onSettings?:()=>void}){
-  const lt=getLang()==='lt';
-  return <header className="center-heading"><div><p>{formatDate(todayIso(),{weekday:'long',month:'long',day:'numeric'})}</p><h1>{title}</h1></div>{onSettings&&<button className="center-action" onClick={onSettings}>{lt?'Keisti nustatymus':'Edit preferences'}</button>}</header>;
+export function CenterHeader({title}:{title:string}){
+  return <header className="center-heading"><div><p>{formatDate(todayIso(),{weekday:'long',month:'long',day:'numeric'})}</p><h1>{title}</h1></div></header>;
 }
 export function ProgressCenterHome(){
   const me=useMe(),lt=getLang()==='lt',self=defaultsToRunnCoach(me),today=todayIso();
-  const [version,setVersion]=useState(0),[settings,setSettings]=useState(false),[selected,setSelected]=useState<string>();
+  const [version,setVersion]=useState(0),[selected,setSelected]=useState<string>();
   const reload=()=>setVersion(x=>x+1);
   const read=useApi<CoachData>(self?`/api/adaptive-coach?v=${version}`:null);
   const overview=useApi<RunnerOverview>(`/api/runners/${me.id}?v=${version}`);
@@ -52,7 +51,7 @@ export function ProgressCenterHome(){
   const title=first?.running?first.title??kind(first.kind):first?.kind==='rest'?t('Rest'):lt?'Treniruotė nepaskirta':'No workout assigned';
   const pending=proposal?read.loading&&!read.data:calendar.loading&&!calendar.data;
   return <Page wide><div className="progress-center">
-    <CenterHeader title={lt?'Kiekvienas bėgimas turi kryptį.':'Every run has a direction.'} onSettings={self?()=>setSettings(true):undefined}/>
+    <CenterHeader title={lt?'Kiekvienas bėgimas turi kryptį.':'Every run has a direction.'}/>
     <ErrorNote message={read.error} onRetry={read.reload}/><ErrorNote message={calendar.error} onRetry={calendar.reload}/><ErrorNote message={insights.error} onRetry={insights.reload}/>
     <div className="center-grid center-lead"><section className="center-workout"><p className="center-eyebrow">{proposal?(lt?'Šiandienos pasiūlymas':'Today’s suggestion'):t('Today')}</p>{pending?<Loading/>:<><h2>{title}</h2><div className="center-amount">{first?.distanceM!=null?formatDistance(first.distanceM,me.units):first?.running&&first.minutes?first.minutes+' min':'—'}</div>{first?.hr&&<p>{first.hr}</p>}
       {read.data?.plan?.reasons.includes('urgent-symptoms')&&<p role="alert" className="font-semibold">{lt?'Nesitreniruok. Jei simptomai jaučiami dabar, kreipkis skubios pagalbos.':'Do not train. If symptoms are present now, seek urgent help.'}</p>}
@@ -69,7 +68,6 @@ export function ProgressCenterHome(){
     <div className="center-grid"><section className="center-card"><div className="center-section"><h2>{t('Weekly distance')}</h2><a href={href.progress}>{t('Progress')}</a></div>{insights.data?<><Legend items={[{label:t('Planned'),color:SERIES.planned},{label:t('Ran'),color:SERIES.actual}]}/><GroupedBarChart ariaLabel={t('Planned versus actual distance per week')} unit={me.units==='mi'?'mi':'km'} data={insights.data.weeks.slice(-8).map(w=>({label:formatDate(w.weekStart,{month:'short',day:'numeric'}),tooltip:<span>{formatDistance(w.actualDistanceM,me.units)}</span>,values:[{key:'planned',name:t('Planned'),value:w.plannedDistanceM/(me.units==='mi'?1609.344:1000),color:SERIES.planned},{key:'actual',name:t('Ran'),value:w.actualDistanceM/(me.units==='mi'?1609.344:1000),color:SERIES.actual}]}))}/></>:<Loading/>}</section><section className="center-card"><h2>{lt?'Atsigavimas ir krūvis':'Recovery & load'}</h2><SignalSummary key={version}/><a className={btn.secondary} href={href.recovery}>{lt?'Peržiūrėti atsigavimą':'View recovery'}</a></section></div>
     {daily.data?.recommendation&&<TodayCard runnerId={me.id} day={calendar.data?.days.find(d=>d.date===today)} loading={calendar.loading} units={me.units} rec={daily.data.recommendation} restNote={t('Rest')} onChanged={reload} onOpenWorkout={()=>{setMode('saved');setSelected(today)}}/>}
     {me.runnTrainer?.active&&<details className="center-card"><summary>{lt?'Mityba':'Nutrition'}</summary><NutritionCard runnerId={me.id}/></details>}
-    {settings&&<CoachPreferences onClose={()=>setSettings(false)} onSaved={reload}/>}
     {selected&&proposal&&selectedSession&&<Modal title={kind(selectedSession.kind)} onClose={()=>setSelected(undefined)}><div className="space-y-4"><strong className="text-3xl">{coachDistance(selectedSession)!=null?formatDistance(coachDistance(selectedSession),me.units):selectedSession.minutes+' min'}</strong><p>{coachHeartRate(selectedSession,lt)}</p>{selectedSession.rpe&&<p>RPE {selectedSession.rpe.join('–')}/10</p>}<ol className="center-steps">{selectedSession.steps?.map((s,i)=><li key={i}><span>{s.kind==='work'?(lt?'Darbas':'Work'):s.kind==='warmup'?(lt?'Apšilimas':'Warm-up'):s.kind==='cooldown'?(lt?'Atvėsimas':'Cool-down'):t('Recovery')}</span><b>{s.distanceM?formatDistance(s.distanceM,me.units):s.minutes+' min'}</b></li>)}</ol><a className={btn.secondary} href={href.adaptiveCoach} onClick={()=>setSelected(undefined)}>{lt?'Visos treniruotės detalės':'Full workout details'}</a></div></Modal>}
     {selected&&!proposal&&selectedDay&&<DayModal runnerId={me.id} day={selectedDay} today={today} canEditPlan={overview.data?.canEditPlan??false} canEditAvailability onClose={()=>setSelected(undefined)} onChanged={reload}/>}
   </div></Page>;
@@ -83,20 +81,20 @@ export function SignalSummary(){
 }
 export function RunnerCenterPage({section}:{section:'goal'|'recovery'|'forecast'|'races'}){
   const me=useMe(),lt=getLang()==='lt';
-  const [version,setVersion]=useState(0),[editing,setEditing]=useState(false),[settings,setSettings]=useState(false),[race,setRace]=useState<PublicRace>();
+  const [version,setVersion]=useState(0),[editing,setEditing]=useState(false),[checkingIn,setCheckingIn]=useState(false),[race,setRace]=useState<PublicRace>();
   const read=useApi<Insights>(`/api/runners/${me.id}/insights?v=${version}`);
   const overview=useApi<RunnerOverview>(`/api/runners/${me.id}`);
   const self=defaultsToRunnCoach(me);
   const coach=useApi<CoachData>(self&&section==='goal'?`/api/adaptive-coach?v=${version}`:null);
   const titles={goal:t('Goal'),recovery:lt?'Atsigavimas':'Recovery',forecast:lt?'Prognozės':'Predictions',races:lt?'Varžybos':'Races'};
-  return <Page wide><div className="progress-center"><CenterHeader title={titles[section]} onSettings={self?()=>setSettings(true):undefined}/>
+  return <Page wide><div className="progress-center"><CenterHeader title={titles[section]}/>
     <ErrorNote message={read.error} onRetry={read.reload}/><ErrorNote message={overview.error} onRetry={overview.reload}/>
     {section==='goal'&&(read.data?<><GoalCard insights={read.data} canEdit={overview.data?.canEditPlan??false} onEdit={()=>setEditing(true)}/>{coach.data&&<MacrocycleOutline outline={coach.data.macrocycle} lang={lt?'lt':'en'} daysToRace={coach.data.racePreparation?.daysToRace}/>}<a className={btn.secondary} href={href.races}>{lt?'Rasti varžybas':'Find a race'}</a></>:read.loading?<Loading/>:null)}
-    {section==='recovery'&&<><div className="center-card"><SignalSummary key={version}/></div><RecoveryCard key={version} runnerId={me.id} self onChanged={()=>setVersion(v=>v+1)}/>{self&&<button className={btn.secondary} onClick={()=>setSettings(true)}>{lt?'Pažymėti savijautą':'Log how you feel'}</button>}</>}
+    {section==='recovery'&&<><div className="center-card"><SignalSummary key={version}/></div><RecoveryCard key={version} runnerId={me.id} self onChanged={()=>setVersion(v=>v+1)}/>{self&&<button className={btn.secondary} onClick={()=>setCheckingIn(true)}>{lt?'Pažymėti savijautą':'Log how you feel'}</button>}</>}
     {section==='forecast'&&(read.data?.raceForecast?<RaceForecastPanel data={read.data.raceForecast} runnerId={me.id} reload={read.reload}/>:read.loading?<Loading/>:<Card className="p-6"><h2>{t('Race predictions today')}</h2>{read.data?.predictions?.length?<dl className="center-signals">{read.data.predictions.map(p=><div key={p.key}><dt>{p.label}</dt><dd>{formatRaceTime(p.timeS)}</dd></div>)}</dl>:<p>{t('Predictions appear after a few runs of 20+ minutes.')}</p>}<p className="text-sm text-on-surface-variant">{t('From current fitness, assuming race-specific training.')}</p></Card>)}
     {section==='races'&&<RaceCatalog canEdit={overview.data?.canEditPlan??false} onSelect={r=>{setRace(r);setEditing(true)}}/>}
     {editing&&read.data&&<GoalEditor runnerId={me.id} goal={read.data.goal} initialRace={race} onClose={()=>{setEditing(false);setRace(undefined)}} onSaved={()=>setVersion(v=>v+1)}/>}
-    {settings&&<CoachPreferences onClose={()=>setSettings(false)} onSaved={()=>setVersion(v=>v+1)}/>}
+    {checkingIn&&<CoachCheckIn onClose={()=>setCheckingIn(false)} onSaved={()=>setVersion(v=>v+1)}/>}
   </div></Page>;
 }
 function RaceCatalog({onSelect,canEdit}:{onSelect:(r:PublicRace)=>void;canEdit:boolean}){

@@ -17,7 +17,6 @@ import { t } from '../../i18n/i18n';
 
 import { CenterHeader } from './ProgressCenter';
 import { FiveAssessments } from '../../components/runner/FiveAssessments';
-import { CoachPreferences } from '../../components/runner/CoachPreferences';
 import { getLang } from '../../i18n/i18n';
 
 function useOverview() {
@@ -29,14 +28,12 @@ export function RunnerCalendarPage() {
   const me = useMe();
   const overview = useOverview();
   const insights = useApi<Insights>(`/api/runners/${me.id}/insights`);
-  const [preferences,setPreferences]=useState(false);
   const canEditPlan = overview.data?.canEditPlan ?? false;
   const [calendarKey, setCalendarKey] = useState(0);
   const [planEdits, setPlanEdits] = useState(0);
   return (
     <Page wide>
-      <CenterHeader title={getLang()==='lt'?'Treniruočių planas':'Training plan'} onSettings={defaultsToRunnCoach(me)?()=>setPreferences(true):undefined}/>
-      {preferences&&<CoachPreferences onClose={()=>setPreferences(false)} onSaved={()=>setCalendarKey(k=>k+1)}/>}
+      <CenterHeader title={getLang()==='lt'?'Treniruočių planas':'Training plan'}/>
       {/* Every self-coached runner can open the catalog, including those on Igno planas. */}
       {<PlanHeader runnerId={me.id} self hasTrainer={Boolean(me.coachId)} onChanged={() => setCalendarKey((k) => k + 1)} />}
       {/* One line, only while a written plan waits for the runner's approval: this is the only place to review it. */}

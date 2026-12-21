@@ -104,6 +104,7 @@ const configured = z.object({
   runWeekdays:z.array(z.number().int().min(0).max(6)).min(1).max(7).transform(a=>[...new Set(a)]).optional(),
 }).strict().refine(p=>p.maxHrSource===undefined||typeof p.maxHr==='number').refine(p=>!p.runWeekdays||p.minutesByDay.every((min,d)=>p.runWeekdays!.includes(d)?min>=10:min===0)
   &&(p.longRunDays??[]).every(d=>p.runWeekdays!.includes(d)));
+const planSettings=['method','focus','runWeekdays','minutesByDay','sessionsPerWeekOptions','longRunDays','easyPace','easyHr'] as const;
 const completedRace=z.object({ownData:z.literal(true),date:dates,distanceM:z.number().min(800).max(200000)}).strict();
 const timeTrial=z.object({
   ownData:z.literal(true),continuous:z.literal(true),maximal:z.literal(true),endedAt:z.iso.datetime(),
@@ -400,6 +401,16 @@ adaptiveCoachRouter.put('/adaptive-coach/profile',route((req,res)=>{
     profile.maxHr=prior.maxHr;profile.maxHrSource=prior.maxHrSource;
   }
   profile.timeZone??=prior?.timeZone;
+  // After the first setup a runner updates personal facts and consent only, never the plan settings.
+  // Profiles saved before the current consent scope may be set up again.
+  if(prior?.importedHistoryConsent===true){
+    const current=scheduleFromOnboarding(req.user!.id,prior,now);
+    for(const key of planSettings){
+      if(profile[key]!==undefined&&JSON.stringify(profile[key])!==JSON.stringify(current[key]))
+        throw new HttpError(403,t('Only the plan’s trainer can change the plan settings.'));
+      Object.assign(profile,{[key]:current[key]});
+    }
+  }
   tx(()=>{
     save(req.user!.id,'profile',{...profile,maxHrConfidence:maxHrConfidence(profile)},now,now);
     if(!prior&&initialCheckIn)save(req.user!.id,'check-in',initialCheckIn,now,now);

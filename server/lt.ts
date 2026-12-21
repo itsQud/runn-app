@@ -83,6 +83,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "You can't edit this runner's plan.": 'Negalite keisti šio bėgiko plano.',
   'Pick a date range of up to 120 days.': 'Pasirinkite ne ilgesnį kaip 120 dienų laikotarpį.',
   'Invalid date.': 'Neteisinga data.',
+  'Only the plan’s trainer can change the plan settings.': 'Plano nustatymus gali keisti tik plano treneris.',
   'Pick a workout type.': 'Pasirinkite treniruotės tipą.',
   'Set a goal race first; the plan is built toward it.': 'Pirmiausia nustatykite tikslines varžybas – planas sudaromas joms.',
   'Only the runner can set their availability.': 'Prieinamumą gali nustatyti tik pats bėgikas.',

@@ -2,6 +2,7 @@
 // Runners on it get a rolling week from the RUNN coach instead of weeks written ahead by the Runn
 // trainer. Other catalog plans keep the "try it on" and switch flow. See docs/PLANS-AND-PRICING.md.
 import { ADAPTIVE_PLAN_ID } from './adaptiveCoach/access.ts';
+import { isAdmin, type User } from './auth.ts';
 import { all, get, getSetting, run, setSetting } from './db.ts';
 import { defaultStyle, type PlanStyle } from './plans.ts';
 
@@ -26,26 +27,34 @@ export function adaptiveStyle(): PlanStyle {
 /** Ignas's account, the plan's author unless RUNN_ADAPTIVE_PLAN_AUTHOR_EMAIL names another. */
 export const DEFAULT_ADAPTIVE_PLAN_AUTHOR = 'ignas.andriukevicius@gmail.com';
 
-/** Who the plan belongs to: the configured or default author, else the first admin in RUNN_ADMIN_EMAILS. */
+/** The configured or default author's email. */
 function authorEmail(env: NodeJS.ProcessEnv) {
   return (env.RUNN_ADAPTIVE_PLAN_AUTHOR_EMAIL || DEFAULT_ADAPTIVE_PLAN_AUTHOR).trim().toLowerCase();
 }
-function authorId(env: NodeJS.ProcessEnv): string | undefined {
-  const emails = [authorEmail(env), ...(env.RUNN_ADMIN_EMAILS ?? '').split(',')]
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  for (const email of emails) {
-    const u = get<{ id: string }>('SELECT id FROM users WHERE lower(email) = ? AND is_demo = 0', email);
+type Account = Pick<User, 'id' | 'email' | 'role' | 'is_admin'>;
+const account = (where: string, value: string) => get<Account>(`SELECT id, email, role, is_admin FROM users WHERE ${where} = ? AND is_demo = 0`, value);
+/** Only a trainer or an admin may own the plan, because the owner is who edits it. */
+const mayOwn = (u: Account | undefined, admins: string[]) => Boolean(u && (u.role === 'trainer' || isAdmin(u) || admins.includes(u.email.toLowerCase())));
+
+/** Who the plan belongs to: the author if they are a trainer or an admin, else the first admin. */
+function authorId(env: NodeJS.ProcessEnv, currentId?: string): string | undefined {
+  const admins = (env.RUNN_ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+  const author = account('lower(email)', authorEmail(env));
+  if (mayOwn(author, admins)) return author!.id;
+  // Without the author, an owner who may still edit the plan keeps it.
+  if (currentId && mayOwn(account('id', currentId), admins)) return currentId;
+  for (const email of admins) {
+    const u = account('lower(email)', email);
     if (u) return u.id;
   }
-  return undefined;
+  return get<{ id: string }>('SELECT id FROM users WHERE is_admin = 1 AND is_demo = 0 ORDER BY created_at LIMIT 1')?.id;
 }
 
 /** Puts Igno planas in the catalog once its author has an account; keeps the author in step with the setting. */
 export function ensureAdaptivePlan(env: NodeJS.ProcessEnv = process.env) {
-  const author = authorId(env);
-  if (!author) return;
   const row = get<{ author_id: string }>('SELECT author_id FROM plans WHERE id = ?', ADAPTIVE_PLAN_ID);
+  const author = authorId(env, row?.author_id);
+  if (!author) return;
   const now = new Date().toISOString();
   if (!row) {
     const data = JSON.stringify(adaptiveStyle());
@@ -54,7 +63,7 @@ export function ensureAdaptivePlan(env: NodeJS.ProcessEnv = process.env) {
        VALUES (?, ?, 'approved', ?, ?, 1, 1, ?, ?, ?, ?)`,
       ADAPTIVE_PLAN_ID, author, data, data, now, now, now, now,
     );
-  } else if (row.author_id !== author && get('SELECT 1 FROM users WHERE id = ? AND lower(email) = ?', author, authorEmail(env))) {
+  } else if (row.author_id !== author) {
     run('UPDATE plans SET author_id = ? WHERE id = ?', author, ADAPTIVE_PLAN_ID);
   }
 }

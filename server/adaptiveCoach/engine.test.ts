@@ -575,3 +575,26 @@ test('current declared ten kilometre recovery effort retains a duration-led star
   const conflicting=generateAdaptive({...base,initialBackground:timed(today,{answer:{...base.initialBackground!.answer,currentWeeklyKm:20}})});
   assert.equal(conflicting.sessions.filter(s=>s.minutes>0).length,2);
 });
+
+test('verified closed weeks alone allow a load-jump quality hold, with no inference from uncovered dates',()=>{
+  const base=fixture();
+  const runs=base.runs.map(r=>r.date>=addDays(today,-7)?{...r,seconds:5400}:r);
+  const full=[{from:addDays(today,-28),through:addDays(today,-1)}];
+  const jump=generateAdaptive({...base,runs,historyCoverage:full});
+  assert(jump.reasons.includes('closed-week-load-jump'));
+  assert(jump.sessions.every(s=>s.qualityMinutes===0));
+  assert(!generateAdaptive({...base,runs}).reasons.includes('closed-week-load-jump'));
+  assert(!generateAdaptive({...base,runs,historyCoverage:[{...full[0],through:addDays(today,-2)}]}).reasons.includes('closed-week-load-jump'));
+  assert(!generateAdaptive({...base,runs:runs.map(r=>({...r,knownAt:addDays(today,1)+'T08:00:00Z'})),historyCoverage:full}).reasons.includes('closed-week-load-jump'));
+});
+test('explicit calendar days are untouched and structured proposals exactly sum to session duration',()=>{
+  const base=fixture();
+  const day=addDays(today,1);
+  const proposal=generateAdaptive({...base,planned:[timed(addDays(today,-1),{id:'p',date:day,kind:'easy'})]});
+  assert.equal(proposal.sessions.find(s=>s.date===day)?.minutes,0);
+  for(const s of proposal.sessions.filter(s=>s.minutes>0)){
+    assert.equal(s.steps?.[0].kind,'warmup');
+    assert.equal(s.steps?.at(-1)?.kind,'cooldown');
+    assert.equal(s.steps?.reduce((n,x)=>n+x.minutes,0),s.minutes);
+  }
+});

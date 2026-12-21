@@ -1,3 +1,4 @@
+import { maxHrConfidence, validProfileMaxHr, type MaxHrSettings } from '../adaptiveCoach/maxHeartRate.ts';
 import { cancelRequestsForRunner } from '../planSwitch.ts';
 import { adaptiveCoachAllowed } from '../adaptiveCoach/access.ts';
 import { Router, type Request } from 'express';
@@ -139,7 +140,17 @@ runnersRouter.get(
     if (!activity) throw new HttpError(404, t('Activity not found.'));
     const details = await getActivityDetails(runner.id, activityId, Boolean(runner.is_demo));
     const insights = buildInsights(runner);
-    const maxHr = runner.max_hr ?? insights.maxHr ?? null;
+    // No activity peak (including a repeated historical peak) defines a user's zones.
+    // The adaptive coach's confirmation is private to the runner.
+    let maxHr = validProfileMaxHr(runner.max_hr)?runner.max_hr:null;
+    if(req.user!.id===runner.id){
+      const onboarding=getProfile(runner.id)?.confirmedMaxHr;
+      const saved=get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='adaptive_coach_events'")
+        ?get<{payload:string;known_at:string}>("SELECT payload,known_at FROM adaptive_coach_events WHERE runner_id=? AND kind='profile' ORDER BY known_at DESC,rowid DESC LIMIT 1",runner.id):undefined;
+      const profile=saved?JSON.parse(saved.payload) as MaxHrSettings:undefined;
+      const settings=onboarding&&(!saved||onboarding.knownAt>saved.known_at||profile?.maxHr===undefined)?onboarding:profile;
+      if(settings?.maxHr!==undefined)maxHr=maxHrConfidence(settings)==='measured'?settings.maxHr!:null;
+    }
     // The runner's own pace zones (s/km), so the pace chart can show easy / tempo / fast.
     const vdot = insights.fitness?.vdot ?? null;
     const paces = vdot

@@ -1,3 +1,4 @@
+import { maxHrSources, validProfileMaxHr, type MaxHrSettings } from './adaptiveCoach/maxHeartRate.ts';
 import { readRunningBackground, type RunningBackground } from '../src/lib/runningBackground.ts';
 import { adaptiveCoachAllowed } from './adaptiveCoach/access.ts';
 // New-runner wizard: a handful of multiple-choice answers become the runner's profile (level, goal,
@@ -24,7 +25,7 @@ export interface RaceAnswer {
   targetTimeS: number | null; // null = just finish
 }
 
-export interface OnboardingAnswers {
+export interface OnboardingAnswers extends MaxHrSettings {
   coaching?: 'runn' | 'trainer' | 'both' | 'later';
   hasRace?: boolean;
   runningBackground?: RunningBackground;
@@ -46,6 +47,7 @@ export interface OnboardingAnswers {
 
 export interface Profile {
   answers: OnboardingAnswers;
+  confirmedMaxHr?: MaxHrSettings & {knownAt:string};
   confirmedRunningBackground?: { answer: RunningBackground; knownAt: string };
   confirmedAdaptiveSchedule?: { knownAt: string; runWeekdays: Weekday[]; longRunDays: Weekday[]; sessionsPerWeekOptions: OnboardingCount[]; minutes?: number };
   completedAt: string | null;
@@ -192,6 +194,7 @@ export function finishOnboarding(user: User, answers: OnboardingAnswers, today =
   const completedAt=new Date().toISOString();
   const submitted=answers.runningBackground;
   saveProfile(user.id,{...p,completedAt,
+    ...(answers.maxHr!==undefined?{confirmedMaxHr:{maxHr:answers.maxHr,maxHrSource:answers.maxHr==null?undefined:answers.maxHrSource,knownAt:completedAt}}:{}),
     ...(adaptive&&(a.coaching==='runn'||a.coaching==='both')&&a.runWeekdays?.length?{confirmedAdaptiveSchedule:{knownAt:completedAt,runWeekdays:a.runWeekdays,
       longRunDays:(a.longRunWeekdays??legacyLongRunDays(a.longRunDay)).filter(d=>a.runWeekdays!.includes(d)),
       sessionsPerWeekOptions:a.daysOptions??(a.days?[a.days]:[]),...(a.weekdayTime?{minutes:Number(a.weekdayTime)}:{})}}:{}),
@@ -216,6 +219,8 @@ const oneOf = <T extends string | number>(v: unknown, allowed: readonly T[]): T 
 export function cleanAnswers(body: unknown): OnboardingAnswers {
   const b = (body ?? {}) as Record<string, unknown>;
   const out: OnboardingAnswers = {
+    maxHr:b.maxHr===null?null:validProfileMaxHr(b.maxHr)?b.maxHr:undefined,
+    maxHrSource:validProfileMaxHr(b.maxHr)?oneOf(b.maxHrSource,maxHrSources):undefined,
     coaching: oneOf(b.coaching, ['runn', 'trainer', 'both', 'later'] as const),
     hasRace: typeof b.hasRace === 'boolean' ? b.hasRace : undefined,
     runningBackground: readRunningBackground(b.runningBackground,todayLocal()),

@@ -95,8 +95,8 @@ export function RunnerHome() {
     nutrition: useSection('today.nutrition'),
     goal: useSection('today.goal'),
   };
-  // The main card on top is today's session; the Runn trainer's change (if any) is shown inside it.
-  const daily = useApi<{ active: boolean; recommendation: DailyRecommendation | null }>(!runnCoachDefault && me.runnTrainer?.active ? `/api/runners/${me.id}/daily` : null);
+  // Show the RUNN coach proposal until a session is saved for today; saved sessions use the daily card.
+  const daily = useApi<{ active: boolean; recommendation: DailyRecommendation | null }>(me.runnTrainer?.active ? `/api/runners/${me.id}/daily` : null);
   const [openDate, setOpenDate] = useState<string | null>(null);
   const [openActivity, setOpenActivity] = useState<string | null>(null);
 
@@ -133,8 +133,8 @@ export function RunnerHome() {
         {overview.data && !noConnections && <SyncButton runnerId={me.id} lastSyncAt={overview.data.runner.lastSyncAt} onSynced={reloadAll} />}
       </header>
 
-      {show.today && runnCoachDefault && <RunnCoachToday data={coachPlan.data} loading={coachPlan.loading} error={coachPlan.error} today={today} retry={coachPlan.reload} />}
-      {show.today && !runnCoachDefault && (
+      {show.today && runnCoachDefault && !todayDay?.workout && <RunnCoachToday data={coachPlan.data} loading={coachPlan.loading} error={coachPlan.error} today={today} retry={coachPlan.reload} />}
+      {show.today && (!runnCoachDefault || Boolean(todayDay?.workout)) && (
         <TodayCard
           runnerId={me.id}
           day={todayDay}

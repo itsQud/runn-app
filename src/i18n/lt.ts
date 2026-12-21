@@ -15,6 +15,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "New Garmin connections require the official Garmin integration.": "Naujiems „Garmin“ susiejimams reikalinga oficiali integracija.",
   "Saved Garmin runs are used only after you give explicit consent.": "Išsaugoti „Garmin“ bėgimai naudojami tik tau aiškiai sutikus.",
   "Stored Garmin runs: {count}": "Išsaugoti „Garmin“ bėgimai: {count}",
+  "Garmin history is not available in the adaptive coach.": "RUNN treneriui prieinami tik RUNN jau išsaugoti bėgimai.",
   "Garmin responded to the last request; that alone does not confirm new runs.": "„Garmin“ atsakė į paskutinę užklausą, tačiau tai dar nepatvirtina naujų bėgimų.",
   "Garmin did not authorize the last activity request.": "„Garmin“ nesuteikė leidimo paskutinei veiklų užklausai.",
   "Garmin rate-limited the last activity request.": "Paskutinė veiklų užklausa pasiekė „Garmin“ užklausų limitą.",

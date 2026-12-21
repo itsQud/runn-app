@@ -339,7 +339,7 @@ function AdaptiveSwitchModal({ mode, planName, drawer = false, onBack, onClose, 
         <p>{t('This plan adapts to you. The RUNN coach plans one week at a time from your goal, your days, your recent runs and how you feel, and adjusts it after every run or check-in.')}</p>
         <p className="text-sm text-on-surface-variant">
           {allowed
-            ? t('Workouts already in your calendar stay where they are. In the RUNN coach you add each new week to the calendar yourself.')
+            ? t('Your current plan’s workouts from tomorrow on are removed. Today’s workout and finished runs stay.')
             : t('Igno planas is for runners who train without a trainer.')}
         </p>
         {error && <ErrorNote message={error} />}

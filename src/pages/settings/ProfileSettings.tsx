@@ -6,7 +6,6 @@ import { RunnTrainerSettings } from '../../components/runner/RunnTrainer';
 import { PlanCatalog } from '../plans/PlanCatalog';
 import { RunnerLevelCard } from '../../components/runner/RunnerLevelCard';
 import { Card, CardTitle, ErrorNote, Field, Icon, Page, PageHeader } from '../../components/ui';
-import { ThemeCard } from '../../components/ThemeCard';
 import { href } from '../../router';
 import { useSection } from '../../lib/sections';
 import { btn, inputClass } from '../../components/styles';
@@ -232,7 +231,6 @@ function EmailUpdatesCard() {
 
 export function ProfileSettings() {
   const me = useMe();
-  const showAppearance = useSection('settings.appearance');
   const showLevel = useSection('settings.level');
   return (
     <Page>
@@ -242,7 +240,6 @@ export function ProfileSettings() {
         <ProfileCard />
         <div className="grid min-w-0 content-start gap-4">
           {me.role === 'runner' && <EmailUpdatesCard />}
-          {showAppearance && <ThemeCard />}
           {me.role === 'runner' && (
             <a href={href.welcome} className="flex items-center gap-3 min-w-0 min-h-14 rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-4 text-sm font-label text-on-surface hover:bg-surface-container-low">
               <Icon name="quiz" className="text-xl text-primary" />

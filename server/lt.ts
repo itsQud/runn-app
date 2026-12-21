@@ -196,7 +196,6 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'Steady at {pace}/km.': 'Tolygiai {pace}/km tempu.',
   'Tempo run': 'Tempo bėgimas',
   'Warm up 2 km · {km} km at {pace}/km · cool down.': 'Apšilimas 2 km · {km} km {pace}/km tempu · atvėsimas.',
-  Intervals: 'Intervalai',
   'Warm up 2 km · {reps} × 1 km at {pace}/km with 2 min jog · cool down.': 'Apšilimas 2 km · {reps} × 1 km {pace}/km tempu su 2 min. lėtu bėgimu · atvėsimas.',
   'Recovery run': 'Atsigavimo bėgimas',
   Race: 'Varžybos',

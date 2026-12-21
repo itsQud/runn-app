@@ -11,11 +11,11 @@ import { href } from '../../router';
 export function CoachPreferences({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const read = useApi<CoachData>('/api/adaptive-coach');
   const lt = getLang() === 'lt';
-  return <Modal title={lt ? 'Tavo bėgimo ritmas' : 'Your running rhythm'} onClose={onClose}>
+  return <Modal title={lt ? 'Igno plano nustatymai' : 'Igno planas settings'} onClose={onClose}>
     <ErrorNote message={read.error} onRetry={read.reload}/>
     {!read.data ? <Loading/> : read.data.profile?.importedHistoryConsent === true ?
       <PreferencesForm data={read.data} onSaved={onSaved} onClose={onClose}/> :
-      <a href={href.adaptiveCoach} onClick={onClose} className={btn.primary}>{lt ? 'Užpildyti trenerio profilį' : 'Complete coach profile'}</a>}
+      <a href={href.adaptiveCoach} onClick={onClose} className={btn.primary}>{lt ? 'Užpildyti plano nustatymus' : 'Fill in plan settings'}</a>}
   </Modal>;
 }
 function PreferencesForm({data,onSaved,onClose}:{data:CoachData;onSaved:()=>void;onClose:()=>void}) {

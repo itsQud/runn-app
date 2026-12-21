@@ -12,6 +12,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Spalvų temų pasirinkimas nustatymuose. Visi mato vieną tamsią RUNN temą; šviesaus ir tamsaus režimo jungiklį pridėsime vėliau.
 
 ### Changed
+- Igno planas visur vadinamas tuo pačiu vardu: kalendoriaus antraštėje, nustatymų mygtuke ir nustatymų lange (anksčiau „RUNN planas“ ir „Keisti nustatymus“).
 - Perėjus į Igno planą senojo plano treniruotės nuo rytojaus pašalinamos, plano antraštė nebrodo senojo bloko savaičių ir senų trenerio atsakymų, o RUNN trenerio nustatymai prasideda trumpu kvietimu „Paruošk pirmą savaitę“.
 - Naujo plano peržiūra aiškesnė: vienas sakinys, pagrindinių skirtumų lentelė (bėgimai, laikas, ilgiausias bėgimas, kokybiškos treniruotės) ir didelis kalendorius su perjungimu tarp naujo ir dabartinio plano.
 - RUNN treneris dabar yra vienas iš planų – „Igno planas“. Savarankiški bėgikai vėl gali naršyti planų katalogą ir pereiti į kitą planą, o Igno planą galima pasirinkti bet kada.

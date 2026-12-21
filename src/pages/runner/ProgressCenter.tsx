@@ -28,7 +28,7 @@ import './progress-center.css';
 
 export function CenterHeader({title,onSettings}:{title:string;onSettings?:()=>void}){
   const lt=getLang()==='lt';
-  return <header className="center-heading"><div><p>{formatDate(todayIso(),{weekday:'long',month:'long',day:'numeric'})}</p><h1>{title}</h1></div>{onSettings&&<button className="center-action" onClick={onSettings}>{lt?'Keisti nustatymus':'Edit preferences'}</button>}</header>;
+  return <header className="center-heading"><div><p>{formatDate(todayIso(),{weekday:'long',month:'long',day:'numeric'})}</p><h1>{title}</h1></div>{onSettings&&<button className="center-action" onClick={onSettings}>{lt?'Igno plano nustatymai':'Igno planas settings'}</button>}</header>;
 }
 export function ProgressCenterHome(){
   const me=useMe(),lt=getLang()==='lt',self=defaultsToRunnCoach(me),today=todayIso();

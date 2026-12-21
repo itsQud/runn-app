@@ -45,6 +45,7 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
   const overview = useApi<RunnerOverview>(`/api/runners/${id}`);
   const insights = useApi<Insights>(`/api/runners/${id}/insights`);
   const [key, setKey] = useState(0);
+  const [headerKey, setHeaderKey] = useState(0);
   const [removeError, setRemoveError] = useState<string>();
 
   if (overview.loading && !overview.data) return <Page><Loading /></Page>;
@@ -144,9 +145,9 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
         {tab === 'today' && <RunnerToday id={id} units={runner.units} coachNote={t('Recover well.')} />}
         {tab === 'calendar' && (
           <>
-            <PlanHeader runnerId={id} self={false} onChanged={() => setKey((k) => k + 1)} />
+            <PlanHeader key={headerKey} runnerId={id} self={false} onChanged={() => setKey((k) => k + 1)} />
             <SevenDays runnerId={id} canEditPlan={canEditPlan} onChanged={() => setKey((k) => k + 1)} />
-            <CalendarView runnerId={id} canEditPlan={canEditPlan} canEditAvailability={false} goal={insights.data?.goal} />
+            <CalendarView runnerId={id} canEditPlan={canEditPlan} canEditAvailability={false} onPlanUpdated={() => setHeaderKey((k) => k + 1)} />
           </>
         )}
         {tab === 'progress' && <ProgressView runnerId={id} canEditGoal={canEditPlan} />}

@@ -252,6 +252,8 @@ export function PlanEditor({ id }: { id: string | null }) {
     set('lengths', { ...style.lengths, [k]: next });
   };
   const setRule = (k: SessionType, patch: Partial<PlanStyle['rules'][SessionType]>) => set('rules', { ...style.rules, [k]: { ...style.rules[k], ...patch } });
+  const setLongRun = (patch: Partial<PlanStyle['longRun']>) => set('longRun', { ...style.longRun, ...patch });
+  const setPace = (patch: Partial<PlanStyle['pace']>) => set('pace', { ...style.pace, ...patch });
   const used = SESSION_TYPES.filter((k) => style.mix[k] > 0);
 
   const act = async (fn: () => Promise<Plan>) => {
@@ -348,14 +350,37 @@ export function PlanEditor({ id }: { id: string | null }) {
         </div>
       </Section>
 
-      <Section n={4} title={t('Intensity')}>
+      <Section n={4} title={t('Long run')} hint={t('Every runner’s weeks are checked against these limits. The runner’s level can make the long run shorter still.')}>
+        <div className="grid gap-4 md:grid-cols-3">
+          <Slider label={t('Largest share of the week')} value={style.longRun.sharePct} min={20} max={60} unit="%" onChange={(v) => setLongRun({ sharePct: v })} />
+          <Slider label={t('Longer than the longest recent run, at most')} value={style.longRun.overLongestPct} min={0} max={50} unit="%" onChange={(v) => setLongRun({ overLongestPct: v })} />
+          <Slider label={t('Longest run in this plan')} value={style.longRun.maxKm} min={5} max={42} unit=" km" onChange={(v) => setLongRun({ maxKm: v })} />
+        </div>
+      </Section>
+
+      <Section n={5} title={t('Pace')} hint={t('Easy and long runs are never planned faster than this. Without enough recent runs no pace is shown.')}>
+        <Choice
+          value={style.pace.source}
+          options={[
+            { value: 'form', label: t('From the runner’s current form') },
+            { value: 'goal', label: t('From the goal time') },
+          ]}
+          onChange={(v) => setPace({ source: v })}
+        />
+        <div className="grid gap-4 md:grid-cols-2">
+          <Slider label={t('Easy runs slower than marathon pace')} value={style.pace.easySlowerS} min={0} max={150} unit=" s/km" onChange={(v) => setPace({ easySlowerS: v })} />
+          <Slider label={t('Long runs slower than marathon pace')} value={style.pace.longSlowerS} min={0} max={150} unit=" s/km" onChange={(v) => setPace({ longSlowerS: v })} />
+        </div>
+      </Section>
+
+      <Section n={6} title={t('Intensity')}>
         <div className="grid gap-4 md:grid-cols-2">
           <Slider label={t('Overall intensity (1–5)')} value={style.intensity} min={1} max={5} onChange={(v) => set('intensity', v)} />
           <Slider label={t('Time in easy zones')} value={style.easySharePct} min={0} max={100} unit="%" onChange={(v) => set('easySharePct', v)} />
         </div>
       </Section>
 
-      <Section n={5} title={t('Rhythm')}>
+      <Section n={7} title={t('Rhythm')}>
         <Choice
           value={style.rhythm}
           options={[
@@ -380,7 +405,7 @@ export function PlanEditor({ id }: { id: string | null }) {
         </div>
       </Section>
 
-      <Section n={6} title={t('Progression')}>
+      <Section n={8} title={t('Progression')}>
         <Choice
           value={style.progression}
           options={[
@@ -396,7 +421,7 @@ export function PlanEditor({ id }: { id: string | null }) {
         </div>
       </Section>
 
-      <Section n={7} title={t('Session priorities and missed sessions')} hint={t('Key sessions stay when a level allows fewer days; optional ones go first.')}>
+      <Section n={9} title={t('Session priorities and missed sessions')} hint={t('Key sessions stay when a level allows fewer days; optional ones go first.')}>
         <div className="space-y-2">
           {used.map((k) => (
             <div key={k} className="flex flex-wrap items-center gap-2 text-sm font-label">
@@ -427,7 +452,7 @@ export function PlanEditor({ id }: { id: string | null }) {
         </label>
       </Section>
 
-      <Section n={8} title={t('Signature workouts')} hint={t('Optional. Your favourite sessions, e.g. 3 km WU + 6×800 m @ Z4 / 60 s + 3 km CD. Use zones, not heart rates.')}>
+      <Section n={10} title={t('Signature workouts')} hint={t('Optional. Your favourite sessions, e.g. 3 km WU + 6×800 m @ Z4 / 60 s + 3 km CD. Use zones, not heart rates.')}>
         <div className="space-y-2">
           {style.signature.map((s, i) => (
             <div key={i} className="flex gap-2">
@@ -445,11 +470,11 @@ export function PlanEditor({ id }: { id: string | null }) {
         </div>
       </Section>
 
-      <Section n={9} title={t('Notes for the AI')} hint={t('Anything the fields can’t say.')}>
+      <Section n={11} title={t('Notes for the AI')} hint={t('Anything the fields can’t say.')}>
         <textarea className={inputClass} rows={3} maxLength={500} value={style.aiNotes} onChange={(e) => set('aiNotes', e.target.value)} />
       </Section>
 
-      <Section n={10} title={t('Sample preview')} hint={t('Pick a test runner and see 4 weeks written from the settings above.')}>
+      <Section n={12} title={t('Sample preview')} hint={t('Pick a test runner and see 4 weeks written from the settings above.')}>
         <PreviewPanel style={style} />
       </Section>
 

@@ -2,7 +2,7 @@
 // Activate and Compare (both on the runner's own next weeks in that plan), going back,
 // and the requests a runner with a personal trainer sends them (approve, approve with edits, decline,
 // or "switch anyway" after 7 days without an answer). Settings → Trainer opens the same catalog.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, errorText, type AiPlan, type WorkoutKind } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
 import { formatDate, formatDistance, KIND_META, timeAgo } from '../../lib/format';
@@ -72,6 +72,8 @@ const shortDate = (d: string) => formatDate(d, { month: 'short', day: 'numeric' 
 
 // ---------- The catalog: a list, then the plan's own page ----------
 
+/** Stands for the runner's current plan until the catalog is loaded. */
+const CURRENT = 'current';
 type CatalogPick = { id: string | null; plan: CatalogPlan | null; style: PlanStyle; fits: boolean };
 const pickName = (p: CatalogPick) => (p.id ? p.style.name : t('Balanced (default)'));
 const pickPitch = (p: CatalogPick) => (p.id ? p.style.pitch : t('Runn’s own plan: 3–4 runs a week, mostly easy, with one quality session and a long run.'));
@@ -168,6 +170,12 @@ function PlanDetail({ pick, hasGoal }: { pick: CatalogPick; hasGoal: boolean }) 
   const facts: [string, string][] = [
     [t('Intensity'), t('{n} of 5', { n: s.intensity })],
     [t('Time in easy zones'), `${s.easySharePct} %`],
+    [t('Longest run in this plan'), `${s.longRun.maxKm} km`],
+    [t('Largest share of the week for the long run'), `${s.longRun.sharePct} %`],
+    [t('Longer than the longest recent run, at most'), `${s.longRun.overLongestPct} %`],
+    [t('Pace'), s.pace.source === 'goal' ? t('From the goal time') : t('From the runner’s current form')],
+    [t('Easy runs slower than marathon pace'), `${s.pace.easySlowerS} s/km`],
+    [t('Long runs slower than marathon pace'), `${s.pace.longSlowerS} s/km`],
     [t('Progression'), PROGRESSION[s.progression]()],
     ...(s.recoveryEvery > 0 ? ([[t('Lighter week'), t('every {n} weeks', { n: s.recoveryEvery })]] as [string, string][]) : []),
     ...(s.taperWeeks > 0 ? ([[t('Lighter before a race'), t('{n} wk', { n: s.taperWeeks })]] as [string, string][]) : []),
@@ -226,18 +234,19 @@ function PlanDetail({ pick, hasGoal }: { pick: CatalogPick; hasGoal: boolean }) 
 /**
  * The plan catalog: the list, a plan's page with Activate and Compare, and what each of them shows.
  * Both need the runner's own weeks in that plan; they are written once and shared between the two.
+ * With `update` it opens on the runner's current plan and starts adapting it right away.
  */
-export function Marketplace({ runnerId, mode, onClose, onChanged }: { runnerId: string; mode: Mode; onClose: () => void; onChanged: () => void }) {
+export function Marketplace({ runnerId, mode, update = false, onClose, onChanged }: { runnerId: string; mode: Mode; update?: boolean; onClose: () => void; onChanged: () => void }) {
   const { data, error, reload } = useApi<Catalog>(mode === 'trainer' ? `/api/plans?runner=${encodeURIComponent(runnerId)}` : '/api/plans');
   const status = useApi<PlanStatus>(`/api/runners/${runnerId}/plan`);
   const me = useMe();
   const [fitsOnly, setFitsOnly] = useState(false);
   const [query, setQuery] = useState('');
-  const [openId, setOpenId] = useState<string | null | undefined>(undefined); // undefined = the list, null = the default plan
+  const [openId, setOpenId] = useState<string | null | undefined>(update ? CURRENT : undefined); // undefined = the list, null = the default plan
   const [view, setView] = useState<'detail' | 'result' | 'compare'>('detail');
   const [start, setStart] = useState<'tomorrow' | 'monday'>('tomorrow');
   const [written, setWritten] = useState<{ start: string; preview: SwitchPreview } | null>(null);
-  const [writing, setWriting] = useState(false);
+  const [writing, setWriting] = useState(update);
   const [note, setNote] = useState('');
   const [confirmMisfit, setConfirmMisfit] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -254,14 +263,30 @@ export function Marketplace({ runnerId, mode, onClose, onChanged }: { runnerId: 
       .map((p) => ({ id: p.id, plan: p, style: p.style, fits: p.fitsGoal }));
   }, [data, fitsOnly, query]);
   const balanced: CatalogPick | null = data ? { id: null, plan: null, style: data.balanced, fits: true } : null;
-  const opened = data?.plans.find((p) => p.id === openId);
-  const pick: CatalogPick | null = openId === undefined ? null : openId === null ? balanced : opened ? { id: opened.id, plan: opened, style: opened.style, fits: opened.fitsGoal } : null;
+  // A current plan that left the catalog can't be adapted again: the list opens instead.
+  const wantedId = openId === CURRENT ? data?.currentPlanId : openId;
+  const opened = data?.plans.find((p) => p.id === wantedId);
+  const pick: CatalogPick | null = wantedId === undefined ? null : wantedId === null ? balanced : opened ? { id: opened.id, plan: opened, style: opened.style, fits: opened.fitsGoal } : null;
 
   const open = (id: string | null) => {
     setOpenId(id);
+    setWriting(false);
     setView('detail');
     setFailed(undefined);
     setConfirmMisfit(false);
+  };
+
+  /** Has the weeks written and shows them. */
+  const request = async (planId: string | null, next: 'result' | 'compare') => {
+    try {
+      const r = await api<{ preview: SwitchPreview }>(`/api/runners/${runnerId}/plan/preview`, { method: 'POST', json: { planId, start } });
+      setWritten({ start, preview: r.preview });
+      setView(next);
+    } catch (err) {
+      setFailed(errorText(err));
+    } finally {
+      setWriting(false);
+    }
   };
 
   /** Shows the weeks for Activate or Compare, writing them first unless they were just written. */
@@ -271,16 +296,16 @@ export function Marketplace({ runnerId, mode, onClose, onChanged }: { runnerId: 
     setConfirmMisfit(false);
     if (written && written.start === start && written.preview.planId === pick.id) return setView(next);
     setWriting(true);
-    try {
-      const r = await api<{ preview: SwitchPreview }>(`/api/runners/${runnerId}/plan/preview`, { method: 'POST', json: { planId: pick.id, start } });
-      setWritten({ start, preview: r.preview });
-      setView(next);
-    } catch (err) {
-      setFailed(errorText(err));
-    } finally {
-      setWriting(false);
-    }
+    await request(pick.id, next);
   };
+
+  // "Update": the current plan's weeks are asked for once, as soon as the catalog says which plan that is.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (openId !== CURRENT || !pick || asked.current) return;
+    asked.current = true;
+    void request(pick.id, 'result');
+  });
 
   const commit = async () => {
     if (!written || !pick) return;
@@ -394,7 +419,7 @@ export function Marketplace({ runnerId, mode, onClose, onChanged }: { runnerId: 
               </ul>
             )}
             <PlanWeeks plan={preview} />
-            {preview.replacesCount > 0 && <p className="text-sm font-body text-on-surface-variant">{t('Planned sessions this replaces: {n}. Finished runs and races stay.', { n: preview.replacesCount })}</p>}
+            {preview.replacesCount > 0 && <p className="text-sm font-body text-on-surface-variant">{t('This replaces all planned sessions from the first day on: {n}. Finished runs and races stay.', { n: preview.replacesCount })}</p>}
             {mode === 'ask' && (
               <Field label={t('Note to {name}', { name: trainer })} hint={t('(optional)')}>
                 <textarea className={inputClass} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('Why you want to switch')} />
@@ -435,6 +460,18 @@ export function Marketplace({ runnerId, mode, onClose, onChanged }: { runnerId: 
       </div>
     </Modal>
   );
+}
+
+/** "Update" in the calendar: the runner's current plan adapted to them again, the same way as Activate. */
+export function UpdatePlan({ runnerId, self, onClose, onChanged }: { runnerId: string; self: boolean; onClose: () => void; onChanged: () => void }) {
+  const status = useApi<PlanStatus>(`/api/runners/${runnerId}/plan`);
+  if (!status.data)
+    return (
+      <Modal size="lg" variant="drawer" title={t('Training plans')} onClose={onClose}>
+        {status.error ? <ErrorNote message={status.error} onRetry={status.reload} /> : <Loading />}
+      </Modal>
+    );
+  return <Marketplace runnerId={runnerId} mode={self ? (status.data.needsApproval ? 'ask' : 'self') : 'trainer'} update onClose={onClose} onChanged={onChanged} />;
 }
 
 // ---------- The runner's weeks in a plan ----------

@@ -37,6 +37,18 @@ export interface PlanStyle {
   taperWeeks: number; // 0–3, only with a race
   rules: Record<SessionType, SessionRule>;
   allowHardBackToBack: boolean;
+  /** The long run: hard limits, checked on every written plan (server/planLimits.ts). */
+  longRun: {
+    sharePct: number; // at most this share of the week's distance
+    overLongestPct: number; // at most this much longer than the longest recent run
+    maxKm: number;
+  };
+  /** Where the paces come from, and how much slower than marathon pace easy and long runs are. */
+  pace: {
+    source: 'form' | 'goal';
+    easySlowerS: number; // seconds per km
+    longSlowerS: number;
+  };
   signature: string[];
   aiNotes: string;
 }
@@ -83,6 +95,8 @@ export function defaultStyle(): PlanStyle {
     taperWeeks: 2,
     rules: structuredClone(DEFAULT_RULES),
     allowHardBackToBack: false,
+    longRun: { sharePct: 40, overLongestPct: 10, maxKm: 32 },
+    pace: { source: 'form', easySlowerS: 45, longSlowerS: 30 },
     signature: [],
     aiNotes: '',
   };
@@ -112,6 +126,7 @@ export function balancedStyle(): PlanStyle {
     recoveryEvery: 4,
     taperWeeks: 1,
     allowHardBackToBack: false,
+    longRun: { sharePct: 45, overLongestPct: 10, maxKm: 32 },
     signature: [
       'Recovery run, strictly easy (Z1–Z2, conversational)',
       'Recovery run with 5–6 × 15 s uphill strides, 60–90 s easy between',
@@ -144,6 +159,8 @@ export function cleanStyle(input: unknown): PlanStyle {
   const mixIn = (b.mix ?? {}) as Record<string, unknown>;
   const lenIn = (b.lengths ?? {}) as Record<string, unknown>;
   const rulesIn = (b.rules ?? {}) as Record<string, unknown>;
+  const longIn = (b.longRun ?? {}) as Record<string, unknown>;
+  const paceIn = (b.pace ?? {}) as Record<string, unknown>;
   const mix = Object.fromEntries(SESSION_TYPES.map((k) => [k, clampInt(mixIn[k], 0, 100, d.mix[k])])) as Record<SessionType, number>;
   const lengths = Object.fromEntries(
     SESSION_TYPES.map((k) => {
@@ -176,6 +193,16 @@ export function cleanStyle(input: unknown): PlanStyle {
     taperWeeks: clampInt(b.taperWeeks, 0, 3, d.taperWeeks),
     rules,
     allowHardBackToBack: b.allowHardBackToBack === true,
+    longRun: {
+      sharePct: clampInt(longIn.sharePct, 20, 60, d.longRun.sharePct),
+      overLongestPct: clampInt(longIn.overLongestPct, 0, 50, d.longRun.overLongestPct),
+      maxKm: clampInt(longIn.maxKm, 5, 42, d.longRun.maxKm),
+    },
+    pace: {
+      source: oneOf(paceIn.source, ['form', 'goal'] as const, d.pace.source),
+      easySlowerS: clampInt(paceIn.easySlowerS, 0, 150, d.pace.easySlowerS),
+      longSlowerS: clampInt(paceIn.longSlowerS, 0, 150, d.pace.longSlowerS),
+    },
     signature: (Array.isArray(b.signature) ? b.signature : []).map((x) => text(x, 200)).filter(Boolean).slice(0, 10),
     aiNotes: longText(b.aiNotes, 500),
   };
@@ -518,6 +545,8 @@ export function planForPrompt(s: PlanStyle, hasRace: boolean) {
     }[s.progression],
     recoveryWeek: s.recoveryEvery ? `A lighter week every ${s.recoveryEvery} weeks.` : 'No planned recovery weeks.',
     taper: hasRace && s.taperWeeks ? `Taper for ${s.taperWeeks} week(s) before race day.` : hasRace ? 'No taper beyond an easy last few days.' : 'No race: no taper, keep cycling the plan.',
+    longRun: `At most ${s.longRun.sharePct}% of the week's distance, at most ${s.longRun.overLongestPct}% longer than the longest run so far, never over ${s.longRun.maxKm} km.`,
+    pace: `${s.pace.source === 'goal' ? "Paces come from the runner's goal time." : "Paces come from the runner's current form, not the goal time."} Easy runs are at least ${s.pace.easySlowerS} s/km and long runs at least ${s.pace.longSlowerS} s/km slower than marathon pace; trainingPacesPerKm already includes this.`,
     signatureWorkouts: s.signature,
     authorNotes: s.aiNotes || undefined,
   };
@@ -526,5 +555,6 @@ export function planForPrompt(s: PlanStyle, hasRace: boolean) {
 export const PLAN_RULES_FOR_PROMPT = `When "trainingPlan" is in the data, the runner chose that training style. It replaces the default style rules above: follow its session mix, typical session lengths, easy share, rhythm, rest days, progression and taper, even if that means more or fewer quality sessions than usual.
 - The runner's level still decides how much: training days per week, volume, number of reps, long-run length and weekly increase (runnerLevel.limits). The level never changes the style: a beginner on an intense plan gets the same kind of sessions, straight running with no walk breaks unless the plan says so, on fewer days and with fewer reps.
 - When the level or the available days allow fewer sessions than the plan's mix, drop sessions with priority "optional" first and keep "key" sessions.
+- trainingPlan.longRun and trainingPlan.pace are hard limits. Never write a run longer than they or the runner's level allow, and never an easy, recovery or long run faster than its pace in trainingPacesPerKm. If the long run has to be short, let it be short, and grow it week by week.
 - Write sprints and hill repeats with kind "intervals" and the word "Sprints" or "Hills" in the title. Strides go on an easy run with "strides" in the title.
 - Use the plan's signature workouts where they fit, scaled to the level. Describe effort with zones (Z1-Z5), race effort or the training paces given; a heart rate only from the runner's own max heart rate.`;

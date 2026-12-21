@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import './ritmas-features.css';
 import { useMe } from '../../auth/AuthContext';
-import { type CalendarDay, type Goal } from '../../lib/api';
+import { type CalendarDay } from '../../lib/api';
 import { addDays, formatDate, formatDistance, formatMonth, KIND_META, metresToUnit, startOfWeek, todayIso } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { ErrorNote, Icon, Loading } from '../ui';
 import { MeasuredBars } from '../VisualEvidence';
 import { DayModal } from './DayModal';
-import { GeneratePlanModal } from './GeneratePlanModal';
 import { DeletePlanModal } from './PlanActions';
+import { UpdatePlan } from './PlanSwitch';
 import { StatusIcon } from './status';
 import { DAY_STATUS } from './statusMeta';
 import { num, stored, t, tMaybe, useLang } from '../../i18n/i18n';
@@ -29,12 +29,13 @@ interface Props {
   runnerId: string;
   canEditPlan: boolean;
   canEditAvailability: boolean;
-  goal?: Goal | null;
   /** Called after the plan or availability changes (e.g. to refresh the Garmin panel). */
   onChanged?: () => void;
+  /** Called after “Update” put new weeks in (e.g. to refresh the plan header). */
+  onPlanUpdated?: () => void;
 }
 
-export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal, onChanged }: Props) {
+export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onChanged, onPlanUpdated }: Props) {
   const changed = () => {
     reload();
     onChanged?.();
@@ -57,7 +58,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
   const gridEnd = addDays(gridStart, 41);
   const { data, error, loading, reload } = useApi<{ today: string; days: CalendarDay[] }>(`/api/runners/${runnerId}/calendar?from=${gridStart}&to=${gridEnd}`);
   const [openDate, setOpenDate] = useState<string | null>(null);
-  const [generating, setGenerating] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [toast, setToast] = useState<string>();
   const [dialog, setDialog] = useState<'delete' | null>(null);
 
@@ -119,8 +120,8 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
           </div>
           {canEditPlan && (
             <div className="ritmas-calendar-nav" role="group" aria-label={t('Plan')}>
-              <button type="button" className="ritmas-neutral-button ritmas-plan-action" onClick={() => setGenerating(true)}>
-                <Icon name={hasUpcoming ? 'refresh' : 'auto_awesome'} className="text-base" /> {hasUpcoming ? t('Update') : t('Build plan')}
+              <button type="button" className="ritmas-neutral-button ritmas-plan-action" onClick={() => setUpdating(true)}>
+                <Icon name={hasUpcoming ? 'refresh' : 'event_available'} className="text-base" /> {hasUpcoming ? t('Update') : t('Build plan')}
               </button>
               <button type="button" className="ritmas-neutral-button ritmas-plan-action" onClick={() => setDialog('delete')}>
                 <Icon name="delete" className="text-base" /> {t('Delete')}
@@ -217,14 +218,14 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
         />
       )}
       {dialog === 'delete' && <DeletePlanModal runnerId={runnerId} view={view} range={deleteRange} onClose={() => setDialog(null)} onDone={planChanged} />}
-      {generating && (
-        <GeneratePlanModal
+      {updating && (
+        <UpdatePlan
           runnerId={runnerId}
-          goal={goal ?? null}
-          onClose={() => setGenerating(false)}
-          onDone={(msg) => {
-            setToast(msg);
-            changed();
+          self={me.id === runnerId}
+          onClose={() => setUpdating(false)}
+          onChanged={() => {
+            planChanged(t('The plan is updated.'));
+            onPlanUpdated?.();
           }}
         />
       )}

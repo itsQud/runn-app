@@ -32,7 +32,7 @@ What works and stays: the design language (Lexend/Manrope, blue/green palette), 
 ### Trainer
 1. **Roster**: all their runners at a glance: plan adherence, weekly volume, goal outlook, alerts (missed sessions, upcoming unavailable days).
 2. **Runner detail**: the runner's calendar where the trainer **creates and edits workouts**, sees availability flags, and actual activities.
-3. **Generate a plan** toward the goal (base → build → peak → taper), then tweak it day by day. The generator respects days marked "can't train" and turns "low" days into easy runs.
+3. **Update the plan**: the runner's catalog plan adapted to them again, then tweaked day by day. Days marked "can't train" stay free and "low" days become easy runs.
 4. **Insights**: adherence by week, planned vs actual volume, fitness trend, race-time predictions.
 5. **Goal**: set race, date, distance and target time; see the predicted finish and the probability of making it, with the reasons.
 6. **Invite runners** with a personal invite code.
@@ -56,11 +56,13 @@ There is one weekly plan engine for self-coached runners: `server/adaptiveCoach/
 - The optional RUNN Trainer subscription keeps its activity insights and daily recommendation features. Those are not another weekly plan generator.
 
 ### Human-trainer plan workflow
-A runner linked to a human trainer keeps the trainer-owned plan and approval flow. Trainers can use the existing goal-based generator and approved plan catalog. These tools do not create a second self-coached RUNN coach path.
+A runner linked to a human trainer keeps the trainer-owned plan and approval flow. Trainers use the approved plan catalog. These tools do not create a second self-coached RUNN coach path.
 
 ### Activating a catalog plan (`server/planSwitch.ts`)
 - The catalog is a list; a plan opens on its own page with **Activate** and **Compare**. Both have Claude write the runner's next weeks in that plan from their level and recent runs (once, shared by the two). The app says "Plan adapted to you" and does not mention AI; the privacy policy does.
-- Nothing changes in the calendar until the runner confirms the weeks. Races stay. For 7 days the runner can go back to the plan they had.
+- Nothing changes in the calendar until the runner confirms the weeks. All sessions planned from the first day on are replaced, also after the block's last day; races stay. For 7 days the runner can go back to the plan they had.
+- **Update** in the calendar does the same for the plan the runner already has. The old goal-based generator (`server/analytics/planGenerator.ts`) only fills demo data.
+- The plan's long run and pace settings are hard limits, enforced in code on every written plan (`server/planLimits.ts`), together with the admin's longest run per level.
 - At most 10 plans are written per runner in 24 hours.
 - For now a runner with a trainer activates plans themselves too. `RUNN_PLAN_APPROVAL=1` brings back asking the trainer, described below.
 

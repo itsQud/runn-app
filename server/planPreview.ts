@@ -5,8 +5,8 @@
 import { z } from 'zod';
 import type { User } from './auth.ts';
 import { addDays, eachDay, startOfWeek, todayLocal, weekdayMon0 } from './analytics/dates.ts';
-import { paceAtFraction, timeForVdot } from './analytics/fitness.ts';
-import { AiPlanSchema, normalizePlan, SYSTEM } from './aiCoach.ts';
+import { AiPlanSchema, normalizePlan, pacesForPrompt, SYSTEM } from './aiCoach.ts';
+import { planPaces, type PlanLimits } from './planLimits.ts';
 import { askClaude } from './claude.ts';
 import { cleanStyle, planForPrompt } from './plans.ts';
 import { getIntensity } from './trainerSettings.ts';
@@ -45,8 +45,9 @@ export function previewContext(styleInput: unknown, runner: TestRunner, today = 
   const to = addDays(from, 27);
   const raceDate = runner.weeksToRace != null ? addDays(from, runner.weeksToRace * 7 - 1) : undefined;
   const vdot = LEVEL_VDOT[runner.level];
-  const limits = getIntensity()[runner.level];
-  const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+  const level = getIntensity()[runner.level];
+  const longestRecentKm = Math.round(LEVEL_WEEKLY_KM[runner.level] * 0.35);
+  const limits: PlanLimits = { longRun: style.longRun, levelMaxKm: level.longRunMaxKm, longestRecentKm, avgWeeklyKm: LEVEL_WEEKLY_KM[runner.level], paces: planPaces(style.pace, vdot) };
   const dates = eachDay(from, to);
   const availability = dates.filter((d) => !runner.days.includes(weekdayMon0(d))).map((d) => ({ date: d, status: 'unavailable' as const }));
   const context = {
@@ -55,22 +56,15 @@ export function previewContext(styleInput: unknown, runner: TestRunner, today = 
     goal: runner.goal === 'none' ? null : { distanceKm: GOALS[runner.goal] / 1000, raceDate, beyondThisPreview: raceDate && raceDate > to ? true : undefined },
     fitness: {
       vdot,
-      trainingPacesPerKm: {
-        recovery: fmt(paceAtFraction(vdot, 0.62)),
-        easy: fmt(paceAtFraction(vdot, 0.68)),
-        long: fmt(paceAtFraction(vdot, 0.72)),
-        marathon: fmt(timeForVdot(42195, vdot) / 42.195),
-        threshold: fmt(paceAtFraction(vdot, 0.88)),
-        interval: fmt(paceAtFraction(vdot, 0.975)),
-      },
+      trainingPacesPerKm: pacesForPrompt(limits.paces),
     },
-    lastSixWeeks: { avgWeeklyKm: LEVEL_WEEKLY_KM[runner.level] },
+    lastSixWeeks: { avgWeeklyKm: LEVEL_WEEKLY_KM[runner.level], longestRunKm: longestRecentKm },
     runnerLevel: {
       level: runner.level,
       limits: {
-        maxDaysPerWeek: limits.maxDaysPerWeek,
-        longRunMaxKm: limits.longRunMaxKm,
-        weeklyIncreasePct: limits.weeklyIncreasePct,
+        maxDaysPerWeek: level.maxDaysPerWeek,
+        longRunMaxKm: level.longRunMaxKm,
+        weeklyIncreasePct: level.weeklyIncreasePct,
       },
       guidance: 'The level scales how much: days, volume, reps, long-run length and weekly increase. The style comes from trainingPlan.',
     },
@@ -81,13 +75,13 @@ export function previewContext(styleInput: unknown, runner: TestRunner, today = 
       ...(runner.days.includes(weekdayMon0(d)) ? {} : { runnerMarked: "can't train" }),
       ...(raceDate === d ? { isRaceDay: true } : {}),
     })),
-    preferences: { trainingDaysPerWeek: Math.min(runner.days.length, limits.maxDaysPerWeek), longRunDay: 'coach decides' },
+    preferences: { trainingDaysPerWeek: Math.min(runner.days.length, level.maxDaysPerWeek), longRunDay: 'coach decides' },
   };
-  return { context, from, to, availability, raceDate };
+  return { context, from, to, availability, raceDate, limits };
 }
 
 export async function previewPlan(user: User, styleInput: unknown, runner: TestRunner) {
-  const { context, from, to, availability, raceDate } = previewContext(styleInput, runner);
+  const { context, from, to, availability, raceDate, limits } = previewContext(styleInput, runner);
   const raw: z.infer<typeof AiPlanSchema> = await askClaude({
     schema: AiPlanSchema,
     system: SYSTEM,
@@ -96,6 +90,6 @@ export async function previewPlan(user: User, styleInput: unknown, runner: TestR
     tag: 'plan-preview',
     userId: user.id,
   });
-  const plan = normalizePlan(raw, { from, to, availability, raceDate: raceDate && raceDate <= to ? raceDate : undefined });
+  const plan = normalizePlan(raw, { from, to, availability, raceDate: raceDate && raceDate <= to ? raceDate : undefined, limits });
   return { from, to, weeks: plan.weeks, workouts: plan.workouts, message: plan.message };
 }

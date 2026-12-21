@@ -146,8 +146,8 @@ function toPreview(row: AiPlanRow): SwitchPreview {
     to: row.to_date,
     planId: req.planId ?? null,
     planVersion: req.planVersion ?? null,
-    // Races stay in the calendar when a plan goes in.
-    replacesCount: row.status === 'draft' ? current.filter((w) => w.kind !== 'race').length : 0,
+    // Everything planned from the first day on makes way, also after the block's last day; races stay.
+    replacesCount: row.status === 'draft' ? getWorkouts(row.runner_id, row.from_date).filter((w) => w.kind !== 'rest' && w.kind !== 'race').length : 0,
     basis: basisFor(row.runner_id, req.planId ?? null),
     current: {
       from: row.from_date,
@@ -282,9 +282,10 @@ function updateWatch(runnerId: string) {
 }
 
 /**
- * Puts a draft in the calendar: planned workouts from its first to its last day are replaced (the
- * block starts tomorrow at the earliest, so nothing already run is touched; races stay), the runner's
- * plan becomes the draft's plan, and the switch is recorded with what it replaced.
+ * Puts a draft in the calendar: planned workouts from its first day on are replaced, also those after
+ * its last day, so no weeks of an older plan are left behind it (the block starts tomorrow at the
+ * earliest, so nothing already run is touched; races stay). The runner's plan becomes the draft's
+ * plan, and the switch is recorded with what it replaced.
  */
 function applyDraft(row: AiPlanRow, by: User, via: AppliedVia, edited?: AiPlan['workouts']) {
   if (row.status !== 'draft') throw new HttpError(409, t('That plan was already applied or discarded.'));
@@ -297,10 +298,10 @@ function applyDraft(row: AiPlanRow, by: User, via: AppliedVia, edited?: AiPlan['
   const planId = req.planId ?? null;
   tx(() => {
     const current = get<{ plan_id: string | null }>('SELECT plan_id FROM users WHERE id = ?', row.runner_id)?.plan_id ?? null;
-    const before = all<WorkoutRow>('SELECT * FROM workouts WHERE runner_id = ? AND date >= ? AND date <= ?', row.runner_id, from, row.to_date);
+    const before = all<WorkoutRow>('SELECT * FROM workouts WHERE runner_id = ? AND date >= ?', row.runner_id, from);
     const raceDays = new Set(before.filter((w) => w.kind === 'race').map((w) => w.date));
     const replaced = JSON.stringify({ planId: current, workouts: before.filter((w) => w.kind !== 'race') } satisfies Replaced);
-    run("DELETE FROM workouts WHERE runner_id = ? AND date >= ? AND date <= ? AND kind <> 'race'", row.runner_id, from, row.to_date);
+    run("DELETE FROM workouts WHERE runner_id = ? AND date >= ? AND kind <> 'race'", row.runner_id, from);
     for (const w of workouts) {
       if (w.date < from || raceDays.has(w.date)) continue;
       run(
@@ -373,6 +374,7 @@ export function undoSwitch(actor: User, runnerId: string, today = todayLocal()) 
   const now = new Date().toISOString();
   let restored = 0;
   tx(() => {
+    // After the block's last day only what was added since is there; it stays, and the old sessions fill the other days.
     run("DELETE FROM workouts WHERE runner_id = ? AND date >= ? AND date <= ? AND kind <> 'race'", runner.id, from, a.end_date);
     for (const w of old.workouts) {
       if (w.date < from) continue;

@@ -1,3 +1,4 @@
+import { prescribeSession } from './sessionPrescription.ts';
 import { isOwnerRunSource } from './recordedRunSummary.ts';
 import { easyZoneFromMeasuredMax, type MaxHrSettings } from './maxHeartRate.ts';
 import type { RunningBackground } from '../../src/lib/runningBackground.ts';
@@ -11,7 +12,7 @@ import { eventBlock, raceSpecificity, type TrainingFocus, type RaceBand } from '
 
 import { calibrateBlock, familiarDose, isDemanding } from './sessionRhythm.ts';
 
-export const VERSION = 'adaptive-0.4.11';
+export const VERSION = 'adaptive-0.4.12';
 export type Method = 'pyramidal' | 'polarized' | 'threshold';
 export type Goal = { date: string; distanceM: number };
 export type CheckIn = { fatigue: number; pain: 'none' | 'mild' | 'worsening' | 'gait' | 'urgent'; breakDays?:number };
@@ -24,7 +25,7 @@ export type Timed<T> = T & { happenedAt: string; knownAt: string };
 export type Run = { kind?: 'recovery'|'easy'|'long'|'tempo'|'intervals'; id: string; date: string; seconds?: number; distanceM?: number; avgHr?: number; activityMaxHr?: number; sources?: string[]; perceivedActual?:'easy'|'hard'; hard?: boolean; rpe?: number; intervals?: number[] };
 export type Wellness = { date: string; source: string; hrvMs?: number; restingHr?: number; sleepS?: number };
 export type PlanKind = 'rest' | 'run_walk' | 'easy' | 'long' | 'tempo' | 'intervals' | 'race_review';
-export type Session = { date: string; kind: PlanKind; minutes: number; qualityMinutes: number; declaredDistanceM?:number; rpe?: [number,number]; habitual?: {kind:HabitualKind;minutes:number;samples:number;weeks:number;approxDistanceM?:number}; pace?: [number,number]; hr?: [number,number]; steps?: {kind: 'warmup'|'work'|'recovery'|'cooldown'|'walk'|'jog'; minutes: number}[] };
+export type Session = { date: string; kind: PlanKind; minutes: number; qualityMinutes: number; declaredDistanceM?:number; targetDistanceM?:number; hrCeiling?:number; rpe?: [number,number]; habitual?: {kind:HabitualKind;minutes:number;samples:number;weeks:number;approxDistanceM?:number}; pace?: [number,number]; hr?: [number,number]; steps?: {kind: 'warmup'|'work'|'recovery'|'cooldown'|'walk'|'jog'; minutes: number; distanceM?:number}[] };
 export type Plan = {
   version: string; date: string; asOf: string; status: 'hold' | 'reduced' | 'conservative' | 'normal';
   phase: 'foundation' | 'build' | 'taper' | 'post-race';
@@ -379,10 +380,17 @@ export function generateAdaptive(input: Input): Plan {
   const holdLongCap=raiseVolume&&qualityDay&&longest!==null?Math.floor(Math.min(longest,prior!*longShare)):Infinity;
   const starterLong=usingStarter&&todayCheck?.pain==='none'&&starter?.longConfirmed&&Boolean(race)&&available.length>=3 ?
     [...available].reverse().find(d=>p.longRunDays?.includes(weekdayMon0(d))&&p.minutesByDay[weekdayMon0(d)]>=starter.minutes) : undefined;
-  let priorSession='';
+  let priorSession='',pendingSlots=0,rollingSlotSkipped=false;
+  const eligibleSet=new Set(eligible);
+  const preferredSlots=new Set(available);
   for (const d of horizon) {
     if (g?.date===d) { sessions.push({date:d,kind:status==='hold'?'rest':'race_review',minutes:0,qualityMinutes:0}); continue; }
-    if (!available.includes(d)||status==='hold'||(prior===null&&priorSession&&daysBetween(priorSession,d)<2)) {
+    const selected=preferredSlots.has(d);
+    const backfill=!selected&&pendingSlots>0&&eligibleSet.has(d)&&
+      !input.reducedDays?.includes(d)&&(!(usingStarter||returning)||!runs.some(r=>r.date<=date&&Math.abs(daysBetween(r.date,d))<2));
+    const spaced=!(prior===null||returning)||!priorSession||daysBetween(priorSession,d)>=2;
+    if (status==='hold'||!spaced||!selected&&!backfill) {
+      if(selected&&!spaced&&status!=='hold')pendingSlots++;
       sessions.push({date:d,kind:'rest',minutes:0,qualityMinutes:0});continue;
     }
     const considered=runs.filter(r=>r.date>=addDays(d,-6)&&r.date<=d).reduce((s,r)=>s+r.seconds!/60,0)+sessions.filter(s=>s.date>=addDays(d,-6)).reduce((s,r)=>s+r.minutes,0);
@@ -396,7 +404,11 @@ export function generateAdaptive(input: Input): Plan {
     const dayLimit=tapering&&daysLeft>0&&daysLeft<=TAPER&&prior!==null
       ? Math.min(decisionLimit,prior*(daysLeft<=7?.55:daysLeft<=14?.75:.85)) : decisionLimit;
     const mins = Math.max(0,Math.floor(Math.min(cap, perSession, dayLimit-considered)));
-    if (mins<10) {sessions.push({date:d,kind:'rest',minutes:0,qualityMinutes:0});continue;}
+    if (mins<10) {
+      if(selected){pendingSlots++;if(dayLimit-considered<10)rollingSlotSkipped=true;}
+      sessions.push({date:d,kind:'rest',minutes:0,qualityMinutes:0});continue;
+    }
+    if(backfill)pendingSlots--;
     priorSession=d;
     const reps=block.reps;
     const q=d===qualityDay&&mins>=(controlledLong?55:34)
@@ -420,13 +432,16 @@ export function generateAdaptive(input: Input): Plan {
       ...(!rep&&kind!=='run_walk'&&status==='normal'&&p.easyPace?{pace:p.easyPace}:{}),
       ...(!rep&&!historyCalibration&&!usingStarter&&kind!=='run_walk'&&easyHr?{hr:easyHr}:{}),...(steps?{steps}:{})});
   }
+  if(rollingSlotSkipped&&pendingSlots>0)reasons.push('rolling-session-capacity');
+  else if(status!=='hold'&&available.length>0&&sessions.filter(s=>s.minutes>0).length===1&&selectedCounts.length>0&&
+    Math.min(...selectedCounts)>1+Number(daily.length>0))reasons.push('limited-session-capacity');
   let proposal=sessions;
   if(status==='normal' && !tapering && phase!=='post-race' && prior!==null && !effort.reportedHard) {
     // Older runs inform a duration only; the most recent measured workload remains the hard ceiling.
     const allKnown=distinct(input.runs.filter(r=>known(r,input.asOf)),r=>r.id);
     const context={easyHr:p.easyHr,checkIns:availableCheckIns};
     const baseline=habitualEasy(date,allKnown,context);
-    const caps=new Map(available.map(d=>[d,Math.min(p.minutesByDay[weekdayMon0(d)],maxMinutes,longest??15,afterDemand(d)||closeToQuality(d)?recoveryCap:Infinity)]));
+    const caps=new Map(sessions.filter(s=>s.minutes>0).map(({date:d})=>[d,Math.min(p.minutesByDay[weekdayMon0(d)],maxMinutes,longest??15,afterDemand(d)||closeToQuality(d)?recoveryCap:Infinity)]));
     if(baseline) {
       const updated=applyHabitualEasy(sessions,baseline,{caps,reducedDays:input.reducedDays??[],limit:decisionLimit,actual:runs});
       if(updated){proposal=updated;reasons.push('habitual-easy');}
@@ -440,6 +455,7 @@ export function generateAdaptive(input: Input): Plan {
     const warmup=Math.min(10,Math.floor(s.minutes/4)),cooldown=Math.min(8,Math.floor(s.minutes/4));
     return {...s,steps:[{kind:'warmup',minutes:warmup},{kind:'work',minutes:s.minutes-warmup-cooldown},{kind:'cooldown',minutes:cooldown}]};
   });
+  proposal=proposal.map(s=>prescribeSession(s,{date,asOf:input.asOf,profile:p,runs:filtered,status}));
   return {version:VERSION,date,asOf:input.asOf,status,phase,raceBand:race?.band,focus,recoveryEvidence:hints,returnEvidence,reasons,sessions:proposal,stats:{runs:filtered.length,weeksWithRuns:observed,
     priorWeeklyMinutes:prior!==null?Math.round(prior):null,longestPriorMinutes:longest!==null?Math.round(longest):null,wellnessDays:wellness.length,longestPriorMeters:longestM},limitedByHistory:prior===null,
     ...(usingStarter||runs.length>0?{basis:{questionnaire:usingStarter&&!fromSparse,recordedRuns:runs.length}}:{})};

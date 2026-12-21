@@ -44,7 +44,7 @@ test('consented flexible schedule picks an eligible long-run day without exceedi
   const p=generateAdaptive({...a,profile:{...a.profile,minutesByDay:[60,60,60,60,65,90,90],sessionsPerWeekOptions:[2,3,4,5],longRunDays:[3,5]}});
   const scheduled=p.sessions.filter(s=>s.minutes>0);
   const long=scheduled.filter(s=>s.kind==='long');
-  assert(scheduled.length<=3);
+  assert(scheduled.length<=4); // four distinct completed days per week in fixture
   assert(long.length<=1);
   assert(long.every(s=>[3,5].includes((new Date(s.date+'T12:00:00Z').getUTCDay()+6)%7)));
   const blocked=generateAdaptive({...a,profile:{...a.profile,longRunDays:[1]},blockedDays:['2027-01-12']});
@@ -610,7 +610,7 @@ test('credible partial history unlocks a conservative easy preview without a dai
   assert.equal(p.status,'conservative');
   assert.equal(p.stats.priorWeeklyMinutes,null);
   assert.equal(p.basis?.questionnaire,false);
-  assert.deepEqual(p.sessions.filter(s=>s.minutes).map(s=>[s.kind,s.minutes,s.qualityMinutes]),[['easy',40,0]]);
+  assert.deepEqual(p.sessions.filter(s=>s.minutes).map(s=>[s.kind,s.minutes,s.qualityMinutes]),[['easy',40,0],['easy',40,0]]);
   for(const a of [
     {...base,runs:runs.map((r,i)=>({...r,date:runs[0].date,id:'duplicate'+i}))},
     {...base,runs:runs.map(r=>({...r,sources:['garmin']}))},
@@ -642,4 +642,22 @@ test('consented local Garmin cache can seed only the conservative sparse starter
   assert(p.sessions.every(s=>!s.pace&&!s.hr&&s.qualityMinutes===0));
   const noConsent=generateAdaptive({...base,profile:{...base.profile,importedHistoryConsent:false}});
   assert(!noConsent.reasons.includes('sparse-recent-easy-start'));
+});
+
+test('rolling load rest does not spend a planned slot when a later permitted day can fit',()=>{
+  const base=fixture();
+  const profile={...base.profile,minutesByDay:[90,0,85,0,55,0,0],runWeekdays:[0,2,4],sessionsPerWeekOptions:[2]};
+  const plan=generateAdaptive({...base,profile});
+  assert.equal(plan.sessions.find(s=>s.date===today)?.minutes,0);
+  assert.deepEqual(plan.sessions.filter(s=>s.minutes).map(s=>s.date),[addDays(today,2),addDays(today,4)]);
+  for(const s of plan.sessions.filter(s=>s.minutes)){
+    const start=addDays(s.date,-6);
+    const completed=base.runs.filter(r=>r.date>=start&&r.date<=s.date).reduce((n,r)=>n+r.seconds!/60,0);
+    const proposed=plan.sessions.filter(t=>t.date>=start&&t.date<=s.date).reduce((n,t)=>n+t.minutes,0);
+    assert(completed+proposed<=plan.stats.priorWeeklyMinutes!);
+  }
+  assert(!plan.reasons.includes('rolling-session-capacity'));
+  const limited=generateAdaptive({...base,profile,blockedDays:[addDays(today,4)]});
+  assert.equal(limited.sessions.filter(s=>s.minutes).length,1);
+  assert(limited.reasons.includes('rolling-session-capacity'));
 });

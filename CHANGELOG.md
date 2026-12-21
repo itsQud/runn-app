@@ -8,6 +8,8 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 
 ## [Unreleased]
 
+- Treneris geriau išdėsto treniruotes per savaitę ir, kai duomenų pakanka, lengvus bėgimus rodo kilometrais bei su individualia viršutine pulso riba.
+
 - RUNN treneris pirmiausia rodo siūlomas treniruotes; perteklinė savaitės kortelė pašalinta, o papildomi įrašai perkelti į nustatymus.
 
 - Trenerio klausimyne maksimalus pulsas nurodomas atskirai nuo treniruotės piko. Savaitės bėgimai pateikiami su aiškiais treniruotės žingsniais.

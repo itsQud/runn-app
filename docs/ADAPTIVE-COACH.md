@@ -111,3 +111,19 @@ preview without daily check-in. Missing wellbeing is not a positive observation.
 history never unlocks hard work or inferred HR/pace. Medical holds, reported breaks,
 recent races and late-taper safeguards still take priority. Workout steps appear in the
 main plan; the weekly mix calculation remains available internally.
+
+### Distance-first prescription
+
+A planned date with too little rolling room does not consume an available slot.
+The scheduler can fill it on a later permissible date without raising accepted
+load, bypassing safety, or moving a quality workout. The screen identifies a
+one-session preview rather than passing it off as a full week.
+
+A steady easy/long run can be prescribed by an established habitual distance,
+a consistent declared distance or at least two comparable measured runs on
+different days in 28 days. The conservative conversion uses each athlete's
+measured speed, rounds down, and never exceeds the longest comparable run.
+Its easy segments partition the distance without prescribing a segment pace.
+With insufficient evidence use time; a stored easy-HR range or measured
+profile Max HR can provide a ceiling, never an exercise minimum or a peak
+borrowed from another athlete or workout.

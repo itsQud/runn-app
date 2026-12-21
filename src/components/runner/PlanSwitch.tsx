@@ -8,7 +8,8 @@ import { useApi } from '../../lib/useApi';
 import { formatDate, KIND_META, timeAgo } from '../../lib/format';
 import { levelLabel, type Catalog, type CatalogPlan } from '../../lib/plans';
 import { href } from '../../router';
-import { t, tn } from '../../i18n/i18n';
+import { num, t } from '../../i18n/i18n';
+import { firstSentence, planFacts } from '../../lib/planDiff';
 import { Card, ErrorNote, Field, Icon, Loading, Modal } from '../ui';
 import { btn, inputClass } from '../styles';
 import { PlanWeeks } from '../../pages/runner/PlanWeeks';
@@ -209,17 +210,73 @@ function Writing() {
 }
 
 /** The calendar as it is and the new plan, side by side (stacked on a phone). */
-export function SideBySide({ preview, newLabel }: { preview: SwitchPreview; newLabel: string }) {
+const dash = '–';
+const count = (n: number) => num(n, Number.isInteger(n) ? 0 : 1);
+function duration(min: number | null) {
+  if (min == null) return dash;
+  const h = Math.floor(min / 60);
+  const m = Math.round(min % 60);
+  return h ? t('{h} h {m} min', { h, m }) : t('{m} min', { m });
+}
+
+/** What changes, in a few numbers, then one full-width calendar: the new plan, or what is planned now. */
+export function SideBySide({ preview, newLabel, replacesCount = 0 }: { preview: SwitchPreview; newLabel: string; replacesCount?: number }) {
+  const [show, setShow] = useState<'new' | 'now'>('new');
+  const hasCurrent = preview.current.workouts.some((w) => w.kind !== 'rest');
+  const now = planFacts(preview.current.workouts, preview.from, preview.to);
+  const next = planFacts(preview.workouts, preview.from, preview.to);
+  const rows: [string, string, string][] = (
+    [
+      [t('Runs a week'), count(now.runsPerWeek), count(next.runsPerWeek)],
+      [t('Running time a week'), duration(now.minutesPerWeek), duration(next.minutesPerWeek)],
+      [t('Longest run'), duration(now.longestMinutes), duration(next.longestMinutes)],
+      [t('Quality sessions a week'), count(now.qualityPerWeek), count(next.qualityPerWeek)],
+    ] as [string, string, string][]
+  ).filter(([, a, b]) => a !== dash || b !== dash);
+  const tab = (key: 'new' | 'now', label: string) => (
+    <button
+      type="button"
+      aria-pressed={show === key}
+      onClick={() => setShow(key)}
+      className={`px-4 py-1.5 rounded-full text-sm font-label border transition-colors ${show === key ? 'bg-primary text-on-primary border-primary font-semibold' : 'border-outline-variant/60 text-on-surface hover:bg-surface-container-low'}`}
+    >
+      {label}
+    </button>
+  );
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <div className="space-y-2">
-        <p className="text-sm font-label font-semibold text-on-surface-variant">{t('Now')}</p>
-        {preview.current.workouts.length ? <PlanWeeks plan={preview.current} /> : <p className="text-sm font-body text-on-surface-variant">{t('Nothing planned for these weeks yet.')}</p>}
-      </div>
-      <div className="space-y-2">
-        <p className="text-sm font-label font-semibold text-primary">{newLabel}</p>
-        <PlanWeeks plan={preview} />
-      </div>
+    <div className="space-y-4">
+      <table className="w-full text-sm font-label">
+        <thead>
+          <tr className="text-on-surface-variant">
+            <th className="py-1 text-left font-normal" />
+            {hasCurrent && <th className="py-1 text-right font-normal">{t('Now')}</th>}
+            <th className="py-1 text-right font-semibold text-primary">{newLabel}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, a, b]) => (
+            <tr key={label} className="border-t border-outline-variant/40">
+              <td className="py-2 text-on-surface">{label}</td>
+              {hasCurrent && <td className="py-2 text-right text-on-surface-variant">{a}</td>}
+              <td className={`py-2 text-right ${hasCurrent && a !== b ? 'font-semibold text-primary' : 'text-on-surface'}`}>{b}</td>
+            </tr>
+          ))}
+          {replacesCount > 0 && (
+            <tr className="border-t border-outline-variant/40">
+              <td className="py-2 text-on-surface">{t('Planned sessions replaced')}</td>
+              {hasCurrent && <td />}
+              <td className="py-2 text-right text-on-surface">{count(replacesCount)}</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+      {hasCurrent && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('Calendar')}>
+          {tab('new', t('New plan'))}
+          {tab('now', t('Now'))}
+        </div>
+      )}
+      <PlanWeeks key={show} plan={show === 'new' || !hasCurrent ? preview : preview.current} />
     </div>
   );
 }
@@ -354,7 +411,7 @@ function WrittenTryOnModal({
     <Modal
       size="lg"
       variant={drawer ? 'drawer' : 'center'}
-      title={t('Try on: {name}', { name: planName })}
+      title={t('New plan: {name}', { name: planName })}
       subtitle={preview ? `${formatDate(preview.from, { month: 'long', day: 'numeric' })} – ${formatDate(preview.to, { month: 'long', day: 'numeric' })}` : undefined}
       onClose={onClose}
       footer={
@@ -383,8 +440,8 @@ function WrittenTryOnModal({
         <div className="space-y-4">
           <p className="font-body text-on-surface">
             {mode === 'trainer'
-              ? t('The Runn trainer writes the runner’s next weeks in this plan from their recent runs, level, goal and the days they can’t train. Nothing changes until you apply it.')
-              : t('The Runn trainer writes your next weeks in this plan from your recent runs, level, goal and the days you can’t train. Nothing changes until you switch.')}
+              ? t('See the runner’s next weeks in this plan before anything changes.')
+              : t('See your next weeks in this plan before anything changes.')}
           </p>
           <fieldset>
             <legend className="text-sm font-label font-semibold text-on-surface mb-2">{t('Start')}</legend>
@@ -406,14 +463,8 @@ function WrittenTryOnModal({
         </div>
       ) : (
         <div className="space-y-4">
-          <p className="font-body text-on-surface leading-relaxed">{preview.message}</p>
-          {preview.replacesCount > 0 && (
-            <p className="text-sm font-label text-on-surface-variant flex gap-2 items-center">
-              <Icon name="swap_horiz" className="text-base text-primary" />
-              {tn(preview.replacesCount, 'Replaces {n} session already planned for these dates.', 'Replaces {n} sessions already planned for these dates.')}
-            </p>
-          )}
-          <SideBySide preview={preview} newLabel={planName} />
+          {preview.message && <p className="font-body text-on-surface">{firstSentence(preview.message)}</p>}
+          <SideBySide preview={preview} newLabel={planName} replacesCount={preview.replacesCount} />
           {preview.adjustments.length > 0 && (
             <ul className="rounded-xl bg-warning-container p-4 space-y-1 text-xs font-body text-on-warning-container">
               {preview.adjustments.map((a) => (

@@ -6,6 +6,9 @@ import { getGoal } from './runnerData.ts';
 import { levelInfo } from './runnerLevel.ts';
 import { cleanAnswers, finishOnboarding, finishTimeEstimate, getProfile, levelFromAnswers, planRequestFromAnswers, profileForPlan, saveAnswers } from './onboarding.ts';
 
+// These flows belong to the RUNN coach, which is off by default (server/adaptiveCoach/access.ts).
+process.env.RUNN_ADAPTIVE_COACH = '1';
+
 test('level table: weekly km × longest run; starting from zero is always beginner', () => {
   assert.equal(levelFromAnswers({ weeklyKm: 'none', longest: '18p' }), 'beginner', 'not running now');
   assert.equal(levelFromAnswers({ weeklyKm: '0_25', longest: 'lt5' }), 'beginner');

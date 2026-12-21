@@ -25,7 +25,6 @@ import { getWorkouts } from './runnerData.ts';
 import { pushToGarmin } from './garmin/workouts.ts';
 import { sendNotice } from './email.ts';
 import { t, withLang } from './i18n.ts';
-import { ADAPTIVE_PLAN_ID } from './adaptiveCoach/access.ts';
 
 export const REMIND_AFTER_H = 48;
 export const ENFORCE_AFTER_DAYS = 7;
@@ -343,7 +342,6 @@ export interface PlanRequest {
 
 export function planName(planId: string | null): string {
   if (!planId) return t('Balanced (default)');
-  if (planId === ADAPTIVE_PLAN_ID) return getPlan(planId)?.live?.name ?? 'Igno planas';
   return getPlan(planId)?.live?.name ?? t('A training plan');
 }
 

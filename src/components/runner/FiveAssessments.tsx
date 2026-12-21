@@ -20,6 +20,7 @@ export function FiveAssessments(){
   const read=useApi<AthleteModelResponse>(enabled?'/api/adaptive-coach/athlete-model':null);
   const model=read.data?.model;
   const value=(n:number,u:string)=>u==='m'||u==='metres'?formatDistance(n,me.units):u==='sPerKm'?formatPace(n,me.units):u==='seconds'?formatRaceTime(n):num(n,1)+(u==='bpm'?' bpm':u==='ms'?' ms':'');
+  if(!enabled)return null;
   return <section className="center-assessments"><div className="center-section"><h2>{lt?'Penki vertinimai':'Five assessments'}</h2><a href={href.progress}>{lt?'Progresas':'Progress'}</a></div>
     <ErrorNote message={read.error} onRetry={read.reload}/>{read.loading&&!read.data&&<Loading/>}
     <div className="center-five">{axes.map(a=>{

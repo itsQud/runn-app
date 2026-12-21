@@ -14,8 +14,7 @@ import { Card, ErrorNote, Field, Icon, Loading, Modal } from '../ui';
 import { btn, inputClass } from '../styles';
 import { PlanWeeks } from '../../pages/runner/PlanWeeks';
 import { TrainerMark } from './RunnTrainer';
-import { useAuth, useMe } from '../../auth/AuthContext';
-import { ADAPTIVE_PLAN_ID } from '../../lib/adaptiveCoachEntry';
+import { useMe } from '../../auth/AuthContext';
 
 // ---------- Types (mirror server/planSwitch.ts) ----------
 
@@ -293,62 +292,7 @@ type TryOnProps = {
   onDone: () => void;
 };
 
-/** Igno planas has no weeks to try on: the RUNN coach plans each week, so the runner switches directly. */
-export function TryOnModal(props: TryOnProps) {
-  return props.planId === ADAPTIVE_PLAN_ID ? <AdaptiveSwitchModal {...props} /> : <WrittenTryOnModal {...props} />;
-}
-
-function AdaptiveSwitchModal({ mode, planName, drawer = false, onBack, onClose, onDone }: TryOnProps) {
-  const { refreshMe } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const allowed = mode === 'self';
-  const choose = async () => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await api('/api/me/plan', { method: 'PUT', json: { planId: ADAPTIVE_PLAN_ID } });
-      await refreshMe();
-      onDone();
-      window.location.hash = href.adaptiveCoach;
-    } catch (err) {
-      setError(errorText(err));
-      setBusy(false);
-    }
-  };
-  return (
-    <Modal
-      size="lg"
-      variant={drawer ? 'drawer' : 'center'}
-      title={planName}
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" className={btn.ghost} disabled={busy} onClick={onBack}>
-            <Icon name="arrow_back" className="text-base" /> {t('Back to plans')}
-          </button>
-          {allowed && (
-            <button type="button" className={btn.primary} disabled={busy} onClick={() => void choose()}>
-              <Icon name="auto_awesome" className="text-base" /> {busy ? t('Saving…') : t('Switch plan')}
-            </button>
-          )}
-        </>
-      }
-    >
-      <div className="space-y-3 font-body text-on-surface">
-        <p>{t('This plan adapts to you. The RUNN coach plans one week at a time from your goal, your days, your recent runs and how you feel, and adjusts it after every run or check-in.')}</p>
-        <p className="text-sm text-on-surface-variant">
-          {allowed
-            ? t('Your current plan’s workouts from tomorrow on are removed. Today’s workout and finished runs stay.')
-            : t('Igno planas is for runners who train without a trainer.')}
-        </p>
-        {error && <ErrorNote message={error} />}
-      </div>
-    </Modal>
-  );
-}
-
-function WrittenTryOnModal({
+export function TryOnModal({
   runnerId,
   mode,
   planId,

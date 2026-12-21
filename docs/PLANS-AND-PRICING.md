@@ -6,16 +6,16 @@ Status: **phase 1 shipped** (Igno planas in the catalog, switching restored). Ph
 
 On 21 December 2026 commit `28910a7` ("Unify self-coached RUNN coaching flow") made Ignas's adaptive RUNN coach the only planner for every self-coached runner. It hid **Build plan** in the calendar, turned the Runn trainer card off and made `/ai-coach/plans`, `/runners/:id/plan/preview` and `/plan/apply` answer 409. Self-coached runners lost the plan catalog and any way to get a new plan.
 
-The decision: the RUNN coach stays, but as **one plan among the others**.
+The first decision was to keep the RUNN coach as one plan among the others; see phase 1 for what replaced it.
 
-## Phase 1: Igno planas (shipped)
+## Phase 1: Igno planas (shipped, changed the same day)
 
-- The RUNN coach is the catalog plan **Igno planas**, id `igno-planas` (`server/adaptivePlan.ts`, `ADAPTIVE_PLAN_ID` in `server/adaptiveCoach/access.ts` and `src/lib/adaptiveCoachEntry.ts`).
-- `runnCoachAvailable(user)` is true only for a real runner without a trainer whose `users.plan_id` is `igno-planas`. Everything that was gated on it (calendar button, home card, coach routes, onboarding) now follows the runner's plan choice.
-- **Author.** The catalog row is created at startup and belongs to Ignas's account (`DEFAULT_ADAPTIVE_PLAN_AUTHOR` in `server/adaptivePlan.ts`; `RUNN_ADAPTIVE_PLAN_AUTHOR_EMAIL` overrides it). The owner must be a trainer or an admin. If Ignas's account does not exist or is only a runner, the plan goes to an admin (`RUNN_ADMIN_EMAILS` first), and the next start after he becomes a trainer moves it to him. Runners cannot change the plan settings after the first setup (`PUT /adaptive-coach/profile` answers 403). The author edits the text like any other plan; edits go through admin approval.
-- **Who is on it.** A one-time migration (`migration.adaptive-plan.v1` in `app_settings`) puts every self-coached runner with no catalog plan on Igno planas, so nothing changes for them. Runners who had picked another catalog plan go back to it. New self-coached runners start on it.
-- **Switching.** In Explore plans, Igno planas has no "try it on": the runner switches directly (`PUT /api/me/plan`) and lands in the RUNN coach. Saved calendar workouts stay; each new week is added from the RUNN coach. Switching away uses the normal try-on and switch flow, which writes weeks with the Runn trainer.
-- Igno planas is never written ahead: `catalogPlanForWriting('igno-planas')` answers 409, and a runner who keeps it after joining a human trainer gets the balanced default style. Runners with a trainer or demo accounts cannot pick it.
+Paulius decided later on 21 December 2026 that Igno planas must be an ordinary plan, with nothing special about it.
+
+- **Igno planas**, id `igno-planas` (`server/ignoPlan.ts`), uses the same plan form, "try it on", switching and writing by the Runn trainer as every other plan, and runners with a trainer can use it too.
+- **Owner.** A trainer or an admin. The row belongs to Ignas's account (`DEFAULT_IGNO_PLAN_AUTHOR`; `RUNN_ADAPTIVE_PLAN_AUTHOR_EMAIL` overrides it) if it is one of those, otherwise to an admin (`RUNN_ADMIN_EMAILS` first). The owner and admins edit it in the plan editor; edits go through admin approval. Runners cannot edit any plan.
+- **Who is on it.** Runners who are already on it stay on it. New runners start without a catalog plan and pick one.
+- **The RUNN coach** (`server/adaptiveCoach/`) no longer belongs to a plan and is off. `RUNN_ADAPTIVE_COACH=1` turns it on for real runners without a trainer. Saved coach data is kept.
 
 ## Phase 2: plan length
 
@@ -30,13 +30,13 @@ Fixed plans get a length setting instead of the current 4–8 (switch) or up to 
 | No race | 4-week block (3 build + 1 lighter), renews | | |
 
 - The plan ends on race day. If the race is further away than the longest length, a base or maintenance block comes first. If it is closer than the shortest, the base is shortened, load is never compressed, and the runner is told.
-- The RUNN coach already uses matching windows (`goalWindows` in `server/adaptiveCoach/macrocycle.ts`: taper 7/14/21 days, development 28/35/42 days). Igno planas stays rolling: its length is "until the goal", shown as the through-race outline.
+- The RUNN coach already uses matching windows (`goalWindows` in `server/adaptiveCoach/macrocycle.ts`: taper 7/14/21 days, development 28/35/42 days). Igno planas gets a length like the other plans.
 - Plans longer than 12 weeks are written in blocks, because one Runn trainer call cannot write 20 weeks reliably.
 - **New plan.** The calendar's **New plan** action asks for the goal and length and writes a new plan.
 
 ## Phase 3: pricing
 
-- **Igno planas and any adaptive plan: monthly.** The runner pays while the plan keeps adapting (today's Runn trainer subscription, 8.90 € a month, `server/subscription.ts`).
+- **Any adaptive plan: monthly.** The runner pays while the plan keeps adapting (today's Runn trainer subscription, 8.90 € a month, `server/subscription.ts`).
 - **Fixed plans: one-time.** A fixed-length plan is bought once. Price it at about 1.5–2 months of the subscription so the two read as fair next to each other.
 - **Trainers set the price** of their own plans within tiers by length (for example 4–8, 10–14 and 16–20 weeks), so prices stay comparable.
 - Fixed plans keep RUNN's safety guards (pain, fatigue and post-race reductions). What the subscription adds is re-planning.
@@ -53,4 +53,3 @@ Fixed plans get a length setting instead of the current 4–8 (switch) or up to 
 
 - Share percentages for one-time sales and for the subscription.
 - Price tiers and their limits.
-- Whether runners already on Igno planas keep it free until pricing ships, or get a trial.

@@ -1768,8 +1768,5 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'Quality sessions a week': 'Kokybiškos treniruotės per savaitę',
   'Planned sessions replaced': 'Pakeičiamos suplanuotos treniruotės',
   // Igno planas (src/components/runner/PlanSwitch.tsx)
-  'This plan adapts to you. The RUNN coach plans one week at a time from your goal, your days, your recent runs and how you feel, and adjusts it after every run or check-in.': 'Šis planas prisitaiko prie tavęs. RUNN treneris planuoja po vieną savaitę pagal tavo tikslą, dienas, paskutinius bėgimus ir savijautą, o po kiekvieno bėgimo ar savijautos įrašo ją pakoreguoja.',
-  'Your current plan’s workouts from tomorrow on are removed. Today’s workout and finished runs stay.': 'Dabartinio plano treniruotės nuo rytojaus bus pašalintos, o šiandienos treniruotė ir atlikti bėgimai liks.',
-  'Igno planas is for runners who train without a trainer.': 'Igno planas skirtas bėgikams, kurie treniruojasi be trenerio.',
 
 };

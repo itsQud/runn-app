@@ -23,6 +23,9 @@ type TestResponse = { user?: {id:string;runnCoachEnabled?:boolean}; inserted?:nu
   plan?:{status:string;phase:string;reasons:string[];basis?:{questionnaire:boolean;recordedRuns:number};stats:{runs:number}}; comparison?:{delta:{distanceM:number;avgHr:number;intervalDurationS:number[]}}[] };
 const bodyOf=async(r:Response)=>await r.json() as TestResponse;
 
+// These flows belong to the RUNN coach, which is off by default (server/adaptiveCoach/access.ts).
+process.env.RUNN_ADAPTIVE_COACH = '1';
+
 test('RUNN coach HTTP contract: consent, manual logs, recovery, visibility, unlink and deletion',async()=>{
   assert.equal(process.env.RUNN_DB,':memory:','test must use only ephemeral synthetic data');
   const app=express();

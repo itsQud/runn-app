@@ -10,7 +10,6 @@ import { btn } from '../../components/styles';
 import { levelLabel, type Catalog, type CatalogPlan } from '../../lib/plans';
 import { useMe } from '../../auth/AuthContext';
 import { TryOnModal } from '../../components/runner/PlanSwitch';
-import { ADAPTIVE_PLAN_ID } from '../../lib/adaptiveCoachEntry';
 
 export const PLAN_MISFIT = () => t('This plan doesn’t fit your goal.');
 
@@ -200,7 +199,7 @@ export function PlanPickerCompact() {
     setBusy(false);
     reload();
   };
-  const options = [{ id: null as string | null, name: t('Balanced (default)'), pitch: t('Runn’s own plan: 3–4 runs a week, mostly easy, with one quality session and a long run.'), fits: true }, ...data.plans.filter((p) => p.id !== ADAPTIVE_PLAN_ID).map((p) => ({ id: p.id as string | null, name: p.style.name, pitch: p.style.pitch, fits: p.fitsGoal }))];
+  const options = [{ id: null as string | null, name: t('Balanced (default)'), pitch: t('Runn’s own plan: 3–4 runs a week, mostly easy, with one quality session and a long run.'), fits: true }, ...data.plans.map((p) => ({ id: p.id as string | null, name: p.style.name, pitch: p.style.pitch, fits: p.fitsGoal }))];
   return (
     <div className="wizard-rise space-y-2">
       <p className="font-semibold text-on-surface">{t('Training plan for the Runn trainer')}</p>

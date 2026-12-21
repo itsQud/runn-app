@@ -5,7 +5,8 @@ import type { User } from './auth.ts';
 import { ADAPTIVE_PLAN_ID, ensureAdaptivePlan, migrateRunnersToAdaptivePlan, startOnAdaptivePlan } from './adaptivePlan.ts';
 import { runnCoachAvailable } from './adaptiveCoach/access.ts';
 import { catalog, catalogPlanForWriting, choosePlan, runnerPlan } from './plans.ts';
-import { planName } from './planSwitch.ts';
+import { planName, planStatus } from './planSwitch.ts';
+import { addDays, todayLocal } from './analytics/dates.ts';
 
 const user = (id: string) => get<User>('SELECT * FROM users WHERE id = ?', id)!;
 function insert(id: string, role: 'runner' | 'trainer', extra: { coach?: string; demo?: number; plan?: string } = {}) {
@@ -57,4 +58,17 @@ test('Igno planas: migration, catalog row, author and who the RUNN coach plans f
   assert.throws(() => choosePlan(user('ap_coached'), ADAPTIVE_PLAN_ID), /without a trainer/);
   run('UPDATE users SET plan_id = ? WHERE id = ?', ADAPTIVE_PLAN_ID, 'ap_coached');
   assert.equal(runnerPlan('ap_coached'), null, 'a coached runner left on it gets the default style');
+
+  // Switching to it ends the old block and clears the old plan's sessions from tomorrow on.
+  const today = todayLocal();
+  run(`INSERT INTO plan_assignments (id,runner_id,plan_id,plan_version,ai_plan_id,start_date,end_date,applied_by,applied_via,created_at)
+    VALUES ('ap_block','ap_catalog','ap_other',1,NULL,?,?,'ap_catalog','runner',?)`, today, addDays(today, 41), new Date().toISOString());
+  for (const [id, date, kind] of [['w1', today, 'easy'], ['w2', addDays(today, 1), 'long'], ['w3', addDays(today, 30), 'race']])
+    run(`INSERT INTO workouts (id,runner_id,date,kind,title,updated_at) VALUES (?,?,?,?,?,?)`, id, 'ap_catalog', date, kind, kind, '2026-01-01');
+  assert.ok(planStatus(user('ap_catalog'), 'ap_catalog').block, 'the catalog plan shows its block');
+  choosePlan(user('ap_catalog'), ADAPTIVE_PLAN_ID);
+  assert.equal(planStatus(user('ap_catalog'), 'ap_catalog').block, null);
+  assert.equal(get<{ ended_at: string | null }>(`SELECT ended_at FROM plan_assignments WHERE id = 'ap_block'`)?.ended_at != null, true);
+  const left = (get<{ d: string }>(`SELECT group_concat(id) AS d FROM (SELECT id FROM workouts WHERE runner_id = 'ap_catalog' ORDER BY date)`)?.d) ?? '';
+  assert.equal(left, 'w1,w3', 'today and the race stay; tomorrow on goes');
 });

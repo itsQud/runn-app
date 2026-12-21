@@ -465,7 +465,14 @@ export function choosePlan(runner: User, planId: string | null) {
   }
   const current = get<{ plan_id: string | null }>('SELECT plan_id FROM users WHERE id = ?', runner.id)?.plan_id ?? null;
   if (current === planId) return;
-  run('UPDATE users SET plan_id = ?, plan_since = ? WHERE id = ?', planId, planId ? new Date().toISOString() : null, runner.id);
+  const now = new Date().toISOString();
+  run('UPDATE users SET plan_id = ?, plan_since = ? WHERE id = ?', planId, planId ? now : null, runner.id);
+  // The block written in the old plan ends with it.
+  run('UPDATE plan_assignments SET ended_at = ? WHERE runner_id = ? AND ended_at IS NULL', now, runner.id);
+  // The RUNN coach plans Igno planas week by week: the old plan's sessions from tomorrow on go.
+  // Today's session, finished days and the goal race stay.
+  if (planId === ADAPTIVE_PLAN_ID)
+    run(`DELETE FROM workouts WHERE runner_id = ? AND date > ? AND kind != 'race'`, runner.id, todayLocal());
 }
 
 /** Approved, visible plans for the catalog. */

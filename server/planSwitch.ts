@@ -495,7 +495,9 @@ export function planStatus(actor: User, runnerId: string, today = todayLocal()):
   const { runner } = actorFor(actor, runnerId);
   const planId = get<{ plan_id: string | null }>('SELECT plan_id FROM users WHERE id = ?', runner.id)?.plan_id ?? null;
   const p = planId ? getPlan(planId) : null;
-  const a = get<AssignmentRow>(`SELECT * FROM plan_assignments WHERE runner_id = ? AND ended_at IS NULL ORDER BY created_at DESC LIMIT 1`, runner.id);
+  // Only a block written in the runner's current plan counts; an older plan's block is history.
+  const open = get<AssignmentRow>(`SELECT * FROM plan_assignments WHERE runner_id = ? AND ended_at IS NULL ORDER BY created_at DESC LIMIT 1`, runner.id);
+  const a = open && (open.plan_id ?? null) === planId ? open : undefined;
   const pendingRow = get<RequestRow>(`SELECT * FROM plan_requests WHERE runner_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1`, runner.id);
   const since = new Date(Date.now() - 14 * DAY_MS).toISOString();
   const answered = get<RequestRow>(
@@ -513,7 +515,8 @@ export function planStatus(actor: User, runnerId: string, today = todayLocal()):
         ? { from: a.start_date, to: a.end_date, week, weeks, appliedVia: a.applied_via, appliedByName: userById(a.applied_by)?.name ?? '' }
         : null,
     pending: pendingRow ? toRequest(pendingRow) : null,
-    lastAnswer: answered && !pendingRow ? toRequest(answered) : null,
+    // A trainer's answer about a plan the runner has since left is no longer news.
+    lastAnswer: answered && !pendingRow && (answered.status === 'declined' || (answered.plan_id ?? null) === planId) ? toRequest(answered) : null,
     updateAvailable: Boolean(p?.live && a?.plan_id === p.id && a.plan_version != null && p.liveVersion != null && p.liveVersion > a.plan_version && !p.hidden),
     retired: Boolean(planId && (!p?.live || p.hidden)),
     hasTrainer: Boolean(runner.coach_id),

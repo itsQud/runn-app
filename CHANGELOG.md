@@ -10,6 +10,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 
 ### Removed
 - RUNN treneris ištrintas iš programėlės: savaitės pasiūlymai, savijautos žymėjimas, penki vertinimai, dienos patarimai, bėgimų įžvalgos, mityba ir mokama prenumerata. Kas dar moka už seną prenumeratą, nustatymuose gali atšaukti mokėjimą.
+- Privatumo politikoje (LT ir EN) nebėra RUNN trenerio ir jo prenumeratos. Tiksliau aprašyta, kada duomenys siunčiami Anthropic: tik rengiant plano savaičių peržiūrą.
 - Spalvų temų pasirinkimas nustatymuose. Visi mato vieną tamsią RUNN temą; šviesaus ir tamsaus režimo jungiklį pridėsime vėliau.
 
 ### Changed

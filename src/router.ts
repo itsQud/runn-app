@@ -9,6 +9,7 @@ export type Route =
   | { name: 'adaptive-coach' }
   | { name: 'activities' }
   | { name: 'progress' }
+  | { name: 'goal' | 'recovery' | 'forecast' | 'races' }
   | { name: 'coach' }
   | { name: 'runner'; id: string; tab: RunnerTab }
   | { name: 'data-sources' }
@@ -38,6 +39,7 @@ export function parseHash(hash: string): Route {
   if (a === 'calendar' && !b) return { name: 'calendar' };
   if (a === 'adaptive-coach' && !b) return { name: 'adaptive-coach' };
   if (a === 'activities' && !b) return { name: 'activities' };
+  if (['goal','recovery','forecast','races'].includes(a) && !b) return { name: a as 'goal'|'recovery'|'forecast'|'races' };
   if (a === 'progress' && !b) return { name: 'progress' };
   // Settings → Trainer: personal trainer and the Runn trainer (Stripe returns here too).
   if (a === 'settings' && b === 'coach') return { name: 'coach' };
@@ -58,6 +60,10 @@ export const href = {
   adaptiveCoach: '#/adaptive-coach',
   activities: '#/activities',
   progress: '#/progress',
+  goal: '#/goal',
+  recovery: '#/recovery',
+  forecast: '#/forecast',
+  races: '#/races',
   coach: '#/settings/coach',
   dataSources: '#/settings/data-sources',
   profile: '#/settings/profile',

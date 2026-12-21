@@ -21,7 +21,7 @@ type Assessment = {
   status: 'observed'|'insufficient'|'blocked';
   metrics: {key:string;value:number;unit:string;samples:number}[];
 };
-type Response = {model: null | {
+export type AthleteModelResponse = {model: null | {
   throughDate:string;
   history:{
     firstDate:string|null;lastDate:string|null;
@@ -69,7 +69,7 @@ const metrics: Record<string,[string,string]> = {
 export function AthleteEvidencePanel({forecast,forecastDetails,targetM}: {forecast?:RaceForecast;forecastDetails?:ReactNode;targetM?:number} = {}) {
   const lt=useLang()==='lt', u=useMe().units;
   const [period,setPeriod]=useState<number|null>(28);
-  const {data,error,loading,reload}=useApi<Response>('/api/adaptive-coach/athlete-model');
+  const {data,error,loading,reload}=useApi<AthleteModelResponse>('/api/adaptive-coach/athlete-model');
   const label=(a:string,b:string)=>lt?a:b;
   const captions=(map:Record<string,[string,string]>,key:string)=>map[key]?.[lt?0:1]??key.replace(/[-_]/g,' ');
   const metricValue=(value:number,unit:string)=>{

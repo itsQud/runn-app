@@ -14,7 +14,7 @@ import { useSection } from '../../lib/sections';
 import { GoalEditor } from './GoalEditor';
 import { num, t, useLang } from '../../i18n/i18n';
 
-export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canEditGoal: boolean }) {
+export function ProgressView({ runnerId, canEditGoal, focused=false }: { runnerId: string; canEditGoal: boolean; focused?: boolean }) {
   const show = {
     goal: useSection('progress.goal'),
     adherence: useSection('progress.adherence'),
@@ -31,7 +31,7 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
 
   const ownerRunnCoach=runnerId===me.id && me.runnCoachEnabled===true;
   const forecast=show.predictions&&data?.raceForecast?.deviceHistoryEnabled===false?data.raceForecast:undefined;
-  const evidence=ownerRunnCoach?<AthleteEvidencePanel forecast={forecast} targetM={data?.goal?.distanceM}
+  const evidence=ownerRunnCoach&&!focused?<AthleteEvidencePanel forecast={forecast} targetM={data?.goal?.distanceM}
     forecastDetails={forecast?<RaceForecastPanel data={forecast} runnerId={runnerId} reload={reload}/>:undefined}/>:null;
   if (loading && !data) return <>{evidence}<Loading label={t('Crunching the numbers…')} /></>;
   if (!data) return <>{evidence}<ErrorNote message={error} onRetry={reload} /></>;
@@ -68,11 +68,7 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
             <Stat label={t('Avg per week')} value={`${num(metresToUnit(data.avgWeeklyKm * 1000, u), 0)} ${unitLabel(u)}`} hint={t('last 6 weeks')} />
             <Stat label={t('Longest run')} value={`${num(metresToUnit(data.longestRunKm * 1000, u), 1)} ${unitLabel(u)}`} hint={t('last 6 weeks')} />
             <Stat label={t('Unplanned runs')} value={a.unplanned} hint={t('last 6 weeks')} />
-            <Stat
-              label={lithuanian ? 'Bėgimo pajėgumo įvertis' : 'Estimated running fitness'}
-              value={data.fitness ? num(data.fitness.vdot, 1) : '–'}
-              hint={data.fitness ? undefined : t('needs runs of 20+ min')}
-            />
+
           </dl>
         </div>
       </Card>
@@ -146,7 +142,7 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
         </Card>
         )}
 
-        {show.predictions && !data.raceForecast && (
+        {!focused && show.predictions && !data.raceForecast && (
         <Card className="ritmas-progress-panel">
           <p className="ritmas-kicker">{lithuanian ? 'Įvertis' : 'Estimate'}</p>
           <CardTitle>{t('Race predictions today')}</CardTitle>
@@ -172,8 +168,8 @@ export function ProgressView({ runnerId, canEditGoal }: { runnerId: string; canE
         )}
       </div>
 
-      {show.predictions && data.raceForecast && (!ownerRunnCoach || !forecast) && <RaceForecastPanel data={data.raceForecast} runnerId={runnerId} reload={reload} />}
-      {show.goal && <GoalCard insights={data} canEdit={canEditGoal} onEdit={() => setEditingGoal(true)} />}
+      {!focused && show.predictions && data.raceForecast && (!ownerRunnCoach || !forecast) && <RaceForecastPanel data={data.raceForecast} runnerId={runnerId} reload={reload} />}
+      {!focused && show.goal && <GoalCard insights={data} canEdit={canEditGoal} onEdit={() => setEditingGoal(true)} />}
       {editingGoal && <GoalEditor runnerId={runnerId} goal={data.goal} onClose={() => setEditingGoal(false)} onSaved={reload} />}
     </div>
   );

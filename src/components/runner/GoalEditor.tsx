@@ -9,15 +9,15 @@ import { RaceNameInput } from './RaceNameInput';
 import { RaceDetails } from './RaceDetails';
 import { acceptsRaceDistance, formatOfficialDistance, officialDistances, type PublicRace } from '../../lib/raceCatalog';
 
-export function GoalEditor({ runnerId, goal, onClose, onSaved }: { runnerId: string; goal: Goal | null; onClose: () => void; onSaved: () => void }) {
+export function GoalEditor({ runnerId, goal, initialRace, onClose, onSaved }: { runnerId: string; goal: Goal | null; initialRace?: PublicRace; onClose: () => void; onSaved: () => void }) {
   const me = useMe();
   const u = me.units;
   const presetMatch = goal ? RACE_PRESETS.find((p) => Math.abs(p.distanceM - goal.distanceM) < 50) : RACE_PRESETS[3];
-  const [selectedRace, setSelectedRace] = useState<PublicRace>();
-  const [raceName, setRaceName] = useState(goal?.raceName ?? '');
-  const [raceDate, setRaceDate] = useState(goal?.raceDate ?? addDays(todayIso(), 16 * 7));
-  const [preset, setPreset] = useState<number | 'custom'>(presetMatch ? presetMatch.distanceM : 'custom');
-  const [customDistance, setCustomDistance] = useState(goal && !presetMatch ? metresToUnit(goal.distanceM, u).toFixed(1) : '');
+  const [selectedRace, setSelectedRace] = useState<PublicRace | undefined>(initialRace);
+  const [raceName, setRaceName] = useState(initialRace?.name ?? goal?.raceName ?? '');
+  const [raceDate, setRaceDate] = useState(initialRace?.date ?? goal?.raceDate ?? addDays(todayIso(), 16 * 7));
+  const [preset, setPreset] = useState<number | 'custom'>(initialRace ? (officialDistances(initialRace).filter(m=>m>=1000).length===1 ? officialDistances(initialRace).filter(m=>m>=1000)[0] : 'custom') : presetMatch ? presetMatch.distanceM : 'custom');
+  const [customDistance, setCustomDistance] = useState(!initialRace && goal && !presetMatch ? metresToUnit(goal.distanceM, u).toFixed(1) : '');
   const [target, setTarget] = useState(goal ? formatRaceTime(goal.targetTimeS) : '3:30:00');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();

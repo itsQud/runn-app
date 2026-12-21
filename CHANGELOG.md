@@ -8,6 +8,10 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 
 ## [Unreleased]
 
+### Changed
+- Runner home now follows the RUNN progress-center design: seven-day distance-first cards, five separate assessments, editable coaching preferences, and dedicated goal, recovery, forecast and race screens using existing data and the single coach engine.
+
+
 - Treneris geriau išdėsto treniruotes per savaitę ir, kai duomenų pakanka, lengvus bėgimus rodo kilometrais bei su individualia viršutine pulso riba.
 
 - RUNN treneris pirmiausia rodo siūlomas treniruotes; perteklinė savaitės kortelė pašalinta, o papildomi įrašai perkelti į nustatymus.

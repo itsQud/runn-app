@@ -49,7 +49,6 @@ export const SECTION_PAGES = (): { page: string; icon: string; sections: { key: 
     icon: 'settings',
     sections: [
       { key: 'settings.level', label: t('Running level') },
-      { key: 'settings.appearance', label: t('Appearance') },
     ],
   },
 ];

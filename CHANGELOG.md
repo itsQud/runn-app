@@ -8,6 +8,9 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 
 ## [Unreleased]
 
+### Removed
+- Spalvų temų pasirinkimas nustatymuose. Visi mato vieną tamsią RUNN temą; šviesaus ir tamsaus režimo jungiklį pridėsime vėliau.
+
 ### Changed
 - Naujo plano peržiūra aiškesnė: vienas sakinys, pagrindinių skirtumų lentelė (bėgimai, laikas, ilgiausias bėgimas, kokybiškos treniruotės) ir didelis kalendorius su perjungimu tarp naujo ir dabartinio plano.
 - RUNN treneris dabar yra vienas iš planų – „Igno planas“. Savarankiški bėgikai vėl gali naršyti planų katalogą ir pereiti į kitą planą, o Igno planą galima pasirinkti bet kada.

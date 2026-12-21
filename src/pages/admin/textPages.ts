@@ -22,7 +22,7 @@ function pageOf(path: string): TextPage {
   if (path.includes('/pages/landing/')) return 'landing';
   if (path.includes('/pages/AuthPage') || path.includes('/pages/auth/') || path.includes('/pages/runner/Welcome')) return 'auth';
   if (path.includes('/pages/admin/')) return 'admin';
-  if (path.includes('/pages/settings/') || path.includes('ThemeCard') || path.includes('RunnerLevelCard') || path.includes('/integrations/') || path.includes('GarminSync') || path.includes('Wizard')) return 'settings';
+  if (path.includes('/pages/settings/') || path.includes('RunnerLevelCard') || path.includes('/integrations/') || path.includes('GarminSync') || path.includes('Wizard')) return 'settings';
   if (path.includes('/pages/trainer/')) return 'trainerApp';
   if (path.includes('RunnTrainer') || path.includes('AiCoach')) return 'runnTrainer';
   if (path.includes('RunnerHome') || path.includes('RecoveryCard')) return 'today';

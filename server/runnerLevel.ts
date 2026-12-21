@@ -6,7 +6,7 @@ import { get, run } from './db.ts';
 import { listActivities } from './activities.ts';
 import { estimateFitness } from './analytics/fitness.ts';
 import { addDays, todayLocal } from './analytics/dates.ts';
-import { t } from './i18n.ts';
+import { num, t } from './i18n.ts';
 import { intensityForPrompt } from './trainerSettings.ts';
 
 export const LEVELS = ['beginner', 'recreational', 'intermediate', 'advanced'] as const;
@@ -44,10 +44,9 @@ export function assessLevel(userId: string, today = todayLocal()): LevelAssessme
   if (vdot) scores.push(band(vdot, [35, 42, 50]));
   const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
   const idx = Math.min(3, Math.ceil(avg - 0.25)); // optimistic rounding
-  const r1 = (v: number) => Math.round(v * 10) / 10;
   const reasons = [
-    t('{km} km a week on average, {n} runs a week', { km: r1(weeklyKm), n: r1(perWeek) }),
-    t('Longest run: {km} km', { km: r1(longest) }),
+    t('{km} km a week on average, {n} runs a week', { km: num(weeklyKm), n: num(perWeek) }),
+    t('Longest run: {km} km', { km: num(longest) }),
     ...(vdot ? [t('Fitness (VDOT) about {v}', { v: Math.round(vdot) })] : []),
   ];
   return { level: LEVELS[idx], reasons, runs: runs.length, fromGarmin, assessedAt };

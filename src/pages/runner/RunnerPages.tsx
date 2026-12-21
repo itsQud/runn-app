@@ -29,7 +29,7 @@ export function RunnerCalendarPage() {
   return (
     <Page wide>
       <CenterHeader title={getLang()==='lt'?'Treniruočių planas':'Training plan'}/>
-      <PlanHeader runnerId={me.id} self hasTrainer={Boolean(me.coachId)} onChanged={() => setCalendarKey((k) => k + 1)} />
+      <PlanHeader runnerId={me.id} self onChanged={() => setCalendarKey((k) => k + 1)} />
       {overview.data && (
         <CalendarView key={calendarKey} runnerId={me.id} canEditPlan={canEditPlan} canEditAvailability goal={insights.data?.goal} />
       )}

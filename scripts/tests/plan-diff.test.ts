@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { firstSentence, planFacts } from '../../src/lib/planDiff.ts';
+import { planFacts } from '../../src/lib/planDiff.ts';
 
 test('plan facts average runs, time, the longest run and quality sessions over the window', () => {
   const facts = planFacts([
@@ -14,10 +14,4 @@ test('plan facts average runs, time, the longest run and quality sessions over t
   assert.deepEqual(facts, { runsPerWeek: 2, minutesPerWeek: 118, longestMinutes: 100, qualityPerWeek: 1 });
   assert.equal(planFacts([{ date: '2026-12-28', kind: 'easy' }], '2026-12-28', '2027-01-03').minutesPerWeek, null);
   assert.deepEqual(planFacts([], '2026-12-28', '2027-01-03'), { runsPerWeek: 0, minutesPerWeek: null, longestMinutes: null, qualityPerWeek: 0 });
-});
-
-test('the trainer note is cut to one sentence', () => {
-  assert.equal(firstSentence('Rebuild consistency after a break. Run three days.'), 'Rebuild consistency after a break.');
-  assert.equal(firstSentence('No full stop here'), 'No full stop here');
-  assert.equal(firstSentence('x'.repeat(300)).length, 180);
 });

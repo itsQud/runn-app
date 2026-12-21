@@ -450,7 +450,8 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'This plan couldn’t be written. Try again.': 'Šio plano parengti nepavyko. Bandykite dar kartą.',
   'The plan came back incomplete. Try again.': 'Planas grįžo neišsamus. Bandykite dar kartą.',
   'Writing plans is not set up on this server.': 'Šiame serveryje planų rašymas neįjungtas.',
-  'Choose the plan in the catalog.': 'Pasirinkite planą kataloge.',
+  'You can try {n} plans a day. Come back tomorrow.': 'Per dieną galima išbandyti {n} planų. Grįžk rytoj.',
+  'There is no earlier plan to go back to.': 'Nėra ankstesnio plano, prie kurio būtų galima grįžti.',
   'The Runn trainer is no longer offered.': 'Runn trenerio paslauga nebeteikiama.',
   'Your plan stays as it is.': 'Tavo planas nesikeičia.',
 };

@@ -19,7 +19,14 @@ import {
   remindOpenRequests,
   startDateFor,
   trainerRequests,
+  undoSwitch,
+  getPreview,
+  previewSwitch,
+  PLANS_PER_DAY,
 } from './planSwitch.ts';
+
+// The approval flow is off by default; these tests cover it switched on, unless they say otherwise.
+process.env.RUNN_PLAN_APPROVAL = '1';
 
 let n = 0;
 const account = (role: 'runner' | 'trainer' = 'runner') =>
@@ -230,4 +237,80 @@ test('edited workouts: only days inside the block, one per day, sane numbers', (
   assert.equal(w[0].paceSPerKm, undefined);
   assert.equal(w[1].kind, 'easy');
   assert.throws(() => cleanEditedWorkouts('x', '2027-01-04', '2027-01-17'));
+});
+
+const put = (runner: User, date: string, kind: string, title: string) =>
+  run('INSERT INTO workouts (id, runner_id, date, kind, title, updated_at) VALUES (?, ?, ?, ?, ?, ?)', randomUUID(), runner.id, date, kind, title, new Date().toISOString());
+
+test('without approval a runner with a trainer activates a plan themselves, and an open request closes', () => {
+  const coach = account('trainer');
+  const plan = livePlan(coach);
+  const other = livePlan(coach, 'Other');
+  const runner = account();
+  run('UPDATE users SET coach_id = ? WHERE id = ?', coach.id, runner.id);
+  const me = reload(runner);
+  createRequest(me, draft(me, other.id), '');
+  process.env.RUNN_PLAN_APPROVAL = '';
+  try {
+    assert.equal(planStatus(me, me.id).needsApproval, false);
+    applySwitch(me, me.id, draft(me, plan.id));
+    const status = planStatus(me, me.id);
+    assert.equal(status.plan.id, plan.id);
+    assert.equal(status.pending, null);
+    assert.equal(trainerRequests(coach).length, 0);
+  } finally {
+    process.env.RUNN_PLAN_APPROVAL = '1';
+  }
+  assert.equal(planStatus(me, me.id).needsApproval, true);
+});
+
+test('activating a plan keeps races, and going back restores what was planned', () => {
+  const author = account('trainer');
+  const first = livePlan(author, 'First');
+  const second = livePlan(author, 'Second');
+  const runner = account();
+  const from = addDays(todayLocal(), 1);
+  applySwitch(runner, runner.id, draft(runner, first.id, from));
+  put(runner, addDays(from, 4), 'race', 'Club 10K');
+  const before = plannedDates(runner);
+
+  const d = draft(runner, second.id, from);
+  assert.equal(getPreview(runner, runner.id, d).replacesCount, 3, 'the race is not counted as replaced');
+  applySwitch(runner, runner.id, d);
+  assert.ok(plannedDates(runner).some((w) => w.title === 'Club 10K'), 'the race stays');
+  assert.equal(planStatus(runner, runner.id).canUndo, true);
+  assert.throws(() => undoSwitch(author, runner.id), /access/);
+
+  assert.equal(undoSwitch(runner, runner.id).restored, 3);
+  assert.deepEqual(plannedDates(runner), before);
+  const status = planStatus(runner, runner.id);
+  assert.equal(status.plan.id, first.id);
+  assert.equal(status.block?.week, 1, 'the earlier block runs on');
+});
+
+test('a race day in the calendar wins over a session of the new plan', () => {
+  const author = account('trainer');
+  const runner = account();
+  const from = addDays(todayLocal(), 1);
+  put(runner, from, 'race', 'Park run');
+  applySwitch(runner, runner.id, draft(runner, livePlan(author).id, from));
+  assert.deepEqual(plannedDates(runner).filter((w) => w.date === from).map((w) => w.title), ['Park run']);
+});
+
+test('the preview says which level and goal the weeks were fitted to', () => {
+  const author = account('trainer');
+  const runner = account();
+  const d = draft(runner, livePlan(author).id);
+  assert.equal(getPreview(runner, runner.id, d).basis.level, 'beginner');
+  assert.equal(getPreview(runner, runner.id, d).basis.goal, null);
+  run('INSERT INTO goals (runner_id, race_name, race_date, distance_m, target_time_s, updated_at) VALUES (?, ?, ?, 42195, 14400, ?)', runner.id, 'Marathon', addDays(todayLocal(), 120), new Date().toISOString());
+  const goal = getPreview(runner, runner.id, d).basis.goal;
+  assert.equal(goal?.name, 'Marathon');
+  assert.equal(goal?.fits, true);
+});
+
+test('writing plans stops at the daily limit', async () => {
+  const runner = account();
+  for (let i = 0; i < PLANS_PER_DAY; i++) draft(runner, null);
+  await assert.rejects(previewSwitch(runner, runner.id, null, 'tomorrow'), /Come back tomorrow/);
 });

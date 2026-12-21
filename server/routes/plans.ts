@@ -3,6 +3,7 @@ import { HttpError, isAdmin, requireAdmin, requireRole, requireUser } from '../a
 import {
   canAuthorPlans,
   approvePlan,
+  balancedStyle,
   catalog,
   choosePlan,
   createPlan,
@@ -45,6 +46,7 @@ plansRouter.get(
     const days = u.role === 'runner' ? daysOnPlan(u.id) : null;
     res.json({
       plans: catalog(u, goal?.distanceM ?? null),
+      balanced: balancedStyle(),
       currentPlanId: current,
       canRate: current != null && days != null && days >= RATING_AFTER_DAYS,
       rateAfterDays: RATING_AFTER_DAYS,

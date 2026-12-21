@@ -1,15 +1,15 @@
 // Adding and changing a training plan: the plan header on the calendar, the plan marketplace,
-// "try it on" (the runner's own next weeks in the new plan, next to what they have now), switching,
+// Activate and Compare (both on the runner's own next weeks in that plan), going back,
 // and the requests a runner with a personal trainer sends them (approve, approve with edits, decline,
-// or "switch anyway" after 7 days without an answer). Settings → Trainer opens the same marketplace.
+// or "switch anyway" after 7 days without an answer). Settings → Trainer opens the same catalog.
 import { useMemo, useState } from 'react';
 import { api, errorText, type AiPlan, type WorkoutKind } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
-import { formatDate, KIND_META, timeAgo } from '../../lib/format';
-import { levelLabel, type Catalog, type CatalogPlan } from '../../lib/plans';
+import { formatDate, formatDistance, KIND_META, timeAgo } from '../../lib/format';
+import { levelLabel, SESSION_TYPES, sessionLabel, type Catalog, type CatalogPlan, type PlanStyle } from '../../lib/plans';
 import { href } from '../../router';
 import { num, t } from '../../i18n/i18n';
-import { firstSentence, planFacts } from '../../lib/planDiff';
+import { planFacts } from '../../lib/planDiff';
 import { Card, ErrorNote, Field, Icon, Loading, Modal } from '../ui';
 import { btn, inputClass } from '../styles';
 import { PlanWeeks } from '../../pages/runner/PlanWeeks';
@@ -46,6 +46,8 @@ export interface PlanStatus {
   updateAvailable: boolean;
   retired: boolean;
   hasTrainer: boolean;
+  needsApproval: boolean;
+  canUndo: boolean;
   trainerName: string | null;
   writing: boolean;
 }
@@ -59,79 +61,235 @@ export interface SwitchPreview extends PlanShape {
   assessment: string;
   adjustments: string[];
   replacesCount: number;
+  basis: { level: string; reasons: string[]; goal: { name: string; date: string; distanceM: number; fits: boolean } | null };
   current: PlanShape;
 }
 
-/** Who is looking: the runner on their own, a runner who asks their trainer, or the trainer. */
+/** Who is looking: a runner who decides themselves, a runner who has to ask their trainer, or the trainer. */
 type Mode = 'self' | 'ask' | 'trainer';
 
 const shortDate = (d: string) => formatDate(d, { month: 'short', day: 'numeric' });
 
-// ---------- Marketplace ----------
+// ---------- The catalog: a list, then the plan's own page ----------
 
-/** A runner on their own chooses straight away; with a trainer involved the next weeks are shown first. */
-function PickButton({ mode, busy, onPick }: { mode: Mode; busy: boolean; onPick: () => void }) {
+type CatalogPick = { id: string | null; plan: CatalogPlan | null; style: PlanStyle; fits: boolean };
+const pickName = (p: CatalogPick) => (p.id ? p.style.name : t('Balanced (default)'));
+const pickPitch = (p: CatalogPick) => (p.id ? p.style.pitch : t('Runn’s own plan: 3–4 runs a week, mostly easy, with one quality session and a long run.'));
+
+function CurrentBadge() {
   return (
-    <button type="button" className={btn.secondary} disabled={busy} onClick={onPick}>
-      <Icon name={mode === 'self' ? 'check' : 'visibility'} className="text-base" /> {mode === 'self' ? t('Choose') : t('Try it on')}
-    </button>
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-label font-semibold text-on-primary">
+      <Icon name="check" className="text-sm" /> {t('Current')}
+    </span>
   );
 }
 
-function PlanRow({ plan, current, mode, busy, onPick }: { plan: CatalogPlan; current: boolean; mode: Mode; busy: boolean; onPick: () => void }) {
-  const s = plan.style;
-  const top = plan.rating.byLevel.slice().sort((a, b) => b.average - a.average)[0];
+function FitBadge({ fits }: { fits: boolean }) {
   return (
-    <li className={`rounded-2xl border p-4 space-y-2 ${current ? 'border-primary bg-primary-fixed/30' : 'border-outline-variant/40'}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="font-label font-semibold text-on-surface">{s.name}</p>
-          <p className="text-sm font-body text-on-surface-variant">{s.pitch}</p>
-        </div>
-        {current ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-label font-semibold text-on-primary">
-            <Icon name="check" className="text-sm" /> {t('Current')}
+    <span className={`rounded-full px-2 py-0.5 text-xs font-label font-semibold ${fits ? 'bg-secondary-container text-on-secondary-container' : 'bg-error-container text-on-error-container'}`}>
+      {fits ? t('Fits your goal') : t('Won’t reach your goal')}
+    </span>
+  );
+}
+
+function PlanRow({ pick, current, hasGoal, onOpen }: { pick: CatalogPick; current: boolean; hasGoal: boolean; onOpen: () => void }) {
+  const rating = pick.plan?.rating;
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        className={`w-full rounded-2xl border p-4 text-left transition-colors hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${current ? 'border-primary bg-primary-fixed/30' : 'border-outline-variant/40'}`}
+      >
+        <span className="flex items-center gap-3">
+          <span className="min-w-0 flex-1 space-y-1">
+            <span className="block font-label font-semibold text-on-surface">{pickName(pick)}</span>
+            <span className="block text-sm font-body text-on-surface-variant">{pickPitch(pick)}</span>
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-label text-on-surface-variant">
+              {hasGoal && <FitBadge fits={pick.fits} />}
+              {rating && rating.count > 0 && (
+                <span className="inline-flex items-center gap-1">
+                  <Icon name="star" className="text-sm text-tertiary" filled /> {rating.average?.toFixed(1)} ({rating.count})
+                </span>
+              )}
+              {pick.plan?.authorName && <span>{t('by {name}', { name: pick.plan.authorName })}</span>}
+            </span>
           </span>
-        ) : (
-          <PickButton mode={mode} busy={busy} onPick={onPick} />
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-label text-on-surface-variant">
-        <span className={`rounded-full px-2 py-0.5 font-semibold ${plan.fitsGoal ? 'bg-secondary-container text-on-secondary-container' : 'bg-error-container text-on-error-container'}`}>
-          {plan.fitsGoal ? t('Fits your goal') : t('Won’t reach your goal')}
+          {current && <CurrentBadge />}
+          <Icon name="chevron_right" className="shrink-0 text-xl text-on-surface-variant" />
         </span>
-        {plan.rating.count > 0 && (
-          <span className="inline-flex items-center gap-1">
-            <Icon name="star" className="text-sm text-tertiary" filled /> {plan.rating.average?.toFixed(1)} ({plan.rating.count})
-          </span>
-        )}
-        {top && <span>{t('{avg} from runners at the {level} level', { avg: top.average.toFixed(1), level: levelLabel(top.level) })}</span>}
-        {s.tags.filter(Boolean).map((tag) => (
-          <span key={tag} className="rounded-full bg-surface-container px-2 py-0.5 text-on-surface">
-            {tag}
-          </span>
-        ))}
-        {plan.authorName && <span>{t('by {name}', { name: plan.authorName })}</span>}
-      </div>
+      </button>
     </li>
   );
 }
 
-/** Every approved plan, plans that fit the goal first, then by rating. */
+const PROGRESSION: Record<PlanStyle['progression'], () => string> = {
+  steady: () => t('Build a little every week'),
+  step: () => t('Build, then hold'),
+  flat: () => t('Keep volume flat'),
+};
+
+function RatePlan({ planId, value, onRated }: { planId: string; value: number | null; onRated: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const rate = async (stars: number) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api(`/api/plans/${planId}/rating`, { method: 'POST', json: { stars } });
+      onRated();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm font-label text-on-surface-variant">
+      {t('Rate this plan')}
+      <span className="inline-flex items-center">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" disabled={busy} aria-label={t('{n} of 5 stars', { n })} onClick={() => void rate(n)} className="p-0.5 text-tertiary disabled:opacity-50">
+            <Icon name="star" className="text-lg" filled={value != null && n <= value} />
+          </button>
+        ))}
+      </span>
+      <ErrorNote message={error} />
+    </div>
+  );
+}
+
+/** What the plan is: its style in words and shares. The runner's own weeks come after Activate or Compare. */
+function PlanDetail({ pick, hasGoal }: { pick: CatalogPick; hasGoal: boolean }) {
+  const s = pick.style;
+  const rating = pick.plan?.rating;
+  const top = rating?.byLevel.slice().sort((a, b) => b.average - a.average)[0];
+  const parts = SESSION_TYPES.filter((k) => s.mix[k] > 0).sort((a, b) => s.mix[b] - s.mix[a]);
+  const facts: [string, string][] = [
+    [t('Intensity'), t('{n} of 5', { n: s.intensity })],
+    [t('Time in easy zones'), `${s.easySharePct} %`],
+    [t('Progression'), PROGRESSION[s.progression]()],
+    ...(s.recoveryEvery > 0 ? ([[t('Lighter week'), t('every {n} weeks', { n: s.recoveryEvery })]] as [string, string][]) : []),
+    ...(s.taperWeeks > 0 ? ([[t('Lighter before a race'), t('{n} wk', { n: s.taperWeeks })]] as [string, string][]) : []),
+  ];
+  return (
+    <div className="space-y-5">
+      <div className="space-y-2">
+        <p className="font-body text-on-surface">{pickPitch(pick)}</p>
+        {pick.id && s.description && <p className="text-sm font-body text-on-surface-variant whitespace-pre-line">{s.description}</p>}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-label text-on-surface-variant">
+          {hasGoal && <FitBadge fits={pick.fits} />}
+          {rating && rating.count > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <Icon name="star" className="text-sm text-tertiary" filled /> {rating.average?.toFixed(1)} ({rating.count})
+            </span>
+          )}
+          {top && <span>{t('{avg} from runners at the {level} level', { avg: top.average.toFixed(1), level: levelLabel(top.level) })}</span>}
+          {pick.id &&
+            s.tags.filter(Boolean).map((tag) => (
+              <span key={tag} className="rounded-full bg-surface-container px-2 py-0.5 text-on-surface">
+                {tag}
+              </span>
+            ))}
+        </div>
+      </div>
+      <section className="space-y-2">
+        <h3 className="text-sm font-label font-semibold text-on-surface">{t('Session mix')}</h3>
+        <ul className="space-y-2">
+          {parts.map((k) => (
+            <li key={k} className="text-sm font-label">
+              <span className="flex justify-between gap-3">
+                <span className="text-on-surface">{sessionLabel(k)}</span>
+                <span className="text-on-surface-variant tabular-nums">
+                  {s.lengths[k][0]}–{s.lengths[k][1]} {t('min')} · {s.mix[k]} %
+                </span>
+              </span>
+              <span aria-hidden className="mt-1 block h-1.5 rounded-full bg-surface-container">
+                <span className="block h-full rounded-full bg-primary" style={{ width: `${s.mix[k]}%` }} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <dl className="text-sm font-label">
+        {facts.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-3 border-t border-outline-variant/40 py-2">
+            <dt className="text-on-surface-variant">{label}</dt>
+            <dd className="text-right text-on-surface">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/**
+ * The plan catalog: the list, a plan's page with Activate and Compare, and what each of them shows.
+ * Both need the runner's own weeks in that plan; they are written once and shared between the two.
+ */
 export function Marketplace({ runnerId, mode, onClose, onChanged }: { runnerId: string; mode: Mode; onClose: () => void; onChanged: () => void }) {
-  const { data, error } = useApi<Catalog>(mode === 'trainer' ? `/api/plans?runner=${encodeURIComponent(runnerId)}` : '/api/plans');
+  const { data, error, reload } = useApi<Catalog>(mode === 'trainer' ? `/api/plans?runner=${encodeURIComponent(runnerId)}` : '/api/plans');
+  const status = useApi<PlanStatus>(`/api/runners/${runnerId}/plan`);
+  const me = useMe();
   const [fitsOnly, setFitsOnly] = useState(false);
   const [query, setQuery] = useState('');
-  const [trying, setTrying] = useState<{ id: string | null; name: string; fits: boolean } | null>(null);
-  const me = useMe();
+  const [openId, setOpenId] = useState<string | null | undefined>(undefined); // undefined = the list, null = the default plan
+  const [view, setView] = useState<'detail' | 'result' | 'compare'>('detail');
+  const [start, setStart] = useState<'tomorrow' | 'monday'>('tomorrow');
+  const [written, setWritten] = useState<{ start: string; preview: SwitchPreview } | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [note, setNote] = useState('');
+  const [confirmMisfit, setConfirmMisfit] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
-  const pick = async (p: { id: string | null; name: string; fits: boolean }) => {
-    if (mode !== 'self') return setTrying(p);
+  const trainer = status.data?.trainerName ?? t('your trainer');
+
+  const picks = useMemo<CatalogPick[]>(() => {
+    if (!data) return [];
+    const q = query.trim().toLowerCase();
+    return data.plans
+      .filter((p) => !fitsOnly || p.fitsGoal)
+      .filter((p) => !q || [p.style.name, p.style.pitch, p.authorName ?? '', ...p.style.tags].join(' ').toLowerCase().includes(q))
+      .sort((a, b) => Number(b.fitsGoal) - Number(a.fitsGoal) || (b.rating.average ?? 0) - (a.rating.average ?? 0))
+      .map((p) => ({ id: p.id, plan: p, style: p.style, fits: p.fitsGoal }));
+  }, [data, fitsOnly, query]);
+  const balanced: CatalogPick | null = data ? { id: null, plan: null, style: data.balanced, fits: true } : null;
+  const opened = data?.plans.find((p) => p.id === openId);
+  const pick: CatalogPick | null = openId === undefined ? null : openId === null ? balanced : opened ? { id: opened.id, plan: opened, style: opened.style, fits: opened.fitsGoal } : null;
+
+  const open = (id: string | null) => {
+    setOpenId(id);
+    setView('detail');
+    setFailed(undefined);
+    setConfirmMisfit(false);
+  };
+
+  /** Shows the weeks for Activate or Compare, writing them first unless they were just written. */
+  const show = async (next: 'result' | 'compare') => {
+    if (!pick) return;
+    setFailed(undefined);
+    setConfirmMisfit(false);
+    if (written && written.start === start && written.preview.planId === pick.id) return setView(next);
+    setWriting(true);
+    try {
+      const r = await api<{ preview: SwitchPreview }>(`/api/runners/${runnerId}/plan/preview`, { method: 'POST', json: { planId: pick.id, start } });
+      setWritten({ start, preview: r.preview });
+      setView(next);
+    } catch (err) {
+      setFailed(errorText(err));
+    } finally {
+      setWriting(false);
+    }
+  };
+
+  const commit = async () => {
+    if (!written || !pick) return;
+    if (!pick.fits && !confirmMisfit) return setConfirmMisfit(true);
     setBusy(true);
     setFailed(undefined);
     try {
-      await api('/api/me/plan', { method: 'PUT', json: { planId: p.id } });
+      if (mode === 'ask') await api('/api/plan-requests', { method: 'POST', json: { draftId: written.preview.id, note } });
+      else await api(`/api/runners/${runnerId}/plan/apply`, { method: 'POST', json: { draftId: written.preview.id } });
       onChanged();
       onClose();
     } catch (err) {
@@ -139,83 +297,149 @@ export function Marketplace({ runnerId, mode, onClose, onChanged }: { runnerId: 
       setBusy(false);
     }
   };
-  // Only trainers (and admins) write plans; runners pick from the catalog.
-  const canAuthor = me.role === 'trainer' || Boolean(me.isAdmin);
 
-  const plans = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (data?.plans ?? [])
-      .filter((p) => !fitsOnly || p.fitsGoal)
-      .filter((p) => !q || [p.style.name, p.style.pitch, p.authorName ?? '', ...p.style.tags].join(' ').toLowerCase().includes(q))
-      .sort((a, b) => Number(b.fitsGoal) - Number(a.fitsGoal) || (b.rating.average ?? 0) - (a.rating.average ?? 0));
-  }, [data, fitsOnly, query]);
-
-  if (trying)
+  if (!pick || !data) {
+    // Only trainers (and admins) write plans; runners pick from the catalog.
+    const canAuthor = me.role === 'trainer' || Boolean(me.isAdmin);
     return (
-      <TryOnModal
-        runnerId={runnerId}
-        mode={mode}
-        planId={trying.id}
-        planName={trying.name}
-        fitsGoal={trying.fits}
-        drawer
-        onBack={() => setTrying(null)}
-        onClose={onClose}
-        onDone={() => {
-          onChanged();
-          onClose();
-        }}
-      />
-    );
-
-  return (
-    <Modal size="lg" variant="drawer" title={t('Explore plans')} subtitle={mode === 'trainer' ? t('Pick a plan, see the runner’s next weeks in it, then apply it.') : mode === 'ask' ? t('Pick a plan and see your own next weeks in it before you switch.') : t('Pick the plan you want to train with. The workouts in your calendar stay.')} onClose={onClose}>
-      {!data ? (
-        error ? <ErrorNote message={error} /> : <Loading />
-      ) : (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <input className={`${inputClass} max-w-xs`} placeholder={t('Search plans')} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t('Search plans')} />
-            {data.hasGoal && (
-              <label className="inline-flex items-center gap-2 text-sm font-label text-on-surface">
-                <input type="checkbox" checked={fitsOnly} onChange={(e) => setFitsOnly(e.target.checked)} /> {t('Only plans that fit the goal')}
-              </label>
+      <Modal key="list" size="lg" variant="drawer" title={t('Training plans')} subtitle={t('Open a plan to see what it is like.')} onClose={onClose}>
+        {!data || !balanced ? (
+          error ? <ErrorNote message={error} /> : <Loading />
+        ) : (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <input className={`${inputClass} max-w-xs`} placeholder={t('Search plans')} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t('Search plans')} />
+              {data.hasGoal && (
+                <label className="inline-flex items-center gap-2 text-sm font-label text-on-surface">
+                  <input type="checkbox" checked={fitsOnly} onChange={(e) => setFitsOnly(e.target.checked)} /> {t('Only plans that fit the goal')}
+                </label>
+              )}
+            </div>
+            <ul className="space-y-2">
+              {[...(query.trim() ? [] : [balanced]), ...picks].map((p) => (
+                <PlanRow key={p.id ?? 'default'} pick={p} current={p.id === data.currentPlanId} hasGoal={data.hasGoal && p.id != null} onOpen={() => open(p.id)} />
+              ))}
+            </ul>
+            {picks.length === 0 && data.plans.length > 0 && <p className="text-sm font-body text-on-surface-variant">{t('No plan matches.')}</p>}
+            {canAuthor && (
+              <a href={href.plans} className={btn.ghost}>
+                <Icon name="edit_note" className="text-base" /> {t('Create a plan')}
+              </a>
             )}
           </div>
-          <ul className="space-y-2">
-            <li className={`rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 ${data.currentPlanId == null ? 'border-primary bg-primary-fixed/30' : 'border-outline-variant/40'}`}>
-              <div className="min-w-0 flex-1">
-                <p className="font-label font-semibold text-on-surface">{t('Balanced (default)')}</p>
-                <p className="text-sm font-body text-on-surface-variant">{t('Runn’s own plan: 3–4 runs a week, mostly easy, with one quality session and a long run.')}</p>
+        )}
+      </Modal>
+    );
+  }
+
+  const name = pickName(pick);
+  const current = pick.id === data.currentPlanId;
+  const preview = view === 'detail' ? null : (written?.preview ?? null);
+  const range = preview ? `${formatDate(preview.from, { month: 'long', day: 'numeric' })} – ${formatDate(preview.to, { month: 'long', day: 'numeric' })}` : '';
+  const back = () => {
+    setFailed(undefined);
+    setConfirmMisfit(false);
+    if (view === 'detail') setOpenId(undefined);
+    else setView('detail');
+  };
+  const commitLabel = mode === 'ask' ? t('Ask {name}', { name: trainer }) : mode === 'trainer' ? t('Apply plan') : t('Start this plan');
+
+  return (
+    <Modal
+      key="plan"
+      size="lg"
+      variant="drawer"
+      title={view === 'result' ? (mode === 'trainer' ? t('Plan adapted to the runner') : t('Plan adapted to you')) : view === 'compare' ? t('Comparison') : name}
+      subtitle={preview ? `${name} · ${range}` : pick.plan?.authorName ? t('by {name}', { name: pick.plan.authorName }) : undefined}
+      onClose={onClose}
+      footer={
+        writing ? null : (
+          <>
+            <button type="button" className={btn.ghost} disabled={busy} onClick={back}>
+              <Icon name="arrow_back" className="text-base" /> {t('Back')}
+            </button>
+            {view === 'detail' && (
+              <button type="button" className={btn.secondary} onClick={() => void show('compare')}>
+                {t('Compare')}
+              </button>
+            )}
+            {view === 'result' ? (
+              <button type="button" className={btn.primary} disabled={busy} onClick={() => void commit()}>
+                <Icon name={mode === 'ask' ? 'send' : 'event_available'} className="text-base" />
+                {busy ? t('Saving…') : confirmMisfit ? t('Yes, continue') : commitLabel}
+              </button>
+            ) : (
+              <button type="button" className={btn.primary} onClick={() => void show('result')}>
+                {t('Activate')}
+              </button>
+            )}
+          </>
+        )
+      }
+    >
+      <div className="space-y-5">
+        {writing ? (
+          <Adapting trainer={mode === 'trainer'} />
+        ) : preview && view === 'result' ? (
+          <>
+            <Basis preview={preview} />
+            {preview.assessment && <p className="font-body text-on-surface">{preview.assessment}</p>}
+            {preview.adjustments.length > 0 && (
+              <ul className="rounded-xl bg-warning-container p-4 space-y-1 text-xs font-body text-on-warning-container">
+                {preview.adjustments.map((a) => (
+                  <li key={a} className="flex gap-2">
+                    <Icon name="rule" className="text-sm" /> {a}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <PlanWeeks plan={preview} />
+            {preview.replacesCount > 0 && <p className="text-sm font-body text-on-surface-variant">{t('Planned sessions this replaces: {n}. Finished runs and races stay.', { n: preview.replacesCount })}</p>}
+            {mode === 'ask' && (
+              <Field label={t('Note to {name}', { name: trainer })} hint={t('(optional)')}>
+                <textarea className={inputClass} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('Why you want to switch')} />
+              </Field>
+            )}
+            {mode === 'ask' && <p className="text-sm font-body text-on-surface-variant">{t('{name} approves, edits or declines it. Nothing changes in your calendar until then.', { name: trainer })}</p>}
+            {confirmMisfit && <p className="text-sm font-label font-semibold text-error">{t('This plan won’t get you to your goal race. Switch anyway?')}</p>}
+          </>
+        ) : preview ? (
+          <>
+            <FactsTable preview={preview} newLabel={name} />
+            <GoalLine goal={preview.basis.goal} />
+          </>
+        ) : (
+          <>
+            {current && <CurrentBadge />}
+            <PlanDetail pick={pick} hasGoal={data.hasGoal && pick.id != null} />
+            {current && data.canRate && pick.id && <RatePlan planId={pick.id} value={pick.plan?.myRating ?? null} onRated={reload} />}
+            <fieldset>
+              <legend className="text-sm font-label font-semibold text-on-surface mb-2">{t('Plan start')}</legend>
+              <div className="flex flex-wrap gap-2">
+                {(['tomorrow', 'monday'] as const).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    aria-pressed={start === s}
+                    onClick={() => setStart(s)}
+                    className={`px-4 py-1.5 rounded-full text-sm font-label border transition-colors ${start === s ? 'bg-primary text-on-primary border-primary font-semibold' : 'border-outline-variant/60 text-on-surface hover:bg-surface-container-low'}`}
+                  >
+                    {s === 'monday' ? t('Next Monday') : t('Tomorrow')}
+                  </button>
+                ))}
               </div>
-              {data.currentPlanId == null ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-label font-semibold text-on-primary">
-                  <Icon name="check" className="text-sm" /> {t('Current')}
-                </span>
-              ) : (
-                <PickButton mode={mode} busy={busy} onPick={() => pick({ id: null, name: t('Balanced (default)'), fits: true })} />
-              )}
-            </li>
-            {plans.map((p) => (
-              <PlanRow key={p.id} plan={p} current={p.id === data.currentPlanId} mode={mode} busy={busy} onPick={() => pick({ id: p.id, name: p.style.name, fits: p.fitsGoal })} />
-            ))}
-          </ul>
-          <ErrorNote message={failed} />
-          {plans.length === 0 && data.plans.length > 0 && <p className="text-sm font-body text-on-surface-variant">{t('No plan matches.')}</p>}
-          {canAuthor && (
-            <a href={href.plans} className={btn.ghost}>
-              <Icon name="edit_note" className="text-base" /> {t('Create a plan')}
-            </a>
-          )}
-        </div>
-      )}
+            </fieldset>
+          </>
+        )}
+        <ErrorNote message={failed} />
+      </div>
     </Modal>
   );
 }
 
-// ---------- Try it on ----------
+// ---------- The runner's weeks in a plan ----------
 
-function Writing() {
+function Adapting({ trainer }: { trainer: boolean }) {
   return (
     <div className="py-8 flex flex-col items-center text-center gap-4" role="status" aria-live="polite">
       <div className="relative">
@@ -224,9 +448,38 @@ function Writing() {
         </span>
         <span className="absolute -inset-2 rounded-3xl border-2 border-primary/30 animate-ping" />
       </div>
-      <p className="font-headline text-lg text-on-surface">{t('Writing the next weeks in this plan…')}</p>
+      <p className="font-headline text-lg text-on-surface">{trainer ? t('Adapting the plan to the runner’s level and recent runs…') : t('Adapting the plan to your level and recent runs…')}</p>
       <p className="text-sm font-body text-on-surface-variant max-w-sm">{t('This usually takes under a minute. You can keep this window open.')}</p>
     </div>
+  );
+}
+
+/** What the plan was fitted to: the level and the last 12 weeks. */
+function Basis({ preview }: { preview: SwitchPreview }) {
+  const { level, reasons, goal } = preview.basis;
+  return (
+    <section className="rounded-xl bg-surface-container-low p-4 space-y-2">
+      <p className="text-sm font-label font-semibold text-on-surface">{t('Running level: {level}', { level: levelLabel(level) })}</p>
+      <ul className="space-y-1 text-sm font-body text-on-surface-variant">
+        {reasons.map((r) => (
+          <li key={r}>{r}</li>
+        ))}
+      </ul>
+      {goal && <GoalLine goal={goal} />}
+    </section>
+  );
+}
+
+function GoalLine({ goal }: { goal: SwitchPreview['basis']['goal'] }) {
+  const me = useMe();
+  if (!goal) return <p className="text-sm font-body text-on-surface-variant">{t('No goal race is set, so only the plans are compared.')}</p>;
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm font-label text-on-surface">
+      <span>
+        {t('Goal')}: {goal.name}, {formatDistance(goal.distanceM, me.units)}, {formatDate(goal.date, { month: 'long', day: 'numeric' })}
+      </span>
+      <FitBadge fits={goal.fits} />
+    </p>
   );
 }
 
@@ -240,9 +493,8 @@ function duration(min: number | null) {
   return h ? t('{h} h {m} min', { h, m }) : t('{m} min', { m });
 }
 
-/** What changes, in a few numbers, then one full-width calendar: the new plan, or what is planned now. */
-export function SideBySide({ preview, newLabel, replacesCount = 0 }: { preview: SwitchPreview; newLabel: string; replacesCount?: number }) {
-  const [show, setShow] = useState<'new' | 'now'>('new');
+/** What changes, in a few numbers: the calendar as it is now next to the new plan. */
+function FactsTable({ preview, newLabel, replacesCount = 0 }: { preview: SwitchPreview; newLabel: string; replacesCount?: number }) {
   const hasCurrent = preview.current.workouts.some((w) => w.kind !== 'rest');
   const now = planFacts(preview.current.workouts, preview.from, preview.to);
   const next = planFacts(preview.workouts, preview.from, preview.to);
@@ -254,6 +506,39 @@ export function SideBySide({ preview, newLabel, replacesCount = 0 }: { preview: 
       [t('Quality sessions a week'), count(now.qualityPerWeek), count(next.qualityPerWeek)],
     ] as [string, string, string][]
   ).filter(([, a, b]) => a !== dash || b !== dash);
+  return (
+    <table className="w-full text-sm font-label">
+      <thead>
+        <tr className="text-on-surface-variant">
+          <th className="py-1 text-left font-normal" />
+          {hasCurrent && <th className="py-1 pl-4 text-right font-normal">{t('Now')}</th>}
+          <th className="py-1 pl-4 text-right font-semibold text-primary">{newLabel}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([label, a, b]) => (
+          <tr key={label} className="border-t border-outline-variant/40">
+            <td className="py-2 text-on-surface">{label}</td>
+            {hasCurrent && <td className="py-2 pl-4 whitespace-nowrap text-right text-on-surface-variant">{a}</td>}
+            <td className={`py-2 pl-4 whitespace-nowrap text-right ${hasCurrent && a !== b ? 'font-semibold text-primary' : 'text-on-surface'}`}>{b}</td>
+          </tr>
+        ))}
+        {replacesCount > 0 && (
+          <tr className="border-t border-outline-variant/40">
+            <td className="py-2 text-on-surface">{t('Planned sessions replaced')}</td>
+            {hasCurrent && <td />}
+            <td className="py-2 pl-4 whitespace-nowrap text-right text-on-surface">{count(replacesCount)}</td>
+          </tr>
+        )}
+      </tbody>
+    </table>
+  );
+}
+
+/** The numbers, then one full-width calendar: the new plan, or what is planned now. */
+export function SideBySide({ preview, newLabel, replacesCount = 0 }: { preview: SwitchPreview; newLabel: string; replacesCount?: number }) {
+  const [show, setShow] = useState<'new' | 'now'>('new');
+  const hasCurrent = preview.current.workouts.some((w) => w.kind !== 'rest');
   const tab = (key: 'new' | 'now', label: string) => (
     <button
       type="button"
@@ -266,31 +551,7 @@ export function SideBySide({ preview, newLabel, replacesCount = 0 }: { preview: 
   );
   return (
     <div className="space-y-4">
-      <table className="w-full text-sm font-label">
-        <thead>
-          <tr className="text-on-surface-variant">
-            <th className="py-1 text-left font-normal" />
-            {hasCurrent && <th className="py-1 text-right font-normal">{t('Now')}</th>}
-            <th className="py-1 text-right font-semibold text-primary">{newLabel}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([label, a, b]) => (
-            <tr key={label} className="border-t border-outline-variant/40">
-              <td className="py-2 text-on-surface">{label}</td>
-              {hasCurrent && <td className="py-2 text-right text-on-surface-variant">{a}</td>}
-              <td className={`py-2 text-right ${hasCurrent && a !== b ? 'font-semibold text-primary' : 'text-on-surface'}`}>{b}</td>
-            </tr>
-          ))}
-          {replacesCount > 0 && (
-            <tr className="border-t border-outline-variant/40">
-              <td className="py-2 text-on-surface">{t('Planned sessions replaced')}</td>
-              {hasCurrent && <td />}
-              <td className="py-2 text-right text-on-surface">{count(replacesCount)}</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+      <FactsTable preview={preview} newLabel={newLabel} replacesCount={replacesCount} />
       {hasCurrent && (
         <div className="flex flex-wrap gap-2" role="group" aria-label={t('Calendar')}>
           {tab('new', t('New plan'))}
@@ -299,158 +560,6 @@ export function SideBySide({ preview, newLabel, replacesCount = 0 }: { preview: 
       )}
       <PlanWeeks key={show} plan={show === 'new' || !hasCurrent ? preview : preview.current} />
     </div>
-  );
-}
-
-type TryOnProps = {
-  runnerId: string;
-  mode: Mode;
-  planId: string | null;
-  planName: string;
-  fitsGoal: boolean;
-  drawer?: boolean;
-  onBack: () => void;
-  onClose: () => void;
-  onDone: () => void;
-};
-
-export function TryOnModal({
-  runnerId,
-  mode,
-  planId,
-  planName,
-  fitsGoal,
-  onBack,
-  onClose,
-  onDone,
-  drawer = false,
-}: TryOnProps) {
-  const [start, setStart] = useState<'monday' | 'tomorrow'>('monday');
-  const [preview, setPreview] = useState<SwitchPreview | null>(null);
-  const [writing, setWriting] = useState(false);
-  const [note, setNote] = useState('');
-  const [confirmMisfit, setConfirmMisfit] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const status = useApi<PlanStatus>(`/api/runners/${runnerId}/plan`);
-  const trainer = status.data?.trainerName ?? t('your trainer');
-
-  const write = async () => {
-    setWriting(true);
-    setError(undefined);
-    try {
-      const r = await api<{ preview: SwitchPreview }>(`/api/runners/${runnerId}/plan/preview`, { method: 'POST', json: { planId, start } });
-      setPreview(r.preview);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setWriting(false);
-    }
-  };
-
-  const commit = async () => {
-    if (!preview) return;
-    if (!fitsGoal && !confirmMisfit) {
-      setConfirmMisfit(true);
-      return;
-    }
-    setBusy(true);
-    setError(undefined);
-    try {
-      if (mode === 'ask') await api('/api/plan-requests', { method: 'POST', json: { draftId: preview.id, note } });
-      else await api(`/api/runners/${runnerId}/plan/apply`, { method: 'POST', json: { draftId: preview.id } });
-      onDone();
-    } catch (err) {
-      setError(errorText(err));
-      setBusy(false);
-    }
-  };
-
-  const back = async () => {
-    if (preview) await api(`/api/runners/${runnerId}/plan/preview/${preview.id}`, { method: 'DELETE' }).catch(() => undefined);
-    onBack();
-  };
-
-  const action = mode === 'ask' ? t('Ask {name}', { name: trainer }) : mode === 'trainer' ? t('Apply plan') : t('Switch plan');
-
-  return (
-    <Modal
-      size="lg"
-      variant={drawer ? 'drawer' : 'center'}
-      title={t('New plan: {name}', { name: planName })}
-      subtitle={preview ? `${formatDate(preview.from, { month: 'long', day: 'numeric' })} – ${formatDate(preview.to, { month: 'long', day: 'numeric' })}` : undefined}
-      onClose={onClose}
-      footer={
-        writing ? null : (
-          <>
-            <button type="button" className={btn.ghost} disabled={busy} onClick={() => void back()}>
-              <Icon name="arrow_back" className="text-base" /> {t('Back to plans')}
-            </button>
-            {preview ? (
-              <button type="button" className={btn.primary} disabled={busy} onClick={() => void commit()}>
-                <Icon name={mode === 'ask' ? 'send' : 'event_available'} className="text-base" />
-                {busy ? t('Saving…') : confirmMisfit ? t('Yes, continue') : action}
-              </button>
-            ) : (
-              <button type="button" className={btn.primary} onClick={() => void write()}>
-                <Icon name="auto_awesome" className="text-base" /> {t('Show the next weeks')}
-              </button>
-            )}
-          </>
-        )
-      }
-    >
-      {writing ? (
-        <Writing />
-      ) : !preview ? (
-        <div className="space-y-4">
-          <p className="font-body text-on-surface">
-            {mode === 'trainer'
-              ? t('See the runner’s next weeks in this plan before anything changes.')
-              : t('See your next weeks in this plan before anything changes.')}
-          </p>
-          <fieldset>
-            <legend className="text-sm font-label font-semibold text-on-surface mb-2">{t('Start')}</legend>
-            <div className="flex flex-wrap gap-2">
-              {(['monday', 'tomorrow'] as const).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  aria-pressed={start === s}
-                  onClick={() => setStart(s)}
-                  className={`px-4 py-1.5 rounded-full text-sm font-label border transition-colors ${start === s ? 'bg-primary text-on-primary border-primary font-semibold' : 'border-outline-variant/60 text-on-surface hover:bg-surface-container-low'}`}
-                >
-                  {s === 'monday' ? t('Next Monday') : t('Tomorrow')}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          {!fitsGoal && <p className="text-sm font-label font-semibold text-error">{t('This plan doesn’t fit your goal.')}</p>}
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {preview.message && <p className="font-body text-on-surface">{firstSentence(preview.message)}</p>}
-          <SideBySide preview={preview} newLabel={planName} replacesCount={preview.replacesCount} />
-          {preview.adjustments.length > 0 && (
-            <ul className="rounded-xl bg-warning-container p-4 space-y-1 text-xs font-body text-on-warning-container">
-              {preview.adjustments.map((a) => (
-                <li key={a} className="flex gap-2">
-                  <Icon name="rule" className="text-sm" /> {a}
-                </li>
-              ))}
-            </ul>
-          )}
-          {mode === 'ask' && (
-            <Field label={t('Note to {name}', { name: trainer })} hint={t('(optional)')}>
-              <textarea className={inputClass} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('Why you want to switch')} />
-            </Field>
-          )}
-          {mode === 'ask' && <p className="text-sm font-body text-on-surface-variant">{t('{name} approves, edits or declines it. Nothing changes in your calendar until then.', { name: trainer })}</p>}
-          {confirmMisfit && <p className="text-sm font-label font-semibold text-error">{t('This plan won’t get you to your goal race. Switch anyway?')}</p>}
-        </div>
-      )}
-      <ErrorNote message={error} />
-    </Modal>
   );
 }
 
@@ -574,16 +683,17 @@ export function RequestReview({ request, onClose, onDone }: { request: PlanReque
 
 // ---------- The plan header on the calendar ----------
 
-export function PlanHeader({ runnerId, self, hasTrainer, onChanged }: { runnerId: string; self: boolean; hasTrainer: boolean; onChanged?: () => void }) {
+export function PlanHeader({ runnerId, self, onChanged }: { runnerId: string; self: boolean; onChanged?: () => void }) {
   const status = useApi<PlanStatus>(`/api/runners/${runnerId}/plan`);
   const [exploring, setExploring] = useState(false);
   const [reviewing, setReviewing] = useState<PlanRequest | null>(null);
+  const [undoing, setUndoing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const s = status.data;
   if (!s) return status.error ? <ErrorNote message={status.error} onRetry={status.reload} /> : null;
 
-  const mode: Mode = self ? (hasTrainer ? 'ask' : 'self') : 'trainer';
+  const mode: Mode = self ? (s.needsApproval ? 'ask' : 'self') : 'trainer';
   const changed = () => {
     status.reload();
     onChanged?.();
@@ -620,12 +730,37 @@ export function PlanHeader({ runnerId, self, hasTrainer, onChanged }: { runnerId
             {facts.length > 0 && <p className="text-xs font-label text-on-surface-variant">{facts.join(' · ')}</p>}
           </div>
           {(self || !p) && (
-            <button type="button" className={btn.secondary} onClick={() => setExploring(true)} disabled={Boolean(self && p)}>
+            <button type="button" className={btn.secondary} onClick={() => setExploring(true)} disabled={Boolean(s.needsApproval && self && p)}>
               <Icon name="storefront" className="text-base" /> {self ? t('Explore plans') : t('Apply a plan')}
             </button>
           )}
         </div>
 
+        {self && !s.block && <p className="text-sm font-label text-on-surface-variant">{t('This plan has no weeks in your calendar yet. Open it in the plan list and activate it.')}</p>}
+        {s.canUndo &&
+          (undoing ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-label text-on-surface">{t('The coming sessions go back to what they were before this plan.')}</p>
+              <button
+                type="button"
+                className={btn.secondary}
+                disabled={busy}
+                onClick={() => {
+                  setUndoing(false);
+                  void act(`/api/runners/${runnerId}/plan/undo`);
+                }}
+              >
+                {t('Yes, go back')}
+              </button>
+              <button type="button" className={btn.ghost} disabled={busy} onClick={() => setUndoing(false)}>
+                {t('Cancel')}
+              </button>
+            </div>
+          ) : (
+            <button type="button" className={btn.ghost} disabled={busy} onClick={() => setUndoing(true)}>
+              <Icon name="undo" className="text-base" /> {t('Go back to the previous plan')}
+            </button>
+          ))}
         {s.updateAvailable && <p className="text-sm font-label text-on-surface-variant">{t('A newer version of this plan is out.')}</p>}
         {s.retired && <p className="text-sm font-label text-on-surface-variant">{t('This plan is no longer in the marketplace. Your sessions stay as they are.')}</p>}
 

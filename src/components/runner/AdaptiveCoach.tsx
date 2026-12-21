@@ -23,7 +23,7 @@ type Data={
   decisionHistory?:CoachJournal;
   loggedHistory?:{days:number;from:string;through:string;runs:number;seconds:number|null;distanceM:number|null}[];
   profile:Profile|null;scheduleDefaults?:Pick<Profile,'runWeekdays'|'sessionsPerWeekOptions'|'longRunDays'|'maxHr'|'maxHrSource'|'deviceMaxHr'|'focus'> & {minutesByDay?:number[]};recorded?:number;completedRaces?:{date:string;distanceM:number}[];goal?:{date:string;distanceM:number}|null;
-  plan?:{date:string;version:string;status:string;phase:string;recoveryEvidence?:RecoveryEvidence;returnEvidence?:ReturnType<typeof returnContext>;reasons:string[];basis?:{questionnaire:boolean;recordedRuns:number};stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;rpe?:[number,number];declaredDistanceM?:number;habitual?:{kind:'easy'|'recovery'|'long';minutes:number;samples:number;weeks:number;approxDistanceM?:number};pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number}[]}[]};
+  plan?:{date:string;version:string;status:string;phase:string;recoveryEvidence?:RecoveryEvidence;returnEvidence?:ReturnType<typeof returnContext>;reasons:string[];basis?:{questionnaire:boolean;recordedRuns:number};stats?:{runs:number;weeksWithRuns:number;priorWeeklyMinutes:number|null};sessions:{date:string;kind:string;minutes:number;qualityMinutes:number;rpe?:[number,number];declaredDistanceM?:number;targetDistanceM?:number;hrCeiling?:number;habitual?:{kind:'easy'|'recovery'|'long';minutes:number;samples:number;weeks:number;approxDistanceM?:number};pace?:[number,number];hr?:[number,number];steps?:{kind:string;minutes:number;distanceM?:number}[]}[]};
   comparison?:{status:string;intent?:{status:'harder-than-planned'|'insufficient-evidence'|'no-clear-overrun';reasons:string[]};planned?:{id:string;date:string;distanceM?:number;seconds?:number;pace?:number};actual?:{id:string;date:string;distanceM?:number;seconds?:number;avgHr?:number;rpe?:number;};delta?:{distanceM?:number;durationS?:number;paceSPerKm?:number;avgHr?:number;intervalCount?:number;intervalDurationS?:number[]}}[];
 };
 const lt={
@@ -238,6 +238,14 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
   };
   const week=suggestions;
   const selectedSession=week.find(s=>s.date===selectedSessionDate&&s.minutes>0)??week.find(s=>s.minutes>0);
+  type WeekSession = (typeof week)[number];
+  const distanceOf=(s:WeekSession)=>s.targetDistanceM??s.habitual?.approxDistanceM??s.declaredDistanceM;
+  const exerciseCount=week.filter(s=>s.minutes>0).length;
+  const exerciseDistances=week.filter(s=>s.minutes>0).map(distanceOf);
+  const allDistance=exerciseDistances.length>0&&exerciseDistances.every(v=>v!=null)
+    ? exerciseDistances.reduce<number>((total,v)=>total+(v??0),0) : undefined;
+  const workoutAmount=(s:WeekSession)=>distanceOf(s)!=null?'≈ '+formatDistance(distanceOf(s),units):duration(s.minutes);
+  const hrGuidance=(s:WeekSession)=>s.hrCeiling!=null?(l===lt?'iki ':'up to ')+s.hrCeiling+' bpm':s.hr?s.hr.join('–')+' bpm':undefined;
   const reasons=workout?.reasons??[];
   const safetyHold=reasons.includes('urgent-symptoms')||reasons.includes('pain-hold')||reasons.includes('adult-scope');
   const needsCheckin=!next&&!safetyHold&&(reasons.includes('history-calibration-checkin')||reasons.includes('post-race-checkin')||reasons.includes('break-checkin'));
@@ -257,12 +265,18 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
     {p&&workout&&<section className="ritmas-plan" aria-busy={read.loading||busy}>
       <div className="ritmas-plan-lead">
         <div><p className="ritmas-kicker">{l.plan}</p>
-          <h2>{l===lt?'Savaitės planas':'Weekly plan'}</h2>
-          {week.length>0&&<p className="ritmas-overview-hint">{week.filter(s=>s.minutes>0).length} {l===lt?'tren.':'workouts'} · {duration(week.reduce((n,s)=>n+s.minutes,0))}</p>}
+          <h2>{exerciseCount===1?(l===lt?'Artimiausia treniruotė':'Next workout'):(l===lt?'Savaitės planas':'Weekly plan')}</h2>
+          {exerciseCount>1&&<p className="ritmas-overview-hint">{exerciseCount} {l===lt?'tren.':'workouts'}{allDistance!=null?' · ≈ '+formatDistance(allDistance,units):''}</p>}
         </div>
         <button type="button" className={btn.secondary} disabled={read.loading||busy}
           onClick={()=>{setError(undefined);setPlanRefresh('manual');read.reload();}} aria-label={l.refreshPlan}>{l.update}</button>
       </div>
+      {exerciseCount===1&&reasons.includes('rolling-session-capacity')&&<p className="ritmas-overview-hint">
+        {l===lt?'Pagal pastarųjų bėgimų krūvį šią savaitę telpa viena treniruotė.':'Your recent load leaves room for one session this week.'}
+      </p>}
+      {exerciseCount===1&&!reasons.includes('rolling-session-capacity')&&reasons.includes('limited-session-capacity')&&<p className="ritmas-overview-hint">
+        {l===lt?'Daugiau tinkamų treniruočių dienų šiame laikotarpyje nėra.':'No other suitable training days fit this period.'}
+      </p>}
       {next&&workout.status==='reduced'&&visibleReason&&<p className="ritmas-overview-hint">{item(visibleReason)}</p>}
       <p role="status" className="sr-only">{planRefresh&&(planRefresh==='run'?l.runSaved+' ':planRefresh==='duplicate'?l.runDuplicate+' ':planRefresh==='trial'?l.trialSaved+' ':planRefresh==='trial-duplicate'?l.trialDupe+' ':'')}
         {read.loading?l.pendingPlan:!read.error&&planRefresh?l.updatedPlan:''}</p>
@@ -275,15 +289,14 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
       {!next&&!needsCheckin&&!needsBackground&&!safetyHold&&<p>{visibleReason?item(visibleReason):(l===lt?'Šiam laikotarpiui nėra suplanuotų bėgimų.':'There are no suggested runs in this period.')}</p>}
       {needsCheckin&&<div className="mt-3"><p>{reasons.includes('post-race-checkin')?item('post-race-checkin'):reasons.includes('break-checkin')?item('break-checkin'):l.checkToStart}</p>{checkinForm}</div>}
       {week.length>0&&<ol className="ritmas-plan-list">{week.map(s=>{
-        const approximateDistance='habitual' in s?(s.habitual?.approxDistanceM??s.declaredDistanceM):undefined;
         const isSelected=selectedSession?.date===s.date;
         return <li key={s.date} data-rest={s.minutes===0||undefined}>
           {s.minutes>0?(
             <button type="button" className="ritmas-plan-session-select" aria-pressed={isSelected}
               aria-controls="ritmas-selected-session" onClick={()=>setSelectedSessionDate(s.date)}>
               <span className="ritmas-plan-row"><span className="ritmas-plan-date">{formatDate(s.date,{weekday:'short',month:'short',day:'numeric'})}</span>
-                <strong>{item(s.kind)}</strong><span className="ritmas-plan-time">{duration(s.minutes)}</span></span>
-              {approximateDistance!=null&&<span className="ritmas-overview-hint">{l.sessionDistance}: {formatDistance(approximateDistance,units)}</span>}
+                <strong>{item(s.kind)}</strong><span className="ritmas-plan-time">{workoutAmount(s)}</span></span>
+              {hrGuidance(s)&&<span className="ritmas-overview-hint">{hrGuidance(s)}</span>}
             </button>
           ):<div className="ritmas-plan-row"><span className="ritmas-plan-date">{formatDate(s.date,{weekday:'short',month:'short',day:'numeric'})}</span>
             <strong>{item(s.kind)}</strong></div>}
@@ -292,20 +305,18 @@ function AdaptiveCoachBody({l,item}:{l:typeof lt;item:(k:string)=>string|null}){
       {selectedSession&&<section id="ritmas-selected-session" className="ritmas-session-details-card" aria-live="polite">
         <div className="ritmas-session-detail-heading">
           <div><p className="ritmas-kicker">{l.sessionPurpose}</p><h3>{item(selectedSession.kind)}</h3></div>
-          <span className="ritmas-plan-time">{duration(selectedSession.minutes)}</span>
+          <span className="ritmas-plan-time">{workoutAmount(selectedSession)}</span>
         </div>
         <p>{sessionPurpose(selectedSession.kind)}</p>
         <div className="ritmas-session-metrics">
           {selectedSession.rpe&&<div><span>{l.sessionEffort}</span><strong>{selectedSession.rpe.join('–')}/10</strong></div>}
           {selectedSession.pace&&<div><span>{l.sessionPace}</span><strong>{selectedSession.pace.map(paceLabel).join('–')} min/km</strong></div>}
-          {selectedSession.hr&&<div><span>{l.sessionHr}</span><strong>{selectedSession.hr.join('–')} bpm</strong></div>}
-          {'habitual' in selectedSession&&(selectedSession.habitual?.approxDistanceM??selectedSession.declaredDistanceM)!=null&&
-            <div><span>{l.sessionDistance}</span><strong>{formatDistance((selectedSession.habitual?.approxDistanceM??selectedSession.declaredDistanceM)!,units)}</strong></div>}
+          {hrGuidance(selectedSession)&&<div><span>{l.sessionHr}</span><strong>{hrGuidance(selectedSession)}</strong></div>}
         </div>
         {selectedSession.steps&&selectedSession.steps.length>0&&<div>
           <p className="ritmas-kicker">{l.sessionStructure}</p>
           <ol className="ritmas-session-steps">{selectedSession.steps.map((step,i)=><li key={i}>
-            <span>{step.kind==='work'&&selectedSession.qualityMinutes===0?(l===lt?'Pokalbio tempu':'Conversational pace'):item(step.kind)}</span><strong>{duration(step.minutes)}</strong>
+            <span>{step.kind==='work'&&selectedSession.qualityMinutes===0?(l===lt?'Pokalbio tempu':'Conversational pace'):item(step.kind)}</span><strong>{step.distanceM?formatDistance(step.distanceM,units):duration(step.minutes)}</strong>
           </li>)}</ol>
         </div>}
       </section>}

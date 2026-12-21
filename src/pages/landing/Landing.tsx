@@ -333,7 +333,7 @@ function Pricing() {
         <Reveal className="text-center">
           <Eyebrow>{t('Pricing')}</Eyebrow>
           <h2 className="mt-4 font-headline text-4xl md:text-6xl font-semibold tracking-[-0.03em] text-ink">{t('Free to start. Fair to grow.')}</h2>
-          <p className="mx-auto mt-4 max-w-xl font-body text-lg text-on-surface-variant">{t('Runn is free for runners and trainers. The optional RUNN Trainer subscription adds daily recommendations and activity insights for 8,90 € a month after the first 30 days. Self-coached runners get their weekly plan from the built-in RUNN coach.')}</p>
+          <p className="mx-auto mt-4 max-w-xl font-body text-lg text-on-surface-variant">{t('Runn is free for runners and trainers. The optional RUNN Trainer subscription adds daily recommendations and activity insights for 8,90 € a month after the first 30 days. Without a trainer you can build a plan for your goal race for free.')}</p>
         </Reveal>
         <div className="mt-14 grid gap-5 lg:grid-cols-3 lg:items-stretch">
           {plans.map((pl, i) => (
@@ -367,10 +367,10 @@ function Pricing() {
 
 function Faq() {
   const qs: [string, string][] = [
-    [t('Is Runn really free?'), t('Yes. Runners and trainers use Runn for free. The optional RUNN Trainer subscription adds daily recommendations, Auto mode and insights on every run. Self-coached runners build their weekly plan with the built-in RUNN coach.')],
+    [t('Is Runn really free?'), t('Yes. Runners and trainers use Runn for free. The optional RUNN Trainer subscription adds daily recommendations, Auto mode and insights on every run. Without a trainer you can build a plan for your goal race for free.')],
     [t('Which watches and apps work?'), t('See Settings → Data sources for current availability. New Garmin links are paused until the official integration is available.')],
     [t('How does the goal prediction work?'), t('It estimates your fitness (VDOT) from recent runs and heart rate, adds the expected gain until race day based on how well you follow the plan, and adjusts for weekly volume and long runs. It is an estimate, and it explains its reasons.')],
-    [t('Do I need a trainer?'), t('No. Use the built-in RUNN coach for a weekly plan, or enter a personal trainer’s invite code. The optional RUNN Trainer subscription adds daily recommendations and activity insights; it does not replace your human trainer’s plan.')],
+    [t('Do I need a trainer?'), t('No. Set a goal race and build a plan for it, or enter a personal trainer’s invite code. The optional RUNN Trainer subscription adds daily recommendations and activity insights; it does not replace your human trainer’s plan.')],
     [t('Is my Garmin password stored?'), t('Runn no longer asks for a Garmin password. You can disconnect an earlier Garmin link at any time.')],
   ];
   return (

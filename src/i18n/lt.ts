@@ -211,11 +211,25 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'Get my plan': 'Gauti planą',
 
   // ---- Calendar & day editor ----
-  'Remove all planned workouts from tomorrow on? Past days stay as they are.': 'Pašalinti visas suplanuotas treniruotes nuo rytojaus? Praėjusios dienos liks nepakeistos.',
+  'Delete planned workouts': 'Ištrinti suplanuotas treniruotes',
+  'The week shown': 'Rodoma savaitė',
+  'The month shown': 'Rodomas mėnuo',
+  'No upcoming workouts here': 'Būsimų treniruočių čia nėra',
+  'All upcoming workouts': 'Visos būsimos treniruotės',
+  'From tomorrow on': 'Nuo rytojaus',
+  'Today’s workout, past days and finished runs stay.': 'Šiandienos treniruotė, praėjusios dienos ir atlikti bėgimai lieka.',
+  'Update the plan': 'Atnaujinti planą',
+  'The RUNN coach replaces the workouts in your calendar for the next 7 days, starting today, with its latest suggestion.':
+    'RUNN treneris pakeis artimiausių 7 dienų treniruotes kalendoriuje, pradedant šiandiena, naujausiu savo pasiūlymu.',
+  'Days you have already run and later weeks stay as they are.': 'Dienos, kai jau bėgta, ir vėlesnės savaitės nesikeis.',
+  'Plan updated: {n} workouts in the next 7 days.': [
+    'Planas atnaujintas: {n} treniruotė per artimiausias 7 dienas.',
+    'Planas atnaujintas: {n} treniruotės per artimiausias 7 dienas.',
+    'Planas atnaujintas: {n} treniruočių per artimiausias 7 dienas.',
+  ],
   'Removed {n} planned days.': ['Pašalinta {n} suplanuota diena.', 'Pašalintos {n} suplanuotos dienos.', 'Pašalinta {n} suplanuotų dienų.'],
   'Previous month': 'Ankstesnis mėnuo',
   'Next month': 'Kitas mėnuo',
-  'Clear upcoming': 'Išvalyti būsimas',
   'Build plan': 'Sudaryti planą',
   Ran: 'Nubėgta',
   'Availability notes': 'Prieinamumo žymos',

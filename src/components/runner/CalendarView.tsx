@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import './ritmas-features.css';
 import { useMe } from '../../auth/AuthContext';
-import { api, errorText, type CalendarDay, type Goal } from '../../lib/api';
+import { type CalendarDay, type Goal } from '../../lib/api';
 import { addDays, formatDate, formatDistance, formatMonth, KIND_META, metresToUnit, startOfWeek, todayIso } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { ErrorNote, Icon, Loading } from '../ui';
@@ -9,9 +9,10 @@ import { btn } from '../styles';
 import { MeasuredBars } from '../VisualEvidence';
 import { DayModal } from './DayModal';
 import { GeneratePlanModal } from './GeneratePlanModal';
+import { DeletePlanModal, UpdateWeekModal } from './PlanActions';
 import { StatusIcon } from './status';
 import { DAY_STATUS } from './statusMeta';
-import { num, stored, t, tMaybe, tn, useLang } from '../../i18n/i18n';
+import { num, stored, t, tMaybe, useLang } from '../../i18n/i18n';
 import { PlanBuildScreen } from '../../pages/runner/PlanBuild';
 import { canOpenRunnCoach, defaultsToRunnCoach } from '../../lib/adaptiveCoachEntry';
 import { adaptiveCalendarLabel, visibleAdaptiveCalendarSessions, type AdaptiveCalendarPreview } from '../../lib/adaptiveCalendar';
@@ -42,7 +43,7 @@ interface Props {
 export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal, onChanged }: Props) {
   const changed = () => {
     reload();
-    if (runnCoachAvailable && view === 'week') adaptive.reload();
+    if (runnCoachAvailable) adaptive.reload();
     onChanged?.();
   };
   const me = useMe();
@@ -68,10 +69,10 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
   const { garmin } = useIntegrationsOptional();
   const runnCoachDefault=me.id===runnerId&&defaultsToRunnCoach(me);
   const runnCoachAvailable=me.id===runnerId&&canOpenRunnCoach(me);
-  const adaptive=useApi<AdaptiveCalendarPreview>(runnCoachAvailable && view === 'week' ? '/api/adaptive-coach' : null);
+  const adaptive=useApi<AdaptiveCalendarPreview>(runnCoachAvailable ? '/api/adaptive-coach' : null);
   const ownRunnPlan = me.id === runnerId && me.role === 'runner' && Boolean(me.runnTrainer?.active) && !me.coachId;
   const [toast, setToast] = useState<string>();
-  const [actionError, setActionError] = useState<string>();
+  const [dialog, setDialog] = useState<'delete' | 'update' | null>(null);
 
   const hasWindow = data?.days[0]?.date === gridStart;
   const days = useMemo(() => hasWindow ? data?.days ?? [] : [], [data, hasWindow]);
@@ -99,15 +100,25 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
     return {planned:total(plannedRows),done:total(runRows),flags:inMonth.filter(d=>d.availability).length};
   }, [days, periodStart, periodEnd]);
 
-  const clearFuture = async () => {
-    if (!window.confirm(t('Remove all planned workouts from tomorrow on? Past days stay as they are.'))) return;
-    try {
-      const r = await api<{ deleted: number }>(`/api/runners/${runnerId}/plan`, { method: 'DELETE' });
-      setToast(tn(r.deleted, 'Removed {n} planned day.', 'Removed {n} planned days.'));
-      changed();
-    } catch (err) {
-      setActionError(errorText(err));
-    }
+  // Deleting never touches today or the past, so the shown period is cut to start tomorrow at the earliest.
+  const tomorrow = addDays(today, 1);
+  const deleteFrom = periodStart > tomorrow ? periodStart : tomorrow;
+  const deleteRange = days.some((d) => d.workout && d.date >= deleteFrom && d.date <= periodEnd) ? { from: deleteFrom, to: periodEnd } : null;
+  const hasUpcoming = days.some((d) => d.workout && d.date >= tomorrow);
+
+  const updatePlan = () => {
+    if (runnCoachDefault) {
+      if (adaptive.data && !adaptive.data.profile) window.location.hash = href.adaptiveCoach;
+      else setDialog('update');
+    } else if (ownRunnPlan) {
+      if (me.profile?.completed) setBuilding(true);
+      else window.location.hash = href.welcome;
+    } else setGenerating(true);
+  };
+  const planChanged = (message: string) => {
+    setDialog(null);
+    setToast(message);
+    changed();
   };
 
   const weekTotals = (weekStartIdx: number) => {
@@ -136,6 +147,16 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
             <button type="button" className="ritmas-nav-icon" aria-label={next} onClick={() => move(1)}><Icon name="chevron_right" /></button>
             <button type="button" className="ritmas-neutral-button" onClick={() => setAnchor(today)}>{t('Today')}</button>
           </div>
+          {canEditPlan && (
+            <div className="ritmas-calendar-nav" role="group" aria-label={t('Plan')}>
+              <button type="button" className="ritmas-neutral-button ritmas-plan-action" disabled={runnCoachDefault && adaptive.loading} onClick={updatePlan}>
+                <Icon name={hasUpcoming ? 'refresh' : 'auto_awesome'} className="text-base" /> {hasUpcoming ? t('Update') : t('Build plan')}
+              </button>
+              <button type="button" className="ritmas-neutral-button ritmas-plan-action" onClick={() => setDialog('delete')}>
+                <Icon name="delete" className="text-base" /> {t('Delete')}
+              </button>
+            </div>
+          )}
         </div>
       </header>
       <div className="ritmas-calendar-overview">
@@ -152,38 +173,19 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
             {(periodStats.planned.partial||periodStats.done.partial)&&<span>{lithuanian?'Kai kurių atstumų nėra':'Some distances missing'}</span>}
           </div>
         </div>
-        <div className="ritmas-feature-actions">
-          {canEditPlan && (
-            <>
-              <button type="button" className={btn.secondary} onClick={() => void clearFuture()}>
-                <Icon name="delete_sweep" className="text-base" /> {t('Clear upcoming')}
-              </button>
-              {!runnCoachDefault && <button
-                type="button"
-                className={btn.primary}
-                onClick={() => {
-                  // Human-trainer plan tools remain available outside the self-coached RUNN coach.
-                  if (ownRunnPlan) {
-                    if (me.profile?.completed) setBuilding(true);
-                    else window.location.hash = href.welcome;
-                  } else setGenerating(true);
-                }}
-              >
-                <Icon name="auto_awesome" className="text-base" /> {t('Build plan')}
-              </button>}
-            </>
-          )}
-          {runnCoachAvailable && <a className={btn.primary} href={href.adaptiveCoach}><Icon name="auto_awesome" className="text-base" /> {t('Runn coach')}</a>}
-        </div>
+        {runnCoachAvailable && (
+          <div className="ritmas-feature-actions">
+            <a className={btn.secondary} href={href.adaptiveCoach}><Icon name="auto_awesome" className="text-base" /> {t('Runn coach')}</a>
+          </div>
+        )}
       </div>
-
 
       {toast && (
         <p role="status" className="text-sm font-label bg-secondary-container text-on-secondary-container rounded-xl p-3 flex items-center gap-2">
           <Icon name="check_circle" className="text-base" /> {toast}
         </p>
       )}
-      <ErrorNote message={error ?? actionError} onRetry={error ? reload : undefined} />
+      <ErrorNote message={error} onRetry={reload} />
       {loading && !hasWindow && !error && <Loading label={t('Loading calendar…')} />}
 
       {hasWindow && (
@@ -260,6 +262,8 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
           onChanged={changed}
         />
       )}
+      {dialog === 'delete' && <DeletePlanModal runnerId={runnerId} view={view} range={deleteRange} onClose={() => setDialog(null)} onDone={planChanged} />}
+      {dialog === 'update' && <UpdateWeekModal onClose={() => setDialog(null)} onDone={planChanged} />}
       {building && <PlanBuildScreen garminOn={Boolean(garmin?.connected)} onClose={() => { setBuilding(false); changed(); }} />}
       {generating && (
         <GeneratePlanModal

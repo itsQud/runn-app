@@ -34,10 +34,10 @@ planSwitchRouter.post(
   '/runners/:id/plan/preview',
   route(async (req, res) => {
     const u = req.user!;
-    if (!aiConfigured()) throw new HttpError(503, t('The Runn trainer is not set up on this server.'));
-    // A runner on their own needs the Runn trainer; with a personal trainer, the trainer approves the weeks.
+    if (!aiConfigured()) throw new HttpError(503, t('Writing plans is not set up on this server.'));
+    // A runner on their own chooses straight away (PUT /me/plan); with a personal trainer, the trainer approves the weeks.
     if (u.role === 'runner' && !u.coach_id && !hasRunnTrainer(u))
-      throw new HttpError(402, t('Plans from the Runn trainer need the subscription ({price} € a month).', { price: '8,90' }));
+      throw new HttpError(402, t('Choose the plan in the catalog.'));
     const planId = req.body?.planId == null || req.body.planId === '' ? null : str(req.body.planId, 'Plan', { max: 64 });
     const start: StartChoice = req.body?.start === 'tomorrow' ? 'tomorrow' : 'monday';
     res.json({ preview: await previewSwitch(u, param(req, 'id'), planId, start) });

@@ -25,7 +25,6 @@ import { getWorkouts } from './runnerData.ts';
 import { pushToGarmin } from './garmin/workouts.ts';
 import { sendNotice } from './email.ts';
 import { t, withLang } from './i18n.ts';
-import { ADAPTIVE_PLAN_ID } from './adaptiveCoach/access.ts';
 
 export const REMIND_AFTER_H = 48;
 export const ENFORCE_AFTER_DAYS = 7;
@@ -172,7 +171,7 @@ export async function previewSwitch(actor: User, runnerId: string, planId: strin
     const p = getPlan(planId);
     if (!p?.live || p.hidden) throw new HttpError(404, t('That plan is not in the catalog.'));
   }
-  if (writing.has(runner.id)) throw new HttpError(409, t('The Runn trainer is already writing your plan.'));
+  if (writing.has(runner.id)) throw new HttpError(409, t('The plan is already being written.'));
   writing.add(runner.id);
   try {
     const request: AiPlanRequest = { ...baseRequest(runner), usePlanId: planId, startDate: startDateFor(start) };
@@ -343,7 +342,6 @@ export interface PlanRequest {
 
 export function planName(planId: string | null): string {
   if (!planId) return t('Balanced (default)');
-  if (planId === ADAPTIVE_PLAN_ID) return getPlan(planId)?.live?.name ?? 'Igno planas';
   return getPlan(planId)?.live?.name ?? t('A training plan');
 }
 

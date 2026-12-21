@@ -105,7 +105,7 @@ aiCoachRouter.post(
       request.daysPerWeek=chooseScheduleCount(request.daysPerWeekOptions,request.daysPerWeek,request.daysPerWeek);
     }
     if(request.longRunDays!==undefined)request.longRunDay=request.longRunDays.length===1?request.longRunDays[0]:null;
-    if (generating.has(runner.id)) throw new HttpError(409, t('The Runn trainer is already writing your plan.'));
+    if (generating.has(runner.id)) throw new HttpError(409, t('The plan is already being written.'));
     generating.add(runner.id);
     try {
       const { plan, from, to, model } = await requestAiPlan(runner, request);

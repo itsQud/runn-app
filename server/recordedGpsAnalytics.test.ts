@@ -17,6 +17,9 @@ function fixture(startedAt:number){
   };
 }
 
+// These flows belong to the RUNN coach, which is off by default (server/adaptiveCoach/access.ts).
+process.env.RUNN_ADAPTIVE_COACH = '1';
+
 test('GPS load aggregate rejects walks, poor temporal coverage and impossible jumps',()=>{
   const data=fixture(Date.parse('2026-12-19T23:30:00Z'));
   const load=recordedRunSummary(data);

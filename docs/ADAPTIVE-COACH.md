@@ -1,5 +1,7 @@
 # RUNN Coach — one weekly plan engine
 
+> **Removed from the app on 21 December 2026.** There are no screens for it any more. The server code below stays switched off (`RUNN_ADAPTIVE_COACH` is not set) and saved rows were kept. The rest of this page describes how it worked.
+
 ## Purpose
 
 The app exposes one weekly planning feature to self-coached runners: **RUNN coach**. Its deterministic plan logic lives in `server/adaptiveCoach/engine.ts`; the HTTP route and calendar write are in `server/routes/adaptiveCoach.ts`. “Adaptive coach” is the old internal module name, not another user-facing trainer.
@@ -10,7 +12,7 @@ The session view gives the purpose and the available duration, effort, pace, hea
 
 ## Access and calendar behavior
 
-Entry point: **Calendar → RUNN coach**. Since v0.2.x the RUNN coach is one catalog plan, **Igno planas** (`igno-planas`, authored by Ignas; see [PLANS-AND-PRICING.md](PLANS-AND-PRICING.md)). Real self-coached runners on that plan use this entry point; new self-coached runners start on it, and runners can switch to or away from it in Explore plans. Demo accounts and accounts linked to a human trainer do not use it. The profile questionnaire and explicit consent control use of personal data.
+**Off by default.** `RUNN_ADAPTIVE_COACH=1` turns it on for real runners without a trainer; entry point then: **Calendar → RUNN coach**. It is not tied to a catalog plan: Igno planas is an ordinary plan (see [PLANS-AND-PRICING.md](PLANS-AND-PRICING.md)).
 
 The engine first returns a private seven-day proposal. **Add week to calendar** saves its sessions to the runner's calendar. By default, already-planned workouts are left in place and the new week fills open dates. **Replace next week** asks for confirmation before replacing saved workouts; dates with completed runs are preserved. Applying a week also records its planned sessions for later planned-versus-actual comparison. Human-trainer plan ownership remains in the trainer workflow.
 

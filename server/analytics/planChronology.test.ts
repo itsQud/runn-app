@@ -11,6 +11,8 @@ import { run, get } from '../db.ts';
 import { getPlanCoverage, getWorkouts } from '../runnerData.ts';
 import { addDays, todayLocal } from './dates.ts';
 
+process.env.RUNN_TRAINER = '1'; // removed from the app; the server code still has its tests
+
 test('calendar and activities ignore retroactive RUNN workouts and a late draft never edits yesterday', async () => {
   assert.equal(process.env.RUNN_DB, ':memory:');
   const app = express();

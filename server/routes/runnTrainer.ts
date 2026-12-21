@@ -216,7 +216,7 @@ export function runnTrainerRouter(appOrigin: string) {
         try {
           insight = await calendarInsight(runner);
         } catch (err) {
-          error = err instanceof HttpError ? err.message : t('The Runn trainer is not available right now. Try again later.');
+          error = err instanceof HttpError ? err.message : t('Plans can’t be written right now. Try again later.');
         }
       }
       res.json({ active: true, insight, error });

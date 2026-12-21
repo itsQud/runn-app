@@ -86,7 +86,7 @@ plansRouter.post(
   route(async (req, res) => {
     const u = req.user!;
     if (!canAuthorPlans(u)) throw new HttpError(403, t('Only trainers can create plans.'));
-    if (!aiConfigured()) throw new HttpError(503, t('The Runn trainer is not set up on this server.'));
+    if (!aiConfigured()) throw new HttpError(503, t('Writing plans is not set up on this server.'));
     if (previewing.has(u.id)) throw new HttpError(409, t('A preview is already being written. Give it a moment.'));
     const runner = cleanTestRunner(req.body?.runner);
     previewing.add(u.id);

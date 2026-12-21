@@ -35,7 +35,7 @@ function client(): Anthropic {
   const key = apiKey();
   if (!key) {
     console.error('[runn-trainer] ANTHROPIC_API_KEY is not set: the Runn trainer cannot run.');
-    throw new HttpError(503, t('The Runn trainer is not available right now. Try again later.'));
+    throw new HttpError(503, t('Plans can’t be written right now. Try again later.'));
   }
   // Personal keys (not scoped to a workspace) need the workspace named on every request.
   const workspace = process.env.ANTHROPIC_WORKSPACE_ID;
@@ -96,23 +96,23 @@ export async function askClaude<S extends z.ZodType>(opts: { schema: S; system: 
     const detail = err instanceof Anthropic.APIError ? ((err.error as { error?: { message?: string } } | undefined)?.error?.message ?? err.message) : err instanceof Error ? err.message : String(err);
     log({ ok: false, status, error: detail });
     if (err instanceof HttpError) throw err;
-    if (err instanceof Anthropic.RateLimitError) throw new HttpError(429, t('The Runn trainer is busy right now. Try again in a minute.'));
-    if (err instanceof Anthropic.APIConnectionError) throw new HttpError(502, t('Couldn’t reach the Runn trainer. Try again in a moment.'));
+    if (err instanceof Anthropic.RateLimitError) throw new HttpError(429, t('Too many plans are being written right now. Try again in a minute.'));
+    if (err instanceof Anthropic.APIConnectionError) throw new HttpError(502, t('Couldn’t reach the service that writes plans. Try again in a moment.'));
     if (err instanceof Anthropic.APIError) {
       console.error(`[runn-trainer:${opts.tag}]`, err.status, detail);
-      throw new HttpError(503, t('The Runn trainer is not available right now. Try again later.'));
+      throw new HttpError(503, t('Plans can’t be written right now. Try again later.'));
     }
     throw err;
   }
   const answer = { model: response.model, stop_reason: response.stop_reason, output: response.parsed_output ?? null };
   if (response.stop_reason === 'refusal') {
     log({ ok: false, status: 200, response: answer, usage: response.usage, error: 'refusal' });
-    throw new HttpError(422, t('The Runn trainer couldn’t answer this one. Try again.'));
+    throw new HttpError(422, t('This plan couldn’t be written. Try again.'));
   }
   if (!response.parsed_output) {
     log({ ok: false, status: 200, response: answer, usage: response.usage, error: `no parsed output (${response.stop_reason})` });
     console.error(`[runn-trainer:${opts.tag}] no parsed output`, response.stop_reason);
-    throw new HttpError(502, t('The Runn trainer’s answer was incomplete. Try again.'));
+    throw new HttpError(502, t('The plan came back incomplete. Try again.'));
   }
   log({ ok: true, status: 200, response: answer, usage: response.usage });
   return response.parsed_output;

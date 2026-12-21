@@ -54,11 +54,8 @@ export interface Me {
   inviteCode?: string;
   coachId: string | null;
   maxHr: number | null;
-  /** The Runn trainer writes this runner's plan (subscribed, no personal trainer). */
-  aiCoach: boolean;
-  /** Private server-side allowlist capability for the signed-in user only. */
-  runnCoachEnabled?: boolean;
-  runnTrainer: RunnTrainerInfo | null;
+  /** An old subscription still renews in Stripe. */
+  stillPaying?: boolean;
   level?: RunnerLevelInfo | null;
   language: 'lt' | 'en';
   isDemo: boolean;
@@ -348,85 +345,7 @@ export interface WellnessOverview {
   sources?: string[];
 }
 
-// ---------- Runn trainer (subscription) ----------
-
-export interface RunnTrainerInfo {
-  active: boolean;
-  status: 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete' | null;
-  renewsOn: string | null;
-  endsOn: string | null;
-  provider: 'stripe' | 'test' | 'demo' | 'beta' | 'admin' | 'trial' | null;
-  /** Never had the Runn trainer: the first 30 days are free. */
-  trialAvailable?: boolean;
-  /** The runner left the Runn trainer: it stays off until they come back. */
-  left?: boolean;
-  autoMode: boolean;
-  priceEur: number;
-  billing: 'stripe' | 'test' | 'off';
-}
-
-/** Today's dish from the Runn trainer (one of the last 10 kept). */
-export interface Recipe {
-  id: string;
-  date: string;
-  createdAt: string;
-  image: string | null;
-  dayTip: string;
-  title: string;
-  meal: 'breakfast' | 'lunch' | 'dinner' | 'snack';
-  why: string;
-  description: string;
-  prepMinutes: number;
-  servings: number;
-  ingredients: { item: string; amount: string }[];
-  steps: string[];
-  nutrition: { kcal: number; proteinG: number; carbsG: number; fatG: number; fiberG: number };
-  nutritionScore: number;
-  nutritionNote: string;
-  fitScore: number;
-  fitNote: string;
-  vitamins: { name: string; why: string }[];
-}
-
-export interface ActivityInsight {
-  activityId: string;
-  headline: string;
-  verdict: 'great' | 'good' | 'ok' | 'tough' | 'concern';
-  summary: string;
-  insights: { title: string; detail: string; metric: string | null; tone: 'positive' | 'neutral' | 'watch' }[];
-  recommendations: string[];
-  effort: 'easy' | 'moderate' | 'hard' | 'very_hard';
-  recovery: string;
-  createdAt: string;
-}
-
-export interface DailyRecommendation {
-  date: string;
-  decision: 'keep' | 'easier' | 'shorter' | 'rest' | 'move';
-  headline: string;
-  reason: string;
-  todayWorkout: { kind: WorkoutKind; title: string; distanceKm: number | null; paceSPerKm: number | null; notes: string } | null;
-  moveTo: string | null;
-  planned: { kind: WorkoutKind; title: string; distanceM?: number } | null;
-  status: 'suggested' | 'applied' | 'auto_applied' | 'dismissed' | 'undone';
-  movedTo: string | null;
-  createdAt: string;
-  decidedAt: string | null;
-}
-
-export interface CalendarInsight {
-  headline: string;
-  months: string;
-  lastWeek: string;
-  recentDays: string;
-  ahead: string;
-  focus: string[];
-  watch: { date: string; note: string }[];
-  createdAt: string;
-  stale: boolean;
-}
-
-// ---------- AI coach ----------
+// ---------- Weeks written in a catalog plan ----------
 
 export type CoachEngine = 'simple' | 'ai';
 export type Quality = 'mixed' | 'intervals' | 'sprints' | 'hills' | 'tempo';
@@ -459,15 +378,6 @@ export interface AiPlan {
   createdAt: string;
   appliedAt: string | null;
   replacesCount: number;
-}
-
-export interface AiCoachState {
-  enabled: boolean;
-  configured: boolean;
-  hasGoal: boolean;
-  generating: boolean;
-  draft: AiPlan | null;
-  current: AiPlan | null;
 }
 
 // ---------- Running level ----------

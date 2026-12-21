@@ -13,7 +13,7 @@ The Sites prototype is a visual reference only. The production implementation us
 | Forecast | Existing race forecast panel, legacy estimates if no forecast model |
 | Races | Existing sourced catalog, official photos/status and goal editor |
 
-Preferences PUT the existing consented profile using an explicit schema allowlist and POST an optional check-in. They preserve Max HR source, integration consent, existing time budgets and method. The GET proposal is recomputed by the existing engine. Saving preferences does not overwrite calendar entries. Add week fills open dates; Replace next week retains its explicit confirmation and completed-day protections. Human-trainer plan editing remains permission-controlled.
+Runners have no preferences editor for the plan; Recovery opens a check-in (fatigue and pain) only. The GET proposal is recomputed by the existing engine. Add week fills open dates; Replace next week retains its explicit confirmation and completed-day protections. Human-trainer plan editing remains permission-controlled.
 
 Unknown data stays unknown. A hold hides proposed sessions. Missing dates do not become prescribed rest. Distance is preferred; time remains only when the server has no supported distance. HR is displayed only when supplied by the prescription. No single form score or synthetic 0–100 bar is added. The desktop rail exposes all sections; mobile keeps Record central and a separate strip for goal, recovery, forecasts and races.
 

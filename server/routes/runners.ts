@@ -299,7 +299,12 @@ runnersRouter.delete(
     const runner = runnerFor(req);
     assertPlanEditor(req, runner);
     const from = isDate(req.query.from) ? String(req.query.from) : addDays(todayLocal(), 1);
-    const result = run('DELETE FROM workouts WHERE runner_id = ? AND date >= ?', runner.id, from);
+    // Optional last day. A malformed one is refused, so it can never widen the delete to the whole plan.
+    const to = req.query.to;
+    if (to !== undefined && !isDate(to)) throw new HttpError(400, t('Invalid date.'));
+    const result = to
+      ? run('DELETE FROM workouts WHERE runner_id = ? AND date >= ? AND date <= ?', runner.id, from, String(to))
+      : run('DELETE FROM workouts WHERE runner_id = ? AND date >= ?', runner.id, from);
     res.json({ deleted: Number(result.changes) });
   }),
 );

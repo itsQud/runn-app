@@ -7,7 +7,6 @@ import { useApi } from '../../lib/useApi';
 import { GroupedBarChart, Legend, LineChart, Ring } from '../charts';
 import { SERIES } from '../styles';
 import { Card, CardTitle, ErrorNote, Loading, Stat } from '../ui';
-import { AthleteEvidencePanel } from './AthleteEvidencePanel';
 import { RaceForecastPanel } from './RaceForecastPanel';
 import { GoalCard } from './GoalCard';
 import { useSection } from '../../lib/sections';
@@ -29,12 +28,8 @@ export function ProgressView({ runnerId, canEditGoal, focused=false }: { runnerI
   const [editingGoal, setEditingGoal] = useState(false);
   const lithuanian = useLang() === 'lt';
 
-  const ownerRunnCoach=runnerId===me.id && me.runnCoachEnabled===true;
-  const forecast=show.predictions&&data?.raceForecast?.deviceHistoryEnabled===false?data.raceForecast:undefined;
-  const evidence=ownerRunnCoach&&!focused?<AthleteEvidencePanel forecast={forecast} targetM={data?.goal?.distanceM}
-    forecastDetails={forecast?<RaceForecastPanel data={forecast} runnerId={runnerId} reload={reload}/>:undefined}/>:null;
-  if (loading && !data) return <>{evidence}<Loading label={t('Crunching the numbers…')} /></>;
-  if (!data) return <>{evidence}<ErrorNote message={error} onRetry={reload} /></>;
+  if (loading && !data) return <Loading label={t('Crunching the numbers…')} />;
+  if (!data) return <ErrorNote message={error} onRetry={reload} />;
 
   const a = data.adherence6w;
   const weekLabel = (d: string) => formatDate(d, { day: 'numeric', month: 'short' });
@@ -47,7 +42,6 @@ export function ProgressView({ runnerId, canEditGoal, focused=false }: { runnerI
           <h2 className="ritmas-feature-title">{lithuanian ? 'Tavo bėgimo pažanga' : 'Your running progress'}</h2>
         </div>
       </header>
-      {evidence}
       <ErrorNote message={error} onRetry={reload} />
 
       {/* Observed activity and plan adherence precede projections. */}
@@ -168,7 +162,7 @@ export function ProgressView({ runnerId, canEditGoal, focused=false }: { runnerI
         )}
       </div>
 
-      {!focused && show.predictions && data.raceForecast && (!ownerRunnCoach || !forecast) && <RaceForecastPanel data={data.raceForecast} runnerId={runnerId} reload={reload} />}
+      {!focused && show.predictions && data.raceForecast && <RaceForecastPanel data={data.raceForecast} runnerId={runnerId} reload={reload} />}
       {!focused && show.goal && <GoalCard insights={data} canEdit={canEditGoal} onEdit={() => setEditingGoal(true)} />}
       {editingGoal && <GoalEditor runnerId={runnerId} goal={data.goal} onClose={() => setEditingGoal(false)} onSaved={reload} />}
     </div>

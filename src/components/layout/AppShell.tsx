@@ -24,7 +24,7 @@ function navItems(role: 'runner' | 'trainer', route: Route): NavItem[] {
   }
   return [
     { label: t('Today'), icon: 'today', href: href.home, active: route.name === 'home' },
-    { label: getLang()==='lt'?'Treniruočių planas':'Training plan', icon: 'calendar_month', href: href.calendar, active: route.name === 'calendar' || route.name === 'adaptive-coach' },
+    { label: getLang()==='lt'?'Treniruočių planas':'Training plan', icon: 'calendar_month', href: href.calendar, active: route.name === 'calendar' },
     { label: 'Record', icon: 'record', href: href.record, active: route.name === 'record' },
     { label: t('Activities'), icon: 'directions_run', href: href.activities, active: route.name === 'activities' },
     { label: t('Goal'), icon: 'flag', href: href.goal, active: route.name === 'goal' },

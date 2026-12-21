@@ -28,7 +28,7 @@ import { createAccount } from '../accounts.ts';
 import { num, route, str } from './util.ts';
 import { asLang, currentLang, t } from '../i18n.ts';
 import { runnCoachAvailable } from '../adaptiveCoach/access.ts';
-import { subscriptionInfo } from '../subscription.ts';
+import { stillPaying, subscriptionInfo } from '../subscription.ts';
 import { setPlanEmails, unsubscribe, wantsPlanEmails } from '../email.ts';
 
 export const authRouter = Router();
@@ -40,7 +40,7 @@ function meResponse(user: User) {
   const runnTrainer = user.role === 'runner' ? subscriptionInfo(user) : null;
   // aiCoach exposes the legacy Claude draft flow only outside the single self-coached RUNN coach.
   const level = user.role === 'runner' ? levelInfo(user.id) : null;
-  return { user: { ...publicUser(user), runnCoachEnabled: runnCoachAvailable(user), aiCoach: Boolean(runnTrainer?.active && !user.coach_id && !runnCoachAvailable(user)), runnTrainer, level, hiddenSections: hiddenSections(user), profile: user.role === 'runner' ? profileState(user.id) : null, emailUpdates: wantsPlanEmails(user.id), planId: user.role === 'runner' ? (get<{ plan_id: string | null }>('SELECT plan_id FROM users WHERE id = ?', user.id)?.plan_id ?? null) : null }, coach: coach ?? null };
+  return { user: { ...publicUser(user), runnCoachEnabled: runnCoachAvailable(user), aiCoach: Boolean(runnTrainer?.active && !user.coach_id && !runnCoachAvailable(user)), runnTrainer, stillPaying: stillPaying(user.id), level, hiddenSections: hiddenSections(user), profile: user.role === 'runner' ? profileState(user.id) : null, emailUpdates: wantsPlanEmails(user.id), planId: user.role === 'runner' ? (get<{ plan_id: string | null }>('SELECT plan_id FROM users WHERE id = ?', user.id)?.plan_id ?? null) : null }, coach: coach ?? null };
 }
 
 /** Stops guessing: too many attempts from one address (any account) get a "wait" answer. */

@@ -9,7 +9,6 @@ import { HttpError, isAdmin, randomUUID, type User } from './auth.ts';
 import { all, get, run } from './db.ts';
 import { daysBetween, todayLocal } from './analytics/dates.ts';
 import { t } from './i18n.ts';
-import { ADAPTIVE_PLAN_ID } from './adaptiveCoach/access.ts';
 
 export const SESSION_TYPES = ['easy', 'long', 'tempo', 'intervals', 'sprints', 'hills', 'strides'] as const;
 export type SessionType = (typeof SESSION_TYPES)[number];
@@ -440,8 +439,7 @@ export function ratePlan(runner: User, planId: string, stars: number, level: str
 /** The approved copy of the runner's plan, or null (no plan = the Runn trainer's balanced default). */
 export function runnerPlan(runnerId: string): { id: string; version: number; style: PlanStyle } | null {
   const r = get<{ plan_id: string | null }>('SELECT plan_id FROM users WHERE id = ?', runnerId);
-  // Igno planas is not written ahead; a runner who keeps it after joining a trainer gets the default style.
-  if (!r?.plan_id || r.plan_id === ADAPTIVE_PLAN_ID) return null;
+  if (!r?.plan_id) return null;
   const p = getPlan(r.plan_id);
   if (!p?.live) return null;
   return { id: p.id, version: p.liveVersion ?? p.version, style: p.live };
@@ -450,16 +448,13 @@ export function runnerPlan(runnerId: string): { id: string; version: number; sty
 /** An approved plan by id, in the shape runnerPlan() returns (null id = the balanced default). */
 export function catalogPlanForWriting(planId: string | null): { id: string; version: number; style: PlanStyle } | null {
   if (!planId) return null;
-  if (planId === ADAPTIVE_PLAN_ID) throw new HttpError(409, t('Igno planas is not written ahead. Switch to it and the RUNN coach plans your weeks.'));
   const p = getPlan(planId);
   if (!p?.live) throw new HttpError(404, t('That plan is not in the catalog.'));
   return { id: p.id, version: p.liveVersion ?? p.version, style: p.live };
 }
 
 export function choosePlan(runner: User, planId: string | null) {
-  if (planId === ADAPTIVE_PLAN_ID && (runner.coach_id || runner.is_demo))
-    throw new HttpError(409, t('Igno planas is for runners who train without a trainer.'));
-  if (planId && planId !== ADAPTIVE_PLAN_ID) {
+  if (planId) {
     const p = getPlan(planId);
     if (!p?.live || p.hidden) throw new HttpError(404, t('That plan is not in the catalog.'));
   }
@@ -469,10 +464,6 @@ export function choosePlan(runner: User, planId: string | null) {
   run('UPDATE users SET plan_id = ?, plan_since = ? WHERE id = ?', planId, planId ? now : null, runner.id);
   // The block written in the old plan ends with it.
   run('UPDATE plan_assignments SET ended_at = ? WHERE runner_id = ? AND ended_at IS NULL', now, runner.id);
-  // The RUNN coach plans Igno planas week by week: the old plan's sessions from tomorrow on go.
-  // Today's session, finished days and the goal race stay.
-  if (planId === ADAPTIVE_PLAN_ID)
-    run(`DELETE FROM workouts WHERE runner_id = ? AND date > ? AND kind != 'race'`, runner.id, todayLocal());
 }
 
 /** Approved, visible plans for the catalog. */

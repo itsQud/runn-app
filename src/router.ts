@@ -6,7 +6,6 @@ export type Route =
   | { name: 'home' }
   | { name: 'calendar' }
   | { name: 'record' }
-  | { name: 'adaptive-coach' }
   | { name: 'activities' }
   | { name: 'progress' }
   | { name: 'goal' | 'recovery' | 'forecast' | 'races' }
@@ -23,8 +22,8 @@ export type Route =
   | { name: 'not-found' };
 
 export type RunnerTab = 'today' | 'calendar' | 'activities' | 'progress';
-export type AdminTab = 'overview' | 'users' | 'groups' | 'plans' | 'runn-trainer' | 'trainer-settings' | 'translations' | 'sync-log' | 'claude-log';
-const ADMIN_TABS: AdminTab[] = ['overview', 'users', 'groups', 'plans', 'runn-trainer', 'trainer-settings', 'translations', 'sync-log', 'claude-log'];
+export type AdminTab = 'overview' | 'users' | 'groups' | 'plans' | 'trainer-settings' | 'translations' | 'sync-log' | 'claude-log';
+const ADMIN_TABS: AdminTab[] = ['overview', 'users', 'groups', 'plans', 'trainer-settings', 'translations', 'sync-log', 'claude-log'];
 const TABS: RunnerTab[] = ['today', 'calendar', 'activities', 'progress'];
 
 export function parseHash(hash: string): Route {
@@ -37,11 +36,11 @@ export function parseHash(hash: string): Route {
   if (a === 'welcome' && !b) return { name: 'welcome' };
   if (a === 'record' && !b) return { name: 'record' };
   if (a === 'calendar' && !b) return { name: 'calendar' };
-  if (a === 'adaptive-coach' && !b) return { name: 'adaptive-coach' };
+  if (a === 'adaptive-coach' && !b) return { name: 'calendar' }; // links to the removed RUNN coach page
   if (a === 'activities' && !b) return { name: 'activities' };
   if (['goal','recovery','forecast','races'].includes(a) && !b) return { name: a as 'goal'|'recovery'|'forecast'|'races' };
   if (a === 'progress' && !b) return { name: 'progress' };
-  // Settings → Trainer: personal trainer and the Runn trainer (Stripe returns here too).
+  // Settings → Trainer: the plan catalog and the personal trainer (Stripe returns here too).
   if (a === 'settings' && b === 'coach') return { name: 'coach' };
   if (a === 'settings' && b === 'data-sources') return { name: 'data-sources' };
   if (a === 'settings' && (b === 'profile' || !b)) return { name: 'profile' };
@@ -57,7 +56,6 @@ export const href = {
   home: '#/',
   calendar: '#/calendar',
   record: '#/record',
-  adaptiveCoach: '#/adaptive-coach',
   activities: '#/activities',
   progress: '#/progress',
   goal: '#/goal',

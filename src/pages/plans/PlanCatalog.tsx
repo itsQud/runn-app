@@ -1,4 +1,4 @@
-// The runner's plan picker: approved catalog plans (and the Runn trainer's balanced default), with star
+// The runner's plan picker: approved catalog plans (and the balanced default), with star
 // ratings and a one-line warning when a plan doesn't fit the runner's goal.
 import { useState } from 'react';
 import { api, errorText } from '../../lib/api';
@@ -10,7 +10,6 @@ import { btn } from '../../components/styles';
 import { levelLabel, type Catalog, type CatalogPlan } from '../../lib/plans';
 import { useMe } from '../../auth/AuthContext';
 import { TryOnModal } from '../../components/runner/PlanSwitch';
-import { ADAPTIVE_PLAN_ID } from '../../lib/adaptiveCoachEntry';
 
 export const PLAN_MISFIT = () => t('This plan doesn’t fit your goal.');
 
@@ -70,7 +69,7 @@ function PlanCard({
           </span>
         ) : (
           <button type="button" className={btn.secondary} disabled={busy} onClick={onChoose}>
-            {t('Try it on')}
+            {t('Choose')}
           </button>
         )}
       </div>
@@ -105,7 +104,7 @@ export function PlanCatalog({ onChanged }: { onChanged?: () => void }) {
   const { data, error, reload } = useApi<Catalog>('/api/plans');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
-  // Same "try it on, then switch" flow as Explore plans on the calendar.
+  // Only for a runner with a personal trainer: they ask the trainer. Others choose straight away.
   const [trying, setTrying] = useState<{ id: string | null; name: string; fits: boolean } | null>(null);
   if (!data) return error ? <ErrorNote message={error} /> : <Loading />;
 
@@ -123,6 +122,7 @@ export function PlanCatalog({ onChanged }: { onChanged?: () => void }) {
     }
   };
   const choose = (planId: string | null) => {
+    if (!me.coachId) return void run(() => api('/api/me/plan', { method: 'PUT', json: { planId } }));
     const p = data.plans.find((x) => x.id === planId);
     setTrying({ id: planId, name: p?.style.name ?? t('Balanced (default)'), fits: p?.fitsGoal ?? true });
   };
@@ -132,7 +132,7 @@ export function PlanCatalog({ onChanged }: { onChanged?: () => void }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="font-label font-semibold text-on-surface">{t('Training plan')}</p>
-          <p className="text-sm font-body text-on-surface-variant">{t('The style the Runn trainer writes your weeks in. Your level and goal set how much.')}</p>
+          <p className="text-sm font-body text-on-surface-variant">{t('The training style you follow. A trainer or an administrator writes it.')}</p>
         </div>
         {(me.role === 'trainer' || me.isAdmin) && (
           <a href={href.plans} className={btn.ghost}>
@@ -151,8 +151,8 @@ export function PlanCatalog({ onChanged }: { onChanged?: () => void }) {
               <Icon name="check" className="text-sm" /> {t('Your plan')}
             </span>
           ) : (
-            <button type="button" className={btn.secondary} disabled={busy} onClick={() => void choose(null)}>
-              {t('Try it on')}
+            <button type="button" className={btn.secondary} disabled={busy} onClick={() => choose(null)}>
+              {t('Choose')}
             </button>
           )}
         </li>
@@ -163,7 +163,7 @@ export function PlanCatalog({ onChanged }: { onChanged?: () => void }) {
             current={p.id === data.currentPlanId}
             canRate={data.canRate}
             busy={busy}
-            onChoose={() => void choose(p.id)}
+            onChoose={() => choose(p.id)}
             onRate={(stars) => void run(() => api(`/api/plans/${p.id}/rating`, { method: 'POST', json: { stars } }))}
           />
         ))}
@@ -172,7 +172,7 @@ export function PlanCatalog({ onChanged }: { onChanged?: () => void }) {
       {trying && (
         <TryOnModal
           runnerId={me.id}
-          mode={me.coachId ? 'ask' : 'self'}
+          mode="ask"
           planId={trying.id}
           planName={trying.name}
           fitsGoal={trying.fits}
@@ -189,7 +189,7 @@ export function PlanCatalog({ onChanged }: { onChanged?: () => void }) {
   );
 }
 
-/** New-runner wizard: a compact pick of the training plan, under "Runn trainer". Hidden when the catalog is empty. */
+/** New-runner wizard: a compact pick of the training plan. Hidden when the catalog is empty. */
 export function PlanPickerCompact() {
   const { data, reload } = useApi<Catalog>('/api/plans');
   const [busy, setBusy] = useState(false);
@@ -200,10 +200,10 @@ export function PlanPickerCompact() {
     setBusy(false);
     reload();
   };
-  const options = [{ id: null as string | null, name: t('Balanced (default)'), pitch: t('Runn’s own plan: 3–4 runs a week, mostly easy, with one quality session and a long run.'), fits: true }, ...data.plans.filter((p) => p.id !== ADAPTIVE_PLAN_ID).map((p) => ({ id: p.id as string | null, name: p.style.name, pitch: p.style.pitch, fits: p.fitsGoal }))];
+  const options = [{ id: null as string | null, name: t('Balanced (default)'), pitch: t('Runn’s own plan: 3–4 runs a week, mostly easy, with one quality session and a long run.'), fits: true }, ...data.plans.map((p) => ({ id: p.id as string | null, name: p.style.name, pitch: p.style.pitch, fits: p.fitsGoal }))];
   return (
     <div className="wizard-rise space-y-2">
-      <p className="font-semibold text-on-surface">{t('Training plan for the Runn trainer')}</p>
+      <p className="font-semibold text-on-surface">{t('Training plan')}</p>
       {options.map((o) => {
         const on = o.id === data.currentPlanId;
         return (

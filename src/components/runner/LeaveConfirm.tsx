@@ -1,4 +1,4 @@
-// Leaving a trainer, the same way for both kinds (personal trainer and the Runn trainer): one red text
+// Leaving a personal trainer: one red text
 // button at the right of the card's header, then a short confirmation inside the card.
 import type { ReactNode } from 'react';
 import { btn } from '../styles';

@@ -8,7 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { HttpError, isAdmin, type User, USER_COLUMNS } from './auth.ts';
 import { all, get, run, tx } from './db.ts';
 import { addDays, todayLocal } from './analytics/dates.ts';
-import { hasRunnTrainer, subscriptionInfo, trainerFreeForAll } from './subscription.ts';
+import { hasRunnTrainer, runnTrainerOffered, stillPaying, subscriptionInfo, trainerFreeForAll } from './subscription.ts';
 import { t } from './i18n.ts';
 
 export const BUILTIN_GROUPS = ['runners', 'trainers', 'runn_trainer', 'demo'] as const;
@@ -52,7 +52,7 @@ export function listGroups() {
   const hidden = all<{ group_id: string; section: string }>('SELECT group_id, section FROM group_sections WHERE visible = 0');
   const hiddenOf = (id: string) => hidden.filter((h) => h.group_id === id).map((h) => h.section);
   return [
-    ...BUILTIN_GROUPS.map((g) => ({ id: g, name: builtinName(g), builtin: true, members: builtinCount(g), hidden: hiddenOf(g) })),
+    ...BUILTIN_GROUPS.filter((g) => g !== 'runn_trainer' || runnTrainerOffered()).map((g) => ({ id: g, name: builtinName(g), builtin: true, members: builtinCount(g), hidden: hiddenOf(g) })),
     ...all<{ id: string; name: string }>('SELECT id, name FROM user_groups ORDER BY created_at').map((g) => ({ id: g.id, name: g.name, builtin: false, members: counts.get(g.id) ?? 0, hidden: hiddenOf(g.id) })),
   ];
 }
@@ -116,6 +116,7 @@ export function listUsers() {
       lastSyncAt: u.last_sync_at,
       groups: userGroups(u).map((id) => ({ id, name: groupNames.get(id) ?? id })),
       runnTrainer: sub && { active: sub.active, provider: sub.provider, status: sub.status, endsOn: sub.endsOn, renewsOn: sub.renewsOn },
+      stillPaying: stillPaying(u.id),
     };
   });
 }
@@ -159,6 +160,7 @@ export function adminStats(today = todayLocal()) {
     purchases: { total: paid.n, revenueEur: Math.round(paid.eur * 100) / 100, last30: sum(purchasesByDay, from) },
     users: { total: users.length, runners: runners.length, trainers: users.length - runners.length, demo: users.filter((u) => u.is_demo).length },
     runnTrainer: { total: withTrainer.length, paid: byProvider('stripe'), admin: byProvider('admin'), free: byProvider('beta') + byProvider('demo') + byProvider('test') + byProvider('trial'), freeForAll: trainerFreeForAll() },
+    stillPaying: users.filter((u) => stillPaying(u.id)).length,
     daily: days.map((d) => ({ date: d, visitors: visitsByDay.get(d) ?? 0, signups: signupsByDay.get(d) ?? 0, purchases: purchasesByDay.get(d) ?? 0 })),
   };
 }

@@ -83,7 +83,7 @@ async function syncSteps(runner: User): Promise<SyncRun> {
   // 2. Daily check: the optional RUNN Trainer reviews today's saved workout after sync.
   let plan: SyncStep;
   if (!hasRunnTrainer(runner)) {
-    plan = { state: 'skipped', detail: runner.coach_id ? t('Your trainer updates the plan.') : t('Open the RUNN coach in Calendar.') };
+    plan = { state: 'skipped', detail: runner.coach_id ? t('Your trainer updates the plan.') : t('Your plan stays as it is.') };
   } else {
     try {
       const rec = await dailyRecommendation(runner);

@@ -1,4 +1,4 @@
-// Admin → Runn trainer settings: training limits per runner level, used when the Runn trainer writes a plan.
+// Admin → Training intensity: limits per runner level, used when the next weeks of a catalog plan are written.
 import { useEffect, useState } from 'react';
 import { api, errorText } from '../../lib/api';
 import { t } from '../../i18n/i18n';
@@ -67,7 +67,7 @@ export function TrainerSettings() {
   return (
     <div className="space-y-4">
       <p className="text-sm font-body text-on-surface-variant max-w-3xl">
-        {t('How hard the Runn trainer plans for each runner level. These limits are used for every new plan; plans already written stay as they are.')}
+        {t('How hard plans are for each runner level. These limits are used when a trainer previews or applies a catalog plan; plans already written stay as they are.')}
       </p>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {LEVELS.map((lv) => (
@@ -95,7 +95,7 @@ export function TrainerSettings() {
               </label>
             ))}
             <label className="block">
-              <span className="text-xs font-label text-on-surface-variant">{t('Extra instruction for the Runn trainer (optional)')}</span>
+              <span className="text-xs font-label text-on-surface-variant">{t('Extra instruction for writing plans (optional)')}</span>
               <textarea
                 className={`${inputClass} mt-1 text-sm`}
                 rows={2}

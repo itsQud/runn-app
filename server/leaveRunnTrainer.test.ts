@@ -5,6 +5,8 @@ import { get, run } from './db.ts';
 import { adminSetRunnTrainer, hasRunnTrainer, leaveRunnTrainer, rejoinRunnTrainer, subscriptionInfo, trialAvailable } from './subscription.ts';
 import type { User } from './auth.ts';
 
+process.env.RUNN_TRAINER = '1'; // removed from the app; the server code still has its tests
+
 const addWorkout = (runnerId: string, date: string) =>
   run("INSERT INTO workouts (id, runner_id, date, kind, title, distance_m, updated_at) VALUES (?, ?, ?, 'easy', 'Easy run', 8000, ?)", `${runnerId}-${date}`, runnerId, date, new Date().toISOString());
 const count = (runnerId: string) => get<{ n: number }>('SELECT COUNT(*) AS n FROM workouts WHERE runner_id = ?', runnerId)!.n;

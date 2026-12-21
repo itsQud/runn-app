@@ -319,7 +319,7 @@ export function normalizePlan(
       notes: notes || undefined,
     });
   }
-  if (!workouts.length) throw new HttpError(502, t('The Runn trainer returned an empty plan. Try again.'));
+  if (!workouts.length) throw new HttpError(502, t('The plan came back empty. Try again.'));
 
   return {
     assessment: clean(raw.assessment, 800),

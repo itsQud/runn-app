@@ -5,6 +5,8 @@ import { get, run } from './db.ts';
 import { adminSetRunnTrainer } from './subscription.ts';
 import { DELAY_MS, KEEP, pruneRecipes, queueAfterMorningData, recentRecipes } from './nutrition.ts';
 
+process.env.RUNN_TRAINER = '1'; // removed from the app; the server code still has its tests
+
 const runner = (name: string) => createAccount({ name, email: `${name}-${Date.now()}-${Math.random()}@example.com`, role: 'runner', password: 'password1' });
 const dueAt = (id: string, day: string) => get<{ due_at: string }>('SELECT due_at FROM nutrition_queue WHERE user_id = ? AND day = ?', id, day)?.due_at;
 

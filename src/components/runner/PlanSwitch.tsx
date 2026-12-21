@@ -13,7 +13,8 @@ import { Card, ErrorNote, Field, Icon, Loading, Modal } from '../ui';
 import { btn, inputClass } from '../styles';
 import { PlanWeeks } from '../../pages/runner/PlanWeeks';
 import { TrainerMark } from './RunnTrainer';
-import { useMe } from '../../auth/AuthContext';
+import { useAuth, useMe } from '../../auth/AuthContext';
+import { ADAPTIVE_PLAN_ID } from '../../lib/adaptiveCoachEntry';
 
 // ---------- Types (mirror server/planSwitch.ts) ----------
 
@@ -223,17 +224,7 @@ export function SideBySide({ preview, newLabel }: { preview: SwitchPreview; newL
   );
 }
 
-export function TryOnModal({
-  runnerId,
-  mode,
-  planId,
-  planName,
-  fitsGoal,
-  onBack,
-  onClose,
-  onDone,
-  drawer = false,
-}: {
+type TryOnProps = {
   runnerId: string;
   mode: Mode;
   planId: string | null;
@@ -243,7 +234,74 @@ export function TryOnModal({
   onBack: () => void;
   onClose: () => void;
   onDone: () => void;
-}) {
+};
+
+/** Igno planas has no weeks to try on: the RUNN coach plans each week, so the runner switches directly. */
+export function TryOnModal(props: TryOnProps) {
+  return props.planId === ADAPTIVE_PLAN_ID ? <AdaptiveSwitchModal {...props} /> : <WrittenTryOnModal {...props} />;
+}
+
+function AdaptiveSwitchModal({ mode, planName, drawer = false, onBack, onClose, onDone }: TryOnProps) {
+  const { refreshMe } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const allowed = mode === 'self';
+  const choose = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api('/api/me/plan', { method: 'PUT', json: { planId: ADAPTIVE_PLAN_ID } });
+      await refreshMe();
+      onDone();
+      window.location.hash = href.adaptiveCoach;
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      size="lg"
+      variant={drawer ? 'drawer' : 'center'}
+      title={planName}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className={btn.ghost} disabled={busy} onClick={onBack}>
+            <Icon name="arrow_back" className="text-base" /> {t('Back to plans')}
+          </button>
+          {allowed && (
+            <button type="button" className={btn.primary} disabled={busy} onClick={() => void choose()}>
+              <Icon name="auto_awesome" className="text-base" /> {busy ? t('Saving…') : t('Switch plan')}
+            </button>
+          )}
+        </>
+      }
+    >
+      <div className="space-y-3 font-body text-on-surface">
+        <p>{t('This plan adapts to you. The RUNN coach plans one week at a time from your goal, your days, your recent runs and how you feel, and adjusts it after every run or check-in.')}</p>
+        <p className="text-sm text-on-surface-variant">
+          {allowed
+            ? t('Workouts already in your calendar stay where they are. In the RUNN coach you add each new week to the calendar yourself.')
+            : t('Igno planas is for runners who train without a trainer.')}
+        </p>
+        {error && <ErrorNote message={error} />}
+      </div>
+    </Modal>
+  );
+}
+
+function WrittenTryOnModal({
+  runnerId,
+  mode,
+  planId,
+  planName,
+  fitsGoal,
+  onBack,
+  onClose,
+  onDone,
+  drawer = false,
+}: TryOnProps) {
   const [start, setStart] = useState<'monday' | 'tomorrow'>('monday');
   const [preview, setPreview] = useState<SwitchPreview | null>(null);
   const [writing, setWriting] = useState(false);

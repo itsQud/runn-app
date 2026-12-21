@@ -10,7 +10,7 @@ The session view gives the purpose and the available duration, effort, pace, hea
 
 ## Access and calendar behavior
 
-Entry point: **Calendar → RUNN coach**. All real self-coached runner accounts use this entry point; demo accounts and accounts linked to a human trainer do not. The profile questionnaire and explicit consent control use of personal data.
+Entry point: **Calendar → RUNN coach**. Since v0.2.x the RUNN coach is one catalog plan, **Igno planas** (`igno-planas`, authored by Ignas; see [PLANS-AND-PRICING.md](PLANS-AND-PRICING.md)). Real self-coached runners on that plan use this entry point; new self-coached runners start on it, and runners can switch to or away from it in Explore plans. Demo accounts and accounts linked to a human trainer do not use it. The profile questionnaire and explicit consent control use of personal data.
 
 The engine first returns a private seven-day proposal. **Add week to calendar** saves its sessions to the runner's calendar. By default, already-planned workouts are left in place and the new week fills open dates. **Replace next week** asks for confirmation before replacing saved workouts; dates with completed runs are preserved. Applying a week also records its planned sessions for later planned-versus-actual comparison. Human-trainer plan ownership remains in the trainer workflow.
 

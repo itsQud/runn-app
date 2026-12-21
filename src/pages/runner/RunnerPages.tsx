@@ -54,7 +54,8 @@ export function RunnerCalendarPage() {
       <CenterHeader title={getLang()==='lt'?'Treniruočių planas':'Training plan'} onSettings={defaultsToRunnCoach(me)?()=>setPreferences(true):undefined}/>
       {defaultsToRunnCoach(me)&&<AdaptiveCoachCard key={planEdits} initiallyOpen/>}
       {preferences&&<CoachPreferences onClose={()=>setPreferences(false)} onSaved={()=>setPlanEdits(n=>n+1)}/>}
-      {!defaultsToRunnCoach(me) && <PlanHeader runnerId={me.id} self hasTrainer={Boolean(me.coachId)} onChanged={() => setCalendarKey((k) => k + 1)} />}
+      {/* Every self-coached runner can open the catalog, including those on Igno planas. */}
+      {<PlanHeader runnerId={me.id} self hasTrainer={Boolean(me.coachId)} onChanged={() => setCalendarKey((k) => k + 1)} />}
       {!defaultsToRunnCoach(me) && overview.data && <SevenDays runnerId={me.id} canEditPlan={canEditPlan} version={calendarKey + planEdits} onChanged={() => setCalendarKey((k) => k + 1)} />}
       {!defaultsToRunnCoach(me) && <AiCoachCard key={planEdits} compact onPlanChanged={() => setCalendarKey((k) => k + 1)} />}
       {!defaultsToRunnCoach(me) && showGarmin && overview.data && !overview.data.runner.connections.garmin && <GarminConnectLine />}

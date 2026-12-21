@@ -165,7 +165,7 @@ export function CoachCard() {
       <div id="runn-trainer" className="space-y-4">
         {runnCoachAvailable && <a className={defaultsToRunnCoach(me)?btn.primary:btn.secondary} href={href.adaptiveCoach}>{t('Runn coach')}</a>}
         {(!runnCoachAvailable || me.runnTrainer?.active) && <RunnTrainerSettings />}
-        {!coachId && !runnCoachAvailable && <PlanCatalog />}
+        {!coachId && <PlanCatalog />}
         <PersonalTrainer />
       </div>
     </Card>

@@ -9,11 +9,14 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Removed
+- Senas plano skaičiavimas pagal tikslo laiką, kuris po trumpų bėgimų galėjo įrašyti labai ilgą ir greitą bėgimą.
 - RUNN treneris ištrintas iš programėlės: savaitės pasiūlymai, savijautos žymėjimas, penki vertinimai, dienos patarimai, bėgimų įžvalgos, mityba ir mokama prenumerata. Kas dar moka už seną prenumeratą, nustatymuose gali atšaukti mokėjimą.
 - Privatumo politikoje (LT ir EN) nebėra RUNN trenerio ir jo prenumeratos. Tiksliau aprašyta, kada duomenys siunčiami Anthropic: tik aktyvuojant ar lyginant planą.
 - Spalvų temų pasirinkimas nustatymuose. Visi mato vieną tamsią RUNN temą; šviesaus ir tamsaus režimo jungiklį pridėsime vėliau.
 
 ### Changed
+- Plano nustatymuose atsirado ilgas bėgimas (savaitės dalis, kiek jis gali ilgėti, didžiausias atstumas) ir tempas (pagal dabartinę formą arba tikslo laiką, kiek lėčiau už maratono tempą). Juos keičia plano autorius arba administratorius, o kiekvienam bėgikui parengtos savaitės pagal juos patikrinamos.
+- Kalendoriaus mygtukas „Atnaujinti“ perskaičiuoja pasirinktą planą taip pat, kaip „Aktyvuoti“. Naujas planas pakeičia visas būsimas treniruotes, ne tik savo savaičių; varžybos lieka.
 - Visas plano valdymas – vienoje kalendoriaus juostoje: savaitė ir mėnuo, „Atnaujinti“ ir „Ištrinti“. Trinant galima rinktis rodomą savaitę, rodomą mėnesį arba visas būsimas treniruotes.
 - „Treniruočių plano“ puslapyje liko tik tavo planas ir kalendorius su nustatymais.
 - „Igno planas“ yra įprastas katalogo planas, jį keičia tik treneris arba administratorius.

@@ -3,11 +3,10 @@ import { cancelRequestsForRunner } from '../planSwitch.ts';
 import { runnCoachAvailable } from '../adaptiveCoach/access.ts';
 import { Router, type Request } from 'express';
 import { assertRunnerAccess, HttpError, randomUUID, requireRole, requireUser, USER_COLUMNS, type User } from '../auth.ts';
-import { all, get, getIntegration, run, tx } from '../db.ts';
+import { all, get, getIntegration, run } from '../db.ts';
 import { listActivities } from '../activities.ts';
 import { evaluateRange, labelActivity, type WorkoutKind } from '../analytics/compliance.ts';
 import { addDays, daysBetween, isDate, todayLocal } from '../analytics/dates.ts';
-import { generatePlan } from '../analytics/planGenerator.ts';
 import { buildInsights, getAvailability, getGoal, getWorkouts, getPlanCoverage, rosterSummary } from '../runnerData.ts';
 import { num, param, route, str } from './util.ts';
 import { pushToGarmin, syncStatus } from '../garmin/workouts.ts';
@@ -243,53 +242,6 @@ runnersRouter.delete(
     assertPlanEditor(req, runner);
     run('DELETE FROM workouts WHERE runner_id = ? AND date = ?', runner.id, param(req, 'date'));
     res.json({ ok: true });
-  }),
-);
-
-runnersRouter.post(
-  '/runners/:id/plan/generate',
-  route((req, res) => {
-    const runner = runnerFor(req);
-    if (runner.id === req.user!.id && runnCoachAvailable(runner)) throw new HttpError(409, t('Use the RUNN coach to build your weekly plan.'));
-    assertPlanEditor(req, runner);
-    const goal = getGoal(runner.id);
-    if (!goal) throw new HttpError(400, t('Set a goal race first; the plan is built toward it.'));
-    const today = todayLocal();
-    const startDate = isDate(req.body?.startDate) && req.body.startDate > today ? req.body.startDate : addDays(today, 1);
-    const replace = req.body?.replace === true;
-    const insights = buildInsights(runner, today);
-    const drafts = generatePlan({
-      startDate,
-      raceDate: goal.raceDate,
-      distanceM: goal.distanceM,
-      targetTimeS: goal.targetTimeS,
-      currentWeeklyKm: insights.avgWeeklyKm,
-      availability: getAvailability(runner.id, startDate, goal.raceDate),
-    });
-    const existing = new Set(getWorkouts(runner.id, startDate, goal.raceDate).map((w) => w.date));
-    let created = 0;
-    tx(() => {
-      if (replace) run('DELETE FROM workouts WHERE runner_id = ? AND date >= ? AND date <= ?', runner.id, startDate, goal.raceDate);
-      for (const d of drafts) {
-        if (!replace && existing.has(d.date)) continue;
-        run(
-          `INSERT INTO workouts (id, runner_id, date, kind, title, distance_m, duration_s, pace_s_per_km, notes, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          randomUUID(),
-          runner.id,
-          d.date,
-          d.kind,
-          d.title,
-          d.distanceM ?? null,
-          d.durationS ?? null,
-          d.paceSPerKm ?? null,
-          d.notes ?? null,
-          new Date().toISOString(),
-        );
-        created++;
-      }
-    });
-    res.json({ created, from: startDate, to: goal.raceDate });
   }),
 );
 

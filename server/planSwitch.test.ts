@@ -314,3 +314,22 @@ test('writing plans stops at the daily limit', async () => {
   for (let i = 0; i < PLANS_PER_DAY; i++) draft(runner, null);
   await assert.rejects(previewSwitch(runner, runner.id, null, 'tomorrow'), /Come back tomorrow/);
 });
+
+test('activating also clears old sessions after the block, and going back restores them', () => {
+  const author = account('trainer');
+  const runner = account();
+  const from = addDays(todayLocal(), 1);
+  put(runner, addDays(from, 5), 'long', 'Old long run');
+  put(runner, addDays(from, 60), 'long', 'Old long run in two months');
+  put(runner, addDays(from, 90), 'race', 'Marathon');
+  const before = plannedDates(runner);
+  const d = draft(runner, livePlan(author).id, from);
+  assert.equal(getPreview(runner, runner.id, d).replacesCount, 2);
+  applySwitch(runner, runner.id, d);
+  assert.deepEqual(plannedDates(runner).filter((w) => w.date > addDays(from, 13)).map((w) => w.title), ['Marathon']);
+
+  put(runner, addDays(from, 70), 'easy', 'Added since');
+  assert.equal(undoSwitch(runner, runner.id).restored, 2);
+  assert.deepEqual(plannedDates(runner).filter((w) => w.title !== 'Added since'), before);
+  assert.ok(plannedDates(runner).some((w) => w.title === 'Added since'), 'later additions stay');
+});

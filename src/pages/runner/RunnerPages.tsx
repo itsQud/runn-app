@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMe } from '../../auth/AuthContext';
-import type { Insights, RunnerOverview } from '../../lib/api';
+import type { RunnerOverview } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
 import { href } from '../../router';
 import { ActivityList } from '../../components/runner/ActivityList';
@@ -23,15 +23,15 @@ function useOverview() {
 export function RunnerCalendarPage() {
   const me = useMe();
   const overview = useOverview();
-  const insights = useApi<Insights>(`/api/runners/${me.id}/insights`);
   const canEditPlan = overview.data?.canEditPlan ?? false;
   const [calendarKey, setCalendarKey] = useState(0);
+  const [headerKey, setHeaderKey] = useState(0);
   return (
     <Page wide>
       <CenterHeader title={getLang()==='lt'?'Treniruočių planas':'Training plan'}/>
-      <PlanHeader runnerId={me.id} self onChanged={() => setCalendarKey((k) => k + 1)} />
+      <PlanHeader key={`header-${headerKey}`} runnerId={me.id} self onChanged={() => setCalendarKey((k) => k + 1)} />
       {overview.data && (
-        <CalendarView key={calendarKey} runnerId={me.id} canEditPlan={canEditPlan} canEditAvailability goal={insights.data?.goal} />
+        <CalendarView key={`calendar-${calendarKey}`} runnerId={me.id} canEditPlan={canEditPlan} canEditAvailability onPlanUpdated={() => setHeaderKey((k) => k + 1)} />
       )}
     </Page>
   );

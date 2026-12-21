@@ -26,6 +26,18 @@ export interface PlanStyle {
   taperWeeks: number;
   rules: Record<SessionType, SessionRule>;
   allowHardBackToBack: boolean;
+  /** The long run: hard limits. */
+  longRun: {
+    sharePct: number; // at most this share of the week's distance
+    overLongestPct: number; // at most this much longer than the longest recent run
+    maxKm: number;
+  };
+  /** Where the paces come from, and how much slower than marathon pace easy and long runs are. */
+  pace: {
+    source: 'form' | 'goal';
+    easySlowerS: number; // seconds per km
+    longSlowerS: number;
+  };
   signature: string[];
   aiNotes: string;
 }

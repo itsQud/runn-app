@@ -1,4 +1,4 @@
-import { levelForPlan } from './runnerLevel.ts';
+import { levelForPlan, levelInfo } from './runnerLevel.ts';
 // Runn trainer: Claude reads a runner's recent training and writes the next weeks
 // of their plan. The model only proposes; normalizePlan() enforces the hard
 // rules (dates, availability, sane distances) before anything is saved.
@@ -8,13 +8,14 @@ import { HttpError, type User } from './auth.ts';
 import { listActivities } from './activities.ts';
 import type { Availability, Workout, WorkoutKind } from './analytics/compliance.ts';
 import { addDays, eachDay, todayLocal, weekdayMon0, startOfWeek } from './analytics/dates.ts';
-import { paceAtFraction, timeForVdot } from './analytics/fitness.ts';
 import type { CoachPlan, Quality } from './analytics/simpleCoach.ts';
 import { buildInsights, getAvailability, getWorkouts } from './runnerData.ts';
 import { readiness, wellnessDays, fmtSleep } from './wellness.ts';
 import { profileForPlan } from './onboarding.ts';
 import { dayLabel, t } from './i18n.ts';
 import { AI_MODEL, askClaude } from './claude.ts';
+import { enforceLimits, planPaces, type PlanLimits, type PlanPaces } from './planLimits.ts';
+import { getIntensity } from './trainerSettings.ts';
 import { balancedStyle, catalogPlanForWriting, PLAN_RULES_FOR_PROMPT, planForPrompt, runnerPlan } from './plans.ts';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -102,6 +103,15 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
   const ready = readiness(wellness, today);
 
   const plan = req.usePlanId !== undefined ? catalogPlanForWriting(req.usePlanId) : runnerPlan(runner.id);
+  // No catalog plan = Runn's own balanced plan, so the trainer always writes from a defined style.
+  const style = plan?.style ?? balancedStyle();
+  const limits: PlanLimits = {
+    longRun: style.longRun,
+    levelMaxKm: getIntensity()[levelInfo(runner.id).level].longRunMaxKm,
+    longestRecentKm: insights.longestRunKm,
+    avgWeeklyKm: insights.avgWeeklyKm,
+    paces: planPaces(style.pace, vdot, insights.goal),
+  };
 
   const recentRuns = listActivities(runner.id, { from: addDays(today, -42), to: today })
     .filter((a) => a.isRun)
@@ -139,14 +149,7 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
         ? {
             vdot: round1(vdot),
             estimatedFrom: insights.fitness!.method === 'heart_rate' ? 'heart rate vs pace on recent runs' : 'recent run paces',
-            trainingPacesPerKm: {
-              recovery: fmtPace(paceAtFraction(vdot, 0.62)),
-              easy: fmtPace(paceAtFraction(vdot, 0.68)),
-              long: fmtPace(paceAtFraction(vdot, 0.72)),
-              marathon: fmtPace(timeForVdot(42195, vdot) / 42.195),
-              threshold: fmtPace(paceAtFraction(vdot, 0.88)),
-              interval: fmtPace(paceAtFraction(vdot, 0.975)),
-            },
+            trainingPacesPerKm: pacesForPrompt(limits.paces),
           }
         : { vdot: null, note: 'Not enough recent runs with distance and time to estimate fitness. Keep efforts conversational.' },
       lastSixWeeks: {
@@ -169,8 +172,7 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
       })),
       recentRuns,
       runnerLevel: levelForPlan(runner.id, { withPlan: Boolean(plan) }),
-      // No catalog plan = Runn's own balanced plan, so the trainer always writes from a defined style.
-      trainingPlan: planForPrompt(plan?.style ?? balancedStyle(), Boolean(insights.goal)),
+      trainingPlan: planForPrompt(style, Boolean(insights.goal)),
       runnerProfile: profileForPlan(runner.id),
       recoveryFromWatch: ready
         ? {
@@ -210,6 +212,7 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
     availability,
     raceDate: insights.goal?.raceDate,
     plan,
+    limits,
   };
 }
 
@@ -219,6 +222,18 @@ function fmtDuration(s: number) {
   const sec = Math.round(s % 60);
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
 }
+
+/** The runner's paces the way the prompt shows them. */
+export const pacesForPrompt = (p: PlanPaces | null) =>
+  p && {
+    recovery: fmtPace(p.recovery),
+    easy: fmtPace(p.easy),
+    long: fmtPace(p.long),
+    marathon: fmtPace(p.marathon),
+    threshold: fmtPace(p.threshold),
+    interval: fmtPace(p.interval),
+    basedOn: p.source === 'goal' ? "the runner's goal time" : "the runner's current form",
+  };
 
 export const SYSTEM = `You are an experienced endurance running coach writing the next block of a runner's training plan inside a training app. You receive the runner's recent training data as JSON and reply with the plan in the required format.
 
@@ -247,7 +262,7 @@ Output rules:
 - Plain, friendly words. No hype.`;
 
 export async function requestAiPlan(runner: User, req: AiPlanRequest): Promise<{ plan: AiPlan; from: string; to: string; model: string }> {
-  const { context, window, availability, raceDate, plan: catalogPlan } = buildCoachContext(runner, req);
+  const { context, window, availability, raceDate, plan: catalogPlan, limits } = buildCoachContext(runner, req);
   req.planId = catalogPlan?.id ?? null;
   req.planVersion = catalogPlan?.version ?? null;
   const raw = await askClaude({
@@ -258,7 +273,7 @@ export async function requestAiPlan(runner: User, req: AiPlanRequest): Promise<{
     tag: 'plan',
     userId: runner.id,
   });
-  const plan = normalizePlan(raw, { from: window.from, to: window.to, availability, raceDate, allowedLongRunDays:req.longRunDays ?? (req.longRunDay==null?[]:[req.longRunDay]) });
+  const plan = normalizePlan(raw, { from: window.from, to: window.to, availability, raceDate, allowedLongRunDays:req.longRunDays ?? (req.longRunDay==null?[]:[req.longRunDay]), limits });
   return { plan, from: window.from, to: window.to, model: AI_MODEL };
 }
 
@@ -266,7 +281,7 @@ export async function requestAiPlan(runner: User, req: AiPlanRequest): Promise<{
 
 export function normalizePlan(
   raw: AiPlanRaw,
-  opts: { from: string; to: string; availability: Availability[]; raceDate?: string; allowedLongRunDays?: number[] },
+  opts: { from: string; to: string; availability: Availability[]; raceDate?: string; allowedLongRunDays?: number[]; limits?: PlanLimits },
 ): AiPlan {
   const av = new Map(opts.availability.map((a) => [a.date, a]));
   const adjustments: string[] = [];
@@ -321,7 +336,7 @@ export function normalizePlan(
   }
   if (!workouts.length) throw new HttpError(502, t('The plan came back empty. Try again.'));
 
-  return {
+  const plan: AiPlan = {
     assessment: clean(raw.assessment, 800),
     message: clean(raw.message, 1000),
     weeks: raw.weeks
@@ -331,6 +346,7 @@ export function normalizePlan(
     workouts,
     adjustments,
   };
+  return opts.limits ? enforceLimits(plan, opts.limits, opts) : plan;
 }
 
 /** The plan that is in the calendar right now for these dates, for the preview's "replaces" note. */

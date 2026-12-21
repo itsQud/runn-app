@@ -276,7 +276,6 @@ test('self-coached runners default to the single consent-first RUNN coach',async
     assert.equal((await call('/me/onboarding/plan-request','GET',undefined,recent.cookie)).status,409);
     assert.equal((await call('/adaptive-coach/runs','POST',{ownData:true,runs:[]},recent.cookie)).status,409);
     assert.deepEqual(await((await call('/adaptive-coach','GET',undefined,recent.cookie)).json()),{profile:null,automaticHistory:PILOT_AUTO_HISTORY_STATUS,scheduleDefaults:{sessionsPerWeekOptions:[2,4,5],longRunDays:[2,5],runWeekdays:[0,2,5,6]}});
-    assert.equal((await call('/runners/'+recent.id+'/plan/generate','POST',{},recent.cookie)).status,409);
     assert.equal((await call('/runners/'+recent.id+'/ai-coach/plans','POST',{},recent.cookie)).status,409);
     assert.equal((await call('/runners/'+recent.id+'/garmin/plan-sync','POST',{},recent.cookie)).status,409);
     assert.equal(get<{n:number}>('SELECT count(*) AS n FROM adaptive_coach_events WHERE runner_id=?',recent.id)?.n,0);

@@ -52,8 +52,8 @@ test('GPS owner / consent / deletion through authenticated storage and coach',as
   const start=Date.now()-3*86_400_000;
   function account(){
     const id=randomUUID(),token=randomUUID();
-    run(`INSERT INTO users (id,email,name,role,password_hash,created_at)
-      VALUES (?,?,?,'runner',?,?)`,id,id+'@example.invalid','Isolated recorder test','test',new Date(start).toISOString());
+    run(`INSERT INTO users (id,email,name,role,password_hash,plan_id,created_at)
+      VALUES (?,?,?,'runner',?,'igno-planas',?)`,id,id+'@example.invalid','Isolated recorder test','test',new Date(start).toISOString());
     run('INSERT INTO sessions (token,user_id,expires_at) VALUES (?,?,?)',token,id,Date.now()+60_000);
     return {id,cookie:'runn_session='+token};
   }

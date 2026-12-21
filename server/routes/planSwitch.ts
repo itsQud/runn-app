@@ -1,7 +1,6 @@
 // Switching plans: the calendar header, "try it on", switching, and requests to the runner's trainer.
 import { Router } from 'express';
-import { HttpError, requireRole, requireUser, type User } from '../auth.ts';
-import { runnCoachAvailable } from '../adaptiveCoach/access.ts';
+import { HttpError, requireRole, requireUser } from '../auth.ts';
 import { aiConfigured } from '../claude.ts';
 import { hasRunnTrainer } from '../subscription.ts';
 import {
@@ -22,9 +21,6 @@ import { param, route, str } from './util.ts';
 
 export const planSwitchRouter = Router();
 
-function assertSingleRunnCoach(user:User,runnerId:string){
-  if(user.id===runnerId&&runnCoachAvailable(user))throw new HttpError(409,t('Use the RUNN coach to build your weekly plan.'));
-}
 planSwitchRouter.use('/runners/:id/plan', requireUser);
 planSwitchRouter.use('/plan-requests', requireUser);
 planSwitchRouter.use('/coach/plan-requests', requireUser);
@@ -38,7 +34,6 @@ planSwitchRouter.post(
   '/runners/:id/plan/preview',
   route(async (req, res) => {
     const u = req.user!;
-    assertSingleRunnCoach(u,param(req,'id'));
     if (!aiConfigured()) throw new HttpError(503, t('The Runn trainer is not set up on this server.'));
     // A runner on their own needs the Runn trainer; with a personal trainer, the trainer approves the weeks.
     if (u.role === 'runner' && !u.coach_id && !hasRunnTrainer(u))
@@ -51,13 +46,12 @@ planSwitchRouter.post(
 
 planSwitchRouter.get(
   '/runners/:id/plan/preview/:draftId',
-  route((req, res) => {assertSingleRunnCoach(req.user!,param(req,'id'));res.json({ preview: getPreview(req.user!, param(req, 'id'), param(req, 'draftId')) });}),
+  route((req, res) => res.json({ preview: getPreview(req.user!, param(req, 'id'), param(req, 'draftId')) })),
 );
 
 planSwitchRouter.delete(
   '/runners/:id/plan/preview/:draftId',
   route((req, res) => {
-    assertSingleRunnCoach(req.user!,param(req,'id'));
     discardPreview(req.user!, param(req, 'id'), param(req, 'draftId'));
     res.json({ ok: true });
   }),
@@ -65,7 +59,7 @@ planSwitchRouter.delete(
 
 planSwitchRouter.post(
   '/runners/:id/plan/apply',
-  route((req, res) => {assertSingleRunnCoach(req.user!,param(req,'id'));res.json(applySwitch(req.user!, param(req, 'id'), str(req.body?.draftId, 'Plan', { max: 64 })));}),
+  route((req, res) => res.json(applySwitch(req.user!, param(req, 'id'), str(req.body?.draftId, 'Plan', { max: 64 })))),
 );
 
 // ---------- Requests ----------

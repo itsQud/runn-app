@@ -441,4 +441,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "{trainer} put “{plan}” in your calendar.": "{trainer} įtraukė „{plan}“ į jūsų kalendorių.",
   'Enter a valid finish date and official finish time.': 'Įrašyk tinkamą varžybų datą ir oficialų finišo laiką.',
   'Only the runner can manage their confirmed finishes.': 'Patvirtintus finišus gali tvarkyti tik pats bėgikas.',
+  // Igno planas (server/adaptivePlan.ts)
+  'Igno planas is not written ahead. Switch to it and the RUNN coach plans your weeks.': 'Igno planas nerašomas iš anksto. Pereik į jį, ir RUNN treneris planuos tavo savaites.',
+  'Igno planas is for runners who train without a trainer.': 'Igno planas skirtas bėgikams, kurie treniruojasi be trenerio.',
 };

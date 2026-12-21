@@ -72,10 +72,11 @@ test('the plan writer uses the plan being tried on and its start date', () => {
   const plan = livePlan(author);
   const runner = account();
   const start = startDateFor('monday');
+  const before = get<{ plan_id: string | null }>('SELECT plan_id FROM users WHERE id = ?', runner.id)?.plan_id;
   const { context, window } = buildCoachContext(runner, { engine: 'ai', quality: 'mixed', weeks: 4, daysPerWeek: 4, longRunDay: 6, notes: '', usePlanId: plan.id, startDate: start });
   assert.equal(window.from, start);
   assert.ok(JSON.stringify(context).includes('Long & easy'), 'the tried-on plan is in the prompt');
-  assert.equal(get<{ plan_id: string | null }>('SELECT plan_id FROM users WHERE id = ?', runner.id)?.plan_id, null, 'trying it on changes nothing');
+  assert.equal(get<{ plan_id: string | null }>('SELECT plan_id FROM users WHERE id = ?', runner.id)?.plan_id, before, 'trying it on changes nothing');
 });
 
 test('a runner without a trainer switches straight away; the old sessions in the window are replaced', () => {

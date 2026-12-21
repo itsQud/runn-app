@@ -30,6 +30,7 @@ import { startBackups } from './backup.ts';
 import { ensureDemoAccounts } from './seed.ts';
 import { adjustPendingFlags } from './availabilityPlan.ts';
 import { versionLabel } from './version.ts';
+import { ensureAdaptivePlan, migrateRunnersToAdaptivePlan } from './adaptivePlan.ts';
 
 try {
   process.loadEnvFile('.env.local');
@@ -131,6 +132,8 @@ if (!process.env.ANTHROPIC_API_KEY) {
 }
 applyServerOverrides();
 ensureDemoAccounts();
+migrateRunnersToAdaptivePlan();
+ensureAdaptivePlan();
 adjustPendingFlags();
 startDailyUpdate();
 startPlanRequestJobs();

@@ -3,6 +3,7 @@ import { hashPassword, newInviteCode, randomUUID, USER_COLUMNS, type User } from
 import { get, run } from './db.ts';
 import { currentLang, type Lang } from './i18n.ts';
 import { claimLegacyConnections } from './legacy.ts';
+import { startOnAdaptivePlan } from './adaptivePlan.ts';
 
 export interface NewAccount {
   name: string;
@@ -35,5 +36,6 @@ export function createAccount(a: NewAccount): User {
     new Date().toISOString(),
   );
   if (isFirstRealRunner) claimLegacyConnections(id);
+  if (a.role === 'runner') startOnAdaptivePlan(id);
   return get<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`, id)!;
 }

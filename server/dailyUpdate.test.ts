@@ -7,6 +7,8 @@ import { dailyQueue, planEmailFor, zonedNow } from './dailyUpdate.ts';
 import { setPlanEmails, unsubscribe, unsubscribeUrl, wantsPlanEmails } from './email.ts';
 import type { DailyRecommendation } from './runnTrainer.ts';
 
+process.env.RUNN_TRAINER = '1'; // removed from the app; the server code still has its tests
+
 test('the daily hour is read in Vilnius time, not the server’s UTC', () => {
   // 05:30 UTC in December is 07:30 in Vilnius.
   assert.deepEqual(zonedNow(new Date('2026-12-12T05:30:00Z'), 'Europe/Vilnius'), { day: '2026-12-12', hour: 7 });

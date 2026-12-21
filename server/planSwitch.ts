@@ -171,7 +171,7 @@ export async function previewSwitch(actor: User, runnerId: string, planId: strin
     const p = getPlan(planId);
     if (!p?.live || p.hidden) throw new HttpError(404, t('That plan is not in the catalog.'));
   }
-  if (writing.has(runner.id)) throw new HttpError(409, t('The Runn trainer is already writing your plan.'));
+  if (writing.has(runner.id)) throw new HttpError(409, t('The plan is already being written.'));
   writing.add(runner.id);
   try {
     const request: AiPlanRequest = { ...baseRequest(runner), usePlanId: planId, startDate: startDateFor(start) };

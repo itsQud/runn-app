@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { PromoBanner } from '../../components/PromoBanner';
 import { getLang, locale, t } from '../../i18n/i18n';
 import { LanguageSwitch } from '../../i18n/LanguageSwitch';
 import { href } from '../../router';
@@ -311,14 +310,6 @@ function Pricing() {
       highlight: false,
     },
     {
-      name: t('Runn trainer'),
-      price: t('30 days free'),
-      note: t('then 8,90 € a month · cancel any time'),
-      text: t('An AI running coach every day. On its own, or next to your personal trainer.'),
-      items: [t('Daily recommendation from your sleep'), t('Auto mode re-schedules your day'), t('Insights on every run'), t('Calendar insights')],
-      highlight: true,
-    },
-    {
       name: t('Trainer'),
       price: t('€0'),
       note: t('during the beta'),
@@ -333,9 +324,9 @@ function Pricing() {
         <Reveal className="text-center">
           <Eyebrow>{t('Pricing')}</Eyebrow>
           <h2 className="mt-4 font-headline text-4xl md:text-6xl font-semibold tracking-[-0.03em] text-ink">{t('Free to start. Fair to grow.')}</h2>
-          <p className="mx-auto mt-4 max-w-xl font-body text-lg text-on-surface-variant">{t('Runn is free for runners and trainers. The optional RUNN Trainer subscription adds daily recommendations and activity insights for 8,90 € a month after the first 30 days. Without a trainer you can build a plan for your goal race for free.')}</p>
+          <p className="mx-auto mt-4 max-w-xl font-body text-lg text-on-surface-variant">{t('Runn is free for runners and trainers. Without a trainer you can build a plan for your goal race for free.')}</p>
         </Reveal>
-        <div className="mt-14 grid gap-5 lg:grid-cols-3 lg:items-stretch">
+        <div className="mt-14 grid gap-5 lg:grid-cols-2 lg:items-stretch">
           {plans.map((pl, i) => (
             <Reveal key={pl.name} delay={i * 0.08}>
               <div className={`relative flex h-full flex-col rounded-[32px] p-8 transition-transform duration-500 hover:-translate-y-1 ${pl.highlight ? 'bg-brand text-white shadow-[0_30px_60px_-20px_rgba(49,92,70,0.6)] lg:scale-[1.03]' : 'bg-surface-container-lowest text-on-surface'}`}>
@@ -354,7 +345,7 @@ function Pricing() {
                   ))}
                 </ul>
                 <a href={href.signup} className={`mt-auto pt-8`}>
-                  <span className={`${pl.highlight ? cta.light : cta.primary} w-full`}>{pl.highlight ? t('Try 30 days free') : t('Start free')}</span>
+                  <span className={`${pl.highlight ? cta.light : cta.primary} w-full`}>{t('Start free')}</span>
                 </a>
               </div>
             </Reveal>
@@ -367,10 +358,10 @@ function Pricing() {
 
 function Faq() {
   const qs: [string, string][] = [
-    [t('Is Runn really free?'), t('Yes. Runners and trainers use Runn for free. The optional RUNN Trainer subscription adds daily recommendations, Auto mode and insights on every run. Without a trainer you can build a plan for your goal race for free.')],
+    [t('Is Runn really free?'), t('Yes. Runners and trainers use Runn for free. Without a trainer you can build a plan for your goal race for free.')],
     [t('Which watches and apps work?'), t('See Settings → Data sources for current availability. New Garmin links are paused until the official integration is available.')],
     [t('How does the goal prediction work?'), t('It estimates your fitness (VDOT) from recent runs and heart rate, adds the expected gain until race day based on how well you follow the plan, and adjusts for weekly volume and long runs. It is an estimate, and it explains its reasons.')],
-    [t('Do I need a trainer?'), t('No. Set a goal race and build a plan for it, or enter a personal trainer’s invite code. The optional RUNN Trainer subscription adds daily recommendations and activity insights; it does not replace your human trainer’s plan.')],
+    [t('Do I need a trainer?'), t('No. Set a goal race and build a plan for it, or enter a personal trainer’s invite code.')],
     [t('Is my Garmin password stored?'), t('Runn no longer asks for a Garmin password. You can disconnect an earlier Garmin link at any time.')],
   ];
   return (
@@ -454,11 +445,6 @@ export function Landing() {
         <Features />
         <ForWho />
         <Numbers />
-        <section className="bg-surface px-5 pb-6 pt-2 md:px-8 md:pb-10">
-          <div className="mx-auto max-w-7xl">
-            <PromoBanner cta={{ href: href.signup, label: t('Start free') }} />
-          </div>
-        </section>
         <Pricing />
         <Faq />
         <FinalCta />

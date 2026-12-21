@@ -6,7 +6,7 @@ import { btn } from './components/styles';
 import { AuthPage } from './pages/AuthPage';
 import { Landing } from './pages/landing/Landing';
 import { ProgressCenterHome, RunnerCenterPage } from './pages/runner/ProgressCenter';
-import { RunnerActivitiesPage, RunnerAdaptiveCoachPage, RunnerCalendarPage, RunnerProgressPage } from './pages/runner/RunnerPages';
+import { RunnerActivitiesPage, RunnerCalendarPage, RunnerProgressPage } from './pages/runner/RunnerPages';
 import { DataSources } from './pages/settings/DataSources';
 import { CoachPage, ProfileSettings } from './pages/settings/ProfileSettings';
 import { Roster } from './pages/trainer/Roster';
@@ -50,8 +50,6 @@ function RunnerRoutes({ route, isAdmin }: { route: Route; isAdmin: boolean }) {
       return <RunnerCenterPage key={route.name} section={route.name} />;
     case 'calendar':
       return <RunnerCalendarPage />;
-    case 'adaptive-coach':
-      return <RunnerAdaptiveCoachPage />;
     case 'activities':
       return <RunnerActivitiesPage />;
     case 'progress':

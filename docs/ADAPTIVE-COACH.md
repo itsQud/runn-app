@@ -1,5 +1,7 @@
 # RUNN Coach — one weekly plan engine
 
+> **Removed from the app on 21 December 2026.** There are no screens for it any more. The server code below stays switched off (`RUNN_ADAPTIVE_COACH` is not set) and saved rows were kept. The rest of this page describes how it worked.
+
 ## Purpose
 
 The app exposes one weekly planning feature to self-coached runners: **RUNN coach**. Its deterministic plan logic lives in `server/adaptiveCoach/engine.ts`; the HTTP route and calendar write are in `server/routes/adaptiveCoach.ts`. “Adaptive coach” is the old internal module name, not another user-facing trainer.

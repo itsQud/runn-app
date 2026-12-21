@@ -5,27 +5,6 @@ import { t } from '../i18n/i18n';
 
 export const SECTION_PAGES = (): { page: string; icon: string; sections: { key: string; label: string }[] }[] => [
   {
-    page: t('Today'),
-    icon: 'today',
-    sections: [
-      { key: 'today.connect', label: t('Connect Garmin or Strava') },
-      { key: 'today.aiPlan', label: t('Runn trainer · plan') },
-      { key: 'today.daily', label: t('Runn trainer · daily recommendation') },
-      { key: 'today.recovery', label: t('Sleep and recovery') },
-      { key: 'today.today', label: t('Today') },
-      { key: 'today.week', label: t('This week') },
-      { key: 'today.weekStrip', label: t('Coming up') },
-      { key: 'today.nutrition', label: t('Nutrition') },
-      { key: 'today.recent', label: t('Latest activity') },
-      { key: 'today.goal', label: t('Goal') },
-    ],
-  },
-  {
-    page: t('Activities'),
-    icon: 'directions_run',
-    sections: [{ key: 'activity.insights', label: t('Runn trainer insights') }],
-  },
-  {
     page: t('Goal'),
     icon: 'flag',
     sections: [

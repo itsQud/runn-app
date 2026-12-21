@@ -1,9 +1,9 @@
-// Admin: overview numbers, users and their groups, which cards each group sees, and the Runn
-// trainer for each runner. Only admins reach it (#/admin/...).
+// Admin: overview numbers, users and their groups, and which cards
+// each group sees. Only admins reach it (#/admin/...).
 import { useMemo, useState } from 'react';
 import { api, errorText } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
-import { formatDate, todayIso, addDays } from '../../lib/format';
+import { formatDate } from '../../lib/format';
 import { SECTION_PAGES } from '../../lib/sections';
 import { locale, num, t } from '../../i18n/i18n';
 import { Card, CardTitle, ErrorNote, Icon, Loading, Page, PageHeader } from '../../components/ui';
@@ -14,14 +14,14 @@ import { RequestLogs } from './RequestLogs';
 import { AdminPlans } from '../plans/AdminPlans';
 
 import type { AdminTab } from '../../router';
-const ADMIN_TABS: AdminTab[] = ['overview', 'users', 'groups', 'plans', 'runn-trainer', 'trainer-settings', 'translations', 'sync-log', 'claude-log'];
+const ADMIN_TABS: AdminTab[] = ['overview', 'users', 'groups', 'plans', 'trainer-settings', 'translations', 'sync-log', 'claude-log'];
 
 interface Stats {
   visitors: { today: number; last7: number; last30: number };
   signups: { last7: number; last30: number };
   purchases: { total: number; revenueEur: number; last30: number };
   users: { total: number; runners: number; trainers: number; demo: number };
-  runnTrainer: { total: number; paid: number; admin: number; free: number; freeForAll: boolean };
+  stillPaying: number;
   daily: { date: string; visitors: number; signups: number; purchases: number }[];
 }
 
@@ -43,7 +43,7 @@ interface AdminUser {
   createdAt: string;
   lastSyncAt: string | null;
   groups: { id: string; name: string }[];
-  runnTrainer: { active: boolean; provider: string | null; status: string | null; endsOn: string | null; renewsOn: string | null } | null;
+  stillPaying: boolean;
 }
 
 const TAB_META: Record<AdminTab, { label: () => string; icon: string }> = {
@@ -51,7 +51,6 @@ const TAB_META: Record<AdminTab, { label: () => string; icon: string }> = {
   users: { label: () => t('Users'), icon: 'group' },
   groups: { label: () => t('Groups & cards'), icon: 'dashboard_customize' },
   plans: { label: () => t('Training plans'), icon: 'list_alt' },
-  'runn-trainer': { label: () => t('Runn trainer'), icon: 'neurology' },
   'trainer-settings': { label: () => t('Training intensity'), icon: 'tune' },
   translations: { label: () => t('Translations'), icon: 'translate' },
   'sync-log': { label: () => t('Sync log'), icon: 'sync' },
@@ -80,7 +79,6 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
       {tab === 'users' && <Users />}
       {tab === 'groups' && <Groups />}
       {tab === 'plans' && <AdminPlans />}
-      {tab === 'runn-trainer' && <RunnTrainerAdmin />}
       {tab === 'trainer-settings' && <TrainerSettings />}
       {tab === 'translations' && <TranslationsAdmin />}
       {tab === 'sync-log' && <RequestLogs key="sync" kind="sync" />}
@@ -153,7 +151,6 @@ function DailyBars({ data, field, label }: { data: Stats['daily']; field: 'visit
 function Overview() {
   const { data, error, reload } = useApi<Stats>('/api/admin/stats');
   if (!data) return error ? <ErrorNote message={error} onRetry={reload} /> : <Loading />;
-  const rt = data.runnTrainer;
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -165,13 +162,8 @@ function Overview() {
           value={num(data.purchases.total)}
           note={t('{n} in 30 days · {eur} € in total', { n: num(data.purchases.last30), eur: num(data.purchases.revenueEur, 2) })}
         />
-        <Kpi icon="neurology" label={t('Runners with the Runn trainer')} value={num(rt.total)} note={t('{paid} paid · {admin} given by admin · {free} free', { paid: rt.paid, admin: rt.admin, free: rt.free })} />
+        <Kpi icon="credit_card" label={t('Old subscriptions still paying')} value={num(data.stillPaying)} note={t('The subscription is no longer offered. Cancel these in Stripe.')} />
       </div>
-      {rt.freeForAll && (
-        <p className="rounded-xl bg-primary-fixed/40 p-3 text-sm font-body text-on-surface flex items-center gap-2">
-          <Icon name="info" className="text-base text-primary" /> {t('Testing mode is on (RUNN_TRAINER_FREE): every runner has the Runn trainer for free.')}
-        </p>
-      )}
       <Card className="p-6 grid md:grid-cols-3 gap-6">
         <DailyBars data={data.daily} field="visitors" label={t('Visitors per day, last 30 days')} />
         <DailyBars data={data.daily} field="signups" label={t('New accounts per day')} />
@@ -243,7 +235,7 @@ function Users() {
               <th className="p-3 font-semibold">{t('User')}</th>
               <th className="p-3 font-semibold">{t('Role')}</th>
               <th className="p-3 font-semibold">{t('Groups')}</th>
-              <th className="p-3 font-semibold">{t('Runn trainer')}</th>
+              <th className="p-3 font-semibold">{t('Old subscription')}</th>
               <th className="p-3 font-semibold">{t('Joined')}</th>
               <th className="p-3 font-semibold">{t('Admin')}</th>
             </tr>
@@ -290,7 +282,7 @@ function Users() {
                     </div>
                   )}
                 </td>
-                <td className="p-3 text-xs font-label text-on-surface-variant">{u.runnTrainer ? trainerStatus(u) : '–'}</td>
+                <td className="p-3 text-xs font-label text-on-surface-variant">{u.stillPaying ? t('Still paying') : '–'}</td>
                 <td className="p-3 text-xs font-label text-on-surface-variant whitespace-nowrap">{formatDate(u.createdAt.slice(0, 10), { year: 'numeric', month: 'short', day: 'numeric' })}</td>
                 <td className="p-3">
                   <input
@@ -307,18 +299,9 @@ function Users() {
           </tbody>
         </table>
       </Card>
-      <p className="text-xs font-label text-on-surface-variant">{t('Built-in groups follow the account (role, Runn trainer, demo). Custom groups are set here by hand.')}</p>
+      <p className="text-xs font-label text-on-surface-variant">{t('Built-in groups follow the account (role, demo). Custom groups are set here by hand.')}</p>
     </div>
   );
-}
-
-function trainerStatus(u: AdminUser): string {
-  const r = u.runnTrainer!;
-  if (!r.active) return r.endsOn ? t('Ended {date}', { date: formatDate(r.endsOn.slice(0, 10), { month: 'short', day: 'numeric' }) }) : t('Off');
-  const how =
-    r.provider === 'stripe' ? t('Paid') : r.provider === 'admin' ? t('Given by admin') : r.provider === 'beta' ? t('Free (testing)') : r.provider === 'demo' ? t('Demo') : t('Test payment');
-  const until = r.endsOn ? t('until {date}', { date: formatDate(r.endsOn.slice(0, 10), { month: 'short', day: 'numeric' }) }) : r.renewsOn ? t('renews {date}', { date: formatDate(r.renewsOn.slice(0, 10), { month: 'short', day: 'numeric' }) }) : '';
-  return [how, until].filter(Boolean).join(' · ');
 }
 
 // ---------- Groups & cards ----------
@@ -429,107 +412,6 @@ function Groups() {
         </ul>
         <p className="mt-3 text-xs font-label text-on-surface-variant">{t('Add people to a custom group on the Users tab.')}</p>
       </Card>
-    </div>
-  );
-}
-
-// ---------- Runn trainer ----------
-
-function RunnTrainerAdmin() {
-  const { data, error, reload, act, busy } = useAdminUsers();
-  const [filter, setFilter] = useState<'all' | 'active' | 'paid'>('active');
-  const [dates, setDates] = useState<Record<string, string>>({});
-  if (!data) return error ? <ErrorNote message={error} onRetry={reload} /> : <Loading />;
-  const runners = data.users.filter((u) => u.role === 'runner' && u.runnTrainer);
-  const shown = runners.filter((u) => (filter === 'all' ? true : filter === 'paid' ? u.runnTrainer!.provider === 'stripe' && u.runnTrainer!.active : u.runnTrainer!.active));
-  const defaultUntil = addDays(todayIso(), 30);
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('Show')}>
-        {(
-          [
-            ['active', t('With the Runn trainer')],
-            ['paid', t('Paying')],
-            ['all', t('All runners')],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={filter === id}
-            onClick={() => setFilter(id)}
-            className={`rounded-full px-3 py-1.5 text-xs font-label font-semibold border ${filter === id ? 'border-primary bg-primary-fixed text-on-primary-fixed' : 'border-outline-variant/60 text-on-surface-variant'}`}
-          >
-            {label} ({runners.filter((u) => (id === 'all' ? true : id === 'paid' ? u.runnTrainer!.provider === 'stripe' && u.runnTrainer!.active : u.runnTrainer!.active)).length})
-          </button>
-        ))}
-      </div>
-      <ErrorNote message={error} />
-      <Card className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs font-label text-on-surface-variant border-b border-outline-variant/40">
-              <th className="p-3 font-semibold">{t('Runner')}</th>
-              <th className="p-3 font-semibold">{t('Status')}</th>
-              <th className="p-3 font-semibold">{t('Active until')}</th>
-              <th className="p-3 font-semibold" />
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((u) => {
-              const r = u.runnTrainer!;
-              const until = dates[u.id] ?? (r.provider === 'admin' && r.endsOn ? r.endsOn.slice(0, 10) : defaultUntil);
-              const isPaid = r.provider === 'stripe' && r.active;
-              return (
-                <tr key={u.id} className="border-b border-outline-variant/20">
-                  <td className="p-3">
-                    <p className="font-label font-semibold text-on-surface">{u.name}</p>
-                    <p className="text-xs font-body text-on-surface-variant">{u.email}</p>
-                  </td>
-                  <td className="p-3">
-                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-label font-semibold ${r.active ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container-high text-on-surface-variant'}`}>
-                      <Icon name={r.active ? 'check_circle' : 'block'} className="text-sm" filled /> {trainerStatus(u)}
-                    </span>
-                  </td>
-                  <td className="p-3">
-                    <input type="date" className={`${inputClass} py-1.5 max-w-40`} value={until} min={todayIso()} disabled={isPaid} onChange={(e) => setDates({ ...dates, [u.id]: e.target.value })} />
-                  </td>
-                  <td className="p-3 whitespace-nowrap text-right">
-                    {isPaid ? (
-                      <span className="text-xs font-label text-on-surface-variant">{t('Managed by Stripe')}</span>
-                    ) : (
-                      <div className="flex justify-end gap-2">
-                        <button type="button" className={btn.secondary} disabled={busy === u.id} onClick={() => void act(u.id, `/api/admin/users/${u.id}/runn-trainer`, { active: true, until })}>
-                          {r.active && r.provider === 'admin' ? t('Update') : t('Turn on')}
-                        </button>
-                        <button type="button" className={btn.ghost} disabled={busy === u.id} onClick={() => void act(u.id, `/api/admin/users/${u.id}/runn-trainer`, { active: true, until: null })}>
-                          {t('No end date')}
-                        </button>
-                        {r.active && r.provider === 'admin' && (
-                          <button type="button" className={`${btn.ghost} text-error`} disabled={busy === u.id} onClick={() => void act(u.id, `/api/admin/users/${u.id}/runn-trainer`, { active: false })}>
-                            {t('Turn off')}
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-            {shown.length === 0 && (
-              <tr>
-                <td colSpan={4} className="p-6 text-center text-sm font-body text-on-surface-variant">
-                  {t('Nobody here yet.')}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </Card>
-      <p className="text-xs font-label text-on-surface-variant">
-        {t('Turning it on here gives the Runn trainer without payment until the chosen day. Paid subscriptions are changed by the runner in Stripe.')}
-      </p>
     </div>
   );
 }

@@ -1,8 +1,6 @@
 // Side drawer (90% of the screen) with everything recorded for one activity.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useSection } from '../../lib/sections';
 import { useMe } from '../../auth/AuthContext';
-import { ActivityInsightPanel } from './RunnTrainer';
 import type { Activity, Source } from '../../lib/api';
 import { formatDate, formatDistance, formatDuration, formatPace, metresToUnit, unitLabel } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
@@ -318,7 +316,6 @@ export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: st
   const lt=useLang()==='lt';
   const me = useMe();
   const units = me.units;
-  const showInsights = useSection('activity.insights');
   const { data, error, loading, reload } = useApi<Response>(`/api/runners/${runnerId}/activities/${encodeURIComponent(activityId)}`);
   const [xMode, setXMode] = useState<'distance' | 'time'>('distance');
   const [hover, setHover] = useState<number | null>(null);
@@ -489,7 +486,6 @@ export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: st
               {s.relativeEffort != null && <Stat label={t('Relative effort')} value={num(s.relativeEffort, 0)} />}
               </div>
             </InfoDetails>}
-          {a && showInsights && <ActivityInsightPanel runnerId={runnerId} activityId={activityId} />}
           {d?.source === 'demo' && <p className="text-xs font-label text-on-surface-variant">{t('Demo activity: the recording is generated for trying out this screen.')}</p>}
           <div className="pb-4">
             <button type="button" className={btn.secondary} onClick={onClose}>

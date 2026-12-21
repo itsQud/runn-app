@@ -13,7 +13,6 @@ import { firstSentence, planFacts } from '../../lib/planDiff';
 import { Card, ErrorNote, Field, Icon, Loading, Modal } from '../ui';
 import { btn, inputClass } from '../styles';
 import { PlanWeeks } from '../../pages/runner/PlanWeeks';
-import { TrainerMark } from './RunnTrainer';
 import { useMe } from '../../auth/AuthContext';
 
 // ---------- Types (mirror server/planSwitch.ts) ----------
@@ -70,7 +69,16 @@ const shortDate = (d: string) => formatDate(d, { month: 'short', day: 'numeric' 
 
 // ---------- Marketplace ----------
 
-function PlanRow({ plan, current, onPick }: { plan: CatalogPlan; current: boolean; onPick: () => void }) {
+/** A runner on their own chooses straight away; with a trainer involved the next weeks are shown first. */
+function PickButton({ mode, busy, onPick }: { mode: Mode; busy: boolean; onPick: () => void }) {
+  return (
+    <button type="button" className={btn.secondary} disabled={busy} onClick={onPick}>
+      <Icon name={mode === 'self' ? 'check' : 'visibility'} className="text-base" /> {mode === 'self' ? t('Choose') : t('Try it on')}
+    </button>
+  );
+}
+
+function PlanRow({ plan, current, mode, busy, onPick }: { plan: CatalogPlan; current: boolean; mode: Mode; busy: boolean; onPick: () => void }) {
   const s = plan.style;
   const top = plan.rating.byLevel.slice().sort((a, b) => b.average - a.average)[0];
   return (
@@ -85,9 +93,7 @@ function PlanRow({ plan, current, onPick }: { plan: CatalogPlan; current: boolea
             <Icon name="check" className="text-sm" /> {t('Current')}
           </span>
         ) : (
-          <button type="button" className={btn.secondary} onClick={onPick}>
-            <Icon name="visibility" className="text-base" /> {t('Try it on')}
-          </button>
+          <PickButton mode={mode} busy={busy} onPick={onPick} />
         )}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-label text-on-surface-variant">
@@ -118,6 +124,21 @@ export function Marketplace({ runnerId, mode, onClose, onChanged }: { runnerId: 
   const [query, setQuery] = useState('');
   const [trying, setTrying] = useState<{ id: string | null; name: string; fits: boolean } | null>(null);
   const me = useMe();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string>();
+  const pick = async (p: { id: string | null; name: string; fits: boolean }) => {
+    if (mode !== 'self') return setTrying(p);
+    setBusy(true);
+    setFailed(undefined);
+    try {
+      await api('/api/me/plan', { method: 'PUT', json: { planId: p.id } });
+      onChanged();
+      onClose();
+    } catch (err) {
+      setFailed(errorText(err));
+      setBusy(false);
+    }
+  };
   // Only trainers (and admins) write plans; runners pick from the catalog.
   const canAuthor = me.role === 'trainer' || Boolean(me.isAdmin);
 
@@ -148,7 +169,7 @@ export function Marketplace({ runnerId, mode, onClose, onChanged }: { runnerId: 
     );
 
   return (
-    <Modal size="lg" variant="drawer" title={t('Explore plans')} subtitle={mode === 'trainer' ? t('Pick a plan, see the runner’s next weeks in it, then apply it.') : t('Pick a plan and see your own next weeks in it before you switch.')} onClose={onClose}>
+    <Modal size="lg" variant="drawer" title={t('Explore plans')} subtitle={mode === 'trainer' ? t('Pick a plan, see the runner’s next weeks in it, then apply it.') : mode === 'ask' ? t('Pick a plan and see your own next weeks in it before you switch.') : t('Pick the plan you want to train with. The workouts in your calendar stay.')} onClose={onClose}>
       {!data ? (
         error ? <ErrorNote message={error} /> : <Loading />
       ) : (
@@ -172,15 +193,14 @@ export function Marketplace({ runnerId, mode, onClose, onChanged }: { runnerId: 
                   <Icon name="check" className="text-sm" /> {t('Current')}
                 </span>
               ) : (
-                <button type="button" className={btn.secondary} onClick={() => setTrying({ id: null, name: t('Balanced (default)'), fits: true })}>
-                  <Icon name="visibility" className="text-base" /> {t('Try it on')}
-                </button>
+                <PickButton mode={mode} busy={busy} onPick={() => pick({ id: null, name: t('Balanced (default)'), fits: true })} />
               )}
             </li>
             {plans.map((p) => (
-              <PlanRow key={p.id} plan={p} current={p.id === data.currentPlanId} onPick={() => setTrying({ id: p.id, name: p.style.name, fits: p.fitsGoal })} />
+              <PlanRow key={p.id} plan={p} current={p.id === data.currentPlanId} mode={mode} busy={busy} onPick={() => pick({ id: p.id, name: p.style.name, fits: p.fitsGoal })} />
             ))}
           </ul>
+          <ErrorNote message={failed} />
           {plans.length === 0 && data.plans.length > 0 && <p className="text-sm font-body text-on-surface-variant">{t('No plan matches.')}</p>}
           {canAuthor && (
             <a href={href.plans} className={btn.ghost}>
@@ -199,7 +219,9 @@ function Writing() {
   return (
     <div className="py-8 flex flex-col items-center text-center gap-4" role="status" aria-live="polite">
       <div className="relative">
-        <TrainerMark size="lg" />
+        <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-tertiary-container text-3xl text-on-primary shadow-sm">
+          <Icon name="route" />
+        </span>
         <span className="absolute -inset-2 rounded-3xl border-2 border-primary/30 animate-ping" />
       </div>
       <p className="font-headline text-lg text-on-surface">{t('Writing the next weeks in this plan…')}</p>
@@ -604,7 +626,7 @@ export function PlanHeader({ runnerId, self, hasTrainer, onChanged }: { runnerId
           )}
         </div>
 
-        {s.updateAvailable && <p className="text-sm font-label text-on-surface-variant">{t('A newer version of this plan is out. Try it on from Explore plans.')}</p>}
+        {s.updateAvailable && <p className="text-sm font-label text-on-surface-variant">{t('A newer version of this plan is out.')}</p>}
         {s.retired && <p className="text-sm font-label text-on-surface-variant">{t('This plan is no longer in the marketplace. Your sessions stay as they are.')}</p>}
 
         {p && self && (

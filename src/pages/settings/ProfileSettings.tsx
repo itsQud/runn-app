@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
-import { errorText, type Units } from '../../lib/api';
-import { canOpenRunnCoach, defaultsToRunnCoach } from '../../lib/adaptiveCoachEntry';
-import { RunnTrainerSettings } from '../../components/runner/RunnTrainer';
+import { api, errorText, type Units } from '../../lib/api';
 import { PlanCatalog } from '../plans/PlanCatalog';
 import { RunnerLevelCard } from '../../components/runner/RunnerLevelCard';
 import { Card, CardTitle, ErrorNote, Field, Icon, Page, PageHeader } from '../../components/ui';
@@ -154,16 +152,40 @@ function PersonalTrainer() {
   );
 }
 
+/** Only for someone whose old subscription still renews in Stripe: the way to stop paying. */
+function StillPayingNote() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const cancel = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const r = await api<{ url?: string }>('/api/me/subscription/cancel', { method: 'POST' });
+      if (r.url) window.location.href = r.url;
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="rounded-2xl border border-outline-variant/40 p-5 space-y-3">
+      <p className="font-body text-on-surface">{t('Your subscription is no longer offered, but the monthly payment is still on.')}</p>
+      <button type="button" className={btn.primary} disabled={busy} onClick={() => void cancel()}>
+        {t('Cancel the payment')}
+      </button>
+      <ErrorNote message={error} />
+    </div>
+  );
+}
+
 export function CoachCard() {
   // With a personal trainer, the trainer writes the plan: no catalog choice to make.
   const me=useMe();
   const coachId = me.coachId;
-  const runnCoachAvailable=canOpenRunnCoach(me);
   return (
     <Card className="p-6">
-      <div id="runn-trainer" className="space-y-4">
-        {runnCoachAvailable && <a className={defaultsToRunnCoach(me)?btn.primary:btn.secondary} href={href.adaptiveCoach}>{t('Runn coach')}</a>}
-        {(!runnCoachAvailable || me.runnTrainer?.active) && <RunnTrainerSettings />}
+      <div className="space-y-4">
+        {me.stillPaying && <StillPayingNote />}
         {!coachId && <PlanCatalog />}
         <PersonalTrainer />
       </div>
@@ -201,34 +223,6 @@ function InviteCodeCard() {
   );
 }
 
-/** Runner: the email after the daily update when the plan changes. */
-function EmailUpdatesCard() {
-  const me = useMe();
-  const { updateMe } = useAuth();
-  const [error, setError] = useState<string>();
-  return (
-    <Card className="p-6">
-      <CardTitle>{t('Emails')}</CardTitle>
-      <label className="flex items-start gap-3 cursor-pointer">
-        <input
-          type="checkbox"
-          className="mt-1 h-5 w-5 accent-[var(--color-primary)]"
-          checked={me.emailUpdates ?? true}
-          onChange={(e) => {
-            setError(undefined);
-            void updateMe({ emailUpdates: e.target.checked }).catch((x: unknown) => setError(errorText(x)));
-          }}
-        />
-        <span>
-          <span className="block font-label font-semibold text-on-surface">{t('Email me when my plan changes')}</span>
-          <span className="block text-sm font-body text-on-surface-variant">{t('Every morning Runn updates your data and plan. If the Runn trainer changes or suggests changing today’s session, you get a short email.')}</span>
-        </span>
-      </label>
-      <ErrorNote message={error} />
-    </Card>
-  );
-}
-
 export function ProfileSettings() {
   const me = useMe();
   const showLevel = useSection('settings.level');
@@ -239,7 +233,6 @@ export function ProfileSettings() {
       <div className="ritmas-profile-grid">
         <ProfileCard />
         <div className="grid min-w-0 content-start gap-4">
-          {me.role === 'runner' && <EmailUpdatesCard />}
           {me.role === 'runner' && (
             <a href={href.welcome} className="flex items-center gap-3 min-w-0 min-h-14 rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-4 text-sm font-label text-on-surface hover:bg-surface-container-low">
               <Icon name="quiz" className="text-xl text-primary" />
@@ -255,7 +248,7 @@ export function ProfileSettings() {
   );
 }
 
-/** Settings → Trainer: personal trainer and the Runn trainer. */
+/** Settings → Trainer: the plan catalog and the personal trainer. */
 export function CoachPage() {
   return (
     <Page>

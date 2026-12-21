@@ -1,4 +1,6 @@
-// Runn trainer subscription: 8.90 € a month, on top of (or instead of) a personal trainer.
+// Runn trainer subscription. No longer offered: it is off unless RUNN_TRAINER=1, and the app has no screens for it.
+// Stripe webhooks and canceling keep working, so an old subscription can still be ended.
+// It was 8.90 € a month, on top of (or instead of) a personal trainer.
 // Payments go through Stripe Checkout when STRIPE_SECRET_KEY and STRIPE_PRICE_ID are set.
 // Without Stripe, a development server offers a test switch so the features can be tried;
 // in production it refuses until payments are configured.
@@ -33,6 +35,18 @@ export function billingMode(): BillingMode {
 const subRow = (userId: string) =>
   get<Row>('SELECT status, current_period_end, cancel_at_period_end, provider, stripe_customer_id, stripe_subscription_id FROM subscriptions WHERE user_id = ?', userId);
 
+/** The Runn trainer was removed from the app; nobody has it and nobody can start it. */
+export const runnTrainerOffered = () => process.env.RUNN_TRAINER === '1';
+function requireOffered() {
+  if (!runnTrainerOffered()) throw new HttpError(410, t('The Runn trainer is no longer offered.'));
+}
+
+/** Someone whose Stripe subscription still renews, so they can be shown how to end it. */
+export function stillPaying(userId: string): boolean {
+  const s = subRow(userId);
+  return Boolean(s && s.provider === 'stripe' && !s.cancel_at_period_end && ['active', 'trialing', 'past_due'].includes(s.status));
+}
+
 /** While Runn is being tested, every runner (demo accounts too) gets the Runn trainer free: RUNN_TRAINER_FREE=1. */
 export const trainerFreeForAll = () => process.env.RUNN_TRAINER_FREE === '1';
 
@@ -43,7 +57,7 @@ export function leftRunnTrainer(userId: string): boolean {
 
 /** Does this runner have the Runn trainer right now? Demo runners always do (unless they left it). */
 export function hasRunnTrainer(user: Pick<User, 'id' | 'role' | 'is_demo'>): boolean {
-  if (user.role !== 'runner') return false;
+  if (!runnTrainerOffered() || user.role !== 'runner') return false;
   if (leftRunnTrainer(user.id)) return false;
   if (trainerFreeForAll()) return true;
   // Demo accounts have a public password: on a public server they'd spend our Anthropic credit,
@@ -68,7 +82,7 @@ export function subscriptionInfo(user: User) {
   if (left) {
     return { active: false, left: true, status: null, renewsOn: null, endsOn: null, trialAvailable: false, provider: null, autoMode: false, priceEur: RUNN_TRAINER_PRICE_EUR, billing: billingMode() };
   }
-  if (user.role === 'runner' && trainerFreeForAll() && !paid) {
+  if (user.role === 'runner' && runnTrainerOffered() && trainerFreeForAll() && !paid) {
     return { active: true, left: false, status: 'active' as const, renewsOn: null, endsOn: null, trialAvailable: false, provider: 'beta' as const, autoMode: Boolean(auto), priceEur: RUNN_TRAINER_PRICE_EUR, billing: billingMode() };
   }
   return {
@@ -113,6 +127,7 @@ function upsert(userId: string, fields: Partial<Row>) {
 // ---------- Test mode (development only) ----------
 
 export function startTestSubscription(user: User) {
+  requireOffered();
   if (billingMode() !== 'test') throw new HttpError(400, t('Test subscriptions are only available on a development server.'));
   const end = new Date(Date.now() + 30 * 86400_000).toISOString();
   rejoinRunnTrainer(user.id);
@@ -142,6 +157,7 @@ async function stripe<T>(path: string, params: Record<string, string>): Promise<
 
 /** A Stripe Checkout page for the monthly subscription. Returns the URL to send the runner to. */
 export async function checkoutUrl(user: User, appOrigin: string): Promise<string> {
+  requireOffered();
   if (billingMode() !== 'stripe') throw new HttpError(503, t('Payments are not set up on this server yet.'));
   const existing = subRow(user.id);
   const params: Record<string, string> = {
@@ -238,6 +254,7 @@ export function handleStripeEvent(event: { type: string; data: { object: Record<
 
 /** An admin turns the Runn trainer on (until a date, or open-ended) or off for a runner. */
 export function adminSetRunnTrainer(userId: string, active: boolean, until: string | null) {
+  if (active) requireOffered();
   const now = new Date().toISOString();
   if (active) rejoinRunnTrainer(userId);
   if (active) upsert(userId, { status: 'active', provider: 'admin', cancel_at_period_end: 0, current_period_end: until ? new Date(`${until}T23:59:59`).toISOString() : null });
@@ -253,7 +270,7 @@ export function recordPurchase(userId: string | null, amountEur: number, provide
 
 /** A runner who never had the Runn trainer in any form can start the free month. */
 export function trialAvailable(user: Pick<User, 'id' | 'role' | 'is_demo'>): boolean {
-  return user.role === 'runner' && !user.is_demo && !subRow(user.id) && !leftRunnTrainer(user.id);
+  return runnTrainerOffered() && user.role === 'runner' && !user.is_demo && !subRow(user.id) && !leftRunnTrainer(user.id);
 }
 
 // ---------- Leaving the Runn trainer (and coming back) ----------

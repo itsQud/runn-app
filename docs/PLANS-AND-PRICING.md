@@ -1,5 +1,7 @@
 # Plans, plan length and pricing
 
+> **Later on 21 December 2026** Paulius had the RUNN coach and the paid Runn trainer removed from the app. Runners on their own now choose a plan without a preview; only trainers preview and apply weeks. Nothing is sold, so the monthly price below no longer applies.
+
 Status: **phase 1 shipped** (Igno planas in the catalog, switching restored). Phases 2–4 are proposals agreed with Paulius on 21 December 2026 and are not built yet.
 
 ## Why

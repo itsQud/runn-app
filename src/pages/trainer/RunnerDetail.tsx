@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, errorText, type CalendarDay, type DailyRecommendation, type Insights, type RunnerOverview, type Units } from '../../lib/api';
+import { api, errorText, type CalendarDay, type Insights, type RunnerOverview, type Units } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
 import { href, type RunnerTab } from '../../router';
 import { ActivityList } from '../../components/runner/ActivityList';
@@ -24,25 +24,17 @@ const TABS: { tab: RunnerTab; label: () => string; icon: string }[] = [
   { tab: 'progress', label: () => t('Goal'), icon: 'flag' },
 ];
 
-/** The runner's Today, as they see it: today's session (with the Runn trainer's change) and recovery. */
+/** The runner's Today, as they see it: today's session and recovery. */
 function RunnerToday({ id, units, coachNote }: { id: string; units: Units; coachNote: string }) {
   const today = todayIso();
   const day = useApi<{ days: CalendarDay[] }>(`/api/runners/${id}/calendar?from=${today}&to=${today}`);
-  const daily = useApi<{ active: boolean; recommendation: DailyRecommendation | null }>(`/api/runners/${id}/daily`);
   return (
     <>
       <TodayCard
-        runnerId={id}
-        self={false}
         day={day.data?.days.find((d) => d.date === today)}
         loading={day.loading}
         units={units}
-        rec={daily.data?.recommendation ?? null}
         restNote={coachNote}
-        onChanged={() => {
-          day.reload();
-          daily.reload();
-        }}
       />
       <RecoveryCard runnerId={id} self={false} />
     </>

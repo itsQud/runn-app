@@ -4,11 +4,10 @@ import { RunningBackgroundFields } from '../../components/runner/RunningBackgrou
 // Runner onboarding retains the existing progression and saves; Ritmas owns presentation only.
 import { PlanPickerCompact } from '../plans/PlanCatalog';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useAuth, useMe } from '../../auth/AuthContext';
+import { useAuth } from '../../auth/AuthContext';
 import { api, errorText } from '../../lib/api';
 import { addDays, formatDate, todayIso } from '../../lib/format';
 import { legacyLongRunDays, ONBOARDING_COUNTS, ONBOARDING_SESSION_TIERS, toggleChoice, WEEKDAYS_MON0, type OnboardingCount, type OnboardingSessionTier, type Weekday } from '../../lib/schedulePreferences';
-import { canOpenRunnCoach, defaultsToRunnCoach } from '../../lib/adaptiveCoachEntry';
 import { href } from '../../router';
 import { getLang, t } from '../../i18n/i18n';
 import './ritmas-onboarding.css';
@@ -20,7 +19,7 @@ import { inputClass as baseInput } from '../../components/styles';
 
 // Fields use the wizard's one text size too.
 const inputClass = `${baseInput} !text-base md:!text-lg`;
-import { BigIcon, PlanBuildScreen } from './PlanBuild';
+import { BigIcon, AllSetScreen } from './PlanBuild';
 import { IntegrationsProvider, useIntegrations } from '../../integrations/IntegrationsContext';
 
 const SESSION_TIME_LABELS:Record<OnboardingSessionTier,[string,string]>={
@@ -130,7 +129,6 @@ export function Onboarding() {
 }
 
 function Wizard() {
-  const me = useMe();
   const { coach, joinCoach, refreshMe } = useAuth();
   const { garmin, garminLogin, garminMfa } = useIntegrations();
   const [gEmail, setGEmail] = useState('');
@@ -147,35 +145,31 @@ function Wizard() {
   const [otherKm, setOtherKm] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  // After the last question: a trainer-managed plan request, if this account uses that workflow.
-  const runnCoachAvailable=canOpenRunnCoach(me);
-  const runnCoachDefault=defaultsToRunnCoach(me);
-  const [finished, setFinished] = useState<{ request: Record<string, unknown> | null } | null>(null);
+  const [finished, setFinished] = useState(false);
 
   useEffect(() => {
     void api<OnboardingState>('/api/me/onboarding').then((s) => {
       setState(s);
-      setA({ ...(!runnCoachAvailable ? s.suggestions?.answers ?? {} : {}), ...(s.profile?.answers ?? {}) });
+      setA({ ...(s.suggestions?.answers ?? {}), ...(s.profile?.answers ?? {}) });
     });
-  }, [runnCoachAvailable]);
+  }, []);
 
   const setRace = (patch: Partial<Race>) =>
     setA((x) => ({ ...x, race: { name: '', date: '', distanceM: 0, surface: 'road', targetTimeS: null, ...x.race, ...patch } }));
-  const watchAsked = !runnCoachAvailable && state && !state.connected.garmin && !state.connected.strava;
+  const watchAsked = state && !state.connected.garmin && !state.connected.strava;
 
   // Order: race → aim → running now → schedule → injury → watch → who plans.
   const screens = useMemo(() => {
     const s: string[] = ['runningPattern', 'runningBackground', 'race'];
     if (a.hasRace) s.push('raceForm');
     if (!a.hasRace) s.push('aim'); // a clear race goal says what they want
-    s.push('load', 'maxHr', 'schedule');
-    if(!runnCoachAvailable)s.push('injury');
+    s.push('load', 'maxHr', 'schedule', 'injury');
     if (watchAsked) s.push('watch');
     // Chose Garmin: sign in right here (or skip it for later).
     if (watchAsked && garmin.legacySignInAvailable === true && a.watch === 'garmin') s.push('garmin');
     s.push('coaching');
     return s;
-  }, [a.hasRace, a.watch, runnCoachAvailable, watchAsked, garmin.legacySignInAvailable]);
+  }, [a.hasRace, a.watch, watchAsked, garmin.legacySignInAvailable]);
   const currentStep = Math.min(step, screens.length - 1);
   const screen = screens[currentStep];
   const lt = getLang() === 'lt';
@@ -198,7 +192,7 @@ function Wizard() {
     injury: Boolean(x.injury),
     watch: Boolean(x.watch),
     garmin: garmin.connected,
-    coaching: x.coaching === 'runn' || x.coaching === 'later' || (x.coaching === 'trainer' && Boolean(coach)),
+    coaching: x.coaching === 'later' || (x.coaching === 'trainer' && Boolean(coach)),
   });
   const ready = readyWith(a);
 
@@ -278,17 +272,9 @@ function Wizard() {
     setBusy(true);
     setError(undefined);
     try {
-      // The optional RUNN Trainer subscription starts its trial; the built-in weekly coach is available separately.
-      if (!runnCoachAvailable && answers.coaching === 'runn' && !me.runnTrainer?.active && me.runnTrainer?.trialAvailable) {
-        await api('/api/me/subscription/checkout', { method: 'POST' });
-      }
-      const out = await api<{ request: Record<string, unknown> | null }>('/api/me/onboarding/finish', { method: 'POST', json: { answers } });
+      await api('/api/me/onboarding/finish', { method: 'POST', json: { answers } });
       await refreshMe();
-      if(runnCoachDefault&&(answers.coaching==='runn'||answers.coaching==='both')){
-        window.location.hash=href.adaptiveCoach;
-        return;
-      }
-      setFinished({request:runnCoachAvailable?null:out.request});
+      setFinished(true);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -519,7 +505,7 @@ function Wizard() {
         <>
           <Question
             label={t('Which weekdays can you run?')}
-            note={runnCoachAvailable?t('Choose every day you are available. You can set minutes for each day in the RUNN coach.'):t('Select all options that work for you.')}
+            note={t('Select all options that work for you.')}
             values={runningDaysFor(a)}
             cols={3}
             onChange={(v: Weekday) => {
@@ -547,7 +533,7 @@ function Wizard() {
             options={weekdayOptions.map(o=>({...o,disabled:!runningDaysFor(a).includes(o.value)}))}
           />
           <Question
-            label={runnCoachAvailable?(lt?'Kiek laiko gali skirti vienam bėgimui?':'How much time can you spend on one run?'):t('Time for a run on a weekday?')}
+            label={t('Time for a run on a weekday?')}
             value={a.weekdayTime}
             cols={3}
             delay={0.16}
@@ -634,21 +620,15 @@ function Wizard() {
     case 'coaching':
       body = (
         <>
-          {!busy && !runnCoachAvailable && <PlanPickerCompact />}
+          {!busy && <PlanPickerCompact />}
           <Question
             label={t('Who will plan your training?')}
-            value={a.coaching === 'both' ? 'runn' : a.coaching}
+            value={a.coaching}
             cols={1}
             onChange={(v) => pick({ coaching: v })}
             options={[
-              ...(!runnCoachAvailable || runnCoachDefault ? [{
-                value: 'runn' as const,
-                label: runnCoachDefault ? t('Runn coach') : t('Runn trainer'),
-                icon: 'neurology',
-                text: runnCoachAvailable ? t('Set up the RUNN coach. Your activity history is used only after you consent.') : t('Daily recommendations, activity analysis and calendar insights. Your human trainer keeps ownership of your training plan.'),
-              }] : []),
               { value: 'trainer', label: t('Enter a trainer’s code'), icon: 'sports', text: t('Your personal trainer writes the plan.') },
-              { value: 'later', label: t('I’ll decide later'), icon: 'schedule' },
+              { value: 'later', label: t('I’ll train on my own'), icon: 'directions_run', text: t('You can pick or change your plan any time in the calendar.') },
             ]}
           />
           {a.coaching === 'trainer' &&
@@ -664,18 +644,13 @@ function Wizard() {
                 </button>
               </div>
             ))}
-          {busy && a.coaching === 'runn' && (
-            <p className="wizard-rise flex items-center gap-2 text-primary">
-              <Icon name="progress_activity" className="text-xl animate-spin" /> {runnCoachAvailable ? t('Saving…') : t('Writing your plan…')}
-            </p>
-          )}
         </>
       );
       break;
   }
 
 
-  if (finished) return <PlanBuildScreen request={finished.request} allSetOnly={!finished.request} garminOn={garmin.connected} />;
+  if (finished) return <AllSetScreen />;
 
   return (
     <div className="ritmas-onboard fixed inset-0 z-50 font-body text-base md:text-lg text-on-surface">

@@ -1,6 +1,6 @@
 // Admin → request logs. Two tabs share this view:
 //   sync   – every Garmin / Strava request a sync made: what was asked, the answer, which retry it was
-//   claude – every Claude call of the Runn trainer: how often each kind ran, what it was sent and what came back
+//   claude – every Claude call: how often each kind ran, what it was sent and what came back
 // Secrets are removed on the server before anything is stored.
 import { useState } from 'react';
 import { api, errorText } from '../../lib/api';
@@ -199,7 +199,7 @@ export function RequestLogs({ kind }: { kind: Kind }) {
     <div className="space-y-6">
       <p className="text-sm font-body text-on-surface-variant">
         {kind === 'claude'
-          ? t('Every request the Runn trainer sent to Claude: what it asked, what came back, and how many times it had to be sent. Kept for 30 days.')
+          ? t('Every request sent to Claude: what it asked, what came back, and how many times it had to be sent. Kept for 30 days.')
           : t('Every request a sync sent to Garmin and Strava: what was asked, what came back, and which retry it was. Kept for 30 days; tokens and passwords are never stored.')}
       </p>
       <Summary kind={kind} summary={data.summary} days={days} setDays={setDays} />

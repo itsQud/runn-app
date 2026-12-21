@@ -5,19 +5,13 @@ import { type CalendarDay, type Goal } from '../../lib/api';
 import { addDays, formatDate, formatDistance, formatMonth, KIND_META, metresToUnit, startOfWeek, todayIso } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { ErrorNote, Icon, Loading } from '../ui';
-import { btn } from '../styles';
 import { MeasuredBars } from '../VisualEvidence';
 import { DayModal } from './DayModal';
 import { GeneratePlanModal } from './GeneratePlanModal';
-import { DeletePlanModal, UpdateWeekModal } from './PlanActions';
+import { DeletePlanModal } from './PlanActions';
 import { StatusIcon } from './status';
 import { DAY_STATUS } from './statusMeta';
 import { num, stored, t, tMaybe, useLang } from '../../i18n/i18n';
-import { PlanBuildScreen } from '../../pages/runner/PlanBuild';
-import { canOpenRunnCoach, defaultsToRunnCoach } from '../../lib/adaptiveCoachEntry';
-import { adaptiveCalendarLabel, visibleAdaptiveCalendarSessions, type AdaptiveCalendarPreview } from '../../lib/adaptiveCalendar';
-import { href } from '../../router';
-import { useIntegrationsOptional } from '../../integrations/IntegrationsContext';
 
 // Short weekday names in the current language, Monday first (2024-01-01 was a Monday).
 const weekdays = () => Array.from({ length: 7 }, (_, i) => formatDate(`2024-01-0${i + 1}`, { weekday: 'short' }));
@@ -43,7 +37,6 @@ interface Props {
 export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal, onChanged }: Props) {
   const changed = () => {
     reload();
-    if (runnCoachAvailable) adaptive.reload();
     onChanged?.();
   };
   const me = useMe();
@@ -65,14 +58,8 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
   const { data, error, loading, reload } = useApi<{ today: string; days: CalendarDay[] }>(`/api/runners/${runnerId}/calendar?from=${gridStart}&to=${gridEnd}`);
   const [openDate, setOpenDate] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
-  const [building, setBuilding] = useState(false);
-  const { garmin } = useIntegrationsOptional();
-  const runnCoachDefault=me.id===runnerId&&defaultsToRunnCoach(me);
-  const runnCoachAvailable=me.id===runnerId&&canOpenRunnCoach(me);
-  const adaptive=useApi<AdaptiveCalendarPreview>(runnCoachAvailable ? '/api/adaptive-coach' : null);
-  const ownRunnPlan = me.id === runnerId && me.role === 'runner' && Boolean(me.runnTrainer?.active) && !me.coachId;
   const [toast, setToast] = useState<string>();
-  const [dialog, setDialog] = useState<'delete' | 'update' | null>(null);
+  const [dialog, setDialog] = useState<'delete' | null>(null);
 
   const hasWindow = data?.days[0]?.date === gridStart;
   const days = useMemo(() => hasWindow ? data?.days ?? [] : [], [data, hasWindow]);
@@ -80,14 +67,6 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
   const openDay = days.find((d) => d.date === openDate);
   const monthKey = month.slice(0, 7);
   const weekDays=days.filter((d) => d.date >= weekStart && d.date <= weekEnd);
-  const suggestions=visibleAdaptiveCalendarSessions(
-    runnCoachAvailable && view === 'week' && !adaptive.loading && !adaptive.error ? adaptive.data : undefined,
-    today,
-    weekDays,
-  );
-  const proposalLabel=lithuanian ? 'RUNN trenerio pasiūlymas' : 'RUNN coach suggestion';
-  const savedWorkoutLabel=lithuanian ? 'Kalendoriuje išsaugota treniruotė' : 'Saved calendar workout';
-
 
   const periodStats = useMemo(() => {
     const inMonth = days.filter((d) => d.date >= periodStart && d.date <= periodEnd);
@@ -106,15 +85,6 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
   const deleteRange = days.some((d) => d.workout && d.date >= deleteFrom && d.date <= periodEnd) ? { from: deleteFrom, to: periodEnd } : null;
   const hasUpcoming = days.some((d) => d.workout && d.date >= tomorrow);
 
-  const updatePlan = () => {
-    if (runnCoachDefault) {
-      if (adaptive.data && !adaptive.data.profile) window.location.hash = href.adaptiveCoach;
-      else setDialog('update');
-    } else if (ownRunnPlan) {
-      if (me.profile?.completed) setBuilding(true);
-      else window.location.hash = href.welcome;
-    } else setGenerating(true);
-  };
   const planChanged = (message: string) => {
     setDialog(null);
     setToast(message);
@@ -149,7 +119,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
           </div>
           {canEditPlan && (
             <div className="ritmas-calendar-nav" role="group" aria-label={t('Plan')}>
-              <button type="button" className="ritmas-neutral-button ritmas-plan-action" disabled={runnCoachDefault && adaptive.loading} onClick={updatePlan}>
+              <button type="button" className="ritmas-neutral-button ritmas-plan-action" onClick={() => setGenerating(true)}>
                 <Icon name={hasUpcoming ? 'refresh' : 'auto_awesome'} className="text-base" /> {hasUpcoming ? t('Update') : t('Build plan')}
               </button>
               <button type="button" className="ritmas-neutral-button ritmas-plan-action" onClick={() => setDialog('delete')}>
@@ -173,11 +143,6 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
             {(periodStats.planned.partial||periodStats.done.partial)&&<span>{lithuanian?'Kai kurių atstumų nėra':'Some distances missing'}</span>}
           </div>
         </div>
-        {runnCoachAvailable && (
-          <div className="ritmas-feature-actions">
-            <a className={btn.secondary} href={href.adaptiveCoach}><Icon name="auto_awesome" className="text-base" /> {t('Runn coach')}</a>
-          </div>
-        )}
       </div>
 
       {toast && (
@@ -192,22 +157,11 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
         <>
           {view === 'week' ? (
             <ol className="ritmas-week-agenda" aria-label={t('Week')}>
-              {weekDays.map((d) => {
-                const suggestion=suggestions.get(d.date);
-                return (
-                  <li key={d.date}>
-                    <AgendaRow day={d} today={today} onOpen={() => setOpenDate(d.date)}
-                      savedWorkoutLabel={suggestion && d.workout ? savedWorkoutLabel : undefined} />
-                    {suggestion && (
-                      <div className="ritmas-adaptive-calendar-note ml-4 mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-xl border border-dashed border-outline-variant bg-surface-container-low px-3 py-2 text-sm sm:ml-12"
-                        data-adaptive-suggestion={d.date}>
-                        <span className="text-xs font-semibold text-on-surface-variant">{proposalLabel}</span>
-                        <span className="font-semibold">{adaptiveCalendarLabel(suggestion.kind, lithuanian)} · {suggestion.minutes} min{lithuanian ? '.' : ''}</span>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
+              {weekDays.map((d) => (
+                <li key={d.date}>
+                  <AgendaRow day={d} today={today} onOpen={() => setOpenDate(d.date)} />
+                </li>
+              ))}
             </ol>
           ) : (<>
           {/* Desktop month grid */}
@@ -263,8 +217,6 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, goal,
         />
       )}
       {dialog === 'delete' && <DeletePlanModal runnerId={runnerId} view={view} range={deleteRange} onClose={() => setDialog(null)} onDone={planChanged} />}
-      {dialog === 'update' && <UpdateWeekModal onClose={() => setDialog(null)} onDone={planChanged} />}
-      {building && <PlanBuildScreen garminOn={Boolean(garmin?.connected)} onClose={() => { setBuilding(false); changed(); }} />}
       {generating && (
         <GeneratePlanModal
           runnerId={runnerId}

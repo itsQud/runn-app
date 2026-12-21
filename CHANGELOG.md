@@ -9,12 +9,13 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Removed
+- RUNN treneris ištrintas iš programėlės: savaitės pasiūlymai, savijautos žymėjimas, penki vertinimai, dienos patarimai, bėgimų įžvalgos, mityba ir mokama prenumerata. Kas dar moka už seną prenumeratą, nustatymuose gali atšaukti mokėjimą.
 - Spalvų temų pasirinkimas nustatymuose. Visi mato vieną tamsią RUNN temą; šviesaus ir tamsaus režimo jungiklį pridėsime vėliau.
 
 ### Changed
 - Visas plano valdymas – vienoje kalendoriaus juostoje: savaitė ir mėnuo, „Atnaujinti“ ir „Ištrinti“. Trinant galima rinktis rodomą savaitę, rodomą mėnesį arba visas būsimas treniruotes.
 - „Treniruočių plano“ puslapyje liko tik tavo planas ir kalendorius su nustatymais.
-- „Igno planas“ yra įprastas katalogo planas: jį, kaip ir kitus, galima išbandyti, pasirinkti ir matyti savaites iš anksto, o keičia tik treneris arba administratorius. RUNN treneris, savaitę skaičiavęs pagal atskirą bėgiko anketą, ir penki vertinimai išjungti. Nauji bėgikai planą pasirenka patys.
+- „Igno planas“ yra įprastas katalogo planas, jį keičia tik treneris arba administratorius. Savarankiškas bėgikas planą kataloge pasirenka vienu paspaudimu, o bėgikas su treneriu pirmiausia mato savaites ir paprašo trenerio.
 - Naujo plano peržiūra aiškesnė: vienas sakinys, pagrindinių skirtumų lentelė (bėgimai, laikas, ilgiausias bėgimas, kokybiškos treniruotės) ir didelis kalendorius su perjungimu tarp naujo ir dabartinio plano.
 - Runner home now follows the RUNN progress-center design: seven-day distance-first cards, five separate assessments, editable coaching preferences, and dedicated goal, recovery, forecast and race screens using existing data and the single coach engine.
 

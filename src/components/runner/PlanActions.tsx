@@ -1,4 +1,4 @@
-// The two plan dialogs opened from the calendar toolbar: delete planned workouts, and refresh the RUNN coach week.
+// The delete dialog opened from the calendar toolbar.
 import { useState } from 'react';
 import { api, errorText } from '../../lib/api';
 import { formatDate } from '../../lib/format';
@@ -67,43 +67,6 @@ export function DeletePlanModal({ runnerId, view, range, onClose, onDone }: Dial
         ))}
       </fieldset>
       <p className="text-sm text-on-surface-variant">{t('Today’s workout, past days and finished runs stay.')}</p>
-      <ErrorNote message={error} />
-    </Modal>
-  );
-}
-
-/** Writes the RUNN coach's current seven-day proposal over what is saved in the calendar. */
-export function UpdateWeekModal({ onClose, onDone }: DialogProps) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const update = async () => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      const r = await api<{ created: number }>('/api/adaptive-coach/apply', { method: 'POST', json: { replace: true } });
-      onDone(tn(r.created, 'Plan updated: {n} workout in the next 7 days.', 'Plan updated: {n} workouts in the next 7 days.'));
-    } catch (err) {
-      setError(errorText(err));
-      setBusy(false);
-    }
-  };
-  return (
-    <Modal
-      title={t('Update the plan')}
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" className={btn.secondary} disabled={busy} onClick={onClose}>
-            {t('Cancel')}
-          </button>
-          <button type="button" className={btn.primary} disabled={busy} onClick={() => void update()}>
-            <Icon name="refresh" className="text-base" /> {busy ? t('Saving…') : t('Update')}
-          </button>
-        </>
-      }
-    >
-      <p className="font-body text-on-surface">{t('The RUNN coach replaces the workouts in your calendar for the next 7 days, starting today, with its latest suggestion.')}</p>
-      <p className="text-sm text-on-surface-variant">{t('Days you have already run and later weeks stay as they are.')}</p>
       <ErrorNote message={error} />
     </Modal>
   );

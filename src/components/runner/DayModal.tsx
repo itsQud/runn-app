@@ -270,7 +270,7 @@ export function DayModal({ runnerId, day, today, canEditPlan, canEditAvailabilit
               </p>
             )}
             {avStatus !== 'normal' && (
-              <Field label={me.aiCoach ? t('Note (optional)') : t('Note for your trainer')} hint={me.aiCoach ? undefined : t('(optional)')}>
+              <Field label={!me.coachId ? t('Note (optional)') : t('Note for your trainer')} hint={!me.coachId ? undefined : t('(optional)')}>
                 <input className={inputClass} value={avNote} maxLength={300} onChange={(e) => setAvNote(e.target.value)} placeholder={t('e.g. Work trip, sore calf')} />
               </Field>
             )}

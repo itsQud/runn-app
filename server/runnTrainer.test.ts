@@ -8,6 +8,8 @@ import { applyRecommendation, sanitizeRecommendation, summarizeRecording, undoRe
 import { cancelTestSubscription, handleStripeEvent, hasRunnTrainer, startTestSubscription, subscriptionInfo, verifyStripeSignature } from './subscription.ts';
 import type { Workout } from './analytics/compliance.ts';
 
+process.env.RUNN_TRAINER = '1'; // removed from the app; the server code still has its tests
+
 test('recording digest is computed from every sample', () => {
   const base = demoRecording({ id: 'demo-a', name: 'Tempo', distanceM: 10000, durationS: 2700, avgHr: 158, maxHr: 186 });
   const d = { ...base, splits: kmSplits(base) };

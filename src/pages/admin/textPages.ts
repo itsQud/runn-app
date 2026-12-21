@@ -2,7 +2,7 @@
 // when the admin opens Translations (each source file is its own small chunk).
 import { t } from '../../i18n/i18n';
 
-export type TextPage = 'landing' | 'auth' | 'today' | 'calendar' | 'activities' | 'progress' | 'trainerApp' | 'runnTrainer' | 'settings' | 'admin' | 'shared';
+export type TextPage = 'landing' | 'auth' | 'today' | 'calendar' | 'activities' | 'progress' | 'trainerApp' | 'settings' | 'admin' | 'shared';
 
 export const TEXT_PAGES: { id: TextPage; label: () => string }[] = [
   { id: 'landing', label: () => t('Landing page') },
@@ -11,7 +11,6 @@ export const TEXT_PAGES: { id: TextPage; label: () => string }[] = [
   { id: 'calendar', label: () => t('Calendar') },
   { id: 'activities', label: () => t('Activities') },
   { id: 'progress', label: () => t('Progress') },
-  { id: 'runnTrainer', label: () => t('Runn trainer') },
   { id: 'trainerApp', label: () => t('Trainer screens') },
   { id: 'settings', label: () => t('Settings') },
   { id: 'admin', label: () => t('Admin') },
@@ -24,7 +23,6 @@ function pageOf(path: string): TextPage {
   if (path.includes('/pages/admin/')) return 'admin';
   if (path.includes('/pages/settings/') || path.includes('RunnerLevelCard') || path.includes('/integrations/') || path.includes('GarminSync') || path.includes('Wizard')) return 'settings';
   if (path.includes('/pages/trainer/')) return 'trainerApp';
-  if (path.includes('RunnTrainer') || path.includes('AiCoach')) return 'runnTrainer';
   if (path.includes('RunnerHome') || path.includes('RecoveryCard')) return 'today';
   if (path.includes('Calendar') || path.includes('DayModal')) return 'calendar';
   if (path.includes('Activit')) return 'activities';

@@ -5,6 +5,8 @@ import { createGroup, hiddenSections, setGroupSections, setUserGroups, userGroup
 import { adminSetRunnTrainer, hasRunnTrainer } from './subscription.ts';
 import { addDays, todayLocal } from './analytics/dates.ts';
 
+process.env.RUNN_TRAINER = '1'; // removed from the app; the server code still has its tests
+
 test('a card is hidden only when every group of the user hides it', () => {
   const r = createAccount({ name: 'Group Runner', email: `grp-${Date.now()}@example.com`, role: 'runner', password: 'password1' });
   assert.deepEqual(userGroups(r), ['runners']);

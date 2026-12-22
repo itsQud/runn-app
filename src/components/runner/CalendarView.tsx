@@ -8,7 +8,7 @@ import { ErrorNote, Icon, Loading } from '../ui';
 import { MeasuredBars } from '../VisualEvidence';
 import { DayModal } from './DayModal';
 import { DeletePlanModal } from './PlanActions';
-import { UpdatePlan } from './PlanSwitch';
+import { UpdatePlan, type PlanStatus } from './PlanSwitch';
 import { StatusIcon } from './status';
 import { DAY_STATUS } from './statusMeta';
 import { num, stored, t, tMaybe, useLang } from '../../i18n/i18n';
@@ -38,6 +38,7 @@ interface Props {
 export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onChanged, onPlanUpdated }: Props) {
   const changed = () => {
     reload();
+    plan.reload();
     onChanged?.();
   };
   const me = useMe();
@@ -57,6 +58,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
   const gridStart = startOfWeek(month);
   const gridEnd = addDays(gridStart, 41);
   const { data, error, loading, reload } = useApi<{ today: string; days: CalendarDay[] }>(`/api/runners/${runnerId}/calendar?from=${gridStart}&to=${gridEnd}`);
+  const plan = useApi<PlanStatus>(canEditPlan ? `/api/runners/${runnerId}/plan` : null);
   const [openDate, setOpenDate] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
   const [toast, setToast] = useState<string>();
@@ -85,6 +87,9 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
   const deleteFrom = periodStart > tomorrow ? periodStart : tomorrow;
   const deleteRange = days.some((d) => d.workout && d.date >= deleteFrom && d.date <= periodEnd) ? { from: deleteFrom, to: periodEnd } : null;
   const hasUpcoming = days.some((d) => d.workout && d.date >= tomorrow);
+
+  // The coming weeks were written without a run that went well past the plan.
+  const needsUpdate = hasUpcoming && Boolean(plan.data?.ranMore) && !plan.data?.pending;
 
   const planChanged = (message: string) => {
     setDialog(null);
@@ -120,8 +125,14 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
           </div>
           {canEditPlan && (
             <div className="ritmas-calendar-nav" role="group" aria-label={t('Plan')}>
-              <button type="button" className="ritmas-neutral-button ritmas-plan-action" onClick={() => setUpdating(true)}>
+              <button type="button" className="ritmas-neutral-button ritmas-plan-action" title={needsUpdate ? t('A recent run went past the plan: update the coming workouts') : undefined} onClick={() => setUpdating(true)}>
                 <Icon name={hasUpcoming ? 'refresh' : 'event_available'} className="text-base" /> {hasUpcoming ? t('Update') : t('Build plan')}
+                {needsUpdate && (
+                  <>
+                    <span className="ritmas-action-badge" aria-hidden="true">!</span>
+                    <span className="sr-only">{t('Update needed')}</span>
+                  </>
+                )}
               </button>
               <button type="button" className="ritmas-neutral-button ritmas-plan-action" onClick={() => setDialog('delete')}>
                 <Icon name="delete" className="text-base" /> {t('Delete')}

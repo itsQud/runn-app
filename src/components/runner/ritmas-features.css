@@ -42,8 +42,10 @@ html[data-theme='dark'] :is(.ritmas-feature, .ritmas-race-picker, .ritmas-race-d
 .ritmas-calendar-controls { gap:.45rem .7rem; }
 .ritmas-nav-icon { display:grid; place-items:center; min-width:2.75rem; padding:.25rem; border-color:var(--rt-line); }
 .ritmas-neutral-button { padding-inline:.65rem; }
-.ritmas-plan-action { display:inline-flex; align-items:center; gap:.4rem; border-color:var(--rt-line); }
+.ritmas-plan-action { position:relative; display:inline-flex; align-items:center; gap:.4rem; border-color:var(--rt-line); }
 .ritmas-plan-action:disabled { opacity:.5; }
+/* Sits on the corner, so the button keeps its size when the badge comes and goes. */
+.ritmas-action-badge { position:absolute; top:-.45rem; right:-.45rem; display:grid; place-items:center; width:1.2rem; height:1.2rem; border-radius:50%; background:#d92d20; color:#fff; font-size:.75rem; font-weight:800; line-height:1; box-shadow:0 0 0 2px var(--color-surface); pointer-events:none; }
 .ritmas-calendar-overview { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; padding:clamp(.85rem,2vw,1.2rem); background:var(--rt-paper); border:1px solid var(--rt-line); border-radius:var(--rt-round); }
 .ritmas-period-summary { display:flex; flex-wrap:wrap; gap:.6rem 1.4rem; align-items:start; }
 .ritmas-period-summary div { display:grid; gap:.2rem; }

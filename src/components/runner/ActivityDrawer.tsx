@@ -363,7 +363,7 @@ export function ActivityDrawer({ runnerId, activityId, onClose }: { runnerId: st
   }, [hover, d]);
 
   return (
-    <div className="fixed inset-0 z-[120] flex justify-end bg-inverse-surface/40 backdrop-blur-[2px]" onMouseDown={onClose}>
+    <div className="fixed inset-0 m-0 z-[120] flex justify-end bg-inverse-surface/40 backdrop-blur-[2px]" onMouseDown={onClose}>
       <div
         ref={panel}
         tabIndex={-1}

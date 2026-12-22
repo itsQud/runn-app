@@ -89,12 +89,12 @@ export const percent = (x: number | null | undefined) => (x == null ? '–' : `$
 // ---------- Workout kinds ----------
 
 export const KIND_META: Record<WorkoutKind, { label: string; icon: string; chip: string; dot: string }> = {
-  easy: { get label() { return t('Easy'); }, icon: 'directions_run', chip: 'bg-primary-fixed text-on-primary-fixed-variant', dot: 'bg-primary-container' },
+  easy: { get label() { return t('Easy'); }, icon: 'directions_run', chip: 'bg-primary-fixed text-on-primary-fixed-variant', dot: 'bg-chart' },
   recovery: { get label() { return t('Recovery'); }, icon: 'spa', chip: 'bg-secondary-fixed text-on-secondary-fixed-variant', dot: 'bg-secondary' },
   long: { get label() { return t('Long'); }, icon: 'route', chip: 'bg-primary text-on-primary', dot: 'bg-primary' },
-  tempo: { get label() { return t('Tempo'); }, icon: 'speed', chip: 'bg-tertiary-fixed text-on-tertiary-fixed-variant', dot: 'bg-tertiary-container' },
+  tempo: { get label() { return t('Tempo'); }, icon: 'speed', chip: 'bg-tertiary-fixed text-on-tertiary-fixed-variant', dot: 'bg-chart-planned' },
   intervals: { get label() { return t('Intervals'); }, icon: 'timer', chip: 'bg-tertiary-container text-white', dot: 'bg-tertiary' },
-  race: { get label() { return t('Race'); }, icon: 'emoji_events', chip: 'bg-[#7a4b00] text-white', dot: 'bg-[#7a4b00]' },
+  race: { get label() { return t('Race'); }, icon: 'emoji_events', chip: 'bg-[#7a4b00] text-white', dot: 'bg-warning' },
   rest: { get label() { return t('Rest'); }, icon: 'bedtime', chip: 'bg-surface-container-high text-on-surface-variant', dot: 'bg-outline-variant' },
 };
 

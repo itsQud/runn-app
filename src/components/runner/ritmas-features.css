@@ -23,7 +23,7 @@ html[data-theme='dark'] :is(.ritmas-feature, .ritmas-race-picker, .ritmas-race-d
 }
 .ritmas-feature { display:grid; gap:clamp(.85rem,2vw,1.35rem); min-width:0; color:var(--rt-ink); }
 .ritmas-feature-head { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:.9rem 1.5rem; min-width:0; padding-block:.25rem .55rem; border-bottom:1px solid var(--rt-line); }
-.ritmas-kicker { color:var(--rt-muted); font:700 .675rem/1.3 var(--font-label, sans-serif); letter-spacing:.14em; text-transform:uppercase; }
+.ritmas-kicker { color:var(--rt-muted); font:700 .6875rem/1.3 var(--font-label, sans-serif); letter-spacing:.14em; text-transform:uppercase; }
 .ritmas-feature-title { color:var(--rt-ink); font-family:var(--font-headline, sans-serif); font-size:clamp(1.7rem,5vw,3.2rem); font-weight:710; line-height:1.04; letter-spacing:-.043em; overflow-wrap:anywhere; margin:.23rem 0 0; }
 .ritmas-segment { display:inline-flex; flex-wrap:wrap; align-items:center; gap:2px; padding:3px; border:1px solid var(--rt-line); border-radius:1rem; background:var(--rt-wash); }
 .ritmas-segment button,
@@ -150,10 +150,12 @@ html[data-theme='dark'] :is(.ritmas-feature, .ritmas-race-picker, .ritmas-race-d
   .ritmas-progress-stat-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
 
+.ritmas-availability-mark { width:.25rem; height:1rem; border-radius:1px; background:#b88140; }
+.ritmas-availability-mark[data-availability=unavailable] { background:#c75f5c; }
 .ritmas-agenda-row[data-availability=low],
 .ritmas-day-cell[data-availability=low] { box-shadow:inset 4px 0 0 #b88140; }
 .ritmas-agenda-row[data-availability=unavailable],
-.ritmas-day-cell[data-availability=unavailable] { box-shadow:inset 4px 0 0 #b34e4c; }
+.ritmas-day-cell[data-availability=unavailable] { box-shadow:inset 4px 0 0 #c75f5c; }
 @media (min-width:40rem) {
   .ritmas-history .ritmas-activity-metrics { grid-template-columns:repeat(auto-fit,minmax(4.7rem,1fr)); }
 }
@@ -161,3 +163,13 @@ html[data-theme='dark'] :is(.ritmas-feature, .ritmas-race-picker, .ritmas-race-d
 .ritmas-progress { --color-chart:#27664c; --color-chart-planned:#788d7c; }
 html[data-theme='dark'] .ritmas-progress { --color-chart:#b9e388; --color-chart-planned:#8bc9c1; }
 .ritmas-progress-panel .material-symbols-outlined { letter-spacing:normal; }
+
+/* Phone: the plan icons sit beside the dates, so the controls below keep to one row. */
+@media (max-width:639px) {
+  .ritmas-calendar-head { display:flex; flex-flow:row wrap; align-items:flex-end; gap:.65rem .45rem; }
+  .ritmas-calendar-head > :first-child { flex:1 1 calc(100% - 7rem); min-width:0; }
+  .ritmas-calendar-head .ritmas-calendar-controls { display:contents; }
+  .ritmas-calendar-head .ritmas-segment,
+  .ritmas-calendar-head .ritmas-calendar-nav { order:1; }
+  .ritmas-calendar-head .ritmas-calendar-plan { order:0; }
+}

@@ -6,6 +6,7 @@ import { addDays, formatDate, formatDistance, formatMonth, KIND_META, metresToUn
 import { useApi } from '../../lib/useApi';
 import { ErrorNote, Icon, Loading } from '../ui';
 import { MeasuredBars } from '../VisualEvidence';
+import { ActionBadge } from './ActionBadge';
 import { DayModal } from './DayModal';
 import { DeletePlanModal } from './PlanActions';
 import { UpdatePlan, type PlanStatus } from './PlanSwitch';
@@ -129,7 +130,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
               {hasUpcoming ? (
                 <button type="button" className="ritmas-nav-icon ritmas-icon-action" aria-label={updateLabel} title={updateLabel} onClick={() => setUpdating(true)}>
                   <Icon name="refresh" />
-                  {needsUpdate && <span className="ritmas-action-badge" aria-hidden="true">!</span>}
+                  {needsUpdate && <ActionBadge />}
                 </button>
               ) : (
                 <button type="button" className="ritmas-neutral-button ritmas-plan-action" onClick={() => setUpdating(true)}>

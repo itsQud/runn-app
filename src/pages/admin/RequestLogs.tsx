@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { api, errorText } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
 import { locale, num, t, tn } from '../../i18n/i18n';
+import { ParticleOrb } from '../../components/ParticleOrb';
 import { Card, CardTitle, ErrorNote, Icon, Loading } from '../../components/ui';
 import { btn } from '../../components/styles';
 
@@ -238,6 +239,7 @@ export function RequestLogs({ kind }: { kind: Kind }) {
         {more && (
           <div className="p-4 flex items-center gap-3">
             <button type="button" className={btn.secondary} onClick={loadMore} disabled={loadingMore}>
+              {loadingMore && <ParticleOrb size={16} />}
               {loadingMore ? t('Loading…') : t('Show older')}
             </button>
             <ErrorNote message={moreError} />

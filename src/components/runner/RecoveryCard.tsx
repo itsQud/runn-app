@@ -9,7 +9,7 @@ import { addDays, formatDate, todayIso } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { href } from '../../router';
 import { num, t } from '../../i18n/i18n';
-import { Card, CardTitle, ErrorNote, Icon } from '../ui';
+import { Card, CardTitle, ErrorNote, Icon, Loading } from '../ui';
 import { btn, btnCompact, hero, SERIES } from '../styles';
 import { NoticeCard } from '../NoticeCard';
 import { SleepPanel } from './SleepPanel';
@@ -355,10 +355,10 @@ export function RecoveryCard({
   todayFlagged?: boolean;
   onChanged?: () => void;
 }) {
-  const { data } = useApi<WellnessOverview>(`/api/runners/${runnerId}/wellness`);
+  const { data, loading } = useApi<WellnessOverview>(`/api/runners/${runnerId}/wellness`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!data) return null;
+  if (!data) return loading ? <Loading /> : null;
   const r = data.readiness;
   const sources = data.sources ?? (data.garminConnected ? ['Garmin'] : []);
   const source = sources.join(' + ') || 'Garmin';

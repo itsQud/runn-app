@@ -80,7 +80,7 @@ export function ErrorNote({ message, onRetry }: { message?: string; onRetry?: ()
 /** `large` is for a whole page that is loading, the normal size for a card or a list. */
 export function Loading({ label, large }: { label?: string; large?: boolean }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 text-center text-sm font-label text-on-surface-variant py-4" role="status">
+    <div className="w-full flex flex-col items-center justify-center gap-2 text-center text-sm font-label text-on-surface-variant py-4" role="status">
       <ParticleOrb size={large ? 176 : 112} />
       {label ?? t('Loading…')}
     </div>

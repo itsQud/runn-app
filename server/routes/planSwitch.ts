@@ -37,7 +37,7 @@ planSwitchRouter.post(
     if (!aiConfigured()) throw new HttpError(503, t('Writing plans is not set up on this server.'));
     const planId = req.body?.planId == null || req.body.planId === '' ? null : str(req.body.planId, 'Plan', { max: 64 });
     const start: StartChoice = req.body?.start === 'tomorrow' ? 'tomorrow' : 'monday';
-    res.json({ preview: await previewSwitch(u, param(req, 'id'), planId, start) });
+    res.json({ preview: await previewSwitch(u, param(req, 'id'), planId, start, req.body?.update === true) });
   }),
 );
 

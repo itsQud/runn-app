@@ -17,7 +17,7 @@ import { HttpError, randomUUID, USER_COLUMNS, type User } from './auth.ts';
 import { all, get, getIntegration, run, tx } from './db.ts';
 import { addDays, daysBetween, isDate, startOfWeek, todayLocal } from './analytics/dates.ts';
 import type { WorkoutKind } from './analytics/compliance.ts';
-import { requestAiPlan, type AiPlan, type AiPlanRequest } from './aiCoach.ts';
+import { requestAiPlan, shortUpdateEnd, type AiPlan, type AiPlanRequest, type KeptWeeks } from './aiCoach.ts';
 import { getProfile, planRequestFromAnswers } from './onboarding.ts';
 import { listActivities } from './activities.ts';
 import { assessLevel, levelInfo, type RunnerLevel } from './runnerLevel.ts';
@@ -190,13 +190,60 @@ function baseRequest(runner: User): AiPlanRequest {
   return { engine: 'ai', quality: 'mixed', weeks: 4, daysPerWeek: 4, longRunDay: 6, notes: '' };
 }
 
+/** Everything besides the runs that decides what the weeks look like. When it changes, all weeks are written again. */
+function basisKey(runner: User, planId: string | null, r: AiPlanRequest): string {
+  const g = getGoal(runner.id);
+  return JSON.stringify([
+    planId,
+    planId ? (getPlan(planId)?.liveVersion ?? null) : null,
+    levelInfo(runner.id).level,
+    g ? [g.raceDate, g.distanceM, g.targetTimeS, g.surface ?? null] : null,
+    getProfile(runner.id)?.answers.injury ?? null,
+    r.daysPerWeek,
+    r.daysPerWeekOptions ?? null,
+    r.longRunDay,
+    r.longRunDays ?? null,
+    r.quality,
+  ]);
+}
+
+/**
+ * The later weeks a quick update can leave alone: "Update" then writes only the rest of this week and the next one.
+ * Undefined = everything has to be written: another plan, a changed goal, level or wishes, or no weeks left after that.
+ */
+export function keptWeeks(runner: User, planId: string | null, request: AiPlanRequest, from: string): KeptWeeks | undefined {
+  const block = get<AssignmentRow>('SELECT * FROM plan_assignments WHERE runner_id = ? AND ended_at IS NULL ORDER BY created_at DESC LIMIT 1', runner.id);
+  const after = shortUpdateEnd(from);
+  const draft = block?.ai_plan_id ? readDraft(block.ai_plan_id) : null;
+  if (!block || !draft || (block.plan_id ?? null) !== planId || block.end_date <= after) return undefined;
+  const old = JSON.parse(draft.request) as AiPlanRequest;
+  if (old.basis !== undefined) {
+    if (old.basis !== request.basis) return undefined;
+  } else {
+    // Weeks from before the basis was noted: compare what is known about them.
+    const goalAt = get<{ updated_at: string }>('SELECT updated_at FROM goals WHERE runner_id = ?', runner.id)?.updated_at;
+    const same = old.daysPerWeek === request.daysPerWeek && old.longRunDay === request.longRunDay && old.quality === request.quality && (old.planVersion ?? null) === (planId ? (getPlan(planId)?.liveVersion ?? null) : null);
+    if (!same || (goalAt && goalAt > draft.created_at)) return undefined;
+  }
+  const race = getGoal(runner.id)?.raceDate;
+  if (race && race >= from && race <= after) return undefined;
+  const workouts = getWorkouts(runner.id, addDays(after, 1), block.end_date)
+    .filter((w) => w.kind !== 'rest')
+    .map((w) => ({ date: w.date, kind: w.kind, title: w.title, distanceM: w.distanceM, durationS: w.durationS, paceSPerKm: w.paceSPerKm, notes: w.notes }));
+  if (!workouts.length) return undefined;
+  return { after, to: block.end_date, workouts, weeks: (JSON.parse(draft.result) as AiPlan).weeks };
+}
+
 // ---------- Try it on ----------
 
 const writing = new Set<string>();
 export const isWriting = (runnerId: string) => writing.has(runnerId);
 
-/** Writes the runner's next weeks in another plan (a draft: nothing in the calendar changes yet). */
-export async function previewSwitch(actor: User, runnerId: string, planId: string | null, start: StartChoice): Promise<SwitchPreview> {
+/**
+ * Writes the runner's next weeks in another plan (a draft: nothing in the calendar changes yet).
+ * With `update` (the plan they already have) only the nearest two weeks are written when the later ones still hold.
+ */
+export async function previewSwitch(actor: User, runnerId: string, planId: string | null, start: StartChoice, update = false): Promise<SwitchPreview> {
   const { runner } = actorFor(actor, runnerId);
   if (planId) {
     const p = getPlan(planId);
@@ -208,7 +255,8 @@ export async function previewSwitch(actor: User, runnerId: string, planId: strin
   writing.add(runner.id);
   try {
     const request: AiPlanRequest = { ...baseRequest(runner), usePlanId: planId, startDate: startDateFor(start) };
-    const { plan, from, to, model } = await requestAiPlan(runner, request);
+    request.basis = basisKey(runner, planId, request);
+    const { plan, from, to, model } = await requestAiPlan(runner, request, update ? keptWeeks(runner, planId, request, request.startDate!) : undefined);
     delete request.usePlanId;
     const id = randomUUID();
     tx(() => {

@@ -116,7 +116,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
     setAnnounced('');
     setFresh(new Set());
     try {
-      const { preview } = await api<{ preview: SwitchPreview }>(`/api/runners/${runnerId}/plan/preview`, { method: 'POST', json: { planId: plan.data.plan.id, start: 'tomorrow' } });
+      const { preview } = await api<{ preview: SwitchPreview }>(`/api/runners/${runnerId}/plan/preview`, { method: 'POST', json: { planId: plan.data.plan.id, start: 'tomorrow', update: true } });
       await api(`/api/runners/${runnerId}/plan/apply`, { method: 'POST', json: { draftId: preview.id } });
       const days = changedDays(preview.current.workouts, preview.workouts, preview.from);
       setFresh(new Set(days));

@@ -34,3 +34,12 @@ export function planFacts(sessions: Session[], from: string, to: string): PlanFa
     qualityPerWeek: round1(runs.filter((s) => s.kind === 'tempo' || s.kind === 'intervals').length / weeks),
   };
 }
+
+/** The dates on which the new weeks differ from what the calendar held: a session added, removed or changed. Races stay as they were. */
+export function changedDays(before: (Session & { title?: string })[], after: (Session & { title?: string })[], from: string): string[] {
+  const byDate = (list: (Session & { title?: string })[]) => new Map(list.filter((s) => s.kind !== 'rest' && s.date >= from).map((s) => [s.date, s]));
+  const old = byDate(before);
+  const next = byDate(after);
+  const key = (s?: Session & { title?: string }) => (s ? JSON.stringify([s.kind, s.title ?? '', s.distanceM ?? null, s.durationS ?? null, s.paceSPerKm ?? null]) : '');
+  return [...new Set([...old.keys(), ...next.keys()])].filter((d) => old.get(d)?.kind !== 'race' && key(old.get(d)) !== key(next.get(d))).sort();
+}

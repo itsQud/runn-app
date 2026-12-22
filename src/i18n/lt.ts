@@ -1681,6 +1681,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'Go back to the previous plan': 'Grąžinti ankstesnį planą',
   'The coming sessions go back to what they were before this plan.': 'Būsimos treniruotės bus tokios, kokios buvo prieš šį planą.',
   'Yes, go back': 'Taip, grąžinti',
+  'Updating the plan…': 'Planas atnaujinamas…',
   'The plan is updated.': 'Planas atnaujintas.',
   'Longest run in this plan': 'Ilgiausias bėgimas šiame plane',
   'Largest share of the week': 'Didžiausia savaitės dalis',

@@ -90,6 +90,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
 
   // The coming weeks were written without a run that went well past the plan.
   const needsUpdate = hasUpcoming && Boolean(plan.data?.ranMore) && !plan.data?.pending;
+  const updateLabel = needsUpdate ? `${t('Update')}. ${t('A recent run went past the plan: update the coming workouts')}` : t('Update');
 
   const planChanged = (message: string) => {
     setDialog(null);
@@ -125,17 +126,18 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
           </div>
           {canEditPlan && (
             <div className="ritmas-calendar-nav" role="group" aria-label={t('Plan')}>
-              <button type="button" className="ritmas-neutral-button ritmas-plan-action" title={needsUpdate ? t('A recent run went past the plan: update the coming workouts') : undefined} onClick={() => setUpdating(true)}>
-                <Icon name={hasUpcoming ? 'refresh' : 'event_available'} className="text-base" /> {hasUpcoming ? t('Update') : t('Build plan')}
-                {needsUpdate && (
-                  <>
-                    <span className="ritmas-action-badge" aria-hidden="true">!</span>
-                    <span className="sr-only">{t('Update needed')}</span>
-                  </>
-                )}
-              </button>
-              <button type="button" className="ritmas-neutral-button ritmas-plan-action" onClick={() => setDialog('delete')}>
-                <Icon name="delete" className="text-base" /> {t('Delete')}
+              {hasUpcoming ? (
+                <button type="button" className="ritmas-nav-icon ritmas-icon-action" aria-label={updateLabel} title={updateLabel} onClick={() => setUpdating(true)}>
+                  <Icon name="refresh" />
+                  {needsUpdate && <span className="ritmas-action-badge" aria-hidden="true">!</span>}
+                </button>
+              ) : (
+                <button type="button" className="ritmas-neutral-button ritmas-plan-action" onClick={() => setUpdating(true)}>
+                  <Icon name="event_available" className="text-base" /> {t('Build plan')}
+                </button>
+              )}
+              <button type="button" className="ritmas-nav-icon" aria-label={t('Delete')} title={t('Delete')} onClick={() => setDialog('delete')}>
+                <Icon name="delete" />
               </button>
             </div>
           )}

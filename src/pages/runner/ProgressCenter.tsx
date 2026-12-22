@@ -15,6 +15,7 @@ import { RaceForecastPanel } from '../../components/runner/RaceForecastPanel';
 import { RaceCardInfo, RaceCardPhoto } from '../../components/runner/RaceDetails';
 import { getRaceCatalog, searchRaces, type PublicRace } from '../../lib/raceCatalog';
 import { DEFAULT_RACE_COUNTRY, filterRacesByCountry, raceCountryOptions } from '../../lib/raceCountry';
+import { EffortRing } from '../../components/runner/EffortRing';
 import { DayModal } from '../../components/runner/DayModal';
 import { centerWeek } from '../../lib/progressCenter';
 import './progress-center.css';
@@ -36,10 +37,12 @@ export function ProgressCenterHome(){
   const known=entries.filter(d=>d.distanceM!=null),completeDistance=entries.filter(d=>d.running).every(d=>d.distanceM!=null)&&entries.some(d=>d.running);
   const title=first?.running?first.title??kind(first.kind):first?.kind==='rest'?t('Rest'):lt?'Treniruotė nepaskirta':'No workout assigned';
   const pending=calendar.loading&&!calendar.data;
+  // A run planned only by time counts as if run at 6 min/km.
+  const effortM=first?.running?first.distanceM??(first.minutes??0)*1000/6:null;
   return <Page wide><div className="progress-center">
     <CenterHeader title={lt?'Kiekvienas bėgimas turi kryptį.':'Every run has a direction.'}/>
     <ErrorNote message={calendar.error} onRetry={calendar.reload}/><ErrorNote message={insights.error} onRetry={insights.reload}/>
-    <div className="center-grid center-lead"><section className="center-workout"><p className="center-eyebrow">{t('Today')}</p>{pending?<Loading/>:<><h2>{title}</h2><div className="center-amount">{first?.distanceM!=null?formatDistance(first.distanceM,me.units):first?.running&&first.minutes?first.minutes+' min':'—'}</div>
+    <div className="center-grid center-lead"><section className="center-workout"><EffortRing className="center-workout-ring" distanceM={effortM}/><p className="center-eyebrow">{t('Today')}</p>{pending?<Loading/>:<><h2>{title}</h2><div className="center-amount">{first?.distanceM!=null?formatDistance(first.distanceM,me.units):first?.running&&first.minutes?first.minutes+' min':'—'}</div>
       <a href={href.calendar} className="center-hero-link">{t('View workout')}</a></>}
     </section><section className="center-card center-goal"><p className="center-eyebrow">{lt?'Tavo kryptis':'Your direction'}</p><h2>{target?.raceName??t('No goal race yet')}</h2>{target&&<><strong>{formatDistance(target.distanceM,me.units)}</strong><p>{formatDate(target.raceDate,{year:'numeric',month:'long',day:'numeric'})}</p></>}<a className={btn.secondary} href={href.goal}>{target?t('Edit goal'):t('Set goal')}</a></section></div>
     <div className="center-section"><h2>{lt?'Tavo savaitė':'Your week'}</h2><span>{completeDistance?formatDistance(known.reduce((n,d)=>n+(d.distanceM??0),0),me.units):'—'}</span></div>

@@ -47,7 +47,6 @@ export interface PlanStatus {
   retired: boolean;
   hasTrainer: boolean;
   needsApproval: boolean;
-  canUndo: boolean;
   trainerName: string | null;
   writing: boolean;
   /** A recent run went well past the plan: “Update” in the calendar gets a badge. */
@@ -726,7 +725,6 @@ export function PlanHeader({ runnerId, self, onChanged }: { runnerId: string; se
   const status = useApi<PlanStatus>(`/api/runners/${runnerId}/plan`);
   const [exploring, setExploring] = useState(false);
   const [reviewing, setReviewing] = useState<PlanRequest | null>(null);
-  const [undoing, setUndoing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const s = status.data;
@@ -776,30 +774,6 @@ export function PlanHeader({ runnerId, self, onChanged }: { runnerId: string; se
         </div>
 
         {self && !s.block && <p className="text-sm font-label text-on-surface-variant">{t('This plan has no weeks in your calendar yet. Open it in the plan list and activate it.')}</p>}
-        {s.canUndo &&
-          (undoing ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm font-label text-on-surface">{t('The coming sessions go back to what they were before this plan.')}</p>
-              <button
-                type="button"
-                className={btn.secondary}
-                disabled={busy}
-                onClick={() => {
-                  setUndoing(false);
-                  void act(`/api/runners/${runnerId}/plan/undo`);
-                }}
-              >
-                {t('Yes, go back')}
-              </button>
-              <button type="button" className={btn.ghost} disabled={busy} onClick={() => setUndoing(false)}>
-                {t('Cancel')}
-              </button>
-            </div>
-          ) : (
-            <button type="button" className={btn.ghost} disabled={busy} onClick={() => setUndoing(true)}>
-              <Icon name="undo" className="text-base" /> {t('Go back to the previous plan')}
-            </button>
-          ))}
         {s.updateAvailable && <p className="text-sm font-label text-on-surface-variant">{t('A newer version of this plan is out.')}</p>}
         {s.retired && <p className="text-sm font-label text-on-surface-variant">{t('This plan is no longer in the marketplace. Your sessions stay as they are.')}</p>}
 

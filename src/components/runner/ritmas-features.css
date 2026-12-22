@@ -46,13 +46,13 @@ html[data-theme='dark'] :is(.ritmas-feature, .ritmas-race-picker, .ritmas-race-d
 .ritmas-plan-action:disabled { opacity:.5; }
 .ritmas-icon-action,
 .ritmas-plan-action { position:relative; isolation:isolate; }
-/* While the plan is being written: a ring of northern lights around the button. */
+/* While the plan is being written: a ring around the button that runs from the brand's light green to dark green. */
 @property --aurora { syntax:'<angle>'; inherits:true; initial-value:0deg; }
 @keyframes ritmas-aurora { to { --aurora:360deg; } }
-@keyframes ritmas-aurora-glow { 50% { opacity:.55; } }
+@keyframes ritmas-aurora-glow { 50% { opacity:.4; } }
 .ritmas-aurora { position:absolute; z-index:-1; inset:-2px; border-radius:.84rem; pointer-events:none; animation:ritmas-aurora 2.4s linear infinite; }
 .ritmas-aurora::before,
-.ritmas-aurora::after { content:''; position:absolute; inset:0; border-radius:inherit; background:conic-gradient(from var(--aurora), #d9ff67, #3ee6a0, #35c9e8, #8b7bff, #35c9e8, #3ee6a0, #d9ff67); }
+.ritmas-aurora::after { content:''; position:absolute; inset:0; border-radius:inherit; background:conic-gradient(from var(--aurora), var(--rt-lime), #86b53c, #24522f, #24522f, #86b53c, var(--rt-lime)); }
 .ritmas-aurora::before { inset:-3px; filter:blur(7px); animation:ritmas-aurora-glow 1.8s ease-in-out infinite; }
 .ritmas-aurora > span { position:absolute; z-index:1; inset:2px; border-radius:.72rem; background:var(--color-surface); }
 .ritmas-feature button[aria-busy=true] { cursor:progress; border-color:transparent; }

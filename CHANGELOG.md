@@ -18,6 +18,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Spalvų temų pasirinkimas nustatymuose. Visi mato vieną tamsią RUNN temą; šviesaus ir tamsaus režimo jungiklį pridėsime vėliau.
 
 ### Fixed
+- Kol planas derinamas ar įrašomas, jo lango uždaryti negalima, todėl paruoštas planas nebedingsta.
 - Kalendorius lengviau skaitomas: ryškesni treniruočių taškai ir būsenų ženklai, didesni dienų pavadinimai, telefone matomas visas plano pavadinimas ir mygtukai telpa į mažiau vietos.
 - Nubėgus daugiau, nei suplanuota, treniruotė laikoma pilnai atlikta, o ne atlikta iš dalies.
 - Planas mato stiprius paskutinių 12 mėnesių bėgimus (pvz., pusmaratonį), net jei jie neįvesti kaip varžybos, ir po pertraukos pradeda nuo prasmingo atstumo, o ne nuo kelių kilometrų. Jei nubėgi gerokai daugiau, nei suplanuota, kalendoriaus mygtukas „Atnaujinti“ gauna raudoną šauktuką, kuris kas 3 sekundes šokteli, kol planas atnaujinamas. „Atnaujinti“ ir „Ištrinti“ dabar rodomi tik ikonomis. „Atnaujinti“ savo kalendoriuje nebeatidaro lango: planas atnaujinamas iškart, o pasikeitusios dienos 10 sekundžių šviečia žaliai. Perrašomos artimiausios dvi savaitės, todėl tai trunka trumpiau; visas planas perrašomas, kai pasikeičia tikslas, lygis ar pasirinkimai.
@@ -26,7 +27,9 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Bėgimo lygio kortelėse ženkliukas „Įvertinimas“ ir tekstas nebeišlenda už rėmelio.
 
 ### Changed
+- „Šiandien“ kortelės žiedas sudarytas iš judančių dalelių: kuo daugiau kilometrų tą dieną, tuo smarkiau jos daužosi viena į kitą. Laisvadienį jos vos juda. Kas įrenginyje išjungęs animacijas, mato nejudantį žiedą.
 - Visur, kur programėlė kažką krauna, vietoj senos ikonos sukasi rutulys iš dalelių su „runn.“ viduje. Jį galima paliesti, suspausti ir įsukti. Kas įrenginyje išjungęs animacijas, mato nejudantį rutulį.
+- Rutulys iš dalelių rodomas ir tada, kai planas derinamas prie bėgiko, taip pat kraunant atsigavimą, tikslą ir senesnes veiklas.
 - Planas visada sudaromas iš trijų dalių: plano, bėgimo lygio ir paskutinių 12 mėnesių bėgimų istorijos: jau įveiktus savaitės atstumus, ilgus bėgimus ir varžybų rezultatus. Varžybų rezultatai įskaičiuojami ir vertinant bėgimo lygį. Grįžtantis bėgikas greičiau pasiekia jam įprastus atstumus, o kas ketvirta savaitė (pagal plano nustatymą) būna lengvesnė. „Garmin“ ir „Strava“ veiklos importuojamos už metus.
 - Bėgimo lygis nustatymuose turi atskirą skiltį šalia profilio, o kaip jis veikia, paaiškinta dviem sakiniais.
 - Oura žiedas prijungiamas vienu mygtuku: atsidaro Oura prisijungimo puslapis, o patvirtinus grįžtama į Runn. Oura programėlės raktus dabar gali įvesti tik administratorius.

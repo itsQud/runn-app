@@ -2,7 +2,7 @@
 
 ## Status
 
-There is no claim of uninterrupted, field-verified background tracking. The web recorder remains foreground-only. A native debug or simulator build, when green, establishes compilation and packaging, not physical-device acceptance. Do not remove the field-test gate or advertise “Multi-Band” based on a toggle or on reported `±m`.
+There is no claim of uninterrupted, field-verified background tracking. The web recorder was removed; recording exists only in the native build. A native debug or simulator build, when green, establishes compilation and packaging, not physical-device acceptance. Do not remove the field-test gate or advertise “Multi-Band” based on a toggle or on reported `±m`.
 
 ## Build and install
 

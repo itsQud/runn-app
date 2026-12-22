@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { normalizePlan, type AiPlanRaw } from './aiCoach.ts';
 import { addDays, startOfWeek } from './analytics/dates.ts';
-import { planPaces, type PlanLimits } from './planLimits.ts';
+import { planPaces, restartWeekKm, type PlanLimits } from './planLimits.ts';
 import { cleanStyle, defaultStyle } from './plans.ts';
 
 const style = defaultStyle();
@@ -162,4 +162,12 @@ test('every fourth full week is lighter, unless the plan already has a lighter o
   const planned = block(weeksOf([40, 40, 30, 40, 40, 40], Array(6).fill(12)), limits({ usualWeekKm: 40, longestRecentKm: 15, recoveryEvery: 4 }));
   assert.deepEqual(planned.adjustments, []);
   assert.deepEqual(block(weeksOf([40, 40, 40, 40], Array(4).fill(15)), limits({ usualWeekKm: 40, longestRecentKm: 15, recoveryEvery: 0 })).adjustments, []);
+});
+
+test('a returning runner starts from what a recent run and their earlier weeks support', () => {
+  const proven = { weekKm: 26, longKm: 16 };
+  assert.equal(restartWeekKm({ proven }, 10.5), 13, 'half of the known week');
+  assert.equal(restartWeekKm({ proven }, 3), 4.5, 'a careful first run keeps it small');
+  assert.equal(restartWeekKm({ proven }, 0), 0);
+  assert.equal(restartWeekKm({ proven: null }, 10.5), 0, 'an injury or no history: no head start');
 });

@@ -14,7 +14,7 @@ import { readiness, wellnessDays, fmtSleep } from './wellness.ts';
 import { getProfile, profileForPlan } from './onboarding.ts';
 import { dayLabel, t } from './i18n.ts';
 import { AI_MODEL, askClaude } from './claude.ts';
-import { enforceLimits, longCeilingKm, planPaces, rebuildWeekKm, weekCeilingKm, type PlanLimits, type PlanPaces } from './planLimits.ts';
+import { enforceLimits, longCeilingKm, planPaces, rebuildWeekKm, restartWeekKm, weekCeilingKm, type PlanLimits, type PlanPaces } from './planLimits.ts';
 import { listVerifiedRaceFinishes } from './raceForecastData.ts';
 import { getIntensity } from './trainerSettings.ts';
 import { balancedStyle, catalogPlanForWriting, PLAN_RULES_FOR_PROMPT, planForPrompt, runnerPlan } from './plans.ts';
@@ -66,6 +66,8 @@ export interface AiPlanRequest {
   planVersion?: number | null;
   /** Write the weeks in this catalog plan instead of the runner's current one (null = the balanced default). Used by plan switching. */
   usePlanId?: string | null;
+  /** Start of the newest run known when the weeks were written (null = none), to notice runs the plan has not seen. */
+  lastRunAt?: string | null;
   /** First plan day (YYYY-MM-DD, after today); default tomorrow. */
   startDate?: string;
 }
@@ -94,6 +96,12 @@ export function planWindow(today: string, weeks: number, raceDate?: string, star
   return { from, to };
 }
 
+/**
+ * What every plan is written from, always all three and not a setting anyone can switch off:
+ *   plan (the catalog style) + level (how much) + the runs of the last 12 months (where the runner starts).
+ * They are separate on purpose: the plan and the level never store anything about the runner's runs,
+ * and the history counts the same whether the level was estimated or picked by hand.
+ */
 export function buildCoachContext(runner: User, req: AiPlanRequest, today = todayLocal()) {
   const insights = buildInsights(runner, today);
   const { from, to } = planWindow(today, req.weeks, insights.goal?.raceDate, req.startDate);
@@ -112,12 +120,16 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
   // The six-week average, or the last three full weeks when the runner has been building up.
   const lastWeeks = insights.weeks.filter((w) => w.weekStart < thisWeek).slice(-3);
   const lastWeeksKm = lastWeeks.reduce((s, w) => s + w.actualDistanceM / 1000, 0) / (lastWeeks.length || 1);
-  // What the runner handled in the last six months. Not used around an injury: then the slow way back is the right one.
+  // What the runner handled in the last 12 months. Not used around an injury: then the slow way back is the right one.
   const history = insights.history;
   const injury = getProfile(runner.id)?.answers.injury;
   const proven = injury === 'now' || injury === 'past' ? null : { weekKm: history.provenWeekKm, longKm: history.provenLongKm };
   // Building back toward known distances, the better of the last two full weeks is the starting point, not the average with the break in it.
   const backKm = Math.min(Math.max(0, ...lastWeeks.slice(-2).map((w) => w.actualDistanceM / 1000)), rebuildWeekKm({ proven }));
+  const thisWeekKm = ranThisWeek.reduce((s, a) => s + (a.distanceM ?? 0) / 1000, 0);
+  // Averages lag behind a runner who is just back: their latest runs and what they handled before set the start.
+  const longestLatelyKm = Math.max(0, ...listActivities(runner.id, { from: addDays(today, -13), to: today }).filter((a) => a.isRun).map((a) => (a.distanceM ?? 0) / 1000));
+  const restartKm = restartWeekKm({ proven }, longestLatelyKm);
   // Long runs the runner already does may go past their level's longest, up to the next level's.
   const nextLevel = getIntensity()[LEVELS[Math.min(LEVELS.length - 1, LEVELS.indexOf(levelInfo(runner.id).level) + 1)]];
   const longRunMaxKm = Math.max(level.longRunMaxKm, Math.min(Math.round(proven?.longKm ?? 0), nextLevel.longRunMaxKm));
@@ -129,9 +141,10 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
     maxDaysPerWeek: level.maxDaysPerWeek,
     weeklyIncreasePct: level.weeklyIncreasePct,
     rules: style.rules,
-    startWeek: { weekStart: thisWeek, km: ranThisWeek.reduce((s, a) => s + (a.distanceM ?? 0) / 1000, 0), days: new Set(ranThisWeek.map((a) => a.date)).size },
+    startWeek: { weekStart: thisWeek, km: thisWeekKm, days: new Set(ranThisWeek.map((a) => a.date)).size },
     longestRecentKm: insights.longestRunKm,
-    usualWeekKm: Math.max(insights.avgWeeklyKm, lastWeeksKm, backKm),
+    // This week counts as a past week only for a plan that starts after it; otherwise it is part of the first week.
+    usualWeekKm: Math.max(insights.avgWeeklyKm, lastWeeksKm, backKm, restartKm, startOfWeek(from) > thisWeek ? thisWeekKm : 0),
     paces: planPaces(style.pace, vdot, insights.goal),
   };
 
@@ -170,7 +183,7 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
       fitness: vdot
         ? {
             vdot: round1(vdot),
-            estimatedFrom: insights.fitness!.method === 'race' ? 'a recent race result, lowered for the time since' : insights.fitness!.method === 'heart_rate' ? 'heart rate vs pace on recent runs' : 'recent run paces',
+            estimatedFrom: insights.fitness!.method === 'race' ? 'a recent race result, lowered for the time since' : insights.fitness!.method === 'best_run' ? 'their strongest run of the last 12 months, lowered for the time since' : insights.fitness!.method === 'heart_rate' ? 'heart rate vs pace on recent runs' : 'recent run paces',
             trainingPacesPerKm: pacesForPrompt(limits.paces),
           }
         : { vdot: null, note: 'Not enough recent runs with distance and time to estimate fitness. Keep efforts conversational.' },
@@ -186,12 +199,13 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
           extraUnplanned: insights.adherence6w.unplanned,
         },
       },
-      lastSixMonths: {
+      lastTwelveMonths: {
         weeks: history.weeks.map((w) => `${w.weekStart}: ${Math.round(w.km)} km, longest ${Math.round(w.longestKm)}`),
         usualBigWeekKm: Math.round(history.provenWeekKm),
         longRunDoneBeforeKm: Math.round(history.provenLongKm),
+        typicalRunKm: round1(history.typicalRunKm),
         raceResults: listVerifiedRaceFinishes(runner.id)
-          .filter((r) => r.date <= today && r.date > addDays(today, -182))
+          .filter((r) => r.date <= today && r.date > addDays(today, -365))
           .map((r) => ({ date: r.date, distanceKm: round1(r.distanceM / 1000), time: fmtDuration(r.seconds) })),
       },
       weeklyDistanceLimit: weekLimitForPrompt(limits),
@@ -298,7 +312,9 @@ export const longLimitForPrompt = (l: PlanLimits) =>
 export const SYSTEM = `You are an experienced endurance running coach writing the next block of a runner's training plan inside a training app. You receive the runner's recent training data as JSON and reply with the plan in the required format.
 
 How you coach:
-- Start from what the runner actually ran recently, not from what was planned. Weekly distance grows from there within weeklyDistanceLimit (without one: by about 10% at most); after a gap or low adherence, rebuild first. lastSixMonths shows what they can handle once they are back.
+- Start from what the runner actually ran recently, not from what was planned. Weekly distance grows from there within weeklyDistanceLimit (without one: by about 10% at most); after a gap or low adherence, rebuild first. lastTwelveMonths shows what they can handle once they are back.
+- A run longer than planned shows what the runner can do. Build on it; never plan as if it had not happened. Do not call a session the first one after a break when recentRuns has a run from the last two weeks.
+- Keep runs worthwhile for this runner: lastTwelveMonths.typicalRunKm is an ordinary run for them. When weeklyDistanceLimit leaves little room, plan fewer runs rather than several far shorter than that, unless an injury or poor recovery calls for it.
 - Most running is easy (roughly 80%). At most two quality sessions (tempo or intervals) per week, never on consecutive days, and never the day before the long run.
 - One long run per week, normally no more than about 30-35% of the week's distance, built up gradually.
 - Use the training paces given in the data (they come from the runner's current fitness). If there is no fitness estimate, describe effort instead and set paceSPerKm to null.
@@ -321,10 +337,13 @@ Output rules:
 - distanceKm is the whole session including warm-up and cool-down.
 - Plain, friendly words. No hype.`;
 
+export const newestRunAt = (runnerId: string) => listActivities(runnerId, { from: addDays(todayLocal(), -60) }).filter((a) => a.isRun).reduce<string | null>((max, a) => (!max || a.start > max ? a.start : max), null);
+
 export async function requestAiPlan(runner: User, req: AiPlanRequest): Promise<{ plan: AiPlan; from: string; to: string; model: string }> {
   const { context, window, availability, raceDate, plan: catalogPlan, limits } = buildCoachContext(runner, req);
   req.planId = catalogPlan?.id ?? null;
   req.planVersion = catalogPlan?.version ?? null;
+  req.lastRunAt = newestRunAt(runner.id);
   const raw = await askClaude({
     schema: AiPlanSchema,
     system: SYSTEM,

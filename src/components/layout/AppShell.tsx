@@ -2,6 +2,7 @@ import { RitmasIcon } from './RitmasIcon';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { href, type Route } from '../../router';
+import { isNativeRecordingPlatform } from '../../lib/nativeRecording';
 import { DemoBadge } from '../ui';
 import { getLang, t } from '../../i18n/i18n';
 import { LanguageSwitch } from '../../i18n/LanguageSwitch';
@@ -25,14 +26,15 @@ function navItems(role: 'runner' | 'trainer', route: Route): NavItem[] {
   return [
     { label: t('Today'), icon: 'today', href: href.home, active: route.name === 'home' },
     { label: getLang()==='lt'?'Treniruočių planas':'Training plan', icon: 'calendar_month', href: href.calendar, active: route.name === 'calendar' },
-    { label: 'Record', icon: 'record', href: href.record, active: route.name === 'record' },
+    // GPS recording needs the phone app; browsers stop it when the screen locks.
+    ...(isNativeRecordingPlatform() ? [{ label: getLang()==='lt'?'Įrašyti':'Record', icon: 'record', href: href.record, active: route.name === 'record' }] : []),
     { label: t('Activities'), icon: 'directions_run', href: href.activities, active: route.name === 'activities' },
     { label: t('Goal'), icon: 'flag', href: href.goal, active: route.name === 'goal' },
     { label: t('Progress'), icon: 'hub', href: href.progress, active: route.name === 'progress' },
     { label: getLang()==='lt'?'Atsigavimas':'Recovery', icon: 'verified', href: href.recovery, active: route.name === 'recovery' },
     { label: getLang()==='lt'?'Prognozės':'Predictions', icon: 'sports', href: href.forecast, active: route.name === 'forecast' },
     { label: getLang()==='lt'?'Varžybos':'Races', icon: 'flag', href: href.races, active: route.name === 'races' },
-    { label: t('Settings'), icon: 'settings', href: href.profile, active: route.name === 'profile' || route.name === 'coach' || route.name === 'data-sources' || route.name === 'plans' || route.name === 'plan-edit' },
+    { label: t('Settings'), icon: 'settings', href: href.profile, active: route.name === 'profile' || route.name === 'coach' || route.name === 'level' || route.name === 'data-sources' || route.name === 'plans' || route.name === 'plan-edit' },
   ];
 }
 
@@ -118,7 +120,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   const { updateMe } = useAuth();
   const items = navItems(me.role, route);
   // Settings remains in the account menu on phones and in the desktop rail.
-  const mobileItems = me.role === 'runner' ? [href.home,href.calendar,href.record,href.activities,href.progress].map(link=>items.find(item=>item.href===link)!) : items;
+  const mobileItems = me.role === 'runner' ? [href.home,href.calendar,href.record,href.activities,href.progress].flatMap(link=>items.filter(item=>item.href===link)) : items;
   const adminActive = route.name === 'admin';
   const adminItem = me.isAdmin ? { label: t('Admin (menu)'), icon: 'admin_panel_settings', href: href.admin, active: adminActive } : null;
   const sectionName = adminActive ? adminItem?.label : items.find((item) => item.active)?.label;

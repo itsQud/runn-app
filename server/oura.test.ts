@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
+import express, { type ErrorRequestHandler } from 'express';
 import { createAccount } from './accounts.ts';
+import { HttpError } from './auth.ts';
 import { run } from './db.ts';
+import { authRouter } from './routes/auth.ts';
+import { integrationsRouter } from './routes/integrations.ts';
 import { parseOuraWellness } from './oura.ts';
 import { fromOura, mergeRows } from './activities.ts';
 import { demoWellness, getWellness, readiness, saveWellness, wellnessDays, wellnessSources, type WellnessDay } from './wellness.ts';
@@ -110,4 +116,53 @@ test('Oura workouts become activities; Garmin’s copy of the same run wins', ()
   assert.equal(merged.id, 'garmin-1');
   assert.deepEqual(merged.sources, ['garmin', 'oura']);
   assert.equal(merged.calories, 600, 'gaps filled from Oura');
+});
+
+test('Oura: only an administrator sets up the app; runners go straight to Oura’s sign-in page', async () => {
+  const saved = { id: process.env.OURA_CLIENT_ID, secret: process.env.OURA_CLIENT_SECRET };
+  delete process.env.OURA_CLIENT_ID;
+  delete process.env.OURA_CLIENT_SECRET;
+  const app = express();
+  app.use(express.json(), authRouter, integrationsRouter('https://runn.example'));
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Express needs all four parameters
+  const errors: ErrorRequestHandler = (err, _req, res, _next) => {
+    res.status(err instanceof HttpError ? err.status : 500).json({ error: err.message });
+  };
+  app.use(errors);
+  const srv = app.listen(0, '127.0.0.1');
+  await once(srv, 'listening');
+  try {
+    const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+    const headers = { 'Content-Type': 'application/json' };
+    const signup = await fetch(`${base}/auth/signup`, { method: 'POST', headers, body: JSON.stringify({ name: 'Ring', email: 'ring@example.invalid', password: 'only a synthetic password' }) });
+    const { user } = (await signup.json()) as { user: { id: string } };
+    const cookie = signup.headers.get('set-cookie')!.split(';')[0];
+    const state = async () => ((await (await fetch(`${base}/integrations`, { headers: { cookie } })).json()) as { oura: object }).oura;
+    const setUp = () => fetch(`${base}/oura/app`, { method: 'POST', headers: { ...headers, cookie }, body: JSON.stringify({ clientId: 'short', clientSecret: 'short' }) });
+
+    assert.deepEqual(await state(), { connected: false, configured: false });
+    assert.equal((await setUp()).status, 403, 'a runner cannot replace the shared Oura keys');
+    assert.equal((await fetch(`${base}/oura/authorize`, { headers: { cookie } })).status, 503);
+
+    run('UPDATE users SET is_admin = 1 WHERE id = ?', user.id);
+    assert.deepEqual(await state(), { connected: false, configured: false, canSetUp: true, redirectUri: 'https://runn.example/api/oura/callback' });
+    assert.equal((await setUp()).status, 400, 'an administrator gets as far as the key check');
+
+    run('UPDATE users SET is_admin = 0 WHERE id = ?', user.id);
+    process.env.OURA_CLIENT_ID = 'test-client';
+    process.env.OURA_CLIENT_SECRET = 'test-secret';
+    assert.deepEqual(await state(), { connected: false, configured: true });
+    const { url } = (await (await fetch(`${base}/oura/authorize`, { headers: { cookie } })).json()) as { url: string };
+    const target = new URL(url);
+    assert.equal(target.origin + target.pathname, 'https://cloud.ouraring.com/oauth/authorize');
+    assert.equal(target.searchParams.get('client_id'), 'test-client');
+    assert.equal(target.searchParams.get('redirect_uri'), 'https://runn.example/api/oura/callback');
+    assert(!url.includes('test-secret'));
+  } finally {
+    srv.close();
+    for (const [key, value] of [['OURA_CLIENT_ID', saved.id], ['OURA_CLIENT_SECRET', saved.secret]] as const) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });

@@ -9,15 +9,24 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Removed
+- Veiklos įrašymas svetainėje: naršyklė sustabdo GPS, kai užrakinamas telefono ekranas. Sugrįš su telefono programėlėmis. Anksčiau išsaugoti GPS įrašai neištrinti.
+- „Strava“ ir „Google Calendar“ duomenų šaltiniuose. Naujos veiklos iš „Strava“ nebeimportuojamos, o anksčiau importuotos lieka. Privati kalendoriaus nuoroda nebeveikia, todėl ją prenumeruojantys kalendoriai („Google“, „Apple“, „Outlook“) nustoja atsinaujinti.
 - Senas plano skaičiavimas pagal tikslo laiką, kuris po trumpų bėgimų galėjo įrašyti labai ilgą ir greitą bėgimą.
 - RUNN treneris ištrintas iš programėlės: savaitės pasiūlymai, savijautos žymėjimas, penki vertinimai, dienos patarimai, bėgimų įžvalgos, mityba ir mokama prenumerata. Kas dar moka už seną prenumeratą, nustatymuose gali atšaukti mokėjimą.
 - Privatumo politikoje (LT ir EN) nebėra RUNN trenerio ir jo prenumeratos. Tiksliau aprašyta, kada duomenys siunčiami Anthropic: tik aktyvuojant ar lyginant planą.
 - Spalvų temų pasirinkimas nustatymuose. Visi mato vieną tamsią RUNN temą; šviesaus ir tamsaus režimo jungiklį pridėsime vėliau.
 
 ### Fixed
+- Nubėgus daugiau, nei suplanuota, treniruotė laikoma pilnai atlikta, o ne atlikta iš dalies.
+- Planas mato stiprius paskutinių 12 mėnesių bėgimus (pvz., pusmaratonį), net jei jie neįvesti kaip varžybos, ir po pertraukos pradeda nuo prasmingo atstumo, o ne nuo kelių kilometrų. Jei nubėgi gerokai daugiau, nei suplanuota, kalendoriuje atsiranda pasiūlymas atnaujinti planą.
+- Atidarius planų katalogą ar kitą langą, puslapio apačioje nebelieka neuždengtos juostos.
 - Varžybų, aukščiausio lygio ir kelių administratoriaus skilčių ikonos vėl rodomos kaip ikonos, o ne kaip tekstas („EMOJI_EVENTS“).
+- Bėgimo lygio kortelėse ženkliukas „Įvertinimas“ ir tekstas nebeišlenda už rėmelio.
 
 ### Changed
+- Planas visada sudaromas iš trijų dalių: plano, bėgimo lygio ir paskutinių 12 mėnesių bėgimų istorijos: jau įveiktus savaitės atstumus, ilgus bėgimus ir varžybų rezultatus. Varžybų rezultatai įskaičiuojami ir vertinant bėgimo lygį. Grįžtantis bėgikas greičiau pasiekia jam įprastus atstumus, o kas ketvirta savaitė (pagal plano nustatymą) būna lengvesnė. „Garmin“ ir „Strava“ veiklos importuojamos už metus.
+- Bėgimo lygis nustatymuose turi atskirą skiltį šalia profilio, o kaip jis veikia, paaiškinta dviem sakiniais.
+- Oura žiedas prijungiamas vienu mygtuku: atsidaro Oura prisijungimo puslapis, o patvirtinus grįžtama į Runn. Oura programėlės raktus dabar gali įvesti tik administratorius.
 - Planas dabar atsižvelgia į pastaruosius šešis mėnesius: jau įveiktus savaitės atstumus, ilgus bėgimus ir varžybų rezultatus. Varžybų rezultatai įskaičiuojami ir vertinant bėgimo lygį. Grįžtantis bėgikas greičiau pasiekia jam įprastus atstumus, o kas ketvirta savaitė (pagal plano nustatymą) būna lengvesnė. „Garmin“ ir „Strava“ veiklos importuojamos už metus.
 - Savaitės atstumo augimas ir dienų skaičius pagal bėgimo lygį dabar griežtai tikrinami kiekviename pritaikytame plane, kaip ir ilgas bėgimas. Ribas administratorius keičia skiltyje „Treniruočių intensyvumas“.
 - Plano nustatymuose atsirado ilgas bėgimas (savaitės dalis, kiek jis gali ilgėti, didžiausias atstumas) ir tempas (pagal dabartinę formą arba tikslo laiką, kiek lėčiau už maratono tempą). Juos keičia plano autorius arba administratorius, o kiekvienam bėgikui parengtos savaitės pagal juos patikrinamos.
@@ -37,6 +46,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Trenerio klausimyne maksimalus pulsas nurodomas atskirai nuo treniruotės piko. Savaitės bėgimai pateikiami su aiškiais treniruotės žingsniais.
 
 ### Added
+- Varžybų puslapyje atsirado filtras pagal šalį. Pradžioje rodomos Lietuvos varžybos, o pasirinkus „Visos šalys“ – visas katalogas.
 - Savaitės struktūros grafikas rodo bendrą trukmę valandomis ir minutėmis, o treniruočių proporcijas – procentais. Klausimyne bėgimui skiriamą laiką galima rinktis kas 15 minučių.
 - Apatinės juostos įrašymo simbolis atveria GPS bėgimo ir ėjimo ekraną su privačia trasa ir atkarpomis. Bandomosios telefono versijos naudoja vietines GPS paslaugas.
 - Registracijos klausimynas prasideda klausimu, ar šiuo metu bėgioji, ir rodo tik tavo atsakymui aktualius patirties klausimus.

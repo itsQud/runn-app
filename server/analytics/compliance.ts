@@ -35,7 +35,7 @@ export interface DayResult {
   runDurationS: number;
 }
 
-export const TOLERANCE = 0.2; // within ±20% of the target counts as completed
+export const TOLERANCE = 0.2; // up to 20% short of the target still counts as completed; more than the target always does
 
 const isPlannedRun = (w?: Workout) => w != null && w.kind !== 'rest';
 
@@ -60,12 +60,11 @@ export function evaluateDay(
     const actual = workout!.distanceM != null ? runDistanceM : runDurationS;
     if (!target || !actual) return { ...base, status: 'completed' };
     const diff = (actual - target) / target;
-    if (Math.abs(diff) <= TOLERANCE) return { ...base, status: 'completed' };
-    return {
-      ...base,
-      status: 'partial',
-      detail: diff > 0 ? t('{pct}% over target', { pct: Math.round(Math.abs(diff) * 100) }) : t('{pct}% short of target', { pct: Math.round(Math.abs(diff) * 100) }),
-    };
+    const pct = Math.round(Math.abs(diff) * 100);
+    // Running more than planned is not less than done: the day is completed and the detail says by how much.
+    if (diff > TOLERANCE) return { ...base, status: 'completed', detail: t('{pct}% over target', { pct }) };
+    if (diff >= -TOLERANCE) return { ...base, status: 'completed' };
+    return { ...base, status: 'partial', detail: t('{pct}% short of target', { pct }) };
   }
   if (planned) {
     if (availability?.status === 'unavailable') return { ...base, status: 'excused', detail: t('Marked as can’t train') };
@@ -159,7 +158,7 @@ export function labelActivity(activity: Activity, day: DayResult | undefined): {
   if (!activity.isRun) return { label: 'cross_training', detail: t('Cross-training') };
   switch (day?.status) {
     case 'completed':
-      return { label: 'on_plan', detail: t('Matches the planned workout') };
+      return { label: 'on_plan', detail: day.detail ?? t('Matches the planned workout') };
     case 'partial':
       return { label: 'partial', detail: day.detail ?? t('Different from the plan') };
     case 'unplanned':

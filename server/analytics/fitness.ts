@@ -45,8 +45,8 @@ export function paceAtFraction(vdot: number, fraction: number): number {
 
 export interface FitnessEstimate {
   vdot: number;
-  /** 'race' = a confirmed race result says more than the training runs do. */
-  method: 'heart_rate' | 'pace' | 'race';
+  /** 'race' = a confirmed race result says more than the training runs do; 'best_run' = one strong run of the last 12 months does. */
+  method: 'heart_rate' | 'pace' | 'race' | 'best_run';
   basedOn: number; // number of runs (or races) used
   /** Heart-rate method only: the resting and max HR the effort was measured against. */
   restingHr?: number;
@@ -184,7 +184,7 @@ export interface Factor {
 export interface PredictionWorking {
   runsUsed: number;
   runsNeeded: number;
-  method: 'heart_rate' | 'pace' | 'race' | null;
+  method: FitnessEstimate['method'] | null;
   restingHr: number | null;
   maxHr: number | null;
   /** Race time at today's fitness, before the endurance adjustment. */
@@ -396,14 +396,14 @@ export interface RaceResult {
   seconds: number;
 }
 
-/** Race results count for six months. */
-const RACE_DAYS = 182;
+/** Race results count for 12 months. */
+const RACE_DAYS = 365;
 /** The first weeks after a race count in full. After that the result fades each week, faster when the runner runs less than before. */
 const RACE_FULL_WEEKS = 2;
 const FADE_TRAINING = 0.005;
 const FADE_STOPPED = 0.01;
 
-/** The best race result of the last six months as today's VDOT, or null. */
+/** The best race result of the last 12 months as today's VDOT, or null. */
 export function raceForm(races: RaceResult[], activities: Activity[], asOf: string): number | null {
   const recent = races.filter((r) => r.date <= asOf && r.date > addDays(asOf, -RACE_DAYS) && r.distanceM >= 3000 && r.seconds > 0);
   if (!recent.length) return null;
@@ -415,9 +415,29 @@ export function raceForm(races: RaceResult[], activities: Activity[], asOf: stri
   return Math.max(...recent.map((r) => vdotFromRace(r.distanceM, r.seconds) * (1 - fade * Math.max(0, daysBetween(r.date, asOf) / 7 - RACE_FULL_WEEKS))));
 }
 
-/** Today's form: the estimate from training runs, or a recent race result when that shows more. */
+/** A strong run counts from this distance on, and only when the heart rate shows it was a real running effort. */
+const BEST_RUN_M = 5000;
+const BEST_RUN_HR = 0.75;
+/** Faster than this (seconds per metre) is a wrong recording, the same limit as for race results. */
+const FASTEST_S_PER_M = 0.145;
+
+/**
+ * Runs that say something about form long after the six-week window. Nobody runs faster than their form
+ * allows, so each one is a result the runner can do at least, even when it was not entered as a race.
+ * Without a believable heart rate a run is left out: it may be a bike ride saved as a run.
+ */
+export function strongRuns(activities: Activity[], asOf: string, maxHr = observedMaxHr(activities, asOf)): RaceResult[] {
+  if (!maxHr) return [];
+  return activities
+    .filter((a) => a.isRun && !/treadmill/i.test(a.type ?? '') && (a.distanceM ?? 0) >= BEST_RUN_M && (a.durationS ?? 0) >= a.distanceM! * FASTEST_S_PER_M && (a.avgHr ?? 0) >= maxHr * BEST_RUN_HR)
+    .map((a) => ({ date: a.date, distanceM: a.distanceM!, seconds: a.durationS! }));
+}
+
+/** Today's form: the estimate from training runs, or a race result or strong run of the last 12 months when that shows more. */
 export function currentForm(activities: Activity[], races: RaceResult[], asOf: string, maxHr?: number, restingHr?: number): FitnessEstimate | null {
   const training = estimateFitness(activities, asOf, maxHr, restingHr);
   const race = raceForm(races, activities, asOf);
+  const best = raceForm(strongRuns(activities, asOf, maxHr), activities, asOf);
+  if (best != null && best > Math.max(training?.vdot ?? 0, race ?? 0)) return { vdot: best, method: 'best_run', basedOn: 1 };
   return race != null && race > (training?.vdot ?? 0) ? { vdot: race, method: 'race', basedOn: 1 } : training;
 }

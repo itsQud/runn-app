@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '../../i18n/i18n';
 import { Icon } from '../ui';
 
@@ -8,6 +8,30 @@ export const primaryButton =
   'px-6 py-2.5 bg-primary text-on-primary rounded-full font-label text-sm font-semibold hover:bg-primary-container transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed';
 export const secondaryButton =
   'px-5 py-2.5 bg-surface-container-high hover:bg-surface-variant text-on-surface rounded-full font-label text-sm transition-colors disabled:opacity-50';
+
+export function CopyValue({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-container-low px-3 py-2">
+      <div className="min-w-0">
+        <p className="text-xs font-label text-on-surface-variant">{label}</p>
+        <p className="text-sm font-label font-semibold text-on-surface truncate">{value}</p>
+      </div>
+      <button
+        type="button"
+        className="text-primary text-xs font-label font-semibold hover:underline flex-shrink-0"
+        onClick={() => {
+          void navigator.clipboard.writeText(value).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          });
+        }}
+      >
+        {copied ? t('Copied') : t('Copy')}
+      </button>
+    </div>
+  );
+}
 
 interface WizardProps {
   title: string;
@@ -31,7 +55,7 @@ export function Wizard({ title, icon, steps, current, onClose, children, footer 
   }, [onClose, current]);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-inverse-surface/40 backdrop-blur-sm" onMouseDown={onClose}>
+    <div className="fixed inset-0 m-0 z-[100] flex items-center justify-center p-4 bg-inverse-surface/40 backdrop-blur-sm" onMouseDown={onClose}>
       <div
         ref={dialogRef}
         role="dialog"

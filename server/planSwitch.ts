@@ -19,12 +19,13 @@ import { addDays, daysBetween, isDate, startOfWeek, todayLocal } from './analyti
 import type { WorkoutKind } from './analytics/compliance.ts';
 import { requestAiPlan, type AiPlan, type AiPlanRequest } from './aiCoach.ts';
 import { getProfile, planRequestFromAnswers } from './onboarding.ts';
+import { listActivities } from './activities.ts';
 import { assessLevel, levelInfo, type RunnerLevel } from './runnerLevel.ts';
 import { balancedStyle, getPlan, planFitsGoal } from './plans.ts';
 import { getGoal, getWorkouts } from './runnerData.ts';
 import { pushToGarmin } from './garmin/workouts.ts';
 import { sendNotice } from './email.ts';
-import { t, withLang } from './i18n.ts';
+import { num, t, withLang } from './i18n.ts';
 
 export const REMIND_AFTER_H = 48;
 export const ENFORCE_AFTER_DAYS = 7;
@@ -90,7 +91,7 @@ interface AssignmentRow {
 /** What the weeks were fitted to, shown next to them. */
 export interface PlanBasis {
   level: RunnerLevel;
-  /** The last 12 weeks in short lines: weekly distance, longest run, fitness. */
+  /** Short lines: the last 12 months, then the last 12 weeks (weekly distance, longest run, fitness). */
   reasons: string[];
   goal: { name: string; date: string; distanceM: number; fits: boolean } | null;
 }
@@ -123,9 +124,10 @@ function weekStarts(from: string, to: string) {
 function basisFor(runnerId: string, planId: string | null): PlanBasis {
   const goal = getGoal(runnerId);
   const style = (planId ? getPlan(planId)?.live : null) ?? balancedStyle();
+  const year = listActivities(runnerId, { from: addDays(todayLocal(), -365) }).filter((a) => a.isRun && (a.distanceM ?? 0) > 500).map((a) => a.distanceM! / 1000);
   return {
     level: levelInfo(runnerId).level,
-    reasons: assessLevel(runnerId).reasons,
+    reasons: [...(year.length ? [t('Last 12 months: {n} runs, the longest {km} km', { n: year.length, km: num(Math.max(...year)) })] : []), ...assessLevel(runnerId).reasons],
     goal: goal && goal.raceDate >= todayLocal() ? { name: goal.raceName, date: goal.raceDate, distanceM: goal.distanceM, fits: planFitsGoal(style, goal.distanceM) } : null,
   };
 }
@@ -577,6 +579,31 @@ export interface PlanStatus {
   canUndo: boolean;
   trainerName: string | null;
   writing: boolean;
+  /** A recent run went well past the plan, and the coming weeks were written without knowing about it. */
+  ranMore: RanMore | null;
+}
+
+export interface RanMore { date: string; plannedM: number; ranM: number }
+/** Well past the plan: a fifth more than planned, and at least this much. */
+const RAN_MORE_SHARE = 1.2;
+const RAN_MORE_M = 2000;
+const RAN_MORE_DAYS = 7;
+
+/** The latest day of the past week on which the runner ran well past the plan after its weeks were written. */
+function ranMoreThanPlanned(runnerId: string, block: AssignmentRow, today: string): RanMore | null {
+  const draft = block.ai_plan_id ? readDraft(block.ai_plan_id) : null;
+  const seen = draft ? (JSON.parse(draft.request) as AiPlanRequest).lastRunAt : undefined;
+  // Older plans did not note what they knew: a run on the day the plan was written may have arrived after it.
+  const isNew = (a: { start: string; date: string }) => (seen === undefined ? a.date >= todayLocal(new Date(draft?.created_at ?? block.created_at)) : seen === null || a.start > seen);
+  const from = addDays(today, -RAN_MORE_DAYS + 1);
+  const runs = listActivities(runnerId, { from, to: today }).filter((a) => a.isRun);
+  for (const w of getWorkouts(runnerId, from, today).reverse()) {
+    if (w.kind === 'rest' || w.kind === 'race' || !w.distanceM) continue;
+    const day = runs.filter((a) => a.date === w.date);
+    const ranM = day.reduce((s, a) => s + (a.distanceM ?? 0), 0);
+    if (ranM >= w.distanceM * RAN_MORE_SHARE && ranM - w.distanceM >= RAN_MORE_M && day.some(isNew)) return { date: w.date, plannedM: w.distanceM, ranM };
+  }
+  return null;
 }
 
 export function planStatus(actor: User, runnerId: string, today = todayLocal()): PlanStatus {
@@ -612,6 +639,7 @@ export function planStatus(actor: User, runnerId: string, today = todayLocal()):
     canUndo: actor.id === runner.id && Boolean(a && undoable(runner.id)),
     trainerName: coach?.name ?? null,
     writing: writing.has(runner.id),
+    ranMore: a && a.end_date > today ? ranMoreThanPlanned(runner.id, a, today) : null,
   };
 }
 

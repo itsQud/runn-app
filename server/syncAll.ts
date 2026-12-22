@@ -1,6 +1,6 @@
 import { runnCoachAvailable } from './adaptiveCoach/access.ts';
 // "Sync" in three steps, each reported on its own so the runner sees what happened:
-//   1. import    – runs (Garmin, Strava, Suunto) plus sleep and recovery (Garmin or Suunto)
+//   1. import    – runs (Garmin, Suunto) plus sleep and recovery (Garmin or Suunto)
 //   2. plan      – the Runn trainer reads the new data and recommends today (may change it in Auto mode)
 //   3. garmin    – the next days of the plan are sent to the Garmin watch
 // The last result is kept per runner and shown as three icons with details on hover.
@@ -39,7 +39,7 @@ export function lastSync(userId: string): SyncRun | null {
   return row ? (JSON.parse(row.data) as SyncRun) : null;
 }
 
-/** One sync. Every Garmin, Strava, WHOOP, Oura and Claude request it makes goes to the admin request log under this runner. */
+/** One sync. Every Garmin, WHOOP, Oura and Claude request it makes goes to the admin request log under this runner. */
 export function syncEverything(runner: User): Promise<SyncRun> {
   return withLogContext({ userId: runner.id, trigger: logContext().trigger ?? 'manual sync', retry: 0 }, () => syncSteps(runner));
 }
@@ -47,16 +47,15 @@ export function syncEverything(runner: User): Promise<SyncRun> {
 async function syncSteps(runner: User): Promise<SyncRun> {
   const selfCoached = runnCoachAvailable(runner);
   const garminOn = Boolean(getIntegration(runner.id, 'garmin'));
-  const stravaOn = Boolean(getIntegration(runner.id, 'strava'));
   const suuntoOn = Boolean(getIntegration(runner.id, 'suunto'));
   const whoopOn = Boolean(getIntegration(runner.id, 'whoop'));
   const ouraOn = Boolean(getIntegration(runner.id, 'oura'));
-  const sources = [garminOn && 'Garmin', suuntoOn && 'Suunto', stravaOn && 'Strava', whoopOn && 'WHOOP', ouraOn && 'Oura'].filter(Boolean) as string[];
+  const sources = [garminOn && 'Garmin', suuntoOn && 'Suunto', whoopOn && 'WHOOP', ouraOn && 'Oura'].filter(Boolean) as string[];
 
   // 1. Import
   let imp: SyncRun['import'];
   if (!sources.length) {
-    imp = { state: 'skipped', detail: t('Garmin, Suunto, Strava, WHOOP or Oura is not connected.'), imported: 0, sources };
+    imp = { state: 'skipped', detail: t('Garmin, Suunto, WHOOP or Oura is not connected.'), imported: 0, sources };
   } else {
     const r = await syncActivities(runner.id);
     imp = r.errors.length

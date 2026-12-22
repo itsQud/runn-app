@@ -142,7 +142,7 @@ export function seed(opts: { reset?: boolean } = {}) {
            VALUES (?, ?, ?, ?, 'Running', ?, ?, ?, ?, ?, ?, ?, ?)`,
           a.id,
           id,
-          random() < 0.7 ? 'garmin' : 'strava',
+          random() < 0.7 ? 'garmin' : 'suunto',
           t(kind === 'long' ? 'Long run' : kind === 'intervals' ? 'Track intervals' : kind === 'tempo' ? 'Tempo' : 'Morning run'),
           `${date}T${String(hour).padStart(2, '0')}:${String(Math.floor(random() * 60)).padStart(2, '0')}:00`,
           date,

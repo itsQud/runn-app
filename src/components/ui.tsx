@@ -150,8 +150,8 @@ export function Modal({
     <div
       className={
         drawer
-          ? 'fixed inset-0 z-[120] flex justify-end bg-inverse-surface/40 backdrop-blur-[2px]'
-          : 'fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-inverse-surface/40 backdrop-blur-sm'
+          ? 'fixed inset-0 m-0 z-[120] flex justify-end bg-inverse-surface/40 backdrop-blur-[2px]'
+          : 'fixed inset-0 m-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-inverse-surface/40 backdrop-blur-sm'
       }
       onMouseDown={onClose}
     >

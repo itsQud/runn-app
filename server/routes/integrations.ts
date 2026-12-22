@@ -1,22 +1,12 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Router, type Request } from 'express';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { requireRole, requireUser } from '../auth.ts';
+import { isAdmin, requireAdmin, requireRole, requireUser } from '../auth.ts';
 import { all, deleteIntegration, getIntegration } from '../db.ts';
 import { syncActivities } from '../activities.ts';
 import type { GarminConnection } from '../garmin/api.ts';
 import { garminImportStatus } from '../garmin/status.ts';
 import { createGarminMcpServer } from '../garmin/mcp.ts';
-import {
-  authorizeUrl,
-  consumeState,
-  disconnectStrava,
-  exchangeCode,
-  saveStravaApp,
-  stravaApp,
-  verifyAppCredentials,
-  type StravaConnection,
-} from '../strava.ts';
 import { consumeSuuntoState, disconnectSuunto, exchangeSuuntoCode, suuntoApp, suuntoAuthorizeUrl, type SuuntoConnection } from '../suunto.ts';
 import {
   consumeOuraState,
@@ -48,7 +38,6 @@ export function integrationsRouter(appOrigin: string) {
     route((req, res) => {
       const id = req.user!.id;
       const garmin = getIntegration<GarminConnection>(id, 'garmin');
-      const strava = getIntegration<StravaConnection>(id, 'strava');
       const suunto = getIntegration<SuuntoConnection>(id, 'suunto');
       const whoop = getIntegration<WhoopConnection>(id, 'whoop');
       const oura = getIntegration<OuraConnection>(id, 'oura');
@@ -64,9 +53,6 @@ export function integrationsRouter(appOrigin: string) {
             }
           : { connected: false }),
         },
-        strava: strava
-          ? { connected: true, configured: true, athlete: strava.athlete, connectedAt: strava.connectedAt }
-          : { connected: false, configured: Boolean(stravaApp()) },
         suunto: suunto
           ? { connected: true, configured: true, username: suunto.username, connectedAt: suunto.connectedAt }
           : { connected: false, configured: Boolean(suuntoApp()) },
@@ -75,7 +61,12 @@ export function integrationsRouter(appOrigin: string) {
           : { connected: false, configured: Boolean(whoopApp()) },
         oura: oura
           ? { connected: true, configured: true, email: oura.user?.email ?? null, connectedAt: oura.connectedAt }
-          : { connected: false, configured: Boolean(ouraApp()), redirectUri: `${appOrigin}/api/oura/callback` },
+          : {
+              connected: false,
+              configured: Boolean(ouraApp()),
+              // Only an administrator registers the app with Oura; runners just sign in.
+              ...(isAdmin(req.user!) ? { canSetUp: true, redirectUri: `${appOrigin}/api/oura/callback` } : {}),
+            },
         lastSyncAt: req.user!.last_sync_at,
       });
     }),
@@ -94,63 +85,6 @@ export function integrationsRouter(appOrigin: string) {
     ...runnerOnly,
     route((req, res) => {
       deleteIntegration(req.user!.id, 'garmin');
-      res.json({ ok: true });
-    }),
-  );
-
-  // ---------- Strava ----------
-
-  r.post(
-    '/strava/app',
-    ...runnerOnly,
-    route(async (req, res) => {
-      const clientId = str(req.body?.clientId, 'Client ID');
-      const clientSecret = str(req.body?.clientSecret, 'Client Secret');
-      if (!/^\d+$/.test(clientId) || clientSecret.length < 20) {
-        throw new HttpError(400, t('Client ID should be a number and Client Secret a long code. Copy both from strava.com/settings/api.'));
-      }
-      if (!(await verifyAppCredentials({ clientId, clientSecret }))) {
-        throw new HttpError(400, t('Strava did not recognise that Client ID and Client Secret.'));
-      }
-      saveStravaApp({ clientId, clientSecret });
-      res.json({ ok: true });
-    }),
-  );
-
-  r.get(
-    '/strava/authorize',
-    ...runnerOnly,
-    route((req, res) => {
-      res.json({ url: authorizeUrl(req.user!.id, `${appOrigin}/api/strava/callback`) });
-    }),
-  );
-
-  // Strava redirects the browser here; the OAuth state says which runner started it.
-  r.get(
-    '/strava/callback',
-    route(async (req, res) => {
-      const back = (result: string) => res.redirect(`${appOrigin}/#/settings/data-sources?strava=${encodeURIComponent(result)}`);
-      const { code, state, error } = req.query as Record<string, string | undefined>;
-      const userId = consumeState(state);
-      if (!userId) return back('expired');
-      if (error) return back(error === 'access_denied' ? 'denied' : 'error');
-      if (!code) return back('error');
-      try {
-        await exchangeCode(userId, code);
-        backgroundSync(userId);
-        back('connected');
-      } catch (err) {
-        console.error('[strava] token exchange failed', err);
-        back('error');
-      }
-    }),
-  );
-
-  r.delete(
-    '/strava',
-    ...runnerOnly,
-    route(async (req, res) => {
-      await disconnectStrava(req.user!.id);
       res.json({ ok: true });
     }),
   );
@@ -243,12 +177,15 @@ export function integrationsRouter(appOrigin: string) {
   );
 
   // ---------- Oura ----------
+  // One Oura app for all of Runn, registered once by an administrator (or OURA_CLIENT_ID / OURA_CLIENT_SECRET).
+  // Runners sign in on Oura's own page: Oura gives other apps no password sign-in.
 
   const ouraRedirect = `${appOrigin}/api/oura/callback`;
 
   r.post(
     '/oura/app',
-    ...runnerOnly,
+    requireUser,
+    requireAdmin,
     route(async (req, res) => {
       const clientId = str(req.body?.clientId, 'Client ID');
       const clientSecret = str(req.body?.clientSecret, 'Client Secret');
@@ -267,6 +204,7 @@ export function integrationsRouter(appOrigin: string) {
     '/oura/authorize',
     ...runnerOnly,
     route((req, res) => {
+      if (!ouraApp()) throw new HttpError(503, t('Oura is not set up on this server yet.'));
       res.json({ url: ouraAuthorizeUrl(req.user!.id, ouraRedirect) });
     }),
   );

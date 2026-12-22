@@ -50,6 +50,7 @@ export interface PlanStatus {
   canUndo: boolean;
   trainerName: string | null;
   writing: boolean;
+  ranMore: { date: string; plannedM: number; ranM: number } | null;
 }
 
 type PlanShape = Pick<AiPlan, 'weeks' | 'workouts' | 'from' | 'to'>;
@@ -725,6 +726,8 @@ export function PlanHeader({ runnerId, self, onChanged }: { runnerId: string; se
   const [exploring, setExploring] = useState(false);
   const [reviewing, setReviewing] = useState<PlanRequest | null>(null);
   const [undoing, setUndoing] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const me = useMe();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const s = status.data;
@@ -774,6 +777,20 @@ export function PlanHeader({ runnerId, self, onChanged }: { runnerId: string; se
         </div>
 
         {self && !s.block && <p className="text-sm font-label text-on-surface-variant">{t('This plan has no weeks in your calendar yet. Open it in the plan list and activate it.')}</p>}
+        {self && s.ranMore && !p && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-secondary-container p-3 text-on-secondary-container">
+            <p className="min-w-0 flex-1 basis-60 text-sm font-label">
+              {t('On {day} you ran {ran} instead of {planned}. Your coming workouts don’t take that into account yet.', {
+                day: shortDate(s.ranMore.date),
+                ran: formatDistance(s.ranMore.ranM, me.units),
+                planned: formatDistance(s.ranMore.plannedM, me.units),
+              })}
+            </p>
+            <button type="button" className={btn.primary} onClick={() => setUpdating(true)}>
+              <Icon name="refresh" className="text-base" /> {t('Update plan')}
+            </button>
+          </div>
+        )}
         {s.canUndo &&
           (undoing ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -843,6 +860,7 @@ export function PlanHeader({ runnerId, self, onChanged }: { runnerId: string; se
         <ErrorNote message={error} />
       </Card>
       {exploring && <Marketplace runnerId={runnerId} mode={mode} onClose={() => setExploring(false)} onChanged={changed} />}
+      {updating && <UpdatePlan runnerId={runnerId} self={self} onClose={() => setUpdating(false)} onChanged={changed} />}
       {reviewing && (
         <RequestReview
           request={reviewing}

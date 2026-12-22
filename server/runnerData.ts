@@ -104,7 +104,8 @@ function restingHrAsOf(days: WellnessDay[], asOf: string): number | undefined {
 
 /** Everything the Progress page and the goal card need for one runner. */
 export function buildInsights(runner: User, today = todayLocal()) {
-  const activities = listActivities(runner.id, { from: addDays(today, -400) });
+  // A year of history, also for the oldest point of the 12-week trend.
+  const activities = listActivities(runner.id, { from: addDays(today, -460) });
   const workouts = getWorkouts(runner.id, addDays(today, -400));
   const availability = getAvailability(runner.id, addDays(today, -400));
   const wellness = wellnessDays(runner, today);

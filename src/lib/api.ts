@@ -156,7 +156,7 @@ export interface GoalPrediction {
   working: {
     runsUsed: number;
     runsNeeded: number;
-    method: 'heart_rate' | 'pace' | 'race' | null;
+    method: 'heart_rate' | 'pace' | 'race' | 'best_run' | null;
     restingHr: number | null;
     maxHr: number | null;
     baseTimeS: number | null;
@@ -213,7 +213,7 @@ export interface RaceForecast {
 export interface Insights {
   today: string;
   maxHr: number | null;
-  fitness: { vdot: number; method: 'heart_rate' | 'pace' | 'race'; basedOn: number; restingHr?: number; maxHr?: number } | null;
+  fitness: { vdot: number; method: 'heart_rate' | 'pace' | 'race' | 'best_run'; basedOn: number; restingHr?: number; maxHr?: number } | null;
   predictions: { key: string; label: string; distanceM: number; timeS: number }[] | null;
   vdotTrend: { weekStart: string; vdot: number | null }[];
   weeks: { weekStart: string; plannedDistanceM: number; actualDistanceM: number; adherence: Adherence }[];
@@ -236,7 +236,7 @@ export interface RunnerOverview {
     units: Units;
     isDemo: boolean;
     lastSyncAt: string | null;
-    connections: Record<Source, boolean>;
+    connections: Record<Exclude<Source, 'strava'>, boolean>;
     profile?: { days?: number; daysOptions?: number[]; longRunWeekdays?: number[]; longRunDay?: 'sat' | 'sun' | 'weekday'; weekdayTime?: string; injury?: 'no' | 'past' | 'now'; aim?: string; race?: { surface: 'road' | 'trail' } } | null;
   };
   coach: { id: string; name: string } | null;

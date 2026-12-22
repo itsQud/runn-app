@@ -5,7 +5,7 @@ import { randomUUID, type User } from './auth.ts';
 import { all, get, run } from './db.ts';
 import { addDays, todayLocal } from './analytics/dates.ts';
 import { approvePlan, createPlan, defaultStyle, submitPlan } from './plans.ts';
-import { buildCoachContext } from './aiCoach.ts';
+import { buildCoachContext, newestRunAt } from './aiCoach.ts';
 import {
   answerRequest,
   applySwitch,
@@ -332,4 +332,24 @@ test('activating also clears old sessions after the block, and going back restor
   assert.equal(undoSwitch(runner, runner.id).restored, 2);
   assert.deepEqual(plannedDates(runner).filter((w) => w.title !== 'Added since'), before);
   assert.ok(plannedDates(runner).some((w) => w.title === 'Added since'), 'later additions stay');
+});
+
+test('running well past the plan is noticed until the weeks are written again', () => {
+  const runner = account();
+  const today = todayLocal();
+  const saveRun = (id: string, date: string, metres: number) =>
+    run(`INSERT INTO activities (id, user_id, source, name, type, start_local, date, distance_m, duration_s) VALUES (?, ?, 'garmin', 'Run', 'Running', ?, ?, ?, ?)`, `${id}-${runner.id}`, runner.id, `${date}T19:00:00`, date, metres, metres * 0.36);
+  applySwitch(runner, runner.id, draft(runner, null));
+  run(`INSERT INTO workouts (id, runner_id, date, kind, title, distance_m, updated_at) VALUES (?, ?, ?, 'long', 'Long run', 6000, ?)`, randomUUID(), runner.id, today, new Date().toISOString());
+  assert.equal(planStatus(runner, runner.id).ranMore, null);
+  saveRun('a', today, 7000);
+  assert.equal(planStatus(runner, runner.id).ranMore, null, 'one kilometre more is nothing to act on');
+  saveRun('b', today, 3500);
+  assert.deepEqual(planStatus(runner, runner.id).ranMore, { date: today, plannedM: 6000, ranM: 10500 });
+
+  const fresh = draft(runner, null);
+  const request = JSON.parse(get<{ request: string }>('SELECT request FROM ai_plans WHERE id = ?', fresh)!.request);
+  run('UPDATE ai_plans SET request = ? WHERE id = ?', JSON.stringify({ ...request, lastRunAt: newestRunAt(runner.id) }), fresh);
+  applySwitch(runner, runner.id, fresh);
+  assert.equal(planStatus(runner, runner.id).ranMore, null, 'the new weeks know about it');
 });

@@ -4,6 +4,7 @@ import { newNativeRecordingId,nativeCall,nativeReadyEvent,nativeUploadEvent,with
 import { isGpsPoint,summarizeTrack,type GpsPoint,type Sport } from '../../lib/activityRecorder';
 import { RecordingGlyph } from './RecordingGlyph';
 import { RecordingMap } from './RecordingMap';
+import './ritmas-record.css';
 
 const clock=(ms:number)=>{
   const s=Math.floor(Math.max(0,ms)/1000), pad=(x:number)=>String(x).padStart(2,'0');

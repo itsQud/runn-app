@@ -41,8 +41,7 @@ const EXTRA = {
   server: [
     'Name', 'Email', 'Password', 'Title', 'Distance', 'Duration', 'Pace', 'Notes', 'Note', 'Race name', 'Target time', 'Weeks',
     'Training days', 'Long run day', 'API key', 'Invite code', 'Max heart rate', 'Client ID', 'Client Secret', 'Code', 'Garmin email', 'Garmin password', 'Sign-in',
-    'Strava is not set up yet.', 'Strava is not connected.', 'Garmin is not connected.',
-    'Strava rejected the app credentials or the sign-in code.', 'The race needs to be at least two weeks away to build a plan.',
+    'Garmin is not connected.', 'The race needs to be at least two weeks away to build a plan.',
     'Easy run', 'Long run', 'Tempo run', 'Intervals', 'Recovery run', 'Race', 'Rest',
     'Long run', 'Track intervals', 'Tempo', 'Morning run',
   ],

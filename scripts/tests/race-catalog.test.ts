@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getRaceCatalog, searchRaces } from '../../src/lib/raceCatalog.ts';
+import { DEFAULT_RACE_COUNTRY, filterRacesByCountry, raceCountry, raceCountryOptions } from '../../src/lib/raceCountry.ts';
 
 const today = '2026-12-18';
 
@@ -119,4 +120,36 @@ test('expanded covers are attached to the correct race, with an organizer source
     assert.ok(race.photoSourceUrl && new URL(race.photoSourceUrl).hostname.endsWith(host), q);
   }
   assert.ok(catalog.filter((race) => race.date > '2026-12-19' && race.photoSourceUrl).length >= 100);
+});
+
+test('every catalog race has a country, except the few whose place names none', async () => {
+  const unknown = (await getRaceCatalog()).filter((race) => !raceCountry(race)).map((race) => `${race.name} | ${race.place}`);
+  assert.deepEqual(unknown.sort(), ['North Pole Marathon | [90,0]', 'Volcano Marathon | ', 'World Marathon Challenge | Atlantic Ocean']);
+});
+
+test('the default country filter shows Lithuanian races from every source and nothing else', async () => {
+  const catalog = await getRaceCatalog();
+  assert.equal(DEFAULT_RACE_COUNTRY, 'LT');
+  const local = filterRacesByCountry(catalog, 'LT');
+  for (const name of ['Swedbank Vilniaus maratonas', 'Pažadų bėgimas', '„If“ Vilniaus pusmaratonis'])
+    assert.ok(local.some((race) => race.name === name), name);
+  assert.equal(searchRaces(local, 'boston marathon', today).length, 0);
+  assert.equal(filterRacesByCountry(catalog, '').length, catalog.length);
+});
+
+test('countries are read from ambiguous places correctly', () => {
+  const at = (place: string, source = 'AIMS') => raceCountry({ place, source });
+  assert.equal(at('London, ON, Canada', 'Organizer'), 'CA');
+  assert.equal(at('State College, PA', 'UTMB'), 'US');
+  assert.equal(at('Panama City, PA', 'RunSignup'), 'PA');
+  assert.equal(at('Tianzhong, Republic of China'), 'TW');
+  assert.equal(at('Katoomba, New South Wales, ', 'UTMB'), 'AU');
+  assert.equal(at('[90,0]'), undefined);
+});
+
+test('country options start with Lithuania and use localized names', async () => {
+  const options = raceCountryOptions(await getRaceCatalog(), today, 'lt');
+  assert.deepEqual(options[0], { code: 'LT', name: 'Lietuva' });
+  assert.ok(options.some((option) => option.code === 'LV' && option.name === 'Latvija'));
+  assert.deepEqual(raceCountryOptions([], today, 'en'), [{ code: 'LT', name: 'Lithuania' }]);
 });

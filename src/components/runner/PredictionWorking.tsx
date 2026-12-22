@@ -51,7 +51,9 @@ export function PredictionWorking({ goal, prediction: p, weekAgo }: { goal: Goal
             {w.method == null
               ? t('{have} of {need} runs of 20+ min and 3+ km in the last 6 weeks. Until there are {need}, there is no prediction: one or two runs say too little.', { have: w.runsUsed, need: w.runsNeeded })
               : w.method === 'race'
-                ? t('From your confirmed race result in the last six months, lowered a little for each week since. Fitness score (VDOT): {vdot}.', { vdot: vdot(p.currentVdot) })
+                ? t('From your confirmed race result in the last 12 months, lowered a little for each week since. Fitness score (VDOT): {vdot}.', { vdot: vdot(p.currentVdot) })
+              : w.method === 'best_run'
+                ? t('From your strongest run of the last 12 months, lowered a little for each week since. Fitness score (VDOT): {vdot}.', { vdot: vdot(p.currentVdot) })
               : w.method === 'pace'
                 ? t('From {runs} runs without heart rate: the 3 fastest are treated as race efforts. Fitness score (VDOT): {vdot}.', { runs: w.runsUsed, vdot: vdot(p.currentVdot) })
                 : w.restingHr != null

@@ -61,7 +61,7 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
 
   const { runner, canEditPlan } = overview.data;
   const pred = insights.data?.prediction;
-  const connected = [runner.connections.garmin && 'Garmin', runner.connections.suunto && 'Suunto', runner.connections.strava && 'Strava', runner.connections.whoop && 'WHOOP', runner.connections.oura && 'Oura'].filter(Boolean).join(' & ');
+  const connected = [runner.connections.garmin && 'Garmin', runner.connections.suunto && 'Suunto', runner.connections.whoop && 'WHOOP', runner.connections.oura && 'Oura'].filter(Boolean).join(' & ');
 
   const remove = async () => {
     if (!window.confirm(t('Remove {name} from your roster? Their data stays with them.', { name: runner.name }))) return;
@@ -106,7 +106,7 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
             </div>
           </div>
           <div className="flex items-center gap-1">
-            {(runner.connections.garmin || runner.connections.strava || runner.connections.suunto || runner.connections.whoop || runner.connections.oura) && (
+            {(runner.connections.garmin || runner.connections.suunto || runner.connections.whoop || runner.connections.oura) && (
               <SyncButton
                 runnerId={id}
                 lastSyncAt={runner.lastSyncAt}
@@ -151,7 +151,7 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
           </>
         )}
         {tab === 'progress' && <ProgressView runnerId={id} canEditGoal={canEditPlan} />}
-        {tab === 'activities' && <ActivityList runnerId={id} emptyHint={<p>{t('Activities appear once {name} connects Garmin or Strava.', { name: runner.name.split(' ')[0] })}</p>} />}
+        {tab === 'activities' && <ActivityList runnerId={id} emptyHint={<p>{t('Activities appear once {name} connects a data source.', { name: runner.name.split(' ')[0] })}</p>} />}
       </div>
     </Page>
   );

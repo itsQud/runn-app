@@ -8,7 +8,7 @@ import { Landing } from './pages/landing/Landing';
 import { ProgressCenterHome, RunnerCenterPage } from './pages/runner/ProgressCenter';
 import { RunnerActivitiesPage, RunnerCalendarPage, RunnerProgressPage } from './pages/runner/RunnerPages';
 import { DataSources } from './pages/settings/DataSources';
-import { CoachPage, ProfileSettings } from './pages/settings/ProfileSettings';
+import { CoachPage, LevelPage, ProfileSettings } from './pages/settings/ProfileSettings';
 import { Roster } from './pages/trainer/Roster';
 import { RunnerDetail } from './pages/trainer/RunnerDetail';
 import { href, useRoute, type Route } from './router';
@@ -17,13 +17,13 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Onboarding } from './pages/runner/Onboarding';
 import { AdminPage } from './pages/admin/AdminPage';
 import { api } from './lib/api';
-import { NativeRecordingSync } from './lib/nativeRecording';
+import { isNativeRecordingPlatform, NativeRecordingSync } from './lib/nativeRecording';
 import { offlineNativeRunner } from './lib/offlineNativeRunner';
 import { MyPlansPage } from './pages/plans/MyPlans';
 import { PlanEditor } from './pages/plans/PlanEditor';
 
-const RecordActivity = lazy(() => import('./pages/runner/RecordActivity'));
-const OfflineRecording = lazy(() => import('./pages/runner/NativeRecordActivity').then(m=>({default:m.NativeRecordActivity})));
+// Recording runs only in the phone app: a browser stops GPS when the screen locks.
+const NativeRecording = lazy(() => import('./pages/runner/NativeRecordActivity').then(m=>({default:m.NativeRecordActivity})));
 
 function NotFound() {
   return (
@@ -58,6 +58,8 @@ function RunnerRoutes({ route, isAdmin }: { route: Route; isAdmin: boolean }) {
       return <DataSources />;
     case 'coach':
       return <CoachPage />;
+    case 'level':
+      return <LevelPage />;
     case 'profile':
       return <ProfileSettings />;
     // Runners don't write plans (admins can); old links to "My plans" land on the calendar's plans.
@@ -71,6 +73,7 @@ function RunnerRoutes({ route, isAdmin }: { route: Route; isAdmin: boolean }) {
 }
 
 function RunnerContent({ route, isAdmin }: { route: Route; isAdmin: boolean }) {
+  const me = useMe();
   const active = route.name === 'record';
   const [opened, setOpened] = useState(active);
   useEffect(() => { if (active) setOpened(true); }, [active]);
@@ -80,7 +83,7 @@ function RunnerContent({ route, isAdmin }: { route: Route; isAdmin: boolean }) {
       {(active || opened) && (
         <div hidden={!active}>
           <Suspense fallback={<Page><Loading /></Page>}>
-            <RecordActivity visible={active} />
+            <NativeRecording key={me.id} ownerId={me.id} lt={me.language === 'lt'} visible={active} />
           </Suspense>
         </div>
       )}
@@ -109,7 +112,9 @@ function TrainerRoutes({ route }: { route: Route }) {
 
 function SignedIn() {
   const me = useMe();
-  const route = useRoute();
+  const requested = useRoute();
+  // Old links to the browser recorder open the activities.
+  const route: Route = requested.name === 'record' && !isNativeRecordingPlatform() ? { name: 'activities' } : requested;
   // The new-runner wizard is a full screen of its own, without the app's menus.
   if (route.name === 'welcome' && me.role === 'runner') return <Onboarding />;
   return (
@@ -153,7 +158,7 @@ function Gate() {
   if(nativeOwner) return (
     <div className="min-h-screen bg-surface px-4 pb-8" style={{paddingTop:'max(1rem,env(safe-area-inset-top))'}}>
       <Suspense fallback={<Page><Loading /></Page>}>
-        <OfflineRecording key={nativeOwner.id} ownerId={nativeOwner.id} lt={nativeOwner.language==='lt'} visible />
+        <NativeRecording key={nativeOwner.id} ownerId={nativeOwner.id} lt={nativeOwner.language==='lt'} visible />
       </Suspense>
       <button type="button" className={btn.secondary} onClick={retry}>{t('Try again')}</button>
     </div>

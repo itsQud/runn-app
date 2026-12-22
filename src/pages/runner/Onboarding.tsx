@@ -51,13 +51,13 @@ interface Answers {
   longRunWeekdays?: Weekday[];
   weekdayTime?: OnboardingSessionTier;
   injury?: 'no' | 'past' | 'now';
-  watch?: 'garmin' | 'strava' | 'none';
+  watch?: 'garmin' | 'other' | 'none';
 }
 interface OnboardingState {
   deviceMaxHr?: number;
   profile: { answers: Answers } | null;
   suggestions: { weeklyKm: number; longestKm: number; answers: Pick<Answers, 'weeklyKm' | 'longest'> } | null;
-  connected: { garmin: boolean; strava: boolean };
+  connected: { garmin: boolean };
 }
 
 /** One question: bold text (same size as the rest) and 2–4 answer buttons that rise in one by one. */
@@ -156,7 +156,7 @@ function Wizard() {
 
   const setRace = (patch: Partial<Race>) =>
     setA((x) => ({ ...x, race: { name: '', date: '', distanceM: 0, surface: 'road', targetTimeS: null, ...x.race, ...patch } }));
-  const watchAsked = state && !state.connected.garmin && !state.connected.strava;
+  const watchAsked = state && !state.connected.garmin;
 
   // Order: race → aim → running now → schedule → injury → watch → who plans.
   const screens = useMemo(() => {
@@ -572,11 +572,11 @@ function Wizard() {
             onChange={(v) => pick({ watch: v })}
             options={[
               ...(garmin.legacySignInAvailable === true ? [{ value: 'garmin', label: 'Garmin', icon: 'watch' } as const] : []),
-              { value: 'strava', label: t('Other, with Strava'), icon: 'sync_alt' },
+              { value: 'other', label: t('With a watch'), icon: 'watch' },
               { value: 'none', label: t('No watch'), icon: 'block' },
             ]}
           />
-          {a.watch === 'strava' && <p className="wizard-rise text-on-surface-variant">{t('You can connect Strava in Settings → Data sources.')}</p>}
+          {a.watch === 'other' && <p className="wizard-rise text-on-surface-variant">{t('See which watches you can connect in Settings → Data sources.')}</p>}
         </>
       );
       break;

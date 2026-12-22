@@ -44,7 +44,7 @@ export function RunnerActivitiesPage() {
   const connected = overview.data?.runner.connections;
   return (
     <Page>
-      {overview.data && (connected?.garmin || connected?.strava || connected?.suunto) && (
+      {overview.data && (connected?.garmin || connected?.suunto) && (
         <div className="flex justify-end">
           <SyncButton
             runnerId={me.id}

@@ -1,15 +1,14 @@
 # Runn
 
-Training plans for runners and their trainers, with Garmin, Suunto, Strava and WHOOP sync and goal-race predictions.
+Training plans for runners and their trainers, with Garmin, Suunto, WHOOP and Oura sync and goal-race predictions.
 The product plan behind it is in [docs/PLAN.md](docs/PLAN.md). Versions, changelog and how we work together: [docs/RELEASING.md](docs/RELEASING.md) and [CHANGELOG.md](CHANGELOG.md).
 
-- **Runners** connect Garmin and/or Strava, see their plan in a calendar next to what they actually ran, and mark days they can't train or want to keep easy. With Garmin connected they can **send the next 6 weeks of planned workouts to Garmin Connect and their watch**; the Calendar shows what changed since the last send (new, changed, removed) and re-sends only those days.
-- **Activity details:** click any activity for a side drawer with every recorded data point charted — heart rate, running power, pace, cadence, elevation, ground contact time, vertical oscillation, stride length, respiration and any other metric Garmin or Strava provides — on a shared cursor, plus km splits, device laps, heart-rate zones and the route.
+- **Runners** connect a data source, see their plan in a calendar next to what they actually ran, and mark days they can't train or want to keep easy. With Garmin connected they can **send the next 6 weeks of planned workouts to Garmin Connect and their watch**; the Calendar shows what changed since the last send (new, changed, removed) and re-sends only those days.
+- **Activity details:** click any activity for a side drawer with every recorded data point charted — heart rate, running power, pace, cadence, elevation, ground contact time, vertical oscillation, stride length, respiration and any other metric the service provides — on a shared cursor, plus km splits, device laps, heart-rate zones and the route.
 - **Suunto:** runners sign in with Suunto in Settings → Data sources; workouts, sleep and Resources are imported on sync and pushed by Suunto's webhooks as soon as the watch syncs. Needs Suunto partner access and keys on the server: step by step in [docs/SUUNTO.md](docs/SUUNTO.md).
 - **Sleep and recovery:** with Garmin connected, each sync also imports sleep (time, stages, score), resting heart rate, HRV and Body Battery (first sync: 4 weeks, then the last 3 days). Runn compares this morning with the runner's own last four weeks; when they're not recovered, the runner and trainer both see why, and the runner can make today easy in one tap. Without Garmin connected (demo accounts included) none of this is shown or used. These Garmin endpoints are unofficial, so they can change.
 - **WHOOP:** runners connect WHOOP in Settings → Data sources (a WHOOP sign-in, no password in Runn). Each sync imports WHOOP workouts plus sleep, resting heart rate, HRV, recovery % and day strain through WHOOP's official API (first sync: 4 weeks of mornings and about 4 months of workouts). Recovery below 34 % (WHOOP's red) counts towards "not recovered". With Garmin connected too, Garmin's sleep and HRV numbers are kept and WHOOP adds recovery and strain; the same workout from both is shown once. Setup: [docs/WHOOP.md](docs/WHOOP.md).
 - **Oura Ring:** Settings → Data sources → Oura Ring (OAuth, Oura API v2). Each sync imports sleep (time, stages, score), the night's lowest heart rate, HRV, the Oura readiness score and body temperature deviation (first sync: 4 weeks, then the last 3 days), plus Oura workouts as activities (merged with the same workout from another service, which wins). With Garmin or WHOOP connected too, their sleep and HRV numbers are kept and Oura adds readiness and temperature. Readiness under 60 or a temperature 0.8 °C above normal counts against recovery.
-- **Google Calendar:** Settings → Data sources creates a private calendar link (iCalendar) that Google Calendar, Apple Calendar or Outlook subscribe to; plan changes appear there by themselves. Google fetches the link from its servers, so it works once the app is online.
 - **Sign in** with email and password, or **Continue with Google / Apple** (once their keys are configured: step by step in `docs/SOCIAL-SIGNIN.md`).
 - **Training plan**: runners choose a plan from the catalog, or build a plan for their goal race for free. Trainers preview and apply catalog plans for their runners. Only trainers and administrators write plans.
 - **No RUNN trainer**: the RUNN coach and the paid Runn trainer were removed from the app on 21 December 2026. Their server code is still there but switched off, and saved data was kept.
@@ -59,14 +58,14 @@ src/                     React + Tailwind web app (hash routes)
   i18n/                  t()/tn() helpers, LT | EN switch, Lithuanian dictionary (lt.ts)
   pages/runner/          Today, Calendar, Activities, Progress
   pages/trainer/         Roster, Runner detail (plan, progress, activities)
-  pages/settings/        Profile & trainer link, Data sources (Garmin/Strava wizards)
+  pages/settings/        Profile & trainer link, Data sources (Suunto, WHOOP, Oura)
   components/runner/     calendar, day editor, plan builder, goal card, activity list
 server/                  Express API
   db.ts                  SQLite schema (server/.data/runn.db, git-ignored)
   i18n.ts, lt.ts         per-request language (X-Runn-Lang header) and Lithuanian server texts
   auth.ts                scrypt passwords, cookie sessions, access rules
-  routes/                auth, integrations (Garmin, Strava, MCP), runners (plan, availability, goal, insights)
-  activities.ts          import from Garmin/Strava, merge duplicates across services
+  routes/                auth, integrations (Garmin, Suunto, WHOOP, Oura, MCP), runners (plan, availability, goal, insights)
+  activities.ts          import from connected services, merge duplicates across services
   adaptiveCoach/        the single weekly plan engine and its evidence rules
   aiCoach.ts             legacy/demo and trainer-managed Claude plan drafts + safety rules
   runnTrainer.ts         subscription: activity insights, daily recommendation + Auto mode, calendar insights
@@ -81,9 +80,8 @@ server/                  Express API
 
 Everything works without configuration. Optional `.env.local` (see `.env.example`):
 
-- `STRAVA_CLIENT_ID` / `STRAVA_CLIENT_SECRET`: Strava app keys (they can also be entered once in the Strava connect window).
 - `SUUNTO_CLIENT_ID`, `SUUNTO_CLIENT_SECRET`, `SUUNTO_SUBSCRIPTION_KEY`, `SUUNTO_WEBHOOK_SECRET`: turn on Suunto (see `docs/SUUNTO.md`).
-- `OURA_CLIENT_ID` / `OURA_CLIENT_SECRET`: Oura app keys (they can also be entered once in the Oura connect window). Register an application at developer.ouraring.com/applications with the redirect URI `{APP_ORIGIN}/api/oura/callback` and the scopes Email, Personal, Daily and Workout. Oura limits a new application to 10 users until it approves the app.
+- `OURA_CLIENT_ID` / `OURA_CLIENT_SECRET`: Oura app keys (an administrator can also enter them once under Settings → Data sources → Oura Ring; runners then only sign in on Oura's page). Register an application at developer.ouraring.com/applications with the redirect URI `{APP_ORIGIN}/api/oura/callback` and the scopes Email, Personal, Daily and Workout. Oura limits a new application to 10 users until it approves the app.
 - `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET`: the app's WHOOP developer app ([docs/WHOOP.md](docs/WHOOP.md)). Without them the WHOOP card says it isn't set up yet.
 - `ANTHROPIC_API_KEY`: the app's own Anthropic key for remaining Claude-backed trainer features (put it in `.env.local`).
 - `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_WEBHOOK_SECRET`: the subscription payments (see above).

@@ -124,6 +124,7 @@ export function Modal({
   footer,
   size = 'md',
   variant = 'center',
+  locked = false,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -133,11 +134,13 @@ export function Modal({
   size?: 'md' | 'lg';
   /** 'drawer' slides in from the right edge at full height instead of sitting in the middle. */
   variant?: 'center' | 'drawer';
+  /** Work is running whose result would be lost: no way to close, and the browser asks before leaving the page. */
+  locked?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const drawer = variant === 'drawer';
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !locked && onClose();
     window.addEventListener('keydown', onKey);
     ref.current?.querySelector<HTMLElement>('[data-autofocus], input, select, textarea, button')?.focus();
     const overflow = document.body.style.overflow;
@@ -146,7 +149,13 @@ export function Modal({
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = overflow;
     };
-  }, [onClose]);
+  }, [onClose, locked]);
+  useEffect(() => {
+    if (!locked) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, [locked]);
 
   return (
     <div
@@ -155,7 +164,7 @@ export function Modal({
           ? 'fixed inset-0 m-0 z-[120] flex justify-end bg-inverse-surface/40 backdrop-blur-[2px]'
           : 'fixed inset-0 m-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-inverse-surface/40 backdrop-blur-sm'
       }
-      onMouseDown={onClose}
+      onMouseDown={locked ? undefined : onClose}
     >
       <div
         ref={ref}
@@ -176,9 +185,11 @@ export function Modal({
             </h2>
             {subtitle && <p className="text-sm font-label text-on-surface-variant mt-1">{subtitle}</p>}
           </div>
-          <button type="button" aria-label={t('Close')} onClick={onClose} className="text-on-surface-variant hover:text-on-surface p-1 -m-1">
-            <Icon name="close" />
-          </button>
+          {!locked && (
+            <button type="button" aria-label={t('Close')} onClick={onClose} className="text-on-surface-variant hover:text-on-surface p-1 -m-1">
+              <Icon name="close" />
+            </button>
+          )}
         </div>
         <div className={`px-6 pb-6 overflow-y-auto space-y-4 ${drawer ? 'flex-1' : ''}`}>{children}</div>
         {footer && <div className={`px-6 py-4 bg-surface-container-low ${drawer ? '' : 'rounded-b-2xl'} flex flex-wrap items-center justify-end gap-2`}>{footer}</div>}

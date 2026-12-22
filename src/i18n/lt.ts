@@ -132,7 +132,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'Anthropic API key': 'Anthropic API raktas',
   'Checking…': 'Tikrinama…',
   'Save key': 'Išsaugoti raktą',
-  'This usually takes under a minute. You can keep this window open.': 'Paprastai tai užtrunka mažiau nei minutę. Šį langą galite palikti atvertą.',
+  'This usually takes under a minute. Please wait: the window can be closed once the plan is ready.': 'Paprastai tai užtrunka mažiau nei minutę. Palaukite: langą galėsite uždaryti, kai planas bus paruoštas.',
   'Reading your last six weeks of runs…': 'Skaitomi paskutinių šešių savaičių bėgimai…',
   'Checking how closely you followed the plan…': 'Tikrinama, kaip laikėtės plano…',
   'Working out your training paces…': 'Skaičiuojami treniruočių tempai…',

@@ -18,6 +18,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Spalvų temų pasirinkimas nustatymuose. Visi mato vieną tamsią RUNN temą; šviesaus ir tamsaus režimo jungiklį pridėsime vėliau.
 
 ### Fixed
+- Kol planas derinamas ar įrašomas, jo lango uždaryti negalima, todėl paruoštas planas nebedingsta.
 - Kalendorius lengviau skaitomas: ryškesni treniruočių taškai ir būsenų ženklai, didesni dienų pavadinimai, telefone matomas visas plano pavadinimas ir mygtukai telpa į mažiau vietos.
 - Nubėgus daugiau, nei suplanuota, treniruotė laikoma pilnai atlikta, o ne atlikta iš dalies.
 - Planas mato stiprius paskutinių 12 mėnesių bėgimus (pvz., pusmaratonį), net jei jie neįvesti kaip varžybos, ir po pertraukos pradeda nuo prasmingo atstumo, o ne nuo kelių kilometrų. Jei nubėgi gerokai daugiau, nei suplanuota, kalendoriaus mygtukas „Atnaujinti“ gauna raudoną šauktuką, kuris kas 3 sekundes šokteli, kol planas atnaujinamas. „Atnaujinti“ ir „Ištrinti“ dabar rodomi tik ikonomis. „Atnaujinti“ savo kalendoriuje nebeatidaro lango: planas atnaujinamas iškart, o pasikeitusios dienos 10 sekundžių šviečia žaliai. Perrašomos artimiausios dvi savaitės, todėl tai trunka trumpiau; visas planas perrašomas, kai pasikeičia tikslas, lygis ar pasirinkimai.

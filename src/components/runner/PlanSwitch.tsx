@@ -378,6 +378,7 @@ export function Marketplace({ runnerId, mode, update = false, onClose, onChanged
       title={view === 'result' ? (mode === 'trainer' ? t('Plan adapted to the runner') : t('Plan adapted to you')) : view === 'compare' ? t('Comparison') : name}
       subtitle={preview ? `${name} · ${range}` : pick.plan?.authorName ? t('by {name}', { name: pick.plan.authorName }) : undefined}
       onClose={onClose}
+      locked={writing || busy}
       footer={
         writing ? null : (
           <>
@@ -487,7 +488,7 @@ function Adapting({ trainer }: { trainer: boolean }) {
         <span className="absolute -inset-2 rounded-3xl border-2 border-primary/30 animate-ping" />
       </div>
       <p className="font-headline text-lg text-on-surface">{trainer ? t('Adapting the plan to the runner’s level and recent runs…') : t('Adapting the plan to your level and recent runs…')}</p>
-      <p className="text-sm font-body text-on-surface-variant max-w-sm">{t('This usually takes under a minute. You can keep this window open.')}</p>
+      <p className="text-sm font-body text-on-surface-variant max-w-sm">{t('This usually takes under a minute. Please wait: the window can be closed once the plan is ready.')}</p>
     </div>
   );
 }

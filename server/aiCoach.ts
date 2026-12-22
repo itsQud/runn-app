@@ -39,7 +39,7 @@ export const AiPlanSchema = z.object({
       date: z.string().describe('YYYY-MM-DD, one of the plan dates'),
       kind: z.enum(PLAN_KINDS),
       title: z.string().describe('Short, specific title that distinguishes this workout’s purpose from other sessions in the same week.'),
-      distanceKm: z.number().nullable().describe('Total session distance including warm-up, work, recoveries and cool-down.'),
+      distanceKm: z.number().describe('Always given; estimate it for sessions set by time. Total session distance including warm-up, work, recoveries and cool-down.'),
       paceSPerKm: z.number().nullable().describe('Personalized target pace in seconds per km: steady target for easy/recovery/long runs, main work pace for tempo/intervals, or null when unsupported by current fitness data.'),
       notes: z.string().describe('Actionable instructions: session purpose and effort; for quality work include warm-up, exact main set, recovery and cool-down. Keep to 1–3 concise sentences.'),
     }),

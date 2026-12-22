@@ -8,7 +8,7 @@ const base: AiPlanRaw = {
   weeks: [{ weekStart: '2026-12-07', focus: 'Base', targetKm: 32.04 }],
   workouts: [],
 };
-const w = (date: string, kind: AiPlanRaw['workouts'][number]['kind'], distanceKm: number | null = 8, paceSPerKm: number | null = 330) => ({
+const w = (date: string, kind: AiPlanRaw['workouts'][number]['kind'], distanceKm = 8, paceSPerKm: number | null = 330) => ({
   date,
   kind,
   title: `${kind} run`,

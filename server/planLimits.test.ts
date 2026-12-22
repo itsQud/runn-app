@@ -84,7 +84,7 @@ test('weekly distance grows by at most the level’s percent, week after week', 
   assert.ok(weeks[0] <= 33 && weeks[0] >= 31, `first week ${weeks[0]}`);
   assert.ok(weeks[1] <= weeks[0] * 1.1 && weeks[1] > weeks[0]);
   assert.ok(weeks[2] <= weeks[1] * 1.1 && weeks[2] > weeks[1]);
-  assert.equal(plan.workouts[1].distanceM, 10000, 'quality sessions are cut last');
+  assert.ok(plan.workouts[1].distanceM! >= 9000, 'quality sessions give way last');
   assert.ok(plan.adjustments.some((a) => /10%/.test(a)));
 });
 
@@ -115,4 +115,19 @@ test('a level’s days per week: optional and easy runs go first, races stay', (
   assert.deepEqual(race.workouts.map((w) => w.kind), ['long', 'race']);
   const started = write(six, limits({ maxDaysPerWeek: 4, startWeek: { weekStart: day(4), km: 5, days: 2 } }));
   assert.equal(started.workouts.length, 2, 'days already run count');
+});
+
+test('a small week keeps fewer runs of a useful length instead of many tiny ones', () => {
+  const plan = write([s(day(4), 'easy', 6), s(day(6), 'tempo', 8), s(day(7), 'easy', 5), s(day(8), 'easy', 6), s(day(10), 'long', 12)], limits({ usualWeekKm: 15, longestRecentKm: 8 }));
+  assert.equal(plan.workouts.length, 4);
+  assert.ok(weekKm(plan, 4) <= 17);
+  assert.deepEqual(plan.workouts.map((w) => w.kind), ['easy', 'tempo', 'easy', 'long'], 'the plan’s key sessions stay');
+});
+
+test('when easy runs alone cannot make room, every run shrinks alike', () => {
+  const plan = write([s(day(4), 'easy', 8), s(day(5), 'intervals', 10), s(day(7), 'tempo', 12), s(day(10), 'long', 18)], limits({ usualWeekKm: 25, longestRecentKm: 20 }));
+  const [easy, intervals, tempo, long] = km(plan);
+  assert.ok(weekKm(plan, 4) <= 27.5);
+  assert.ok(intervals < 10 && tempo < 12, 'quality sessions shrink too');
+  assert.ok(easy > 3 && long >= tempo, `the long run is not squeezed to nothing: ${km(plan)}`);
 });

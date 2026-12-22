@@ -14,6 +14,9 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Privatumo politikoje (LT ir EN) nebėra RUNN trenerio ir jo prenumeratos. Tiksliau aprašyta, kada duomenys siunčiami Anthropic: tik aktyvuojant ar lyginant planą.
 - Spalvų temų pasirinkimas nustatymuose. Visi mato vieną tamsią RUNN temą; šviesaus ir tamsaus režimo jungiklį pridėsime vėliau.
 
+### Fixed
+- Varžybų, aukščiausio lygio ir kelių administratoriaus skilčių ikonos vėl rodomos kaip ikonos, o ne kaip tekstas („EMOJI_EVENTS“).
+
 ### Changed
 - Planas dabar atsižvelgia į pastaruosius šešis mėnesius: jau įveiktus savaitės atstumus, ilgus bėgimus ir varžybų rezultatus. Varžybų rezultatai įskaičiuojami ir vertinant bėgimo lygį. Grįžtantis bėgikas greičiau pasiekia jam įprastus atstumus, o kas ketvirta savaitė (pagal plano nustatymą) būna lengvesnė. „Garmin“ ir „Strava“ veiklos importuojamos už metus.
 - Savaitės atstumo augimas ir dienų skaičius pagal bėgimo lygį dabar griežtai tikrinami kiekviename pritaikytame plane, kaip ir ilgas bėgimas. Ribas administratorius keičia skiltyje „Treniruočių intensyvumas“.

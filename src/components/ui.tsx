@@ -1,25 +1,30 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { t } from '../i18n/i18n';
 
 
 
 // Small shared building blocks so every page looks the same.
 
+// Names the icon font (public/fonts/icons.css) has no glyph for: without a path here the name itself shows as text.
 const RITMAS_LEGACY_ICONS: Record<string, string> = {
   auto_awesome: 'M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2L12 2Z M20 15v6m-3-3h6',
   expand_more: 'm6 9 6 6 6-6',
+  expand_less: 'm6 15 6-6 6 6',
+  emoji_events: 'M7 4h10v5a5 5 0 0 1-10 0V4Zm0 2H4v1a4 4 0 0 0 3.5 4M17 6h3v1a4 4 0 0 1-3.5 4M12 14v5m-4 1h8',
+  insights: 'M4 18l5-6 4 3 7-9M4 18h.01M9 12h.01M13 15h.01M20 6h.01',
+  credit_card: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm-2 5h18M7 15h4',
   smartphone: 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 15h2',
   send_to_mobile: 'M7 3h7a2 2 0 0 1 2 2v4M16 15v4a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm6 9h9m-3-3 3 3-3 3',
 };
 
-export function Icon({ name, className = '', filled }: { name: string; className?: string; filled?: boolean }) {
+export function Icon({ name, className = '', filled, style }: { name: string; className?: string; filled?: boolean; style?: CSSProperties }) {
   const path = RITMAS_LEGACY_ICONS[name];
   if (path) return <svg aria-hidden="true" focusable="false" className={`material-symbols-outlined ritmas-inline-icon ${className}`}
-    viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={style}>
     <path d={path} />
   </svg>;
   return (
-    <span aria-hidden="true" className={`material-symbols-outlined ${className}`} style={filled ? { fontVariationSettings: "'FILL' 1" } : undefined}>
+    <span aria-hidden="true" className={`material-symbols-outlined ${className}`} style={filled ? { fontVariationSettings: "'FILL' 1", ...style } : style}>
       {name}
     </span>
   );

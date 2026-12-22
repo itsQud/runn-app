@@ -2,15 +2,12 @@
 import { useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { errorText } from '../../lib/api';
+import { Icon } from '../../components/ui';
 import { href } from '../../router';
 import { t } from '../../i18n/i18n';
 
 /** The icon font sets its own size, so big icons get it inline. */
-export const BigIcon = ({ name, size, className = '' }: { name: string; size: string; className?: string }) => (
-  <span aria-hidden className={`material-symbols-outlined ${className}`} style={{ fontSize: size }}>
-    {name}
-  </span>
-);
+export const BigIcon = ({ name, size, className = '' }: { name: string; size: string; className?: string }) => <Icon name={name} className={className} style={{ fontSize: size }} />;
 
 export function AllSetScreen() {
   const { refreshMe } = useAuth();

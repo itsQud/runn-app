@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useMe } from '../../auth/AuthContext';
 import type { AiPlan, WorkoutKind } from '../../lib/api';
 import { addDays, formatDate, formatDistance, formatPace, KIND_META, metresToUnit, startOfWeek } from '../../lib/format';
+import { Icon } from '../../components/ui';
 import { stored, t } from '../../i18n/i18n';
 
 const SHOW_WEEKS = 6;
@@ -146,9 +147,7 @@ export function PlanWeeks({ plan }: { plan: Pick<AiPlan, 'weeks' | 'workouts' | 
                       : ' border-transparent hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary')
                   }
                 >
-                  <span aria-hidden="true" className="material-symbols-outlined" style={{ fontSize: 17 }}>
-                    {KIND_META[w.kind].icon}
-                  </span>
+                  <Icon name={KIND_META[w.kind].icon} style={{ fontSize: 17 }} />
                   <span className="max-w-full truncate px-0.5 text-[9px] font-semibold leading-none tabular-nums">
                     {time ?? distance}
                   </span>

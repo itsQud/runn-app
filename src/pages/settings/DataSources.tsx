@@ -3,7 +3,7 @@ import { timeAgo, useIntegrations } from '../../integrations/IntegrationsContext
 import { StravaWizard } from '../../components/wizard/StravaWizard';
 import { OuraWizard } from '../../components/wizard/OuraWizard';
 import { primaryButton, secondaryButton } from '../../components/wizard/Wizard';
-import { Page, PageHeader } from '../../components/ui';
+import { Icon, Page, PageHeader } from '../../components/ui';
 import { SettingsTabs } from './SettingsTabs';
 import { t, tn } from '../../i18n/i18n';
 import { CalendarFeedCard } from '../../components/runner/CalendarFeedCard';
@@ -23,7 +23,7 @@ function SourceCard(props: { icon: string; name: string; description: string; co
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary">
-            <span className="material-symbols-outlined">{props.icon}</span>
+            <Icon name={props.icon} />
           </div>
           <div>
             <h3 className="font-headline text-xl text-on-surface">{props.name}</h3>

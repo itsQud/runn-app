@@ -385,6 +385,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Suunto sign-in expired. Connect Suunto again in Settings → Data sources.": "Suunto prisijungimas baigėsi. Vėl prijunkite Suunto: Nustatymai → Duomenų šaltiniai.",
   // ---- Oura Ring ----
   "Copy the Client ID and Client Secret from your application on developer.ouraring.com.": "Nukopijuokite Client ID ir Client Secret iš savo programėlės developer.ouraring.com.",
+  "Oura is not set up on this server yet.": "Oura šiame serveryje dar nesukonfigūruota.",
   "Oura did not recognise that Client ID and Client Secret.": "Oura neatpažino šių Client ID ir Client Secret.",
   "Garmin, Strava or Oura is not connected.": "Garmin, Strava ar Oura neprijungti.",
   "Oura readiness only {v}.": "Oura pasirengimas tik {v}.",

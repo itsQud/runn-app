@@ -56,6 +56,8 @@ export interface OuraState {
   configured: boolean;
   email?: string | null;
   connectedAt?: string;
+  /** Administrators only: may register the app with Oura (one-time setup). */
+  canSetUp?: boolean;
   /** The Redirect URI to register on developer.ouraring.com (shown in the one-time setup). */
   redirectUri?: string;
 }

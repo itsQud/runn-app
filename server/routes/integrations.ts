@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Router, type Request } from 'express';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { requireRole, requireUser } from '../auth.ts';
+import { isAdmin, requireAdmin, requireRole, requireUser } from '../auth.ts';
 import { all, deleteIntegration, getIntegration } from '../db.ts';
 import { syncActivities } from '../activities.ts';
 import type { GarminConnection } from '../garmin/api.ts';
@@ -75,7 +75,12 @@ export function integrationsRouter(appOrigin: string) {
           : { connected: false, configured: Boolean(whoopApp()) },
         oura: oura
           ? { connected: true, configured: true, email: oura.user?.email ?? null, connectedAt: oura.connectedAt }
-          : { connected: false, configured: Boolean(ouraApp()), redirectUri: `${appOrigin}/api/oura/callback` },
+          : {
+              connected: false,
+              configured: Boolean(ouraApp()),
+              // Only an administrator registers the app with Oura; runners just sign in.
+              ...(isAdmin(req.user!) ? { canSetUp: true, redirectUri: `${appOrigin}/api/oura/callback` } : {}),
+            },
         lastSyncAt: req.user!.last_sync_at,
       });
     }),
@@ -243,12 +248,15 @@ export function integrationsRouter(appOrigin: string) {
   );
 
   // ---------- Oura ----------
+  // One Oura app for all of Runn, registered once by an administrator (or OURA_CLIENT_ID / OURA_CLIENT_SECRET).
+  // Runners sign in on Oura's own page: Oura gives other apps no password sign-in.
 
   const ouraRedirect = `${appOrigin}/api/oura/callback`;
 
   r.post(
     '/oura/app',
-    ...runnerOnly,
+    requireUser,
+    requireAdmin,
     route(async (req, res) => {
       const clientId = str(req.body?.clientId, 'Client ID');
       const clientSecret = str(req.body?.clientSecret, 'Client Secret');
@@ -267,6 +275,7 @@ export function integrationsRouter(appOrigin: string) {
     '/oura/authorize',
     ...runnerOnly,
     route((req, res) => {
+      if (!ouraApp()) throw new HttpError(503, t('Oura is not set up on this server yet.'));
       res.json({ url: ouraAuthorizeUrl(req.user!.id, ouraRedirect) });
     }),
   );

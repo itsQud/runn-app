@@ -83,7 +83,7 @@ Everything works without configuration. Optional `.env.local` (see `.env.example
 
 - `STRAVA_CLIENT_ID` / `STRAVA_CLIENT_SECRET`: Strava app keys (they can also be entered once in the Strava connect window).
 - `SUUNTO_CLIENT_ID`, `SUUNTO_CLIENT_SECRET`, `SUUNTO_SUBSCRIPTION_KEY`, `SUUNTO_WEBHOOK_SECRET`: turn on Suunto (see `docs/SUUNTO.md`).
-- `OURA_CLIENT_ID` / `OURA_CLIENT_SECRET`: Oura app keys (they can also be entered once in the Oura connect window). Register an application at developer.ouraring.com/applications with the redirect URI `{APP_ORIGIN}/api/oura/callback` and the scopes Email, Personal, Daily and Workout. Oura limits a new application to 10 users until it approves the app.
+- `OURA_CLIENT_ID` / `OURA_CLIENT_SECRET`: Oura app keys (an administrator can also enter them once under Settings → Data sources → Oura Ring; runners then only sign in on Oura's page). Register an application at developer.ouraring.com/applications with the redirect URI `{APP_ORIGIN}/api/oura/callback` and the scopes Email, Personal, Daily and Workout. Oura limits a new application to 10 users until it approves the app.
 - `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET`: the app's WHOOP developer app ([docs/WHOOP.md](docs/WHOOP.md)). Without them the WHOOP card says it isn't set up yet.
 - `ANTHROPIC_API_KEY`: the app's own Anthropic key for remaining Claude-backed trainer features (put it in `.env.local`).
 - `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_WEBHOOK_SECRET`: the subscription payments (see above).

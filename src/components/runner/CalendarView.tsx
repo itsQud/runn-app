@@ -110,7 +110,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
   /** “Update”: has the current plan's next weeks written again and puts them straight in the calendar. */
   const updateNow = async () => {
     if (busy || !plan.data) return;
-    setBusy(hasUpcoming ? 'icon' : 'text');
+    setBusy(asIcon ? 'icon' : 'text');
     setFailed(undefined);
     setToast(undefined);
     setAnnounced('');
@@ -133,7 +133,8 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
   };
   // A trainer still looks the new weeks over first: the calendar is someone else's, and they can't go back.
   const startUpdate = () => (me.id === runnerId ? void updateNow() : setUpdating(true));
-  const asIcon = busy ? busy === 'icon' : hasUpcoming;
+  // Icon while the days load too, so the toolbar doesn't jump when they arrive.
+  const asIcon = busy ? busy === 'icon' : hasUpcoming || !hasWindow;
 
   const weekTotals = (weekStartIdx: number) => {
     const week = days.slice(weekStartIdx, weekStartIdx + 7);

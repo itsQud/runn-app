@@ -44,7 +44,26 @@ html[data-theme='dark'] :is(.ritmas-feature, .ritmas-race-picker, .ritmas-race-d
 .ritmas-neutral-button { padding-inline:.65rem; }
 .ritmas-plan-action { display:inline-flex; align-items:center; gap:.4rem; border-color:var(--rt-line); }
 .ritmas-plan-action:disabled { opacity:.5; }
-.ritmas-icon-action { position:relative; }
+.ritmas-icon-action,
+.ritmas-plan-action { position:relative; isolation:isolate; }
+/* While the plan is being written: a ring of northern lights around the button. */
+@property --aurora { syntax:'<angle>'; inherits:true; initial-value:0deg; }
+@keyframes ritmas-aurora { to { --aurora:360deg; } }
+@keyframes ritmas-aurora-glow { 50% { opacity:.55; } }
+.ritmas-aurora { position:absolute; z-index:-1; inset:-2px; border-radius:.84rem; pointer-events:none; animation:ritmas-aurora 2.4s linear infinite; }
+.ritmas-aurora::before,
+.ritmas-aurora::after { content:''; position:absolute; inset:0; border-radius:inherit; background:conic-gradient(from var(--aurora), #d9ff67, #3ee6a0, #35c9e8, #8b7bff, #35c9e8, #3ee6a0, #d9ff67); }
+.ritmas-aurora::before { inset:-3px; filter:blur(7px); animation:ritmas-aurora-glow 1.8s ease-in-out infinite; }
+.ritmas-aurora > span { position:absolute; z-index:1; inset:2px; border-radius:.72rem; background:var(--color-surface); }
+.ritmas-feature button[aria-busy=true] { cursor:progress; border-color:transparent; }
+/* A day the update changed: bright green, then its own colours after 10 seconds. The dark ink gives way
+   where the fading green is half-way, so the text stays readable all through. */
+@keyframes ritmas-fresh { 0%, 20% { background-color:var(--rt-lime); } }
+@keyframes ritmas-fresh-ink { 0%, 100% { color:#142c22; } }
+.ritmas-feature [data-fresh] { animation:ritmas-fresh 10s linear; }
+.ritmas-feature [data-fresh] :is(p, span) { animation:ritmas-fresh-ink 7s linear; }
+.ritmas-day-cell[data-fresh] > .rounded-md { animation:ritmas-fresh 10s linear; }
+@media (prefers-reduced-motion: reduce) { .ritmas-aurora, .ritmas-aurora::before { animation:none; } }
 /* Sits on the corner, so the button keeps its size when the badge comes and goes. */
 .ritmas-action-badge { position:absolute; top:-.45rem; right:-.45rem; display:grid; place-items:center; width:1.2rem; height:1.2rem; border-radius:50%; background:#d92d20; color:#fff; font-size:.75rem; font-weight:800; line-height:1; box-shadow:0 0 0 2px var(--color-surface); pointer-events:none; }
 .ritmas-calendar-overview { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; padding:clamp(.85rem,2vw,1.2rem); background:var(--rt-paper); border:1px solid var(--rt-line); border-radius:var(--rt-round); }

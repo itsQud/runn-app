@@ -18,7 +18,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 
 ### Fixed
 - Nubėgus daugiau, nei suplanuota, treniruotė laikoma pilnai atlikta, o ne atlikta iš dalies.
-- Planas mato stiprius paskutinių 12 mėnesių bėgimus (pvz., pusmaratonį), net jei jie neįvesti kaip varžybos, ir po pertraukos pradeda nuo prasmingo atstumo, o ne nuo kelių kilometrų. Jei nubėgi gerokai daugiau, nei suplanuota, kalendoriaus mygtukas „Atnaujinti“ gauna raudoną šauktuką, kuris kas 3 sekundes šokteli, kol planas atnaujinamas. „Atnaujinti“ ir „Ištrinti“ dabar rodomi tik ikonomis.
+- Planas mato stiprius paskutinių 12 mėnesių bėgimus (pvz., pusmaratonį), net jei jie neįvesti kaip varžybos, ir po pertraukos pradeda nuo prasmingo atstumo, o ne nuo kelių kilometrų. Jei nubėgi gerokai daugiau, nei suplanuota, kalendoriaus mygtukas „Atnaujinti“ gauna raudoną šauktuką, kuris kas 3 sekundes šokteli, kol planas atnaujinamas. „Atnaujinti“ ir „Ištrinti“ dabar rodomi tik ikonomis. „Atnaujinti“ savo kalendoriuje nebeatidaro lango: planas atnaujinamas iškart, o pasikeitusios dienos 10 sekundžių šviečia žaliai.
 - Atidarius planų katalogą ar kitą langą, puslapio apačioje nebelieka neuždengtos juostos.
 - Varžybų, aukščiausio lygio ir kelių administratoriaus skilčių ikonos vėl rodomos kaip ikonos, o ne kaip tekstas („EMOJI_EVENTS“).
 - Bėgimo lygio kortelėse ženkliukas „Įvertinimas“ ir tekstas nebeišlenda už rėmelio.

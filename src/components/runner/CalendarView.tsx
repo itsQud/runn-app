@@ -1,15 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type AnimationEvent } from 'react';
 import './ritmas-features.css';
 import { useMe } from '../../auth/AuthContext';
-import { type CalendarDay } from '../../lib/api';
+import { api, errorText, type CalendarDay } from '../../lib/api';
 import { addDays, formatDate, formatDistance, formatMonth, KIND_META, metresToUnit, startOfWeek, todayIso } from '../../lib/format';
+import { changedDays } from '../../lib/planDiff';
 import { useApi } from '../../lib/useApi';
 import { ErrorNote, Icon, Loading } from '../ui';
 import { MeasuredBars } from '../VisualEvidence';
 import { ActionBadge } from './ActionBadge';
 import { DayModal } from './DayModal';
 import { DeletePlanModal } from './PlanActions';
-import { UpdatePlan, type PlanStatus } from './PlanSwitch';
+import { UpdatePlan, type PlanStatus, type SwitchPreview } from './PlanSwitch';
 import { StatusIcon } from './status';
 import { DAY_STATUS } from './statusMeta';
 import { num, stored, t, tMaybe, useLang } from '../../i18n/i18n';
@@ -63,6 +64,13 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
   const [openDate, setOpenDate] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
   const [toast, setToast] = useState<string>();
+  // The button that started a running update; it keeps its shape until the calendar is new.
+  const [busy, setBusy] = useState<'icon' | 'text' | null>(null);
+  const [failed, setFailed] = useState<string>();
+  const [announced, setAnnounced] = useState(''); // for screen readers only
+  // Days the last update changed: each lights up the first time it is seen, then leaves the set.
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
+  const seen = (date: string) => setFresh((f) => new Set([...f].filter((d) => d !== date)));
   const [dialog, setDialog] = useState<'delete' | null>(null);
 
   const hasWindow = data?.days[0]?.date === gridStart;
@@ -99,6 +107,34 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
     changed();
   };
 
+  /** “Update”: has the current plan's next weeks written again and puts them straight in the calendar. */
+  const updateNow = async () => {
+    if (busy || !plan.data) return;
+    setBusy(hasUpcoming ? 'icon' : 'text');
+    setFailed(undefined);
+    setToast(undefined);
+    setAnnounced('');
+    setFresh(new Set());
+    try {
+      const { preview } = await api<{ preview: SwitchPreview }>(`/api/runners/${runnerId}/plan/preview`, { method: 'POST', json: { planId: plan.data.plan.id, start: 'tomorrow' } });
+      await api(`/api/runners/${runnerId}/plan/apply`, { method: 'POST', json: { draftId: preview.id } });
+      const days = changedDays(preview.current.workouts, preview.workouts, preview.from);
+      setFresh(new Set(days));
+      // Lit-up days show the update themselves; without any, a line says it went through.
+      if (days.length) setAnnounced(t('The plan is updated.'));
+      else setToast(t('The plan is updated.'));
+      changed();
+      onPlanUpdated?.();
+    } catch (err) {
+      setFailed(errorText(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+  // A trainer still looks the new weeks over first: the calendar is someone else's, and they can't go back.
+  const startUpdate = () => (me.id === runnerId ? void updateNow() : setUpdating(true));
+  const asIcon = busy ? busy === 'icon' : hasUpcoming;
+
   const weekTotals = (weekStartIdx: number) => {
     const week = days.slice(weekStartIdx, weekStartIdx + 7);
     const planned = week.filter((d) => d.workout && d.workout.kind !== 'rest').reduce((s, d) => s + (d.workout?.distanceM ?? 0), 0);
@@ -127,16 +163,19 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
           </div>
           {canEditPlan && (
             <div className="ritmas-calendar-nav" role="group" aria-label={t('Plan')}>
-              {hasUpcoming ? (
-                <button type="button" className="ritmas-nav-icon ritmas-icon-action" aria-label={updateLabel} title={updateLabel} onClick={() => setUpdating(true)}>
-                  <Icon name="refresh" />
-                  {needsUpdate && <ActionBadge />}
-                </button>
-              ) : (
-                <button type="button" className="ritmas-neutral-button ritmas-plan-action" onClick={() => setUpdating(true)}>
-                  <Icon name="event_available" className="text-base" /> {t('Build plan')}
-                </button>
-              )}
+              <button
+                type="button"
+                className={asIcon ? 'ritmas-nav-icon ritmas-icon-action' : 'ritmas-neutral-button ritmas-plan-action'}
+                aria-label={busy ? t('Updating the plan…') : asIcon ? updateLabel : undefined}
+                title={busy ? t('Updating the plan…') : asIcon ? updateLabel : undefined}
+                aria-busy={busy != null}
+                aria-disabled={busy != null}
+                onClick={startUpdate}
+              >
+                {busy && <span className="ritmas-aurora" aria-hidden="true"><span /></span>}
+                {asIcon ? <Icon name="refresh" /> : <><Icon name="event_available" className="text-base" /> {t('Build plan')}</>}
+                {asIcon && <ActionBadge show={needsUpdate} />}
+              </button>
               <button type="button" className="ritmas-nav-icon" aria-label={t('Delete')} title={t('Delete')} onClick={() => setDialog('delete')}>
                 <Icon name="delete" />
               </button>
@@ -160,11 +199,13 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
         </div>
       </div>
 
+      <p role="status" className="sr-only">{busy ? t('Updating the plan…') : announced}</p>
       {toast && (
         <p role="status" className="text-sm font-label bg-secondary-container text-on-secondary-container rounded-xl p-3 flex items-center gap-2">
           <Icon name="check_circle" className="text-base" /> {toast}
         </p>
       )}
+      <ErrorNote message={failed} />
       <ErrorNote message={error} onRetry={reload} />
       {loading && !hasWindow && !error && <Loading label={t('Loading calendar…')} />}
 
@@ -174,7 +215,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
             <ol className="ritmas-week-agenda" aria-label={t('Week')}>
               {weekDays.map((d) => (
                 <li key={d.date}>
-                  <AgendaRow day={d} today={today} onOpen={() => setOpenDate(d.date)} />
+                  <AgendaRow day={d} today={today} fresh={fresh.has(d.date)} onSeen={() => seen(d.date)} onOpen={() => setOpenDate(d.date)} />
                 </li>
               ))}
             </ol>
@@ -194,7 +235,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
               return (
                 <div key={row} className="grid grid-cols-[repeat(7,minmax(0,1fr))_72px] border-t border-outline-variant/15">
                   {days.slice(row * 7, row * 7 + 7).map((d) => (
-                    <DayCell key={d.date} day={d} today={today} onOpen={() => setOpenDate(d.date)} />
+                    <DayCell key={d.date} day={d} today={today} fresh={fresh.has(d.date)} onSeen={() => seen(d.date)} onOpen={() => setOpenDate(d.date)} />
                   ))}
                   <div className="px-2 py-2 text-right text-[11px] font-label text-on-surface-variant bg-surface-container-low/50 flex flex-col justify-center">
                     <span className="text-on-surface font-semibold">{num(metresToUnit(totals.done, u), 0)}</span>
@@ -211,7 +252,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
               .filter((d) => d.date.startsWith(monthKey))
               .map((d) => (
                 <li key={d.date} id={`agenda-${d.date}`}>
-                  <AgendaRow day={d} today={today} onOpen={() => setOpenDate(d.date)} />
+                  <AgendaRow day={d} today={today} fresh={fresh.has(d.date)} onSeen={() => seen(d.date)} onOpen={() => setOpenDate(d.date)} />
                 </li>
               ))}
           </ol>
@@ -253,7 +294,11 @@ function availabilityStyle(day: CalendarDay) {
   return '';
 }
 
-function DayCell({ day, today, onOpen }: { day: CalendarDay; today: string; onOpen: () => void }) {
+/** Bright green that settles into the calendar's own colours over 10 seconds. */
+const freshProps = (fresh: boolean | undefined, onSeen: (() => void) | undefined) =>
+  fresh ? { 'data-fresh': true, onAnimationEnd: (e: AnimationEvent) => e.animationName === 'ritmas-fresh' && onSeen?.() } : {};
+
+function DayCell({ day, today, fresh, onSeen, onOpen }: { day: CalendarDay; today: string; fresh: boolean; onSeen: () => void; onOpen: () => void }) {
   const me = useMe();
   const w = day.workout;
   const ran = day.activities.filter((a) => a.isRun).reduce((s, a) => s + (a.distanceM ?? 0), 0);
@@ -270,6 +315,7 @@ function DayCell({ day, today, onOpen }: { day: CalendarDay; today: string; onOp
       }`}
       aria-current={isToday ? 'date' : undefined}
       data-availability={day.availability?.status}
+      {...freshProps(fresh, onSeen)}
       className={`ritmas-day-cell relative flex flex-col justify-start min-w-0 text-left min-h-[112px] p-2 border-r border-outline-variant/15 hover:bg-primary-fixed/20 focus-visible:outline-2 focus-visible:outline-primary transition-colors ${
         isToday ? availabilityStyle(day) || 'bg-primary-fixed/25' : isPast ? 'bg-surface-container-high' : 'bg-surface-container-lowest'
       }`}
@@ -310,7 +356,7 @@ function DayCell({ day, today, onOpen }: { day: CalendarDay; today: string; onOp
   );
 }
 
-function AgendaRow({ day, today, onOpen, savedWorkoutLabel }: { day: CalendarDay; today: string; onOpen: () => void; savedWorkoutLabel?: string }) {
+function AgendaRow({ day, today, fresh, onSeen, onOpen, savedWorkoutLabel }: { day: CalendarDay; today: string; fresh?: boolean; onSeen?: () => void; onOpen: () => void; savedWorkoutLabel?: string }) {
   const me = useMe();
   const w = day.workout;
   const ran = day.activities.filter((a) => a.isRun).reduce((s, a) => s + (a.distanceM ?? 0), 0);
@@ -322,6 +368,7 @@ function AgendaRow({ day, today, onOpen, savedWorkoutLabel }: { day: CalendarDay
       onClick={onOpen}
       aria-current={isToday ? 'date' : undefined}
       data-availability={day.availability?.status}
+      {...freshProps(fresh, onSeen)}
       className={`ritmas-agenda-row w-full flex items-center gap-3 rounded-xl border p-3 text-left ${isToday ? 'border-primary ring-1 ring-primary' : 'border-outline-variant/20'} ${
         availabilityStyle(day) || (isPast ? 'bg-surface-container-low' : 'bg-surface-container-lowest')
       }`}

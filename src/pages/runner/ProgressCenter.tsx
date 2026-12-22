@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMe } from '../../auth/AuthContext';
 import { errorText, type Insights, type RunnerOverview, type CalendarDay } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
@@ -14,6 +14,7 @@ import { RecoveryCard } from '../../components/runner/RecoveryCard';
 import { RaceForecastPanel } from '../../components/runner/RaceForecastPanel';
 import { RaceCardInfo, RaceCardPhoto } from '../../components/runner/RaceDetails';
 import { getRaceCatalog, searchRaces, type PublicRace } from '../../lib/raceCatalog';
+import { DEFAULT_RACE_COUNTRY, filterRacesByCountry, raceCountryOptions } from '../../lib/raceCountry';
 import { DayModal } from '../../components/runner/DayModal';
 import { centerWeek } from '../../lib/progressCenter';
 import './progress-center.css';
@@ -65,8 +66,12 @@ export function RunnerCenterPage({section}:{section:'goal'|'recovery'|'forecast'
   </div></Page>;
 }
 function RaceCatalog({onSelect,canEdit}:{onSelect:(r:PublicRace)=>void;canEdit:boolean}){
-  const lt=getLang()==='lt';const [catalog,setCatalog]=useState<PublicRace[]>(),[error,setError]=useState<string>(),[query,setQuery]=useState(''),[limit,setLimit]=useState(12),[attempt,setAttempt]=useState(0);
+  const lt=getLang()==='lt';const [catalog,setCatalog]=useState<PublicRace[]>(),[error,setError]=useState<string>(),[query,setQuery]=useState(''),[country,setCountry]=useState(DEFAULT_RACE_COUNTRY),[limit,setLimit]=useState(12),[attempt,setAttempt]=useState(0);
   useEffect(()=>{let active=true;setError(undefined);void getRaceCatalog().then(r=>{if(active)setCatalog(r)}).catch(e=>{if(active)setError(errorText(e))});return()=>{active=false}},[attempt]);
-  const races=searchRaces(catalog??[],query,todayIso(),limit+1);
-  return <><label className="block">{lt?'Pavadinimas arba vieta':'Race name or place'}<input type="search" className={inputClass} value={query} onChange={e=>{setQuery(e.target.value);setLimit(12)}}/></label><ErrorNote message={error} onRetry={()=>setAttempt(a=>a+1)}/>{!catalog&&!error&&<Loading/>}<div className="center-races">{races.slice(0,limit).map(r=><article className="center-card" key={r.name+r.date}><RaceCardPhoto race={r}/><RaceCardInfo race={r} links/>{canEdit&&<button className={btn.primary} onClick={()=>onSelect(r)}>{lt?'Pasirinkti tikslui':'Choose as goal'}</button>}</article>)}</div>{catalog&&!races.length&&<p>{t('No matching races. You can type the name yourself.')}</p>}{races.length>limit&&<button className={btn.secondary} onClick={()=>setLimit(n=>n+12)}>{lt?'Rodyti daugiau':'Show more'}</button>}</>;
+  const today=todayIso();
+  const countries=useMemo(()=>raceCountryOptions(catalog??[],today,lt?'lt':'en'),[catalog,today,lt]);
+  const inCountry=useMemo(()=>filterRacesByCountry(catalog??[],country),[catalog,country]);
+  const races=searchRaces(inCountry,query,today,limit+1);
+  const pickCountry=(code:string)=>{setCountry(code);setLimit(12)};
+  return <><div className="center-race-filters"><label className="block">{lt?'Pavadinimas arba vieta':'Race name or place'}<input type="search" className={inputClass} value={query} onChange={e=>{setQuery(e.target.value);setLimit(12)}}/></label><label className="block">{lt?'Šalis':'Country'}<select className={inputClass} value={country} onChange={e=>pickCountry(e.target.value)}><option value="">{lt?'Visos šalys':'All countries'}</option>{countries.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label></div><ErrorNote message={error} onRetry={()=>setAttempt(a=>a+1)}/>{!catalog&&!error&&<Loading/>}<div className="center-races">{races.slice(0,limit).map(r=><article className="center-card" key={r.name+r.date}><RaceCardPhoto race={r}/><RaceCardInfo race={r} links/>{canEdit&&<button className={btn.primary} onClick={()=>onSelect(r)}>{lt?'Pasirinkti tikslui':'Choose as goal'}</button>}</article>)}</div>{catalog&&!races.length&&(country?<div><p>{lt?'Pasirinktoje šalyje tokių varžybų neradome.':'No matching races in the selected country.'}</p><button className={btn.secondary} onClick={()=>pickCountry('')}>{lt?'Ieškoti visose šalyse':'Search all countries'}</button></div>:<p>{t('No matching races. You can type the name yourself.')}</p>)}{races.length>limit&&<button className={btn.secondary} onClick={()=>setLimit(n=>n+12)}>{lt?'Rodyti daugiau':'Show more'}</button>}</>;
 }

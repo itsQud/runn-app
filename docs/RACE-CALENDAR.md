@@ -78,3 +78,10 @@ edition can illustrate the same event, but does not confirm this year's details.
 catalog or event link, and is displayed when different in selected-race details.
 Covers are linked rather than copied. A missing or blocked image still uses the
 standard same-size Runn fallback without relabeling a sponsor logo as a photo.
+
+### Country filter
+
+The race page filters by country and starts with Lithuania. Sources publish only a free-text
+place, so `src/lib/raceCountry.ts` derives the country from its last part, plus a short list of
+places published without one. After a refresh, the catalog test fails and lists any new place
+that needs an entry there.

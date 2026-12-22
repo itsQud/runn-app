@@ -32,7 +32,7 @@ function navItems(role: 'runner' | 'trainer', route: Route): NavItem[] {
     { label: getLang()==='lt'?'Atsigavimas':'Recovery', icon: 'verified', href: href.recovery, active: route.name === 'recovery' },
     { label: getLang()==='lt'?'Prognozės':'Predictions', icon: 'sports', href: href.forecast, active: route.name === 'forecast' },
     { label: getLang()==='lt'?'Varžybos':'Races', icon: 'flag', href: href.races, active: route.name === 'races' },
-    { label: t('Settings'), icon: 'settings', href: href.profile, active: route.name === 'profile' || route.name === 'coach' || route.name === 'data-sources' || route.name === 'plans' || route.name === 'plan-edit' },
+    { label: t('Settings'), icon: 'settings', href: href.profile, active: route.name === 'profile' || route.name === 'coach' || route.name === 'level' || route.name === 'data-sources' || route.name === 'plans' || route.name === 'plan-edit' },
   ];
 }
 

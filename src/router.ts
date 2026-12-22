@@ -10,6 +10,7 @@ export type Route =
   | { name: 'progress' }
   | { name: 'goal' | 'recovery' | 'forecast' | 'races' }
   | { name: 'coach' }
+  | { name: 'level' }
   | { name: 'runner'; id: string; tab: RunnerTab }
   | { name: 'data-sources' }
   | { name: 'profile' }
@@ -42,6 +43,7 @@ export function parseHash(hash: string): Route {
   if (a === 'progress' && !b) return { name: 'progress' };
   // Settings → Trainer: the plan catalog and the personal trainer (Stripe returns here too).
   if (a === 'settings' && b === 'coach') return { name: 'coach' };
+  if (a === 'settings' && b === 'level') return { name: 'level' };
   if (a === 'settings' && b === 'data-sources') return { name: 'data-sources' };
   if (a === 'settings' && (b === 'profile' || !b)) return { name: 'profile' };
   // Training plan catalog: my plans, and the plan form (#/plans/new or #/plans/<id>).
@@ -63,6 +65,7 @@ export const href = {
   forecast: '#/forecast',
   races: '#/races',
   coach: '#/settings/coach',
+  level: '#/settings/level',
   dataSources: '#/settings/data-sources',
   profile: '#/settings/profile',
   login: '#/login',

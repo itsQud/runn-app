@@ -16,8 +16,10 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 
 ### Fixed
 - Varžybų, aukščiausio lygio ir kelių administratoriaus skilčių ikonos vėl rodomos kaip ikonos, o ne kaip tekstas („EMOJI_EVENTS“).
+- Bėgimo lygio kortelėse ženkliukas „Įvertinimas“ ir tekstas nebeišlenda už rėmelio.
 
 ### Changed
+- Bėgimo lygis nustatymuose turi atskirą skiltį šalia profilio, o kaip jis veikia, paaiškinta dviem sakiniais.
 - Planas dabar atsižvelgia į pastaruosius šešis mėnesius: jau įveiktus savaitės atstumus, ilgus bėgimus ir varžybų rezultatus. Varžybų rezultatai įskaičiuojami ir vertinant bėgimo lygį. Grįžtantis bėgikas greičiau pasiekia jam įprastus atstumus, o kas ketvirta savaitė (pagal plano nustatymą) būna lengvesnė. „Garmin“ ir „Strava“ veiklos importuojamos už metus.
 - Savaitės atstumo augimas ir dienų skaičius pagal bėgimo lygį dabar griežtai tikrinami kiekviename pritaikytame plane, kaip ir ilgas bėgimas. Ribas administratorius keičia skiltyje „Treniruočių intensyvumas“.
 - Plano nustatymuose atsirado ilgas bėgimas (savaitės dalis, kiek jis gali ilgėti, didžiausias atstumas) ir tempas (pagal dabartinę formą arba tikslo laiką, kiek lėčiau už maratono tempą). Juos keičia plano autorius arba administratorius, o kiekvienam bėgikui parengtos savaitės pagal juos patikrinamos.

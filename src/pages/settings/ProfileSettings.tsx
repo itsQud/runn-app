@@ -223,7 +223,6 @@ function InviteCodeCard() {
 
 export function ProfileSettings() {
   const me = useMe();
-  const showLevel = useSection('settings.level');
   return (
     <Page>
       <PageHeader eyebrow={t('Settings')} title={t('Profile')} />
@@ -238,10 +237,22 @@ export function ProfileSettings() {
               <Icon name="chevron_right" className="text-lg text-on-surface-variant" />
             </a>
           )}
-          {showLevel && me.role === 'runner' && <RunnerLevelCard />}
           {me.role !== 'runner' && <InviteCodeCard />}
         </div>
       </div>
+    </Page>
+  );
+}
+
+/** Settings → Running level. When the admin hides the card, an old link lands on the profile. */
+export function LevelPage() {
+  const showLevel = useSection('settings.level');
+  if (!showLevel) return <ProfileSettings />;
+  return (
+    <Page>
+      <PageHeader eyebrow={t('Settings')} title={t('Running level')} />
+      <SettingsTabs active="level" />
+      <RunnerLevelCard />
     </Page>
   );
 }

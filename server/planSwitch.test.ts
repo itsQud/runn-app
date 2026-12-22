@@ -5,7 +5,7 @@ import { randomUUID, type User } from './auth.ts';
 import { all, get, run } from './db.ts';
 import { addDays, todayLocal } from './analytics/dates.ts';
 import { approvePlan, createPlan, defaultStyle, submitPlan } from './plans.ts';
-import { buildCoachContext, newestRunAt } from './aiCoach.ts';
+import { buildCoachContext, joinKept, newestRunAt, shortUpdateEnd } from './aiCoach.ts';
 import {
   answerRequest,
   applySwitch,
@@ -352,4 +352,74 @@ test('running well past the plan is noticed until the weeks are written again', 
   run('UPDATE ai_plans SET request = ? WHERE id = ?', JSON.stringify({ ...request, lastRunAt: newestRunAt(runner.id) }), fresh);
   applySwitch(runner, runner.id, fresh);
   assert.equal(planStatus(runner, runner.id).ranMore, null, 'the new weeks know about it');
+});
+
+/** Answers the plan writer's request with an easy run every other day of the dates it was given. */
+async function withWriter(fn: (asked: { dates: string[]; stay?: { weeks: string[] } }[]) => Promise<void>) {
+  const realFetch = globalThis.fetch;
+  const realKey = process.env.ANTHROPIC_API_KEY;
+  const asked: { dates: string[]; stay?: { weeks: string[] } }[] = [];
+  process.env.ANTHROPIC_API_KEY = 'test';
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    const prompt = (JSON.parse(String(init?.body)) as { messages: { content: string }[] }).messages[0].content;
+    const context = JSON.parse(prompt.slice(prompt.indexOf('{'), prompt.lastIndexOf('}') + 1)) as { planDates: { date: string }[]; weeksThatStay?: { weeks: string[] } };
+    const dates = context.planDates.map((d) => d.date);
+    asked.push({ dates, stay: context.weeksThatStay });
+    const workouts = dates.filter((_, i) => i % 2 === 0).map((date) => ({ date, kind: 'easy', title: 'New easy run', distanceKm: 4, paceSPerKm: null, notes: 'Calm.' }));
+    const body = { id: 'm', type: 'message', role: 'assistant', model: 'test', stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify({ assessment: 'a', message: 'm', weeks: [], workouts }) }] };
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+  }) as typeof fetch;
+  try {
+    await fn(asked);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (realKey === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = realKey;
+  }
+}
+
+test('an update writes only the nearest two weeks and keeps the later ones', async () => {
+  const runner = account();
+  await withWriter(async (asked) => {
+    const full = await previewSwitch(runner, runner.id, null, 'tomorrow', true);
+    applySwitch(runner, runner.id, full.id);
+    assert.equal(asked[0].dates.at(-1), full.to, 'nothing to keep yet: everything is written');
+
+    const after = shortUpdateEnd(full.from);
+    assert.ok(full.to > after);
+    run("UPDATE workouts SET title = 'Edited by hand' WHERE runner_id = ? AND date > ?", runner.id, after);
+    const short = await previewSwitch(runner, runner.id, null, 'tomorrow', true);
+    assert.equal(asked[1].dates.at(-1), after);
+    assert.ok(asked[1].stay!.weeks.length > 0, 'the writer knows what comes next');
+    assert.equal(short.to, full.to, 'the plan still ends when it did');
+    assert.equal(short.workouts.length, full.workouts.length);
+
+    // A day marked off since then loses its session, though its week is kept.
+    const off = short.workouts.find((w) => w.date > after)!.date;
+    run("INSERT INTO availability (runner_id, date, status) VALUES (?, ?, 'unavailable')", runner.id, off);
+    const third = await previewSwitch(runner, runner.id, null, 'tomorrow', true);
+    assert.ok(!third.workouts.some((w) => w.date === off));
+    applySwitch(runner, runner.id, third.id);
+    const later = plannedDates(runner).filter((w) => w.date > after);
+    assert.equal(later.length, short.workouts.filter((w) => w.date > after).length - 1);
+    assert.ok(later.every((w) => w.title === 'Edited by hand'));
+    assert.equal(planStatus(runner, runner.id).block?.to, full.to);
+
+    // Activating, or a new goal, writes everything.
+    await previewSwitch(runner, runner.id, null, 'tomorrow');
+    assert.equal(asked[3].stay, undefined);
+    run("INSERT INTO goals (runner_id, race_name, race_date, distance_m, target_time_s, updated_at) VALUES (?, 'Race', ?, 21097, 6300, ?)", runner.id, addDays(todayLocal(), 120), new Date().toISOString());
+    await previewSwitch(runner, runner.id, null, 'tomorrow', true);
+    assert.equal(asked[4].stay, undefined);
+    assert.ok(asked[4].dates.at(-1)! > after);
+  });
+});
+
+test('kept weeks may not jump away from the new ones', () => {
+  const written = { assessment: '', message: '', weeks: [], adjustments: [], workouts: ['2026-12-22', '2026-12-24', '2026-12-27'].map((date) => ({ date, kind: 'easy' as const, title: 'Run', distanceM: 5000 })) };
+  const kept = { after: '2026-12-27', to: '2027-01-03', weeks: [], workouts: ['2026-12-29', '2026-12-31', '2027-01-03'].map((date) => ({ date, kind: 'easy' as const, title: 'Run', distanceM: 12000 })) };
+  const { limits } = buildCoachContext(account(), { engine: 'ai', quality: 'mixed', weeks: 4, daysPerWeek: 4, longRunDay: 6, notes: '' });
+  const plan = joinKept(written, kept, [], { ...limits, usualWeekKm: 15, longestRecentKm: 12, startWeek: undefined, proven: null, weeklyIncreasePct: 10 }, '2026-12-21');
+  const km = plan.workouts.filter((w) => w.date > kept.after).reduce((s, w) => s + w.distanceM! / 1000, 0);
+  assert.ok(km > 0 && km <= 17, `${km} km after a 15 km week`);
 });

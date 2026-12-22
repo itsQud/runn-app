@@ -110,13 +110,13 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
   /** “Update”: has the current plan's next weeks written again and puts them straight in the calendar. */
   const updateNow = async () => {
     if (busy || !plan.data) return;
-    setBusy(hasUpcoming ? 'icon' : 'text');
+    setBusy(asIcon ? 'icon' : 'text');
     setFailed(undefined);
     setToast(undefined);
     setAnnounced('');
     setFresh(new Set());
     try {
-      const { preview } = await api<{ preview: SwitchPreview }>(`/api/runners/${runnerId}/plan/preview`, { method: 'POST', json: { planId: plan.data.plan.id, start: 'tomorrow' } });
+      const { preview } = await api<{ preview: SwitchPreview }>(`/api/runners/${runnerId}/plan/preview`, { method: 'POST', json: { planId: plan.data.plan.id, start: 'tomorrow', update: true } });
       await api(`/api/runners/${runnerId}/plan/apply`, { method: 'POST', json: { draftId: preview.id } });
       const days = changedDays(preview.current.workouts, preview.workouts, preview.from);
       setFresh(new Set(days));
@@ -133,7 +133,8 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
   };
   // A trainer still looks the new weeks over first: the calendar is someone else's, and they can't go back.
   const startUpdate = () => (me.id === runnerId ? void updateNow() : setUpdating(true));
-  const asIcon = busy ? busy === 'icon' : hasUpcoming;
+  // Icon while the days load too, so the toolbar doesn't jump when they arrive.
+  const asIcon = busy ? busy === 'icon' : hasUpcoming || !hasWindow;
 
   const weekTotals = (weekStartIdx: number) => {
     const week = days.slice(weekStartIdx, weekStartIdx + 7);
@@ -144,7 +145,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
 
   return (
     <div className="ritmas-feature ritmas-calendar">
-      <header className="ritmas-feature-head">
+      <header className="ritmas-feature-head ritmas-calendar-head">
         <div>
           <p className="ritmas-kicker">{t('Calendar')}</p>
           <h2 className="ritmas-feature-title" aria-live="polite">
@@ -162,7 +163,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
             <button type="button" className="ritmas-neutral-button" onClick={() => setAnchor(today)}>{t('Today')}</button>
           </div>
           {canEditPlan && (
-            <div className="ritmas-calendar-nav" role="group" aria-label={t('Plan')}>
+            <div className="ritmas-calendar-nav ritmas-calendar-plan" role="group" aria-label={t('Plan')}>
               <button
                 type="button"
                 className={asIcon ? 'ritmas-nav-icon ritmas-icon-action' : 'ritmas-neutral-button ritmas-plan-action'}
@@ -184,7 +185,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
         </div>
       </header>
       <div className="ritmas-calendar-overview">
-        <div className="min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container p-3">
+        <div className="min-w-0 flex-1">
           <MeasuredBars label={view==='week'?t('Week'):monthLabel}
             rows={[
               {label:t('Planned'), value:hasWindow?periodStats.planned.metres:null, reference:true,
@@ -235,11 +236,17 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
               return (
                 <div key={row} className="grid grid-cols-[repeat(7,minmax(0,1fr))_72px] border-t border-outline-variant/15">
                   {days.slice(row * 7, row * 7 + 7).map((d) => (
-                    <DayCell key={d.date} day={d} today={today} fresh={fresh.has(d.date)} onSeen={() => seen(d.date)} onOpen={() => setOpenDate(d.date)} />
+                    <DayCell key={d.date} day={d} today={today} outside={d.date.slice(0, 7) !== month.slice(0, 7)} fresh={fresh.has(d.date)} onSeen={() => seen(d.date)} onOpen={() => setOpenDate(d.date)} />
                   ))}
                   <div className="px-2 py-2 text-right text-[11px] font-label text-on-surface-variant bg-surface-container-low/50 flex flex-col justify-center">
-                    <span className="text-on-surface font-semibold">{num(metresToUnit(totals.done, u), 0)}</span>
-                    <span>{t('of {distance}', { distance: formatDistance(totals.planned, u, 0) })}</span>
+                    {totals.done > 0 || totals.planned > 0 ? (
+                      <>
+                        <span className="text-on-surface font-semibold">{num(metresToUnit(totals.done, u), wholeOrTenth(totals.done))}</span>
+                        <span>{t('of {distance}', { distance: formatDistance(totals.planned, u, wholeOrTenth(totals.planned)) })}</span>
+                      </>
+                    ) : (
+                      <span aria-hidden="true">–</span>
+                    )}
                   </div>
                 </div>
               );
@@ -257,7 +264,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
               ))}
           </ol>
           </>)}
-          <CalendarLegend />
+          <CalendarLegend days={view === 'week' ? weekDays : days} />
         </>
       )}
 
@@ -298,7 +305,7 @@ function availabilityStyle(day: CalendarDay) {
 const freshProps = (fresh: boolean | undefined, onSeen: (() => void) | undefined) =>
   fresh ? { 'data-fresh': true, onAnimationEnd: (e: AnimationEvent) => e.animationName === 'ritmas-fresh' && onSeen?.() } : {};
 
-function DayCell({ day, today, fresh, onSeen, onOpen }: { day: CalendarDay; today: string; fresh: boolean; onSeen: () => void; onOpen: () => void }) {
+function DayCell({ day, today, outside, fresh, onSeen, onOpen }: { day: CalendarDay; today: string; outside: boolean; fresh: boolean; onSeen: () => void; onOpen: () => void }) {
   const me = useMe();
   const w = day.workout;
   const ran = day.activities.filter((a) => a.isRun).reduce((s, a) => s + (a.distanceM ?? 0), 0);
@@ -323,7 +330,7 @@ function DayCell({ day, today, fresh, onSeen, onOpen }: { day: CalendarDay; toda
       <div className="flex items-center justify-between mb-1.5">
         <span
           className={`text-xs font-label w-6 h-6 rounded-full flex items-center justify-center ${
-            isToday ? 'bg-primary text-on-primary font-bold' : 'text-on-surface-variant'
+            isToday ? 'bg-primary text-on-primary font-bold' : outside ? 'text-outline' : 'text-on-surface font-semibold'
           }`}
         >
           {Number(day.date.slice(8))}
@@ -335,15 +342,15 @@ function DayCell({ day, today, fresh, onSeen, onOpen }: { day: CalendarDay; toda
         )}
       </div>
       {day.availability && (
-        <p className={`text-[10px] font-label font-semibold mb-1 flex items-center gap-0.5 ${!isToday ? 'text-on-surface-variant' : day.availability.status === 'unavailable' ? 'text-on-error-container' : 'text-on-warning-container'}`}>
+        <p className={`text-[11px] font-label font-semibold mb-1 flex items-center gap-0.5 ${!isToday ? 'text-on-surface-variant' : day.availability.status === 'unavailable' ? 'text-on-error-container' : 'text-on-warning-container'}`}>
           <Icon name={day.availability.status === 'unavailable' ? 'block' : 'battery_3_bar'} className="text-[12px]" />
           {day.availability.status === 'unavailable' ? t('Can’t train') : t('Low')}
         </p>
       )}
       {w && (
         <div className={`rounded-md px-1.5 py-1 text-[11px] font-label leading-tight ${isToday ? KIND_META[w.kind].chip : isPast ? 'bg-surface-container-highest text-on-surface-variant' : 'bg-surface-container text-on-surface-variant'}`}>
-          <p className="font-semibold truncate">{stored(w.title)}</p>
-          {w.distanceM != null && <p className="opacity-85">{formatDistance(w.distanceM, me.units, w.distanceM % 1000 ? 1 : 0)}</p>}
+          <p className="font-semibold line-clamp-2">{stored(w.title)}</p>
+          {w.distanceM != null && <p>{formatDistance(w.distanceM, me.units, w.distanceM % 1000 ? 1 : 0)}</p>}
         </div>
       )}
       {(ran > 0 || other.length > 0) && (
@@ -374,14 +381,14 @@ function AgendaRow({ day, today, fresh, onSeen, onOpen, savedWorkoutLabel }: { d
       }`}
     >
       <div className="ritmas-agenda-date w-11 shrink-0 text-center">
-        <p className="text-[10px] font-label uppercase text-on-surface-variant">{formatDate(day.date, { weekday: 'short' })}</p>
+        <p className="text-[11px] font-label uppercase text-on-surface-variant">{formatDate(day.date, { weekday: 'short' })}</p>
         <p className={`font-headline text-lg ${isToday ? 'text-primary' : 'text-on-surface'}`}>{Number(day.date.slice(8))}</p>
       </div>
       <div className="flex-1 min-w-0">
         {savedWorkoutLabel && <p className="mb-0.5 text-xs text-on-surface-variant">{savedWorkoutLabel}</p>}
         {w ? (
           <p className={`text-sm font-label font-semibold flex flex-wrap items-center gap-x-1.5 gap-y-0.5 ${isPast ? 'text-on-surface-variant' : 'text-on-surface'}`}>
-            <span className={`w-2 h-2 rounded-full ${isPast ? 'bg-outline-variant' : KIND_META[w.kind].dot}`} />
+            <span className={`w-2 h-2 rounded-full ${isPast ? 'bg-outline' : KIND_META[w.kind].dot}`} />
             <span className="min-w-0 break-words">{stored(w.title)}</span>
             {w.distanceM != null && <span className="font-normal text-on-surface-variant">{formatDistance(w.distanceM, me.units)}</span>}
           </p>
@@ -399,20 +406,32 @@ function AgendaRow({ day, today, fresh, onSeen, onOpen, savedWorkoutLabel }: { d
   );
 }
 
-function CalendarLegend() {
+// Week totals agree with the overview: 12.5 km is not rounded to 13.
+const wholeOrTenth = (metres: number) => (metres % 1000 ? 1 : 0);
+
+/** Explains only the marks that are on screen now. */
+function CalendarLegend({ days }: { days: CalendarDay[] }) {
+  const statuses = (['completed', 'partial', 'missed', 'excused', 'unplanned'] as const).filter((s) => days.some((d) => d.status === s));
+  const cannot = days.some((d) => d.availability?.status === 'unavailable');
+  const low = days.some((d) => d.availability && d.availability.status !== 'unavailable');
+  if (!statuses.length && !cannot && !low) return null;
   return (
     <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-label text-on-surface-variant" aria-label={t('Legend')}>
-      {(['completed', 'partial', 'missed', 'excused', 'unplanned'] as const).map((s) => (
+      {statuses.map((s) => (
         <li key={s} className="flex items-center gap-1.5">
           <StatusIcon status={s} /> {DAY_STATUS[s].label}
         </li>
       ))}
-      <li className="flex items-center gap-1.5">
-        <span className="w-3 h-3 rounded-sm bg-error-container" /> {t('Can’t train')}
-      </li>
-      <li className="flex items-center gap-1.5">
-        <span className="w-3 h-3 rounded-sm bg-warning-container" /> {t('Low intensity')}
-      </li>
+      {cannot && (
+        <li className="flex items-center gap-1.5">
+          <span className="ritmas-availability-mark" data-availability="unavailable" /> {t('Can’t train')}
+        </li>
+      )}
+      {low && (
+        <li className="flex items-center gap-1.5">
+          <span className="ritmas-availability-mark" data-availability="low" /> {t('Low intensity')}
+        </li>
+      )}
     </ul>
   );
 }

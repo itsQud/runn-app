@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { timeAgo, useIntegrations } from '../../integrations/IntegrationsContext';
 import { OuraWizard } from '../../components/wizard/OuraWizard';
 import { primaryButton, secondaryButton } from '../../components/wizard/Wizard';
-import { Icon, Page, PageHeader } from '../../components/ui';
+import { Icon, Loading, Page, PageHeader } from '../../components/ui';
 import { SettingsTabs } from './SettingsTabs';
 import { t, tn } from '../../i18n/i18n';
 
@@ -150,7 +150,7 @@ export const DataSources = () => {
           {loadError}
         </p>
       ) : loading ? (
-        <p className="text-sm font-label text-on-surface-variant">{t('Loading…')}</p>
+        <Loading />
       ) : (
         <div className="space-y-6">
           <SourceCard

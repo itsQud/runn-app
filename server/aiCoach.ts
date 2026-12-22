@@ -70,6 +70,8 @@ export interface AiPlanRequest {
   lastRunAt?: string | null;
   /** First plan day (YYYY-MM-DD, after today); default tomorrow. */
   startDate?: string;
+  /** What the weeks were fitted to (goal, level, plan, wishes); a short update needs it unchanged. */
+  basis?: string;
 }
 
 /** A plan from the Runn trainer. adjustments = rules the app enforced on top of the draft. */
@@ -96,15 +98,29 @@ export function planWindow(today: string, weeks: number, raceDate?: string, star
   return { from, to };
 }
 
+/** Weeks already in the calendar that a short update leaves as they are. They follow its own window directly. */
+export interface KeptWeeks {
+  /** Last day the update writes; everything after it is kept. */
+  after: string;
+  to: string;
+  workouts: AiPlan['workouts'];
+  weeks: AiPlan['weeks'];
+}
+
+/** The last day of a short update: the Sunday after the coming one, so 8 to 14 days from `from`. */
+export const shortUpdateEnd = (from: string) => addDays(startOfWeek(from), 13);
+
 /**
  * What every plan is written from, always all three and not a setting anyone can switch off:
  *   plan (the catalog style) + level (how much) + the runs of the last 12 months (where the runner starts).
  * They are separate on purpose: the plan and the level never store anything about the runner's runs,
  * and the history counts the same whether the level was estimated or picked by hand.
  */
-export function buildCoachContext(runner: User, req: AiPlanRequest, today = todayLocal()) {
+export function buildCoachContext(runner: User, req: AiPlanRequest, today = todayLocal(), kept?: KeptWeeks) {
   const insights = buildInsights(runner, today);
-  const { from, to } = planWindow(today, req.weeks, insights.goal?.raceDate, req.startDate);
+  const whole = planWindow(today, req.weeks, insights.goal?.raceDate, req.startDate);
+  const from = whole.from;
+  const to = kept ? kept.after : whole.to;
   const availability = getAvailability(runner.id, from, to);
   const av = new Map(availability.map((a) => [a.date, a]));
   const vdot = insights.fitness?.vdot;
@@ -237,6 +253,18 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
             guidance: 'If thisMorning.level is poor or fair, make the first plan day easy or rest. A run of short nights or rising resting heart rate means hold volume steady.',
           }
         : null,
+      ...(kept
+        ? {
+            weeksThatStay: {
+              note: 'Already planned after planDates and kept as they are. Write only planDates, so that they lead into these weeks without a jump in distance. Do not list these weeks or their sessions in the answer.',
+              weeks: [...new Set(kept.workouts.map((w) => startOfWeek(w.date)))].map((weekStart) => {
+                const week = kept.workouts.filter((w) => startOfWeek(w.date) === weekStart);
+                const km = week.map((w) => (w.distanceM ?? 0) / 1000);
+                return `${weekStart}: ${week.length} runs, ${Math.round(km.reduce((s, x) => s + x, 0))} km, longest ${round1(Math.max(...km))}`;
+              }),
+            },
+          }
+        : {}),
       planDates: eachDay(from, to).map((d) => {
         const a = av.get(d);
         return {
@@ -339,8 +367,9 @@ Output rules:
 
 export const newestRunAt = (runnerId: string) => listActivities(runnerId, { from: addDays(todayLocal(), -60) }).filter((a) => a.isRun).reduce<string | null>((max, a) => (!max || a.start > max ? a.start : max), null);
 
-export async function requestAiPlan(runner: User, req: AiPlanRequest): Promise<{ plan: AiPlan; from: string; to: string; model: string }> {
-  const { context, window, availability, raceDate, plan: catalogPlan, limits } = buildCoachContext(runner, req);
+/** With `kept` only the days up to `kept.after` are written; the kept weeks are put behind them and checked together. */
+export async function requestAiPlan(runner: User, req: AiPlanRequest, kept?: KeptWeeks): Promise<{ plan: AiPlan; from: string; to: string; model: string }> {
+  const { context, window, availability, raceDate, plan: catalogPlan, limits } = buildCoachContext(runner, req, todayLocal(), kept);
   req.planId = catalogPlan?.id ?? null;
   req.planVersion = catalogPlan?.version ?? null;
   req.lastRunAt = newestRunAt(runner.id);
@@ -352,11 +381,53 @@ export async function requestAiPlan(runner: User, req: AiPlanRequest): Promise<{
     tag: 'plan',
     userId: runner.id,
   });
-  const plan = normalizePlan(raw, { from: window.from, to: window.to, availability, raceDate, allowedLongRunDays:req.longRunDays ?? (req.longRunDay==null?[]:[req.longRunDay]), limits });
+  const rules = { from: window.from, to: window.to, availability, raceDate, allowedLongRunDays:req.longRunDays ?? (req.longRunDay==null?[]:[req.longRunDay]), limits };
+  if (kept) return { plan: joinKept(normalizePlan(raw, { ...rules, limits: undefined }), kept, getAvailability(runner.id, addDays(kept.after, 1), kept.to), limits, window.from), from: window.from, to: kept.to, model: AI_MODEL };
+  const plan = normalizePlan(raw, rules);
   return { plan, from: window.from, to: window.to, model: AI_MODEL };
 }
 
 // ---------- Hard rules on top of the model's draft ----------
+
+/**
+ * The new days and the kept weeks as one plan. Days marked off since the kept weeks were written are
+ * respected, and the limits run over everything, so the kept weeks can't jump away from the new ones.
+ */
+export function joinKept(written: AiPlan, kept: KeptWeeks, availability: Availability[], limits: PlanLimits, from: string): AiPlan {
+  const flagged = new Set(availability.map((a) => a.date));
+  const free = kept.workouts.filter((w) => !flagged.has(w.date));
+  const marked = kept.workouts.filter((w) => flagged.has(w.date));
+  const adjustments = [...written.adjustments];
+  const eased = marked.flatMap((w): AiPlan['workouts'] => {
+    const one = applyAvailability(w, availability.find((a) => a.date === w.date)!, adjustments);
+    return one ? [one] : [];
+  });
+  const byDate = (a: { date: string }, b: { date: string }) => a.date.localeCompare(b.date);
+  const joined: AiPlan = {
+    ...written,
+    weeks: [...written.weeks.filter((w) => w.weekStart <= kept.after), ...kept.weeks.filter((w) => w.weekStart > kept.after)],
+    workouts: [...written.workouts, ...free, ...eased].sort(byDate),
+    adjustments,
+  };
+  return enforceLimits(joined, limits, { from, to: kept.to });
+}
+
+/** A day marked "can't train" loses its session (null); one marked low becomes a short recovery run. */
+function applyAvailability(w: AiPlan['workouts'][number], flag: Availability, adjustments: string[]): AiPlan['workouts'][number] | null {
+  if (flag.status === 'unavailable') {
+    adjustments.push(t("Removed the {day} session: you marked that day as can't train.", { day: dayLabel(w.date) }));
+    return null;
+  }
+  if (w.kind === 'easy' || w.kind === 'recovery') return w;
+  adjustments.push(t('Made {day} an easy recovery run: you asked for low intensity that day.', { day: dayLabel(w.date) }));
+  return {
+    date: w.date,
+    kind: 'recovery',
+    title: t('Recovery run'),
+    distanceM: Math.min(w.distanceM ?? 5000, 6000),
+    notes: t('Keep it very easy and short, or skip it if you still feel off.'),
+  };
+}
 
 export function normalizePlan(
   raw: AiPlanRaw,

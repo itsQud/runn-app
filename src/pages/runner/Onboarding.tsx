@@ -11,7 +11,7 @@ import { legacyLongRunDays, ONBOARDING_COUNTS, ONBOARDING_SESSION_TIERS, toggleC
 import { href } from '../../router';
 import { getLang, t } from '../../i18n/i18n';
 import './ritmas-onboarding.css';
-import { Icon } from '../../components/ui';
+import { Icon, Loading } from '../../components/ui';
 import { RaceNameInput } from '../../components/runner/RaceNameInput';
 import { RaceDetails } from '../../components/runner/RaceDetails';
 import { acceptsRaceDistance, formatOfficialDistance, officialDistances, type PublicRace } from '../../lib/raceCatalog';
@@ -282,7 +282,7 @@ function Wizard() {
     }
   };
 
-  if (!state) return <div className="fixed inset-0 z-50 grid place-items-center bg-surface" role="status">{t('Loading…')}</div>;
+  if (!state) return <div className="fixed inset-0 z-50 grid place-items-center bg-surface"><Loading large /></div>;
 
   // Screens with typed fields (and a Garmin that is already connected) move on with this button.
   const continueButton = (

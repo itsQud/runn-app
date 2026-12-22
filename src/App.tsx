@@ -82,7 +82,7 @@ function RunnerContent({ route, isAdmin }: { route: Route; isAdmin: boolean }) {
       {!active && <RunnerRoutes route={route} isAdmin={isAdmin} />}
       {(active || opened) && (
         <div hidden={!active}>
-          <Suspense fallback={<Page><Loading /></Page>}>
+          <Suspense fallback={<Page><Loading large /></Page>}>
             <NativeRecording key={me.id} ownerId={me.id} lt={me.language === 'lt'} visible={active} />
           </Suspense>
         </div>
@@ -157,7 +157,7 @@ function Gate() {
   },[nativeOwner?.id,retry]);
   if(nativeOwner) return (
     <div className="min-h-screen bg-surface px-4 pb-8" style={{paddingTop:'max(1rem,env(safe-area-inset-top))'}}>
-      <Suspense fallback={<Page><Loading /></Page>}>
+      <Suspense fallback={<Page><Loading large /></Page>}>
         <NativeRecording key={nativeOwner.id} ownerId={nativeOwner.id} lt={nativeOwner.language==='lt'} visible />
       </Suspense>
       <button type="button" className={btn.secondary} onClick={retry}>{t('Try again')}</button>
@@ -166,7 +166,7 @@ function Gate() {
   if (status === 'loading')
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface">
-        <Loading label={t('Starting Runn…')} />
+        <Loading large label={t('Starting Runn…')} />
       </div>
     );
   if (status === 'offline')

@@ -5,10 +5,10 @@ import { t } from '../../i18n/i18n';
 
 export const DAY_STATUS: Record<DayStatus, { label: string; icon: string; className: string }> = {
   completed: { get label() { return t('Completed'); }, icon: 'check_circle', className: 'text-secondary' },
-  partial: { get label() { return t('Partly done'); }, icon: 'contrast', className: 'text-[#8a5a00]' },
+  partial: { get label() { return t('Partly done'); }, icon: 'contrast', className: 'text-warning' },
   missed: { get label() { return t('Missed'); }, icon: 'cancel', className: 'text-error' },
   excused: { get label() { return t('Excused'); }, icon: 'event_busy', className: 'text-on-surface-variant' },
-  unplanned: { get label() { return t('Unplanned run'); }, icon: 'add_circle', className: 'text-tertiary-container' },
+  unplanned: { get label() { return t('Unplanned run'); }, icon: 'add_circle', className: 'text-tertiary' },
   rest: { get label() { return t('Rested'); }, icon: 'bedtime', className: 'text-on-surface-variant' },
   pending: { get label() { return t('Today'); }, icon: 'radio_button_unchecked', className: 'text-primary' },
   upcoming: { get label() { return t('Planned'); }, icon: 'schedule', className: 'text-on-surface-variant' },

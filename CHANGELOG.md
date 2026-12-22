@@ -9,6 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Removed
+- Mygtukas „Grąžinti ankstesnį planą“ kalendoriuje.
 - Veiklos įrašymas svetainėje: naršyklė sustabdo GPS, kai užrakinamas telefono ekranas. Sugrįš su telefono programėlėmis. Anksčiau išsaugoti GPS įrašai neištrinti.
 - „Strava“ ir „Google Calendar“ duomenų šaltiniuose. Naujos veiklos iš „Strava“ nebeimportuojamos, o anksčiau importuotos lieka. Privati kalendoriaus nuoroda nebeveikia, todėl ją prenumeruojantys kalendoriai („Google“, „Apple“, „Outlook“) nustoja atsinaujinti.
 - Senas plano skaičiavimas pagal tikslo laiką, kuris po trumpų bėgimų galėjo įrašyti labai ilgą ir greitą bėgimą.
@@ -17,13 +18,15 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Spalvų temų pasirinkimas nustatymuose. Visi mato vieną tamsią RUNN temą; šviesaus ir tamsaus režimo jungiklį pridėsime vėliau.
 
 ### Fixed
+- Kalendorius lengviau skaitomas: ryškesni treniruočių taškai ir būsenų ženklai, didesni dienų pavadinimai, telefone matomas visas plano pavadinimas ir mygtukai telpa į mažiau vietos.
 - Nubėgus daugiau, nei suplanuota, treniruotė laikoma pilnai atlikta, o ne atlikta iš dalies.
-- Planas mato stiprius paskutinių 12 mėnesių bėgimus (pvz., pusmaratonį), net jei jie neįvesti kaip varžybos, ir po pertraukos pradeda nuo prasmingo atstumo, o ne nuo kelių kilometrų. Jei nubėgi gerokai daugiau, nei suplanuota, kalendoriaus mygtukas „Atnaujinti“ gauna raudoną šauktuką, kuris kas 3 sekundes šokteli, kol planas atnaujinamas. „Atnaujinti“ ir „Ištrinti“ dabar rodomi tik ikonomis. „Atnaujinti“ savo kalendoriuje nebeatidaro lango: planas atnaujinamas iškart, o pasikeitusios dienos 10 sekundžių šviečia žaliai.
+- Planas mato stiprius paskutinių 12 mėnesių bėgimus (pvz., pusmaratonį), net jei jie neįvesti kaip varžybos, ir po pertraukos pradeda nuo prasmingo atstumo, o ne nuo kelių kilometrų. Jei nubėgi gerokai daugiau, nei suplanuota, kalendoriaus mygtukas „Atnaujinti“ gauna raudoną šauktuką, kuris kas 3 sekundes šokteli, kol planas atnaujinamas. „Atnaujinti“ ir „Ištrinti“ dabar rodomi tik ikonomis. „Atnaujinti“ savo kalendoriuje nebeatidaro lango: planas atnaujinamas iškart, o pasikeitusios dienos 10 sekundžių šviečia žaliai. Perrašomos artimiausios dvi savaitės, todėl tai trunka trumpiau; visas planas perrašomas, kai pasikeičia tikslas, lygis ar pasirinkimai.
 - Atidarius planų katalogą ar kitą langą, puslapio apačioje nebelieka neuždengtos juostos.
 - Varžybų, aukščiausio lygio ir kelių administratoriaus skilčių ikonos vėl rodomos kaip ikonos, o ne kaip tekstas („EMOJI_EVENTS“).
 - Bėgimo lygio kortelėse ženkliukas „Įvertinimas“ ir tekstas nebeišlenda už rėmelio.
 
 ### Changed
+- Visur, kur programėlė kažką krauna, vietoj senos ikonos sukasi rutulys iš dalelių su „runn.“ viduje. Jį galima paliesti, suspausti ir įsukti. Kas įrenginyje išjungęs animacijas, mato nejudantį rutulį.
 - Planas visada sudaromas iš trijų dalių: plano, bėgimo lygio ir paskutinių 12 mėnesių bėgimų istorijos: jau įveiktus savaitės atstumus, ilgus bėgimus ir varžybų rezultatus. Varžybų rezultatai įskaičiuojami ir vertinant bėgimo lygį. Grįžtantis bėgikas greičiau pasiekia jam įprastus atstumus, o kas ketvirta savaitė (pagal plano nustatymą) būna lengvesnė. „Garmin“ ir „Strava“ veiklos importuojamos už metus.
 - Bėgimo lygis nustatymuose turi atskirą skiltį šalia profilio, o kaip jis veikia, paaiškinta dviem sakiniais.
 - Oura žiedas prijungiamas vienu mygtuku: atsidaro Oura prisijungimo puslapis, o patvirtinus grįžtama į Runn. Oura programėlės raktus dabar gali įvesti tik administratorius.
@@ -34,7 +37,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Visas plano valdymas – vienoje kalendoriaus juostoje: savaitė ir mėnuo, „Atnaujinti“ ir „Ištrinti“. Trinant galima rinktis rodomą savaitę, rodomą mėnesį arba visas būsimas treniruotes.
 - „Treniruočių plano“ puslapyje liko tik tavo planas ir kalendorius su nustatymais.
 - „Igno planas“ yra įprastas katalogo planas, jį keičia tik treneris arba administratorius.
-- Planų kataloge paspaudus planą atsidaro jo puslapis su mygtukais „Aktyvuoti“ ir „Palyginti“. Aktyvuojant planas priderinamas prie bėgimo lygio ir paskutinių treniruočių, parodomos savaitės, o patvirtinus jos atsiranda kalendoriuje. Per 7 dienas galima grąžinti ankstesnį planą. Kol kas planą be trenerio patvirtinimo aktyvuoja ir bėgikas su treneriu.
+- Planų kataloge paspaudus planą atsidaro jo puslapis su mygtukais „Aktyvuoti“ ir „Palyginti“. Aktyvuojant planas priderinamas prie bėgimo lygio ir paskutinių treniruočių, parodomos savaitės, o patvirtinus jos atsiranda kalendoriuje. Kol kas planą be trenerio patvirtinimo aktyvuoja ir bėgikas su treneriu.
 - Plano palyginimas aiškesnis: pagrindinių skirtumų lentelė (bėgimai, laikas, ilgiausias bėgimas, kokybiškos treniruotės) ir ar planas tinka tikslui.
 - Runner home now follows the RUNN progress-center design: seven-day distance-first cards, five separate assessments, editable coaching preferences, and dedicated goal, recovery, forecast and race screens using existing data and the single coach engine.
 

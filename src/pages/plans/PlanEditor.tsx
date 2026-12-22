@@ -6,6 +6,7 @@ import { api, errorText } from '../../lib/api';
 import { useMe } from '../../auth/AuthContext';
 import { href } from '../../router';
 import { t } from '../../i18n/i18n';
+import { ParticleOrb } from '../../components/ParticleOrb';
 import { Card, ErrorNote, Icon, Loading, Page, PageHeader } from '../../components/ui';
 import { btn, inputClass } from '../../components/styles';
 import { levelLabel, mixTotal, SESSION_TYPES, sessionLabel, statusLabel, type Plan, type PlanStyle, type Preview, type SessionType } from '../../lib/plans';
@@ -208,7 +209,7 @@ function PreviewPanel({ style }: { style: PlanStyle }) {
         </div>
       </div>
       <button type="button" className={btn.primary} disabled={busy || runner.days.length < 2} onClick={() => void generate()}>
-        <Icon name={busy ? 'progress_activity' : 'auto_awesome'} className={`text-base ${busy ? 'animate-spin' : ''}`} /> {busy ? t('Writing 4 sample weeks…') : t('Show 4 sample weeks')}
+        {busy ? <ParticleOrb size={16} /> : <Icon name="auto_awesome" className="text-base" />} {busy ? t('Writing 4 sample weeks…') : t('Show 4 sample weeks')}
       </button>
       <ErrorNote message={error} />
       {preview && (
@@ -241,7 +242,7 @@ export function PlanEditor({ id }: { id: string | null }) {
   }, [id]);
 
   const total = useMemo(() => (style ? mixTotal(style) : 0), [style]);
-  if (!style) return <Page>{error ? <ErrorNote message={error} /> : <Loading />}</Page>;
+  if (!style) return <Page>{error ? <ErrorNote message={error} /> : <Loading large />}</Page>;
 
   const dirty = JSON.stringify(style) !== saved;
   const set = <K extends keyof PlanStyle>(k: K, v: PlanStyle[K]) => setStyle({ ...style, [k]: v });

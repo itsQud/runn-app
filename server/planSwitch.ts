@@ -19,6 +19,7 @@ import { addDays, daysBetween, isDate, startOfWeek, todayLocal } from './analyti
 import type { WorkoutKind } from './analytics/compliance.ts';
 import { requestAiPlan, type AiPlan, type AiPlanRequest } from './aiCoach.ts';
 import { getProfile, planRequestFromAnswers } from './onboarding.ts';
+import { listActivities } from './activities.ts';
 import { assessLevel, levelInfo, type RunnerLevel } from './runnerLevel.ts';
 import { balancedStyle, getPlan, planFitsGoal } from './plans.ts';
 import { getGoal, getWorkouts } from './runnerData.ts';
@@ -577,6 +578,31 @@ export interface PlanStatus {
   canUndo: boolean;
   trainerName: string | null;
   writing: boolean;
+  /** A recent run went well past the plan, and the coming weeks were written without knowing about it. */
+  ranMore: RanMore | null;
+}
+
+export interface RanMore { date: string; plannedM: number; ranM: number }
+/** Well past the plan: a fifth more than planned, and at least this much. */
+const RAN_MORE_SHARE = 1.2;
+const RAN_MORE_M = 2000;
+const RAN_MORE_DAYS = 7;
+
+/** The latest day of the past week on which the runner ran well past the plan after its weeks were written. */
+function ranMoreThanPlanned(runnerId: string, block: AssignmentRow, today: string): RanMore | null {
+  const draft = block.ai_plan_id ? readDraft(block.ai_plan_id) : null;
+  const seen = draft ? (JSON.parse(draft.request) as AiPlanRequest).lastRunAt : undefined;
+  // Older plans did not note what they knew: a run on the day the plan was written may have arrived after it.
+  const isNew = (a: { start: string; date: string }) => (seen === undefined ? a.date >= todayLocal(new Date(draft?.created_at ?? block.created_at)) : seen === null || a.start > seen);
+  const from = addDays(today, -RAN_MORE_DAYS + 1);
+  const runs = listActivities(runnerId, { from, to: today }).filter((a) => a.isRun);
+  for (const w of getWorkouts(runnerId, from, today).reverse()) {
+    if (w.kind === 'rest' || w.kind === 'race' || !w.distanceM) continue;
+    const day = runs.filter((a) => a.date === w.date);
+    const ranM = day.reduce((s, a) => s + (a.distanceM ?? 0), 0);
+    if (ranM >= w.distanceM * RAN_MORE_SHARE && ranM - w.distanceM >= RAN_MORE_M && day.some(isNew)) return { date: w.date, plannedM: w.distanceM, ranM };
+  }
+  return null;
 }
 
 export function planStatus(actor: User, runnerId: string, today = todayLocal()): PlanStatus {
@@ -612,6 +638,7 @@ export function planStatus(actor: User, runnerId: string, today = todayLocal()):
     canUndo: actor.id === runner.id && Boolean(a && undoable(runner.id)),
     trainerName: coach?.name ?? null,
     writing: writing.has(runner.id),
+    ranMore: a && a.end_date > today ? ranMoreThanPlanned(runner.id, a, today) : null,
   };
 }
 

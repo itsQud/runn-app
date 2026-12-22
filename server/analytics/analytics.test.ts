@@ -41,6 +41,9 @@ test('day evaluation follows the plan rules', () => {
   const today = '2026-11-20';
   assert.equal(evaluateDay(w.date, today, w, [run(w.date, 10500, 3000)], undefined).status, 'completed');
   assert.equal(evaluateDay(w.date, today, w, [run(w.date, 6000, 1800)], undefined).status, 'partial');
+  const more = evaluateDay(w.date, today, w, [run(w.date, 17500, 6000)], undefined);
+  assert.equal(more.status, 'completed', 'more than planned is not less than done');
+  assert.equal(more.detail, '75% over target');
   assert.equal(evaluateDay(w.date, today, w, [], undefined).status, 'missed');
   assert.equal(evaluateDay(w.date, today, w, [], { date: w.date, status: 'unavailable' }).status, 'excused');
   assert.equal(evaluateDay(w.date, today, undefined, [run(w.date, 5000, 1500)], undefined, true).status, 'unplanned');

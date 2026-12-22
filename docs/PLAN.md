@@ -82,7 +82,7 @@ A runner linked to a human trainer keeps the trainer-owned plan and approval flo
 ### Matching activities to the plan (per day)
 | Planned | What happened | Status |
 |---|---|---|
-| Run workout | Run within ±20% of target distance (or time) | **Completed** |
+| Run workout | At least 80% of target distance (or time); running more also counts | **Completed** |
 | Run workout | Run outside that range | **Partial** |
 | Run workout | No run | **Missed** (or **Excused** if the day was marked can't train) |
 | Rest / nothing | Run | **Unplanned** |

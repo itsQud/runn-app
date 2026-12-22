@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Activity } from '../activities.ts';
 import { addDays } from './dates.ts';
-import { currentForm, raceForm, vdotFromRace } from './fitness.ts';
+import { currentForm, raceForm, strongRuns, vdotFromRace } from './fitness.ts';
 import { runHistory } from './history.ts';
 
 const today = '2026-12-22'; // a Tuesday
@@ -41,4 +41,16 @@ test('the better of training and race decides the form', () => {
   assert.equal(currentForm(slow, [marathon], today)!.method, 'race');
   assert.equal(currentForm(slow, [], today)!.method, 'pace');
   assert.equal(currentForm(slow, [{ ...marathon, seconds: 6 * 3600 }], today)!.method, 'pace');
+});
+
+test('a strong run that was never entered as a race still counts toward form', () => {
+  const half = { ...run('2026-09-13', 21.3, 4.87), avgHr: 154, maxHr: 176 };
+  const other = { ...run('2026-09-03', 16, 5.9), avgHr: 144, maxHr: 175 };
+  const form = currentForm([half, other], [], today)!;
+  assert.equal(form.method, 'best_run');
+  const full = vdotFromRace(half.distanceM!, half.durationS!);
+  assert.ok(form.vdot < full && form.vdot > full * 0.85, `${full} ${form.vdot}`);
+  const ride = { ...run('2026-10-01', 20, 2.6), avgHr: 115, maxHr: 140 };
+  assert.deepEqual(strongRuns([half, other, ride], today).map((r) => r.date), ['2026-09-13', '2026-09-03'], 'a ride saved as a run does not');
+  assert.deepEqual(strongRuns([run('2026-09-13', 21, 4.9)], today), [], 'no heart rate, no guess');
 });

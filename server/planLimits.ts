@@ -86,6 +86,16 @@ const REBUILD_LONG_PCT = 25;
 /** Where building back faster ends (0 = no such history). */
 export const rebuildWeekKm = (limits: Pick<PlanLimits, 'proven'>) => (limits.proven?.weekKm ?? 0) * REBUILD_TO;
 
+/** Someone coming back starts from this share of the proven week, as far as a run they just did carries it. */
+const RESTART_SHARE = 0.5;
+const RESTART_PER_LONG_RUN = 1.5;
+
+/**
+ * The week a returning runner starts from: half of what they handled before, and at most one and a half times
+ * their longest run of the last two weeks. So one good 10 km run counts, and a careful 3 km one keeps the start small.
+ */
+export const restartWeekKm = (limits: Pick<PlanLimits, 'proven'>, longestLatelyKm: number) => Math.min((limits.proven?.weekKm ?? 0) * RESTART_SHARE, longestLatelyKm * RESTART_PER_LONG_RUN);
+
 /** The most the next week may hold when the biggest recent week was `usualKm`. */
 export function weekCeilingKm(limits: Pick<PlanLimits, 'proven' | 'weeklyIncreasePct'>, usualKm: number) {
   return Math.max(weekLimitKm(usualKm, limits.weeklyIncreasePct), Math.min(usualKm * (1 + REBUILD_PCT / 100), rebuildWeekKm(limits)));

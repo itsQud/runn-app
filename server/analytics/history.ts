@@ -15,6 +15,8 @@ export interface RunHistory {
   provenWeekKm: number;
   /** The second longest run, so a single race or one-off does not count as training (0 = fewer than two runs). */
   provenLongKm: number;
+  /** The middle run of 3 km or more: what an ordinary run is for this runner (0 = none). */
+  typicalRunKm: number;
 }
 
 export function runHistory(activities: Activity[], asOf: string): RunHistory {
@@ -28,9 +30,11 @@ export function runHistory(activities: Activity[], asOf: string): RunHistory {
     return { weekStart, km: km.reduce((s, x) => s + x, 0), longestKm: Math.max(0, ...km) };
   });
   const best = weeks.map((w) => w.km).filter((x) => x > 0).sort((a, b) => b - a).slice(0, BEST_WEEKS);
+  const ordinary = runs.map((a) => a.distanceM! / 1000).filter((x) => x >= 3).sort((a, b) => a - b);
   return {
     weeks,
     provenWeekKm: best.length === BEST_WEEKS ? best.reduce((s, x) => s + x, 0) / BEST_WEEKS : 0,
     provenLongKm: runs.map((a) => a.distanceM! / 1000).sort((a, b) => b - a)[1] ?? 0,
+    typicalRunKm: ordinary[Math.floor(ordinary.length / 2)] ?? 0,
   };
 }

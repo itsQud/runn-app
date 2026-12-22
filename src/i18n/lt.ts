@@ -1736,4 +1736,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'This replaces all planned sessions from the first day on: {n}. Finished runs and races stay.': 'Bus pakeistos visos nuo pirmos dienos suplanuotos treniruotės: {n}. Atlikti bėgimai ir varžybos lieka.',
   'Every runner’s weeks are checked against these limits. The runner’s level can make the long run shorter still.': 'Pagal šias ribas tikrinamos kiekvieno bėgiko savaitės. Dėl bėgiko lygio ilgas bėgimas gali būti dar trumpesnis.',
   'Easy and long runs are never planned faster than this. Without enough recent runs no pace is shown.': 'Lengvi ir ilgi bėgimai niekada neplanuojami greičiau. Jei paskutinių bėgimų per mažai, tempas nerodomas.',
+  'On {day} you ran {ran} instead of {planned}. Your coming workouts don’t take that into account yet.': '{day} nubėgai {ran} vietoj {planned}. Būsimos treniruotės į tai dar neatsižvelgia.',
+  'Update plan': 'Atnaujinti planą',
+  'From your strongest run of the last six months, lowered a little for each week since. Fitness score (VDOT): {vdot}.': 'Pagal stipriausią paskutinių šešių mėnesių bėgimą, šiek tiek sumažinus už kiekvieną praėjusią savaitę. Formos balas (VDOT): {vdot}.',
 };

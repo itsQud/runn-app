@@ -90,7 +90,7 @@ interface AssignmentRow {
 /** What the weeks were fitted to, shown next to them. */
 export interface PlanBasis {
   level: RunnerLevel;
-  /** The last six months in short lines: weekly distance, longest run, fitness. */
+  /** The last 12 weeks in short lines: weekly distance, longest run, fitness. */
   reasons: string[];
   goal: { name: string; date: string; distanceM: number; fits: boolean } | null;
 }

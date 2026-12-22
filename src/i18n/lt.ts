@@ -1001,7 +1001,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Running level": "Bėgimo lygis",
   "Plans are written for this level. Change it any time.": "Planai sudaromi pagal šį lygį. Pakeisti galite bet kada.",
   "Estimate": "Įvertinimas",
-  "Estimate from your last six months: {level}": "Įvertinimas pagal paskutinius šešis mėnesius: {level}",
+  "Estimate from your last 12 weeks: {level}": "Įvertinimas pagal paskutines 12 savaičių: {level}",
   'Add a recent race result': 'Pridėti naujausią varžybų rezultatą',
   'Race results from the last six months count too.': 'Įskaičiuojami ir paskutinių šešių mėnesių varžybų rezultatai.',
   'From your confirmed race result in the last six months, lowered a little for each week since. Fitness score (VDOT): {vdot}.': 'Pagal jūsų patvirtintą paskutinių šešių mėnesių varžybų rezultatą, šiek tiek sumažintą už kiekvieną praėjusią savaitę. Formos balas (VDOT): {vdot}.',

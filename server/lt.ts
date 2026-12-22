@@ -463,6 +463,6 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'Week of {day}: removed runs: {n}. This level allows at most {max} days a week.': 'Savaitė nuo {day}: pašalinta bėgimų: {n}. Šiam lygiui – ne daugiau kaip {max} dienos per savaitę.',
   'Week of {day}: shortened from {from} to {to} km, so weekly distance grows by at most {n}%.': 'Savaitė nuo {day}: sutrumpinta nuo {from} iki {to} km, kad atstumas per savaitę augtų ne daugiau kaip {n} %.',
   'Week of {day}: made lighter, from {from} to {to} km. Every {n} weeks one is easier.': 'Savaitė nuo {day}: palengvinta nuo {from} iki {to} km. Kas {n} savaites viena būna lengvesnė.',
-  'No runs in the last six months yet: the plan starts gently and grows with you.': 'Per pastaruosius šešis mėnesius bėgimų dar nėra: planas prasidės švelniai ir augs kartu su jumis.',
+  "No runs in the last 12 weeks yet: the plan starts gently and grows with you.": "Per paskutines 12 savaičių bėgimų dar nėra: planas prasidės švelniai ir augs kartu su jumis.",
   'Week of {day}: removed runs: {n}, so the others stay long enough.': 'Savaitė nuo {day}: pašalinta bėgimų: {n}, kad kiti liktų pakankamai ilgi.',
 };

@@ -66,7 +66,7 @@ export function RunnerLevelCard() {
       {est && (
         <div className="mt-4 rounded-xl bg-surface-container-low p-4 text-sm font-body text-on-surface-variant">
           <p className="font-label font-semibold text-on-surface">
-            {est.runs ? t('Estimate from your last six months: {level}', { level: LEVEL_META[est.level].label() }) : t('Estimate: {level}', { level: LEVEL_META[est.level].label() })}
+            {est.runs ? t('Estimate from your last 12 weeks: {level}', { level: LEVEL_META[est.level].label() }) : t('Estimate: {level}', { level: LEVEL_META[est.level].label() })}
           </p>
           <ul className="mt-1 list-disc pl-5 space-y-0.5">
             {est.reasons.map((r) => (

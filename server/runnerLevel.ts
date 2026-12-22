@@ -23,32 +23,24 @@ export interface LevelAssessment {
 
 const band = (v: number, cuts: [number, number, number]) => (v < cuts[0] ? 0 : v < cuts[1] ? 1 : v < cuts[2] ? 2 : 3);
 
-const LEVEL_WEEKS = 26;
-const RECENT_WEEKS = 12;
-
-/**
- * Looks at the last six months of runs and race results. Weekly distance and runs per week are the better of
- * six months and the last 12 weeks: a quiet spell after a race doesn't lower the level, and recent progress counts.
- */
+/** Looks at the last 12 weeks of runs. Race results of the last six months count toward the fitness score. */
 export function assessLevel(userId: string, today = todayLocal()): LevelAssessment {
-  const acts = listActivities(userId, { from: addDays(today, -7 * LEVEL_WEEKS - 7), to: today });
-  const runs = acts.filter((a) => a.isRun && (a.distanceM ?? 0) > 500 && a.date >= addDays(today, -7 * LEVEL_WEEKS));
+  const from = addDays(today, -84);
+  const history = listActivities(userId, { from: addDays(today, -190), to: today });
+  const acts = history.filter((a) => a.date >= from);
+  const runs = acts.filter((a) => a.isRun && (a.distanceM ?? 0) > 500);
   const assessedAt = new Date().toISOString();
   const fromGarmin = runs.filter((a) => a.sources.includes('garmin')).length;
-  if (!runs.length) return { level: 'beginner', reasons: [t('No runs in the last six months yet: the plan starts gently and grows with you.')], runs: 0, fromGarmin: 0, assessedAt };
+  if (!runs.length) return { level: 'beginner', reasons: [t('No runs in the last 12 weeks yet: the plan starts gently and grows with you.')], runs: 0, fromGarmin: 0, assessedAt };
 
-  const over = (maxWeeks: number) => {
-    const mine = runs.filter((a) => a.date >= addDays(today, -7 * maxWeeks));
-    if (!mine.length) return { weeklyKm: 0, perWeek: 0 };
-    // Weeks count from the first run in the window (at least 4), so a new runner isn't averaged down.
-    const firstDate = mine.reduce((m, a) => (a.date < m ? a.date : m), today);
-    const weeks = Math.max(4, Math.min(maxWeeks, Math.ceil((Date.parse(today) - Date.parse(firstDate)) / (7 * 86400_000)) || 1));
-    return { weeklyKm: mine.reduce((s, a) => s + (a.distanceM ?? 0), 0) / 1000 / weeks, perWeek: mine.length / weeks };
-  };
-  const [long, recent] = [over(LEVEL_WEEKS), over(RECENT_WEEKS)];
-  const { weeklyKm, perWeek } = recent.weeklyKm >= long.weeklyKm ? recent : long;
+  // Weeks count from the first run in the window (at least 4), so a new runner isn't averaged down.
+  const firstDate = runs.reduce((m, a) => (a.date < m ? a.date : m), today);
+  const weeks = Math.max(4, Math.min(12, Math.ceil((Date.parse(today) - Date.parse(firstDate)) / (7 * 86400_000)) || 1));
+  const km = runs.reduce((s, a) => s + (a.distanceM ?? 0), 0) / 1000;
+  const weeklyKm = km / weeks;
+  const perWeek = runs.length / weeks;
   const longest = Math.max(...runs.map((a) => (a.distanceM ?? 0) / 1000));
-  const vdot = currentForm(acts, listVerifiedRaceFinishes(userId), today)?.vdot;
+  const vdot = currentForm(history, listVerifiedRaceFinishes(userId), today)?.vdot;
 
   const scores = [band(weeklyKm, [10, 25, 45]), band(longest, [8, 16, 25]), band(perWeek, [2, 3.5, 5])];
   if (vdot) scores.push(band(vdot, [35, 42, 50]));

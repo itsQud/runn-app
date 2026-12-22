@@ -245,9 +245,7 @@ function ConditionPanel({ details, isRun, maxHr, vdot }: { details: Details; isR
       <ul className="grid gap-3 md:grid-cols-2">
         {findings.map((f) => (
           <li key={f.title} className="flex gap-3 rounded-2xl bg-surface-container-low p-4">
-            <span aria-hidden className="material-symbols-outlined shrink-0" style={{ fontSize: 22, color: f.icon ? 'var(--color-primary)' : TONE_COLOR[f.tone] }}>
-              {f.icon ?? icon[f.tone]}
-            </span>
+            <Icon name={f.icon ?? icon[f.tone]} className="shrink-0" style={{ fontSize: 22, color: f.icon ? 'var(--color-primary)' : TONE_COLOR[f.tone] }} />
             <span>
               <span className="block font-label text-sm font-semibold text-on-surface">{f.title}</span>
               <span className="block text-sm font-body text-on-surface-variant">{f.text}</span>

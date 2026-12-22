@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { t } from '../../i18n/i18n';
+import { Icon } from '../ui';
 
 export const inputClass =
   'w-full rounded-lg bg-surface-container-low border border-outline-variant/40 px-3 py-2.5 font-body text-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/40';
@@ -43,7 +44,7 @@ export function Wizard({ title, icon, steps, current, onClose, children, footer 
           <div className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary">
-                <span className="material-symbols-outlined">{icon}</span>
+                <Icon name={icon} />
               </div>
               <h2 id="wizard-title" className="font-headline text-xl text-on-surface">
                 {title}

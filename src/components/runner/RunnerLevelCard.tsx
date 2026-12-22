@@ -78,7 +78,7 @@ export function RunnerLevelCard() {
             {info.source === 'manual' ? t('You chose your level yourself, so new runs don’t change it.') : t('Updated after every import. When in doubt, Runn rounds up.')}
           </p>
           <p className="mt-2 text-xs">
-            {t('Race results from the last six months count too.')}{' '}
+            {t('Race results from the last 12 months count too.')}{' '}
             <a className="font-semibold text-primary underline" href={href.forecast}>{t('Add a recent race result')}</a>
           </p>
           {info.source === 'manual' && (

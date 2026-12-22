@@ -23,10 +23,10 @@ export interface LevelAssessment {
 
 const band = (v: number, cuts: [number, number, number]) => (v < cuts[0] ? 0 : v < cuts[1] ? 1 : v < cuts[2] ? 2 : 3);
 
-/** Looks at the last 12 weeks of runs. Race results of the last six months count toward the fitness score. */
+/** Looks at the last 12 weeks of runs. Race results of the last 12 months count toward the fitness score. */
 export function assessLevel(userId: string, today = todayLocal()): LevelAssessment {
   const from = addDays(today, -84);
-  const history = listActivities(userId, { from: addDays(today, -190), to: today });
+  const history = listActivities(userId, { from: addDays(today, -372), to: today });
   const acts = history.filter((a) => a.date >= from);
   const runs = acts.filter((a) => a.isRun && (a.distanceM ?? 0) > 500);
   const assessedAt = new Date().toISOString();

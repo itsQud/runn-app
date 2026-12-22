@@ -45,7 +45,7 @@ export function paceAtFraction(vdot: number, fraction: number): number {
 
 export interface FitnessEstimate {
   vdot: number;
-  /** 'race' = a confirmed race result says more than the training runs do; 'best_run' = one strong run of the last six months does. */
+  /** 'race' = a confirmed race result says more than the training runs do; 'best_run' = one strong run of the last 12 months does. */
   method: 'heart_rate' | 'pace' | 'race' | 'best_run';
   basedOn: number; // number of runs (or races) used
   /** Heart-rate method only: the resting and max HR the effort was measured against. */
@@ -396,14 +396,14 @@ export interface RaceResult {
   seconds: number;
 }
 
-/** Race results count for six months. */
-const RACE_DAYS = 182;
+/** Race results count for 12 months. */
+const RACE_DAYS = 365;
 /** The first weeks after a race count in full. After that the result fades each week, faster when the runner runs less than before. */
 const RACE_FULL_WEEKS = 2;
 const FADE_TRAINING = 0.005;
 const FADE_STOPPED = 0.01;
 
-/** The best race result of the last six months as today's VDOT, or null. */
+/** The best race result of the last 12 months as today's VDOT, or null. */
 export function raceForm(races: RaceResult[], activities: Activity[], asOf: string): number | null {
   const recent = races.filter((r) => r.date <= asOf && r.date > addDays(asOf, -RACE_DAYS) && r.distanceM >= 3000 && r.seconds > 0);
   if (!recent.length) return null;
@@ -433,7 +433,7 @@ export function strongRuns(activities: Activity[], asOf: string, maxHr = observe
     .map((a) => ({ date: a.date, distanceM: a.distanceM!, seconds: a.durationS! }));
 }
 
-/** Today's form: the estimate from training runs, or a race result or strong run of the last six months when that shows more. */
+/** Today's form: the estimate from training runs, or a race result or strong run of the last 12 months when that shows more. */
 export function currentForm(activities: Activity[], races: RaceResult[], asOf: string, maxHr?: number, restingHr?: number): FitnessEstimate | null {
   const training = estimateFitness(activities, asOf, maxHr, restingHr);
   const race = raceForm(races, activities, asOf);

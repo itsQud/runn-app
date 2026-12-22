@@ -29,7 +29,7 @@ export interface PlanLimits {
   /** The admin's limits for the runner's level. */
   maxDaysPerWeek: number;
   weeklyIncreasePct: number;
-  /** What the runner already handled in the last six months: below it, distance may come back faster. */
+  /** What the runner already handled in the last 12 months: below it, distance may come back faster. */
   proven?: { weekKm: number; longKm: number } | null;
   /** The plan's lighter week every N weeks (0 = never). */
   recoveryEvery?: number;

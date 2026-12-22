@@ -155,6 +155,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'The RUNN coach does not send workouts to Garmin.': 'RUNN treneris treniruočių į „Garmin“ nesiunčia.',
   'No run planned': 'Bėgimas nebuvo suplanuotas',
   'Cross-training': 'Kita veikla',
+  'Last 12 months: {n} runs, the longest {km} km': 'Paskutiniai 12 mėnesių: bėgimų – {n}, ilgiausias – {km} km',
   'Matches the planned workout': 'Atitinka suplanuotą treniruotę',
   'Different from the plan': 'Skiriasi nuo plano',
 

@@ -25,7 +25,7 @@ import { balancedStyle, getPlan, planFitsGoal } from './plans.ts';
 import { getGoal, getWorkouts } from './runnerData.ts';
 import { pushToGarmin } from './garmin/workouts.ts';
 import { sendNotice } from './email.ts';
-import { t, withLang } from './i18n.ts';
+import { num, t, withLang } from './i18n.ts';
 
 export const REMIND_AFTER_H = 48;
 export const ENFORCE_AFTER_DAYS = 7;
@@ -91,7 +91,7 @@ interface AssignmentRow {
 /** What the weeks were fitted to, shown next to them. */
 export interface PlanBasis {
   level: RunnerLevel;
-  /** The last 12 weeks in short lines: weekly distance, longest run, fitness. */
+  /** Short lines: the last 12 months, then the last 12 weeks (weekly distance, longest run, fitness). */
   reasons: string[];
   goal: { name: string; date: string; distanceM: number; fits: boolean } | null;
 }
@@ -124,9 +124,10 @@ function weekStarts(from: string, to: string) {
 function basisFor(runnerId: string, planId: string | null): PlanBasis {
   const goal = getGoal(runnerId);
   const style = (planId ? getPlan(planId)?.live : null) ?? balancedStyle();
+  const year = listActivities(runnerId, { from: addDays(todayLocal(), -365) }).filter((a) => a.isRun && (a.distanceM ?? 0) > 500).map((a) => a.distanceM! / 1000);
   return {
     level: levelInfo(runnerId).level,
-    reasons: assessLevel(runnerId).reasons,
+    reasons: [...(year.length ? [t('Last 12 months: {n} runs, the longest {km} km', { n: year.length, km: num(Math.max(...year)) })] : []), ...assessLevel(runnerId).reasons],
     goal: goal && goal.raceDate >= todayLocal() ? { name: goal.raceName, date: goal.raceDate, distanceM: goal.distanceM, fits: planFitsGoal(style, goal.distanceM) } : null,
   };
 }

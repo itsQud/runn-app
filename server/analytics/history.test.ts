@@ -17,14 +17,15 @@ const marathon = { date: '2026-11-07', distanceM: 42195, seconds: 11505 };
 test('the proven week is the average of the four biggest, and one long race does not make a proven long run', () => {
   const acts = [...week(12, 64, 24), ...week(11, 65, 26), ...week(10, 68, 32), ...week(9, 78, 32), ...week(7, 60, 42.2), ...week(1, 35, 14)];
   const h = runHistory(acts, today);
-  assert.equal(h.weeks.length, 26);
+  assert.equal(h.weeks.length, 52);
   assert.equal(Math.round(h.provenWeekKm), 69);
   assert.equal(h.provenLongKm, 32);
   assert.equal(runHistory(week(1, 40, 20), today).provenWeekKm, 0, 'one week proves nothing');
-  assert.equal(runHistory([...week(30, 80, 30), ...week(31, 80, 30), ...week(32, 80, 30), ...week(33, 80, 30)], today).provenWeekKm, 0, 'older than six months');
+  assert.equal(runHistory([...week(55, 80, 30), ...week(56, 80, 30), ...week(57, 80, 30), ...week(58, 80, 30)], today).provenWeekKm, 0, 'older than 12 months');
+  assert.equal(runHistory([30, 31, 32, 33].flatMap((i) => week(i, 80, 30)), today).provenWeekKm, 80, 'eight months ago still counts');
 });
 
-test('a race result counts for six months and fades, faster when the runner runs less', () => {
+test('a race result counts for 12 months and fades, faster when the runner runs less', () => {
   const full = vdotFromRace(marathon.distanceM, marathon.seconds);
   const training = Array.from({ length: 20 }, (_, i) => week(i + 1, 60, 20)).flat();
   const stopped = Array.from({ length: 12 }, (_, i) => week(i + 7, 60, 20)).flat();
@@ -32,7 +33,7 @@ test('a race result counts for six months and fades, faster when the runner runs
   const keeps = raceForm([marathon], training, today)!;
   const less = raceForm([marathon], stopped, today)!;
   assert.ok(less < keeps && keeps < full && less > full * 0.94, `${full} ${keeps} ${less}`);
-  assert.equal(raceForm([marathon], training, '2027-06-01'), null);
+  assert.equal(raceForm([marathon], training, '2027-12-01'), null);
   assert.equal(raceForm([marathon], training, '2026-11-01'), null, 'not before it was run');
 });
 

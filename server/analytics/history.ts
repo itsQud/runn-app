@@ -1,15 +1,15 @@
 import type { Activity } from '../activities.ts';
 import { addDays, startOfWeek } from './dates.ts';
 
-// What a runner has already handled over the last six months. A plan uses it to build back faster toward
+// What a runner has already handled over the last 12 months. A plan uses it to build back faster toward
 // distances they know, instead of treating them as new to them (server/planLimits.ts).
 
-export const HISTORY_WEEKS = 26;
+export const HISTORY_WEEKS = 52;
 /** This many of the biggest weeks make the proven week, so one unusual week does not decide. */
 const BEST_WEEKS = 4;
 
 export interface RunHistory {
-  /** The last 26 full weeks, oldest first. */
+  /** The last 52 full weeks, oldest first. */
   weeks: { weekStart: string; km: number; longestKm: number }[];
   /** Average of the four biggest weeks (0 = fewer than four weeks with runs). */
   provenWeekKm: number;

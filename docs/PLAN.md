@@ -59,6 +59,15 @@ There is one weekly plan engine for self-coached runners: `server/adaptiveCoach/
 A runner linked to a human trainer keeps the trainer-owned plan and approval flow. Trainers use the approved plan catalog. These tools do not create a second self-coached RUNN coach path.
 
 ### Activating a catalog plan (`server/planSwitch.ts`)
+
+Fixed rule: every plan is written from three things together, and none of them can be switched off.
+
+1. **Plan**: the catalog plan's style (session mix, rhythm, long-run and pace settings).
+2. **Level**: how much (days a week, weekly growth, longest run).
+3. **Runs of the last 12 months**: where the runner starts (usual distances, long runs, strong runs and race results).
+
+The history counts the same whether the level was estimated or picked by hand (`buildCoachContext` in `server/aiCoach.ts`). After an injury the plan still sees it, but does not use earlier distances to build back faster.
+
 - The catalog is a list; a plan opens on its own page with **Activate** and **Compare**. Both have Claude write the runner's next weeks in that plan from their level and recent runs (once, shared by the two). The app says "Plan adapted to you" and does not mention AI; the privacy policy does.
 - Nothing changes in the calendar until the runner confirms the weeks. All sessions planned from the first day on are replaced, also after the block's last day; races stay. For 7 days the runner can go back to the plan they had.
 - **Update** in the calendar does the same for the plan the runner already has. The old goal-based generator (`server/analytics/planGenerator.ts`) only fills demo data.

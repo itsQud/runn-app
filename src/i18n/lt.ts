@@ -1003,8 +1003,8 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Estimate": "Įvertinimas",
   "Estimate from your last 12 weeks: {level}": "Įvertinimas pagal paskutines 12 savaičių: {level}",
   'Add a recent race result': 'Pridėti naujausią varžybų rezultatą',
-  'Race results from the last six months count too.': 'Įskaičiuojami ir paskutinių šešių mėnesių varžybų rezultatai.',
-  'From your confirmed race result in the last six months, lowered a little for each week since. Fitness score (VDOT): {vdot}.': 'Pagal jūsų patvirtintą paskutinių šešių mėnesių varžybų rezultatą, šiek tiek sumažintą už kiekvieną praėjusią savaitę. Formos balas (VDOT): {vdot}.',
+  'Race results from the last 12 months count too.': 'Įskaičiuojami ir paskutinių 12 mėnesių varžybų rezultatai.',
+  'From your confirmed race result in the last 12 months, lowered a little for each week since. Fitness score (VDOT): {vdot}.': 'Pagal jūsų patvirtintą paskutinių 12 mėnesių varžybų rezultatą, šiek tiek sumažintą už kiekvieną praėjusią savaitę. Formos balas (VDOT): {vdot}.',
   "Estimate: {level}": "Įvertinimas: {level}",
   "{n} runs, {g} of them from Garmin": "{n} bėgimai, iš jų {g} iš Garmin",
   "You chose your level yourself, so new runs don’t change it.": "Lygį pasirinkote patys, todėl nauji bėgimai jo nekeičia.",
@@ -1738,5 +1738,5 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'Easy and long runs are never planned faster than this. Without enough recent runs no pace is shown.': 'Lengvi ir ilgi bėgimai niekada neplanuojami greičiau. Jei paskutinių bėgimų per mažai, tempas nerodomas.',
   'On {day} you ran {ran} instead of {planned}. Your coming workouts don’t take that into account yet.': '{day} nubėgai {ran} vietoj {planned}. Būsimos treniruotės į tai dar neatsižvelgia.',
   'Update plan': 'Atnaujinti planą',
-  'From your strongest run of the last six months, lowered a little for each week since. Fitness score (VDOT): {vdot}.': 'Pagal stipriausią paskutinių šešių mėnesių bėgimą, šiek tiek sumažinus už kiekvieną praėjusią savaitę. Formos balas (VDOT): {vdot}.',
+  'From your strongest run of the last 12 months, lowered a little for each week since. Fitness score (VDOT): {vdot}.': 'Pagal stipriausią paskutinių 12 mėnesių bėgimą, šiek tiek sumažinus už kiekvieną praėjusią savaitę. Formos balas (VDOT): {vdot}.',
 };

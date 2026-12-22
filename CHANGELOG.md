@@ -24,6 +24,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Bėgimo lygio kortelėse ženkliukas „Įvertinimas“ ir tekstas nebeišlenda už rėmelio.
 
 ### Changed
+- Visur, kur programėlė kažką krauna, vietoj senos ikonos sukasi rutulys iš dalelių su „runn.“ viduje. Jį galima paliesti, suspausti ir įsukti. Kas įrenginyje išjungęs animacijas, mato nejudantį rutulį.
 - Planas visada sudaromas iš trijų dalių: plano, bėgimo lygio ir paskutinių 12 mėnesių bėgimų istorijos: jau įveiktus savaitės atstumus, ilgus bėgimus ir varžybų rezultatus. Varžybų rezultatai įskaičiuojami ir vertinant bėgimo lygį. Grįžtantis bėgikas greičiau pasiekia jam įprastus atstumus, o kas ketvirta savaitė (pagal plano nustatymą) būna lengvesnė. „Garmin“ ir „Strava“ veiklos importuojamos už metus.
 - Bėgimo lygis nustatymuose turi atskirą skiltį šalia profilio, o kaip jis veikia, paaiškinta dviem sakiniais.
 - Oura žiedas prijungiamas vienu mygtuku: atsidaro Oura prisijungimo puslapis, o patvirtinus grįžtama į Runn. Oura programėlės raktus dabar gali įvesti tik administratorius.

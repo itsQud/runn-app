@@ -48,7 +48,7 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
   const [headerKey, setHeaderKey] = useState(0);
   const [removeError, setRemoveError] = useState<string>();
 
-  if (overview.loading && !overview.data) return <Page><Loading /></Page>;
+  if (overview.loading && !overview.data) return <Page><Loading large /></Page>;
   if (!overview.data)
     return (
       <Page>

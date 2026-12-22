@@ -113,7 +113,7 @@ function GarminMcpDetails({ url, token }: { url: string; token: string }) {
 }
 
 export const DataSources = () => {
-  const { loading, loadError, garmin, strava, suunto, startSuuntoSignIn, disconnectSuunto, suuntoReturn, clearSuuntoReturn, whoop, disconnectGarmin, disconnectStrava, stravaReturn, clearStravaReturn, whoopReturn, clearWhoopReturn, startWhoopSignIn, disconnectWhoop, oura, ouraReturn, clearOuraReturn, disconnectOura } =
+  const { loading, loadError, garmin, strava, suunto, startSuuntoSignIn, disconnectSuunto, suuntoReturn, clearSuuntoReturn, whoop, disconnectGarmin, disconnectStrava, stravaReturn, clearStravaReturn, whoopReturn, clearWhoopReturn, startWhoopSignIn, disconnectWhoop, oura, ouraReturn, clearOuraReturn, startOuraSignIn, disconnectOura } =
     useIntegrations();
   const [open, setOpen] = useState<'strava' | 'oura' | null>(stravaReturn ? 'strava' : ouraReturn ? 'oura' : null);
   const garminAction = useAsyncAction();
@@ -242,10 +242,19 @@ export const DataSources = () => {
               <button type="button" className={secondaryButton} disabled={ouraAction.busy} onClick={() => void ouraAction.run(disconnectOura)}>
                 {ouraAction.busy ? t('Disconnecting…') : t('Disconnect')}
               </button>
-            ) : (
+            ) : oura.configured ? (
+              <>
+                <p className="text-sm font-body text-on-surface-variant">{t('You sign in with your Oura account on Oura’s page and allow access. Your password never reaches Runn.')}</p>
+                <button type="button" className={primaryButton} disabled={ouraAction.busy} onClick={() => void ouraAction.run(startOuraSignIn)}>
+                  {ouraAction.busy ? t('Opening Oura…') : t('Connect')}
+                </button>
+              </>
+            ) : oura.canSetUp ? (
               <button type="button" className={primaryButton} onClick={() => setOpen('oura')}>
-                {t('Connect')}
+                {t('Set up Oura')}
               </button>
+            ) : (
+              <p className="text-sm font-label text-on-surface-variant">{t('Oura is not available yet: the app administrator still has to set it up.')}</p>
             )}
             {ouraAction.error && <p className="text-sm font-label text-error">{ouraAction.error}</p>}
           </SourceCard>

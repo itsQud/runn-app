@@ -15,6 +15,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Spalvų temų pasirinkimas nustatymuose. Visi mato vieną tamsią RUNN temą; šviesaus ir tamsaus režimo jungiklį pridėsime vėliau.
 
 ### Changed
+- Savaitės atstumo augimas ir dienų skaičius pagal bėgimo lygį dabar griežtai tikrinami kiekviename pritaikytame plane, kaip ir ilgas bėgimas. Ribas administratorius keičia skiltyje „Treniruočių intensyvumas“.
 - Plano nustatymuose atsirado ilgas bėgimas (savaitės dalis, kiek jis gali ilgėti, didžiausias atstumas) ir tempas (pagal dabartinę formą arba tikslo laiką, kiek lėčiau už maratono tempą). Juos keičia plano autorius arba administratorius, o kiekvienam bėgikui parengtos savaitės pagal juos patikrinamos.
 - Kalendoriaus mygtukas „Atnaujinti“ perskaičiuoja pasirinktą planą taip pat, kaip „Aktyvuoti“. Naujas planas pakeičia visas būsimas treniruotes, ne tik savo savaičių; varžybos lieka.
 - Visas plano valdymas – vienoje kalendoriaus juostoje: savaitė ir mėnuo, „Atnaujinti“ ir „Ištrinti“. Trinant galima rinktis rodomą savaitę, rodomą mėnesį arba visas būsimas treniruotes.

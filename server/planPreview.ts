@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import type { User } from './auth.ts';
 import { addDays, eachDay, startOfWeek, todayLocal, weekdayMon0 } from './analytics/dates.ts';
-import { AiPlanSchema, normalizePlan, pacesForPrompt, SYSTEM } from './aiCoach.ts';
+import { AiPlanSchema, normalizePlan, pacesForPrompt, SYSTEM, weekLimitForPrompt } from './aiCoach.ts';
 import { planPaces, type PlanLimits } from './planLimits.ts';
 import { askClaude } from './claude.ts';
 import { cleanStyle, planForPrompt } from './plans.ts';
@@ -47,7 +47,7 @@ export function previewContext(styleInput: unknown, runner: TestRunner, today = 
   const vdot = LEVEL_VDOT[runner.level];
   const level = getIntensity()[runner.level];
   const longestRecentKm = Math.round(LEVEL_WEEKLY_KM[runner.level] * 0.35);
-  const limits: PlanLimits = { longRun: style.longRun, levelMaxKm: level.longRunMaxKm, longestRecentKm, avgWeeklyKm: LEVEL_WEEKLY_KM[runner.level], paces: planPaces(style.pace, vdot) };
+  const limits: PlanLimits = { longRun: style.longRun, levelMaxKm: level.longRunMaxKm, longestRecentKm, usualWeekKm: LEVEL_WEEKLY_KM[runner.level], maxDaysPerWeek: level.maxDaysPerWeek, weeklyIncreasePct: level.weeklyIncreasePct, rules: style.rules, paces: planPaces(style.pace, vdot) };
   const dates = eachDay(from, to);
   const availability = dates.filter((d) => !runner.days.includes(weekdayMon0(d))).map((d) => ({ date: d, status: 'unavailable' as const }));
   const context = {
@@ -59,6 +59,7 @@ export function previewContext(styleInput: unknown, runner: TestRunner, today = 
       trainingPacesPerKm: pacesForPrompt(limits.paces),
     },
     lastSixWeeks: { avgWeeklyKm: LEVEL_WEEKLY_KM[runner.level], longestRunKm: longestRecentKm },
+    weeklyDistanceLimit: weekLimitForPrompt(limits),
     runnerLevel: {
       level: runner.level,
       limits: {

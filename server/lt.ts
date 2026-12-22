@@ -461,4 +461,6 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'A calm, even effort. You should be able to talk the whole way.': 'Ramus, tolygus bėgimas. Visą laiką turėtumėte galėti kalbėtis.',
   'Shortened to fit the plan. Keep the effort comfortable.': 'Sutrumpinta pagal plano ribas. Bėkite patogiu tempu.',
   'Slowed down easy and long runs to the plan’s pace: {n}.': 'Lengvi ir ilgi bėgimai sulėtinti iki plano tempo: {n}.',
+  'Week of {day}: removed runs: {n}. This level allows at most {max} days a week.': 'Savaitė nuo {day}: pašalinta bėgimų: {n}. Šiam lygiui – ne daugiau kaip {max} dienos per savaitę.',
+  'Week of {day}: shortened from {from} to {to} km, so weekly distance grows by at most {n}%.': 'Savaitė nuo {day}: sutrumpinta nuo {from} iki {to} km, kad atstumas per savaitę augtų ne daugiau kaip {n} %.',
 };

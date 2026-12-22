@@ -14,7 +14,7 @@ import { readiness, wellnessDays, fmtSleep } from './wellness.ts';
 import { profileForPlan } from './onboarding.ts';
 import { dayLabel, t } from './i18n.ts';
 import { AI_MODEL, askClaude } from './claude.ts';
-import { enforceLimits, planPaces, type PlanLimits, type PlanPaces } from './planLimits.ts';
+import { enforceLimits, planPaces, weekLimitKm, type PlanLimits, type PlanPaces } from './planLimits.ts';
 import { getIntensity } from './trainerSettings.ts';
 import { balancedStyle, catalogPlanForWriting, PLAN_RULES_FOR_PROMPT, planForPrompt, runnerPlan } from './plans.ts';
 
@@ -105,11 +105,21 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
   const plan = req.usePlanId !== undefined ? catalogPlanForWriting(req.usePlanId) : runnerPlan(runner.id);
   // No catalog plan = Runn's own balanced plan, so the trainer always writes from a defined style.
   const style = plan?.style ?? balancedStyle();
+  const level = getIntensity()[levelInfo(runner.id).level];
+  const thisWeek = startOfWeek(today);
+  const ranThisWeek = listActivities(runner.id, { from: thisWeek, to: today }).filter((a) => a.isRun);
+  // The six-week average, or the last three full weeks when the runner has been building up.
+  const lastWeeks = insights.weeks.filter((w) => w.weekStart < thisWeek).slice(-3);
+  const lastWeeksKm = lastWeeks.reduce((s, w) => s + w.actualDistanceM / 1000, 0) / (lastWeeks.length || 1);
   const limits: PlanLimits = {
     longRun: style.longRun,
-    levelMaxKm: getIntensity()[levelInfo(runner.id).level].longRunMaxKm,
+    levelMaxKm: level.longRunMaxKm,
+    maxDaysPerWeek: level.maxDaysPerWeek,
+    weeklyIncreasePct: level.weeklyIncreasePct,
+    rules: style.rules,
+    startWeek: { weekStart: thisWeek, km: ranThisWeek.reduce((s, a) => s + (a.distanceM ?? 0) / 1000, 0), days: new Set(ranThisWeek.map((a) => a.date)).size },
     longestRecentKm: insights.longestRunKm,
-    avgWeeklyKm: insights.avgWeeklyKm,
+    usualWeekKm: Math.max(insights.avgWeeklyKm, lastWeeksKm),
     paces: planPaces(style.pace, vdot, insights.goal),
   };
 
@@ -164,6 +174,7 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
           extraUnplanned: insights.adherence6w.unplanned,
         },
       },
+      weeklyDistanceLimit: weekLimitForPrompt(limits),
       weeklyHistory: insights.weeks.map((w) => ({
         weekStart: w.weekStart,
         plannedKm: round1(w.plannedDistanceM / 1000),
@@ -201,8 +212,8 @@ export function buildCoachContext(runner: User, req: AiPlanRequest, today = toda
         };
       }),
       preferences: {
-        trainingDaysPerWeek: req.daysPerWeek,
-        acceptableTrainingDaysPerWeek: req.daysPerWeekOptions ?? [req.daysPerWeek],
+        trainingDaysPerWeek: Math.min(req.daysPerWeek, level.maxDaysPerWeek),
+        acceptableTrainingDaysPerWeek: [...new Set((req.daysPerWeekOptions ?? [req.daysPerWeek]).map((n) => Math.min(n, level.maxDaysPerWeek)))],
         longRunDay: req.longRunDay != null ? WEEKDAYS[req.longRunDay] : 'coach decides within the acceptable weekdays',
         acceptableLongRunWeekdays: (req.longRunDays ?? (req.longRunDay == null ? [] : [req.longRunDay])).map(day=>WEEKDAYS[day]),
         favouriteSpeedWork: plan ? 'follow the training plan' : req.quality === 'mixed' ? 'no preference' : req.quality,
@@ -234,6 +245,16 @@ export const pacesForPrompt = (p: PlanPaces | null) =>
     interval: fmtPace(p.interval),
     basedOn: p.source === 'goal' ? "the runner's goal time" : "the runner's current form",
   };
+
+/** The week-to-week growth limit in kilometres, checked again by enforceLimits. */
+export const weekLimitForPrompt = (l: PlanLimits) =>
+  l.usualWeekKm > 0
+    ? {
+        usualWeekKm: round1(l.usualWeekKm),
+        firstWeekMaxKm: round1(weekLimitKm(l.usualWeekKm, l.weeklyIncreasePct)),
+        rule: `Hard limit. Each later week may be at most ${l.weeklyIncreasePct}% above the biggest week so far. Runs already done in the first calendar week count toward it.`,
+      }
+    : undefined;
 
 export const SYSTEM = `You are an experienced endurance running coach writing the next block of a runner's training plan inside a training app. You receive the runner's recent training data as JSON and reply with the plan in the required format.
 

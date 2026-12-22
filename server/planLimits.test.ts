@@ -5,7 +5,7 @@ import { planPaces, type PlanLimits } from './planLimits.ts';
 import { cleanStyle, defaultStyle } from './plans.ts';
 
 const style = defaultStyle();
-const limits = (over: Partial<PlanLimits> = {}): PlanLimits => ({ longRun: style.longRun, levelMaxKm: 28, longestRecentKm: 10, avgWeeklyKm: 25, paces: planPaces(style.pace, 40), ...over });
+const limits = (over: Partial<PlanLimits> = {}): PlanLimits => ({ longRun: style.longRun, levelMaxKm: 28, longestRecentKm: 10, usualWeekKm: 60, maxDaysPerWeek: 5, weeklyIncreasePct: 10, rules: style.rules, paces: planPaces(style.pace, 40), ...over });
 const s = (date: string, kind: AiPlanRaw['workouts'][number]['kind'], distanceKm: number, paceSPerKm: number | null = null, notes = 'Steady.') => ({ date, kind, title: `${kind} run`, distanceKm, paceSPerKm, notes });
 const write = (workouts: AiPlanRaw['workouts'], l: PlanLimits, raceDate?: string) =>
   normalizePlan({ assessment: 'a', message: 'm', weeks: [{ weekStart: '2027-01-04', focus: 'Base', targetKm: 33 }], workouts }, { from: '2027-01-04', to: '2027-01-31', availability: [], raceDate, limits: l });
@@ -21,10 +21,10 @@ test('6, 5 and 4 km and then an 18 km long run is not possible', () => {
 });
 
 test('a first week that starts midweek is measured against the usual week', () => {
-  const plan = (avgWeeklyKm: number) =>
+  const plan = (usualWeekKm: number) =>
     normalizePlan(
       { assessment: 'a', message: 'm', weeks: [], workouts: [s('2027-01-06', 'easy', 6), s('2027-01-08', 'easy', 4), s('2027-01-10', 'long', 18)] },
-      { from: '2027-01-06', to: '2027-01-31', availability: [], limits: limits({ longestRecentKm: 20, avgWeeklyKm }) },
+      { from: '2027-01-06', to: '2027-01-31', availability: [], limits: limits({ longestRecentKm: 20, usualWeekKm }) },
     );
   assert.deepEqual(km(plan(24)), [6, 4, 9.5], '40% of 24 km');
   assert.deepEqual(km(plan(40)), [6, 4, 16]);
@@ -72,4 +72,47 @@ test('plans saved before these settings get the defaults, and odd values are cla
   const odd = cleanStyle({ longRun: { sharePct: 90, overLongestPct: -5, maxKm: 100 }, pace: { source: 'x', easySlowerS: 999, longSlowerS: 20 } });
   assert.deepEqual(odd.longRun, { sharePct: 60, overLongestPct: 0, maxKm: 42 });
   assert.deepEqual(odd.pace, { source: 'form', easySlowerS: 150, longSlowerS: 20 });
+});
+
+const day = (n: number) => `2027-01-${String(n).padStart(2, '0')}`;
+const weekKm = (p: { workouts: { date: string; distanceM?: number }[] }, monday: number) => p.workouts.filter((w) => w.date >= day(monday) && w.date <= day(monday + 6)).reduce((sum, w) => sum + w.distanceM! / 1000, 0);
+const bigWeek = (monday: number) => [s(day(monday), 'easy', 10), s(day(monday + 2), 'tempo', 10, null, '2 km + 3 × 2 km'), s(day(monday + 4), 'easy', 8), s(day(monday + 6), 'long', 16)];
+
+test('weekly distance grows by at most the level’s percent, week after week', () => {
+  const plan = write([...bigWeek(4), ...bigWeek(11), ...bigWeek(18)], limits({ usualWeekKm: 30, longestRecentKm: 20, weeklyIncreasePct: 10 }));
+  const weeks = [4, 11, 18].map((m) => weekKm(plan, m));
+  assert.ok(weeks[0] <= 33 && weeks[0] >= 31, `first week ${weeks[0]}`);
+  assert.ok(weeks[1] <= weeks[0] * 1.1 && weeks[1] > weeks[0]);
+  assert.ok(weeks[2] <= weeks[1] * 1.1 && weeks[2] > weeks[1]);
+  assert.equal(plan.workouts[1].distanceM, 10000, 'quality sessions are cut last');
+  assert.ok(plan.adjustments.some((a) => /10%/.test(a)));
+});
+
+test('a lighter week does not hold back the week after it', () => {
+  const plan = write([...bigWeek(4), s(day(11), 'easy', 6), s(day(13), 'easy', 6), ...bigWeek(18)], limits({ usualWeekKm: 42, longestRecentKm: 20 }));
+  assert.equal(weekKm(plan, 18), weekKm(plan, 4));
+});
+
+test('the week the plan starts in counts what was already run', () => {
+  const plan = (km: number) => write(bigWeek(4), limits({ usualWeekKm: 40, longestRecentKm: 20, startWeek: { weekStart: day(4), km, days: 1 } }));
+  assert.equal(weekKm(plan(0), 4), 44);
+  assert.ok(weekKm(plan(12), 4) <= 32);
+});
+
+test('runs are not cut below 3 km, and without recent runs the first whole week sets the start', () => {
+  assert.deepEqual(km(write([s(day(5), 'easy', 5), s(day(7), 'easy', 5), s(day(10), 'easy', 5)], limits({ usualWeekKm: 2, longestRecentKm: 2 }))), [3, 3, 3]);
+  const fresh = write([...bigWeek(4), ...bigWeek(11).map((w) => ({ ...w, distanceKm: 16 }))], limits({ usualWeekKm: 0, longestRecentKm: 0 }));
+  assert.equal(weekKm(fresh, 4), 44);
+  assert.ok(weekKm(fresh, 11) <= 48.4);
+});
+
+test('a level’s days per week: optional and easy runs go first, races stay', () => {
+  const six = [s(day(4), 'easy', 6), s(day(5), 'recovery', 4), s(day(6), 'tempo', 8), s(day(7), 'easy', 5), s(day(8), 'easy', 6), s(day(10), 'long', 10)];
+  const plan = write(six, limits({ maxDaysPerWeek: 3 }));
+  assert.deepEqual(plan.workouts.map((w) => w.kind), ['tempo', 'easy', 'long'], 'recovery and the shorter easy runs are gone');
+  assert.ok(plan.adjustments.some((a) => /removed runs: 3/.test(a)));
+  const race = write([s(day(5), 'easy', 5), s(day(7), 'easy', 5), s(day(8), 'long', 8), s(day(10), 'race', 10)], limits({ maxDaysPerWeek: 2 }), day(10));
+  assert.deepEqual(race.workouts.map((w) => w.kind), ['long', 'race']);
+  const started = write(six, limits({ maxDaysPerWeek: 4, startWeek: { weekStart: day(4), km: 5, days: 2 } }));
+  assert.equal(started.workouts.length, 2, 'days already run count');
 });

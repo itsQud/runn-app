@@ -3,8 +3,9 @@
 import type { AiPlan } from './aiCoach.ts';
 import { addDays, startOfWeek } from './analytics/dates.ts';
 import { paceAtFraction, timeForVdot, vdotFromRace } from './analytics/fitness.ts';
+import type { WorkoutKind } from './analytics/compliance.ts';
 import { dayLabel, t } from './i18n.ts';
-import type { PlanStyle } from './plans.ts';
+import type { PlanStyle, SessionType } from './plans.ts';
 
 /** Training paces for one runner, seconds per km. */
 export interface PlanPaces {
@@ -23,8 +24,15 @@ export interface PlanLimits {
   levelMaxKm: number;
   /** Longest run of the last six weeks (0 = none). */
   longestRecentKm: number;
-  /** Average week of the last six weeks. */
-  avgWeeklyKm: number;
+  /** What the runner usually runs in a week (0 = no recent runs). */
+  usualWeekKm: number;
+  /** The admin's limits for the runner's level. */
+  maxDaysPerWeek: number;
+  weeklyIncreasePct: number;
+  /** Which sessions go first when the level allows fewer days. */
+  rules: PlanStyle['rules'];
+  /** Already run in the calendar week the plan starts in; both count toward that week's limits. */
+  startWeek?: { weekStart: string; km: number; days: number };
   /** null = no fitness estimate, so no pace is given at all. */
   paces: PlanPaces | null;
 }
@@ -53,6 +61,17 @@ export function planPaces(pace: PlanStyle['pace'], vdot: number | null | undefin
   };
 }
 
+/** A run is never shortened below this to fit a week. */
+const SHORTEST_KM = 3;
+/** In a small week runs are taken out until the rest average this, but never below this many runs. */
+const USEFUL_KM = 4;
+const FEWEST_RUNS = 3;
+/** Least important first: which session a week loses when it has too many days. */
+const DROP_ORDER: WorkoutKind[] = ['recovery', 'easy', 'intervals', 'tempo', 'long'];
+
+/** The most a week may hold after weeks of `usualKm`. At least two more kilometres, so very short weeks can still grow. */
+export const weekLimitKm = (usualKm: number, increasePct: number) => Math.max(usualKm * (1 + increasePct / 100), usualKm + 2);
+
 type Cut = { km: number; why: string };
 /** Down to half a kilometre, so a cut never ends above its limit. */
 const halfKm = (km: number) => Math.floor(km * 2 + 1e-6) / 2;
@@ -68,22 +87,53 @@ function longestAllowed(limits: PlanLimits, base: number): Cut {
   return options.reduce((a, b) => (b.km < a.km ? b : a));
 }
 
+const RULE_FOR: Partial<Record<WorkoutKind, SessionType>> = { easy: 'easy', recovery: 'easy', long: 'long', tempo: 'tempo', intervals: 'intervals' };
+
 /** Applies the limits to a written plan. Races are left alone. Returns the plan with what was changed added to adjustments. */
 export function enforceLimits(plan: AiPlan, limits: PlanLimits, window: { from: string; to: string }): AiPlan {
   const adjustments = [...plan.adjustments];
-  const workouts = plan.workouts.map((w) => ({ ...w }));
+  let workouts = plan.workouts.map((w) => ({ ...w }));
   const cutKm = new Map<string, number>();
   let base = limits.longestRecentKm;
+  let usualKm = limits.usualWeekKm;
 
   for (const weekStart of [...new Set(workouts.map((w) => startOfWeek(w.date)))].sort()) {
+    const before = limits.startWeek?.weekStart === weekStart ? limits.startWeek : { km: 0, days: 0 };
+    const cut = (km: number) => cutKm.set(weekStart, (cutKm.get(weekStart) ?? 0) + km);
+
+    /** Takes out n sessions: the plan's optional ones first, then the least important kind, then the shortest. Races stay. */
+    const drop = (n: number) => {
+      const optional = (w: (typeof workouts)[number]) => limits.rules[RULE_FOR[w.kind] ?? 'easy'].priority === 'optional';
+      const gone = workouts
+        .filter((w) => startOfWeek(w.date) === weekStart && w.kind !== 'race')
+        .sort((a, b) => Number(optional(b)) - Number(optional(a)) || DROP_ORDER.indexOf(a.kind) - DROP_ORDER.indexOf(b.kind) || (a.distanceM ?? 0) - (b.distanceM ?? 0))
+        .slice(0, Math.max(0, n));
+      workouts = workouts.filter((w) => !gone.includes(w));
+      cut(gone.reduce((sum, w) => sum + (w.distanceM ?? 0) / 1000, 0));
+      return gone.length;
+    };
+    const planned = () => workouts.filter((w) => startOfWeek(w.date) === weekStart);
+
+    const tooMany = drop(planned().length + before.days - limits.maxDaysPerWeek);
+    if (tooMany) adjustments.push(t('Week of {day}: removed runs: {n}. This level allows at most {max} days a week.', { day: dayLabel(weekStart), n: tooMany, max: limits.maxDaysPerWeek }));
+
+    // The most this week may hold. When that is little, fewer runs of a useful length beat many tiny ones.
+    const maxKm = usualKm > 0 ? weekLimitKm(usualKm, limits.weeklyIncreasePct) : Infinity;
+    const trained = planned().filter((w) => w.kind !== 'race');
+    if (before.km + trained.reduce((s, w) => s + (w.distanceM ?? 0) / 1000, 0) > maxKm) {
+      const fits = Math.max(FEWEST_RUNS, Math.floor((maxKm - before.km) / USEFUL_KM));
+      const tiny = drop(trained.length - fits);
+      if (tiny) adjustments.push(t('Week of {day}: removed runs: {n}, so the others stay long enough.', { day: dayLabel(weekStart), n: tiny }));
+    }
+
     const week = workouts.filter((w) => startOfWeek(w.date) === weekStart);
     const runs = week.filter((w) => w.kind !== 'race' && w.distanceM != null);
-    const shorten = (w: (typeof runs)[number], cut: Cut) => {
+    const shorten = (w: (typeof runs)[number], limit: { km: number; why?: string }) => {
       const from = w.distanceM! / 1000;
-      const to = halfKm(cut.km);
-      if (from <= cut.km || to <= 0) return;
-      adjustments.push(t('Shortened the {day} run from {from} to {to} km: {why}.', { day: dayLabel(w.date), from: Math.round(from * 10) / 10, to, why: cut.why }));
-      cutKm.set(weekStart, (cutKm.get(weekStart) ?? 0) + from - to);
+      const to = halfKm(limit.km);
+      if (from <= limit.km || to <= 0) return;
+      if (limit.why) adjustments.push(t('Shortened the {day} run from {from} to {to} km: {why}.', { day: dayLabel(w.date), from: Math.round(from * 10) / 10, to, why: limit.why }));
+      cut(from - to);
       w.distanceM = Math.round(to * 1000);
       // The text was written for the longer run.
       if (/\d/.test(w.title)) w.title = w.kind === 'long' ? t('Long run') : t('Run');
@@ -96,7 +146,7 @@ export function enforceLimits(plan: AiPlan, limits: PlanLimits, window: { from: 
     // The share of the week: from three runs on, not in a race week. A week the plan covers only partly
     // is measured against the runner's usual week, because its other days are not in the plan.
     const whole = weekStart >= window.from && addDays(weekStart, 6) <= window.to;
-    const usual = whole ? 0 : limits.avgWeeklyKm;
+    const usual = whole ? 0 : limits.usualWeekKm;
     const check = runs.length === week.length && (runs.length >= 3 || usual > 0);
     for (const w of check ? runs.filter((r) => r.kind === 'long') : []) {
       const others = runs.filter((r) => r !== w).map((r) => r.distanceM! / 1000);
@@ -104,6 +154,29 @@ export function enforceLimits(plan: AiPlan, limits: PlanLimits, window: { from: 
       const km = Math.max((others.reduce((s, x) => s + x, 0) * share) / (1 - share), usual * share, ...others);
       shorten(w, { km, why: t('at most {n}% of the week’s distance', { n: limits.longRun.sharePct }) });
     }
+
+    // The whole week: easy and long runs give way first, up to a quarter; after that every run shrinks alike,
+    // so the long run does not end up shorter than the quality sessions.
+    const total = () => before.km + runs.reduce((s, w) => s + w.distanceM! / 1000, 0);
+    const from = total();
+    const quality = (w: (typeof runs)[number]) => w.kind === 'tempo' || w.kind === 'intervals';
+    const shrink = (group: typeof runs, least: number) => {
+      const over = total() - maxKm;
+      const longer = group.filter((w) => w.distanceM! / 1000 > SHORTEST_KM);
+      const km = longer.reduce((s, w) => s + w.distanceM! / 1000, 0);
+      if (over <= 0.05 || !km) return;
+      const scale = Math.max(least, 1 - over / km);
+      for (const w of longer) shorten(w, { km: Math.max(SHORTEST_KM, (w.distanceM! / 1000) * scale) });
+    };
+    shrink(runs.filter((w) => !quality(w)), 0.75);
+    // Short runs stop at the shortest distance, so the longer ones may need another pass.
+    for (let pass = 0; pass < 5; pass++) shrink(runs, 0);
+    if (total() < from)
+      adjustments.push(
+        t('Week of {day}: shortened from {from} to {to} km, so weekly distance grows by at most {n}%.', { day: dayLabel(weekStart), from: Math.round(from), to: Math.round(total() * 10) / 10, n: limits.weeklyIncreasePct }),
+      );
+    // A week that starts or ends midway says little about the usual week when nothing is known yet.
+    if (usualKm > 0 || whole) usualKm = Math.max(usualKm, total());
     base = Math.max(base, ...runs.map((w) => w.distanceM! / 1000));
   }
 

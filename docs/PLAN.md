@@ -62,7 +62,7 @@ A runner linked to a human trainer keeps the trainer-owned plan and approval flo
 - The catalog is a list; a plan opens on its own page with **Activate** and **Compare**. Both have Claude write the runner's next weeks in that plan from their level and recent runs (once, shared by the two). The app says "Plan adapted to you" and does not mention AI; the privacy policy does.
 - Nothing changes in the calendar until the runner confirms the weeks. All sessions planned from the first day on are replaced, also after the block's last day; races stay. For 7 days the runner can go back to the plan they had.
 - **Update** in the calendar does the same for the plan the runner already has. The old goal-based generator (`server/analytics/planGenerator.ts`) only fills demo data.
-- The plan's long run and pace settings are hard limits, enforced in code on every written plan (`server/planLimits.ts`), together with the admin's longest run per level.
+- The plan's long run and pace settings are hard limits, enforced in code on every written plan (`server/planLimits.ts`), together with the admin's limits for the runner's level: longest run, days per week and weekly growth. Growth is measured from the runner's usual week (the six-week average, or the last three full weeks when higher), then from the biggest planned week; runs already done in the starting week count. Short weeks may always grow by 2 km, no run is cut below 3 km, and races are exempt. Without recent runs the first whole week sets the start.
 - At most 10 plans are written per runner in 24 hours.
 - For now a runner with a trainer activates plans themselves too. `RUNN_PLAN_APPROVAL=1` brings back asking the trainer, described below.
 

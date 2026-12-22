@@ -18,6 +18,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ### Fixed
 - Nubėgus daugiau, nei suplanuota, treniruotė laikoma pilnai atlikta, o ne atlikta iš dalies.
 - Planas mato stiprius paskutinių 12 mėnesių bėgimus (pvz., pusmaratonį), net jei jie neįvesti kaip varžybos, ir po pertraukos pradeda nuo prasmingo atstumo, o ne nuo kelių kilometrų. Jei nubėgi gerokai daugiau, nei suplanuota, kalendoriuje atsiranda pasiūlymas atnaujinti planą.
+- Atidarius planų katalogą ar kitą langą, puslapio apačioje nebelieka neuždengtos juostos.
 - Varžybų, aukščiausio lygio ir kelių administratoriaus skilčių ikonos vėl rodomos kaip ikonos, o ne kaip tekstas („EMOJI_EVENTS“).
 
 ### Changed

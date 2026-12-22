@@ -31,7 +31,7 @@ export function Wizard({ title, icon, steps, current, onClose, children, footer 
   }, [onClose, current]);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-inverse-surface/40 backdrop-blur-sm" onMouseDown={onClose}>
+    <div className="fixed inset-0 m-0 z-[100] flex items-center justify-center p-4 bg-inverse-surface/40 backdrop-blur-sm" onMouseDown={onClose}>
       <div
         ref={dialogRef}
         role="dialog"

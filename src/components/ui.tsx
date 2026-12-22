@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { t } from '../i18n/i18n';
+import { ParticleOrb } from './ParticleOrb';
 
 
 
@@ -76,10 +77,11 @@ export function ErrorNote({ message, onRetry }: { message?: string; onRetry?: ()
   );
 }
 
-export function Loading({ label }: { label?: string }) {
+/** `large` is for a whole page that is loading, the normal size for a card or a list. */
+export function Loading({ label, large }: { label?: string; large?: boolean }) {
   return (
-    <div className="flex items-center gap-3 text-sm font-label text-on-surface-variant py-8" role="status">
-      <span className="w-4 h-4 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+    <div className="flex flex-col items-center justify-center gap-2 text-center text-sm font-label text-on-surface-variant py-4" role="status">
+      <ParticleOrb size={large ? 176 : 112} />
       {label ?? t('Loading…')}
     </div>
   );

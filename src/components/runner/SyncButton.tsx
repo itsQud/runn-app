@@ -7,6 +7,7 @@ import { api, errorText } from '../../lib/api';
 import { timeAgo } from '../../lib/format';
 import { t } from '../../i18n/i18n';
 import { Icon } from '../ui';
+import { ParticleOrb } from '../ParticleOrb';
 
 type StepState = 'ok' | 'error' | 'skipped';
 interface SyncStep {
@@ -113,7 +114,7 @@ export function SyncButton({ runnerId, lastSyncAt, onSynced }: { runnerId: strin
           className="group relative ml-1 flex h-6 sm:h-10 items-center gap-1 sm:gap-1.5 rounded-lg sm:rounded-xl px-1 sm:px-3 text-on-surface-variant sm:text-on-surface sm:bg-surface-container-high hover:bg-surface-container-highest disabled:opacity-70"
           aria-label={t('Sync again')}
         >
-          <Icon name="sync" className={`!text-[14px] sm:!text-xl ${busy ? 'animate-spin' : ''}`} />
+          {busy ? <ParticleOrb size={18} /> : <Icon name="sync" className="!text-[14px] sm:!text-xl" />}
           <span className="text-[11px] sm:text-xs font-label tabular-nums text-on-surface-variant">{busy ? t('Syncing…') : when ? timeAgo(when) : t('never')}</span>
           <Tip title={t('Sync again')} lines={[t('Imports new data, updates the plan and sends it to the watch.')]} />
         </button>

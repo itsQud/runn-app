@@ -8,7 +8,7 @@ import { CalendarView } from '../../components/runner/CalendarView';
 import { PlanHeader } from '../../components/runner/PlanSwitch';
 import { ProgressView } from '../../components/runner/ProgressView';
 import { SyncButton } from '../../components/runner/SyncButton';
-import { Page } from '../../components/ui';
+import { Loading, Page } from '../../components/ui';
 import { btn } from '../../components/styles';
 import { t } from '../../i18n/i18n';
 
@@ -30,6 +30,7 @@ export function RunnerCalendarPage() {
     <Page wide>
       <CenterHeader title={getLang()==='lt'?'Treniruočių planas':'Training plan'}/>
       <PlanHeader key={`header-${headerKey}`} runnerId={me.id} self onChanged={() => setCalendarKey((k) => k + 1)} />
+      {overview.loading && !overview.data && <Loading label={t('Loading calendar…')} />}
       {overview.data && (
         <CalendarView key={`calendar-${calendarKey}`} runnerId={me.id} canEditPlan={canEditPlan} canEditAvailability onPlanUpdated={() => setHeaderKey((k) => k + 1)} />
       )}
@@ -76,6 +77,7 @@ export function RunnerProgressPage() {
   const overview = useOverview();
   return (
     <Page wide>
+      {overview.loading && !overview.data && <Loading label={t('Crunching the numbers…')} />}
       {overview.data && <ProgressView runnerId={me.id} canEditGoal={overview.data.canEditPlan} focused />}
     </Page>
   );

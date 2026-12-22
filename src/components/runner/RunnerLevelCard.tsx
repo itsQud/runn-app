@@ -1,4 +1,4 @@
-// Settings → Profile: the runner's level. Estimated from recent runs (Garmin/Strava), changeable any time.
+// Settings → Running level: the runner's level. Estimated from recent runs (Garmin/Strava), changeable any time.
 import { useState } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { errorText, type RunnerLevel } from '../../lib/api';
@@ -37,7 +37,9 @@ export function RunnerLevelCard() {
   return (
     <Card className="p-6">
       <CardTitle>{t('Running level')}</CardTitle>
-      <p className="text-sm font-body text-on-surface-variant">{t('Plans are written for this level. Change it any time.')}</p>
+      <p className="text-sm font-body text-on-surface-variant">
+        {t('The level is estimated from your runs of the last 12 weeks and race results of the last six months, and updated after every import until you choose one yourself. It decides how many days a week your plan has, how long the longest run is and how fast the weekly distance grows.')}
+      </p>
       <div role="radiogroup" aria-label={t('Running level')} className="mt-4 grid sm:grid-cols-2 gap-2">
         {ORDER.map((l) => {
           const on = info.level === l;
@@ -52,10 +54,10 @@ export function RunnerLevelCard() {
               className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${on ? 'border-primary bg-primary-fixed/40' : 'border-outline-variant/50 hover:bg-surface-container-low'}`}
             >
               <Icon name={LEVEL_META[l].icon} className={on ? 'text-primary' : 'text-on-surface-variant'} />
-              <span>
-                <span className="block font-label font-semibold text-on-surface">
+              <span className="min-w-0">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-label font-semibold text-on-surface">
                   {LEVEL_META[l].label()}
-                  {est?.level === l && <span className="ml-2 rounded-full bg-secondary-container px-2 py-0.5 text-[11px] text-on-secondary-container">{t('Estimate')}</span>}
+                  {est?.level === l && <span className="rounded-full bg-secondary-container px-2 py-0.5 text-[11px] text-on-secondary-container">{t('Estimate')}</span>}
                 </span>
                 <span className="block text-xs font-body text-on-surface-variant">{LEVEL_META[l].text()}</span>
               </span>
@@ -75,10 +77,6 @@ export function RunnerLevelCard() {
             {est.runs > 0 && <li>{t('{n} runs, {g} of them from Garmin', { n: est.runs, g: est.fromGarmin })}</li>}
           </ul>
           <p className="mt-2 text-xs">
-            {info.source === 'manual' ? t('You chose your level yourself, so new runs don’t change it.') : t('Updated after every import. When in doubt, Runn rounds up.')}
-          </p>
-          <p className="mt-2 text-xs">
-            {t('Race results from the last 12 months count too.')}{' '}
             <a className="font-semibold text-primary underline" href={href.forecast}>{t('Add a recent race result')}</a>
           </p>
           {info.source === 'manual' && (

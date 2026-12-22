@@ -8,7 +8,7 @@ import { Landing } from './pages/landing/Landing';
 import { ProgressCenterHome, RunnerCenterPage } from './pages/runner/ProgressCenter';
 import { RunnerActivitiesPage, RunnerCalendarPage, RunnerProgressPage } from './pages/runner/RunnerPages';
 import { DataSources } from './pages/settings/DataSources';
-import { CoachPage, ProfileSettings } from './pages/settings/ProfileSettings';
+import { CoachPage, LevelPage, ProfileSettings } from './pages/settings/ProfileSettings';
 import { Roster } from './pages/trainer/Roster';
 import { RunnerDetail } from './pages/trainer/RunnerDetail';
 import { href, useRoute, type Route } from './router';
@@ -58,6 +58,8 @@ function RunnerRoutes({ route, isAdmin }: { route: Route; isAdmin: boolean }) {
       return <DataSources />;
     case 'coach':
       return <CoachPage />;
+    case 'level':
+      return <LevelPage />;
     case 'profile':
       return <ProfileSettings />;
     // Runners don't write plans (admins can); old links to "My plans" land on the calendar's plans.

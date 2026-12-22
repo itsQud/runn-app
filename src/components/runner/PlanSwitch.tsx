@@ -10,6 +10,7 @@ import { levelLabel, SESSION_TYPES, sessionLabel, type Catalog, type CatalogPlan
 import { href } from '../../router';
 import { num, t } from '../../i18n/i18n';
 import { planFacts } from '../../lib/planDiff';
+import { ParticleOrb } from '../ParticleOrb';
 import { Card, ErrorNote, Field, Icon, Loading, Modal } from '../ui';
 import { btn, inputClass } from '../styles';
 import { PlanWeeks } from '../../pages/runner/PlanWeeks';
@@ -479,13 +480,8 @@ export function UpdatePlan({ runnerId, self, onClose, onChanged }: { runnerId: s
 
 function Adapting({ trainer }: { trainer: boolean }) {
   return (
-    <div className="py-8 flex flex-col items-center text-center gap-4" role="status" aria-live="polite">
-      <div className="relative">
-        <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-tertiary-container text-3xl text-on-primary shadow-sm">
-          <Icon name="route" />
-        </span>
-        <span className="absolute -inset-2 rounded-3xl border-2 border-primary/30 animate-ping" />
-      </div>
+    <div className="py-4 flex flex-col items-center text-center gap-4" role="status" aria-live="polite">
+      <ParticleOrb size={176} />
       <p className="font-headline text-lg text-on-surface">{trainer ? t('Adapting the plan to the runner’s level and recent runs…') : t('Adapting the plan to your level and recent runs…')}</p>
       <p className="text-sm font-body text-on-surface-variant max-w-sm">{t('This usually takes under a minute. You can keep this window open.')}</p>
     </div>

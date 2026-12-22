@@ -4,6 +4,7 @@ import { useMe } from '../../auth/AuthContext';
 import type { LabeledActivity, Source } from '../../lib/api';
 import { formatDate, formatDistance, formatDuration, formatMonth, formatPace } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
+import { ParticleOrb } from '../ParticleOrb';
 import { Card, EmptyState, ErrorNote, Icon, Loading } from '../ui';
 import { btn } from '../styles';
 import { MetricTile } from '../VisualEvidence';
@@ -192,6 +193,7 @@ export function ActivityList({ runnerId, emptyHint }: { runnerId: string; emptyH
           {activities.length >= limit && (
             <div className="text-center">
               <button type="button" className={btn.secondary} disabled={loading} onClick={() => setLimit((l) => l + 20)}>
+                {loading && <ParticleOrb size={16} />}
                 {loading ? t('Loading…') : t('Show more')}
               </button>
             </div>

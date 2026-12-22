@@ -124,6 +124,7 @@ test('Oura: only an administrator sets up the app; runners go straight to Ouraâ€
   delete process.env.OURA_CLIENT_SECRET;
   const app = express();
   app.use(express.json(), authRouter, integrationsRouter('https://runn.example'));
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Express needs all four parameters
   const errors: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(err instanceof HttpError ? err.status : 500).json({ error: err.message });
   };

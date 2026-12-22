@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAccount } from './accounts.ts';
 import { get, run } from './db.ts';
-import { activitySourceLimit, fromGarmin, fromStrava, isRunType, listActivities, mergeRows, parseActivityImport, saveActivities, type GarminRaw, type StravaRaw } from './activities.ts';
+import { activitySourceLimit, fromGarmin, fromStrava, importHistory, isRunType, listActivities, mergeRows, parseActivityImport, saveActivities, type GarminRaw, type StravaRaw } from './activities.ts';
+import { addDays } from './analytics/dates.ts';
 
 const rawGarmin:GarminRaw = {activityId:8000001,activityName:'Synthetic local run',
   activityType:{typeKey:'trail_running'},startTimeLocal:'2026-03-29 03:15:00',
@@ -81,4 +82,25 @@ test('missing distance does not create an unsupported duplicate',()=>{
   assert.equal(mergeRows([g,{...s,distance_m:null,duration_s:null}]).length,2);
   assert.equal(mergeRows([g,{...s,distance_m:null,duration_s:3898}]).length,1);
   assert.equal(mergeRows([g,{...s,distance_m:null,duration_s:3898,start_local:'2026-03-29T03:17:30'}]).length,2);
+});
+
+test('a year of history is imported page by page, resumes after a failure and then stops',async()=>{
+  const a=runner('synthetic-activity-owner-history');
+  const today='2026-12-22';
+  // One activity every second day, newest first.
+  const list=Array.from({length:400},(_,i)=>({...rawGarmin,activityId:9_100_000+i,startTimeLocal:`${addDays(today,-2*i)} 07:00:00`}));
+  const asked:number[]=[];
+  let fail=true;
+  const page=async(n:number)=>{asked.push(n);if(n===1&&fail)throw new Error('429');return list.slice(n*100,(n+1)*100);};
+  await assert.rejects(importHistory(a.id,'garmin','c1',page,{today,pauseMs:0}));
+  fail=false;
+  await importHistory(a.id,'garmin','c1',page,{today,pauseMs:0});
+  assert.deepEqual(asked,[0,1,0,1]);
+  const dates=listActivities(a.id).map(x=>x.date).sort();
+  assert.equal(dates[0],addDays(today,-364));
+  assert.equal(dates.length,183);
+  assert.equal(await importHistory(a.id,'garmin','c1',page,{today,pauseMs:0}),0);
+  assert.equal(asked.length,4,'done: no more requests');
+  await importHistory(a.id,'garmin','c2',page,{today,pauseMs:0});
+  assert.equal(asked.length,6,'a new connection starts over');
 });

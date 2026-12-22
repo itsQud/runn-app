@@ -389,7 +389,7 @@ export function undoSwitch(actor: User, runnerId: string, today = todayLocal()) 
     run('UPDATE plan_assignments SET ended_at = ? WHERE id = ?', now, a.id);
     if (a.ai_plan_id) run("UPDATE ai_plans SET status = 'discarded' WHERE id = ?", a.ai_plan_id);
     // The block that ended when this one began runs on.
-    run('UPDATE plan_assignments SET ended_at = NULL WHERE id = (SELECT id FROM plan_assignments WHERE runner_id = ? AND ended_at = ? ORDER BY created_at DESC LIMIT 1)', runner.id, a.created_at);
+    run('UPDATE plan_assignments SET ended_at = NULL WHERE id = (SELECT id FROM plan_assignments WHERE runner_id = ? AND ended_at = ? AND id <> ? ORDER BY created_at DESC LIMIT 1)', runner.id, a.created_at, a.id);
   });
   updateWatch(runner.id);
   return { restored };

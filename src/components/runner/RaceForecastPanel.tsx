@@ -107,7 +107,7 @@ export function RaceForecastPanel({ data, runnerId, reload }: { data: RaceForeca
           </>:<div className="text-on-surface-variant">{label('Šiam finišui tinkamo ankstesnio įverčio nėra.','No eligible earlier estimate for this finish.')}</div>}
         </li>)}</ul>
     </details>}
-    <details className="mt-4 border-t border-outline-variant pt-3">
+    <details className="mt-4 border-t border-outline-variant pt-3" open={!data.finishes.length || undefined}>
       <summary className="cursor-pointer font-semibold">{t('Manage confirmed race finishes')}</summary>
       <ErrorNote message={error} />
       <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => void save(e)}>

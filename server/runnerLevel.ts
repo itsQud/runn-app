@@ -4,8 +4,9 @@
 
 import { get, run } from './db.ts';
 import { listActivities } from './activities.ts';
-import { estimateFitness } from './analytics/fitness.ts';
+import { currentForm } from './analytics/fitness.ts';
 import { addDays, todayLocal } from './analytics/dates.ts';
+import { listVerifiedRaceFinishes } from './raceForecastData.ts';
 import { num, t } from './i18n.ts';
 import { intensityForPrompt } from './trainerSettings.ts';
 
@@ -22,10 +23,11 @@ export interface LevelAssessment {
 
 const band = (v: number, cuts: [number, number, number]) => (v < cuts[0] ? 0 : v < cuts[1] ? 1 : v < cuts[2] ? 2 : 3);
 
-/** Looks at the last 12 weeks of runs. */
+/** Looks at the last 12 weeks of runs. Race results of the last six months count toward the fitness score. */
 export function assessLevel(userId: string, today = todayLocal()): LevelAssessment {
   const from = addDays(today, -84);
-  const acts = listActivities(userId, { from, to: today });
+  const history = listActivities(userId, { from: addDays(today, -190), to: today });
+  const acts = history.filter((a) => a.date >= from);
   const runs = acts.filter((a) => a.isRun && (a.distanceM ?? 0) > 500);
   const assessedAt = new Date().toISOString();
   const fromGarmin = runs.filter((a) => a.sources.includes('garmin')).length;
@@ -38,7 +40,7 @@ export function assessLevel(userId: string, today = todayLocal()): LevelAssessme
   const weeklyKm = km / weeks;
   const perWeek = runs.length / weeks;
   const longest = Math.max(...runs.map((a) => (a.distanceM ?? 0) / 1000));
-  const vdot = estimateFitness(acts, today)?.vdot;
+  const vdot = currentForm(history, listVerifiedRaceFinishes(userId), today)?.vdot;
 
   const scores = [band(weeklyKm, [10, 25, 45]), band(longest, [8, 16, 25]), band(perWeek, [2, 3.5, 5])];
   if (vdot) scores.push(band(vdot, [35, 42, 50]));

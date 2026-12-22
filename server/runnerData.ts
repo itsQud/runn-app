@@ -2,7 +2,9 @@ import { listActivities, type Activity } from './activities.ts';
 import { planFitsGoal as fitsGoal, runnerPlan } from './plans.ts';
 import { adherence, evaluateRange, weeklySummaries, type Availability, type PlanCoverage, type Workout, type WorkoutKind } from './analytics/compliance.ts';
 import { addDays, startOfWeek, todayLocal } from './analytics/dates.ts';
-import { estimateFitness, fitnessRuns, observedMaxHr, predictGoal, racePredictions, type GoalInput } from './analytics/fitness.ts';
+import { currentForm, fitnessRuns, observedMaxHr, predictGoal, racePredictions, type GoalInput } from './analytics/fitness.ts';
+import { runHistory } from './analytics/history.ts';
+import { listVerifiedRaceFinishes } from './raceForecastData.ts';
 import { all, get } from './db.ts';
 import type { User } from './auth.ts';
 import { readiness, wellnessDays, type WellnessDay } from './wellness.ts';
@@ -108,6 +110,7 @@ export function buildInsights(runner: User, today = todayLocal()) {
   const wellness = wellnessDays(runner, today);
   const coverage = getPlanCoverage(runner.id);
   const maxHr = runner.max_hr ?? observedMaxHr(activities, today);
+  const races = listVerifiedRaceFinishes(runner.id);
   const goal = getGoal(runner.id);
   // A catalog plan that can't get the runner to their goal race puts the goal at risk (server/plans.ts).
   const catalogPlan = runnerPlan(runner.id);
@@ -116,7 +119,7 @@ export function buildInsights(runner: User, today = todayLocal()) {
   /** Fitness, training load and the goal prediction as they stood on one day (today, or a week ago to compare). */
   const snapshot = (asOf: string) => {
     const acts = activities.filter((a) => a.date <= asOf);
-    const fitness = estimateFitness(acts, asOf, maxHr, restingHrAsOf(wellness, asOf));
+    const fitness = currentForm(acts, races, asOf, maxHr, restingHrAsOf(wellness, asOf));
     const sixWeeksAgo = addDays(asOf, -42);
     const recentRuns = acts.filter((a) => a.isRun && a.date > sixWeeksAgo);
     const avgWeeklyKm = km(recentRuns.reduce((s, a) => s + (a.distanceM ?? 0), 0)) / 6;
@@ -164,11 +167,12 @@ export function buildInsights(runner: User, today = todayLocal()) {
   const vdotTrend = Array.from({ length: 12 }, (_, i) => {
     const weekStart = addDays(thisWeek, -7 * (11 - i));
     const asOf = i === 11 ? today : addDays(weekStart, 6);
-    return { weekStart, vdot: estimateFitness(activities, asOf, maxHr, restingHrAsOf(wellness, asOf))?.vdot ?? null };
+    return { weekStart, vdot: currentForm(activities, races, asOf, maxHr, restingHrAsOf(wellness, asOf))?.vdot ?? null };
   });
 
   return {
     today,
+    history: runHistory(activities, today),
     maxHr: maxHr ?? null,
     fitness: now.fitness,
     predictions: now.fitness ? racePredictions(now.fitness.vdot) : null,

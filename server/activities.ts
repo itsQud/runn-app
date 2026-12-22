@@ -153,6 +153,60 @@ export function activitySourceLimit(userId:string,source:'garmin'|'strava',reque
   return get('SELECT 1 FROM activities WHERE user_id = ? AND source = ? LIMIT 1',userId,source)?40:100;
 }
 
+/** How far back a runner's Garmin and Strava history is imported, once per connection. */
+const HISTORY_DAYS = 365;
+const HISTORY_PAGE = 100;
+/** Pages one sync may fetch, with a pause between them so the service doesn't limit us. The next sync carries on. */
+const HISTORY_PAGES_PER_SYNC = 5;
+const HISTORY_PAUSE_MS = 1000;
+
+run(`CREATE TABLE IF NOT EXISTS history_imports (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  source TEXT NOT NULL,
+  connected_at TEXT NOT NULL,
+  pages INTEGER NOT NULL,
+  done INTEGER NOT NULL,
+  PRIMARY KEY (user_id, source)
+)`);
+
+/**
+ * Pages back through the activity list until a year is saved. fetchPage(0) is the newest page.
+ * Remembers where it stopped; a page that fails is asked for again at the next sync.
+ */
+export async function importHistory(
+  userId: string,
+  source: 'garmin' | 'strava',
+  connectedAt: string,
+  fetchPage: (page: number) => Promise<unknown>,
+  opts: { today?: string; pauseMs?: number } = {},
+): Promise<number> {
+  const saved = get<{ connected_at: string; pages: number; done: number }>('SELECT connected_at, pages, done FROM history_imports WHERE user_id = ? AND source = ?', userId, source);
+  const state = saved?.connected_at === connectedAt ? saved : { pages: 0, done: 0 };
+  if (state.done) return 0;
+  const oldest = addDays(opts.today ?? todayLocal(), -HISTORY_DAYS);
+  let stored = 0;
+  for (let i = 0; i < HISTORY_PAGES_PER_SYNC; i++) {
+    if (i) await new Promise((resolve) => setTimeout(resolve, opts.pauseMs ?? HISTORY_PAUSE_MS));
+    // New activities push the list along, so a later sync starts one page back.
+    const page = i === 0 ? Math.max(0, state.pages - 1) : state.pages;
+    const parsed = parseActivityImport(source, await fetchPage(page));
+    stored += saveActivities(userId, parsed.rows.filter((r) => r.date >= oldest)).stored;
+    state.pages = page + 1;
+    state.done = Number(parsed.received < HISTORY_PAGE || parsed.rows.some((r) => r.date !== '' && r.date < oldest));
+    run(
+      `INSERT INTO history_imports (user_id, source, connected_at, pages, done) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(user_id, source) DO UPDATE SET connected_at = excluded.connected_at, pages = excluded.pages, done = excluded.done`,
+      userId,
+      source,
+      connectedAt,
+      state.pages,
+      state.done,
+    );
+    if (state.done) break;
+  }
+  return stored;
+}
+
 // Suunto App activity ids (apizone.suunto.com, "Activities" document). Unknown ids show as "Activity".
 const SUUNTO_TYPES: Record<number, string> = {
   0: 'Walking', 1: 'Running', 2: 'Cycling', 3: 'CrossCountrySkiing', 10: 'MountainBiking', 11: 'Hiking', 12: 'RollerSkating',
@@ -321,11 +375,20 @@ export async function syncActivities(userId: string, count?: number) {
     activityImports.push({source,received:parsed.received,...saved,discarded:parsed.discarded+saved.discarded});
   };
   const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+  // Older runs are extra: when they fail, the new ones are in and the next sync tries again.
+  const history = async (source: 'garmin' | 'strava', fetchPage: (page: number) => Promise<unknown>) => {
+    try {
+      imported += await importHistory(userId, source, getIntegration(userId, source)!.connectedAt, fetchPage);
+    } catch (err) {
+      console.error(`[sync] ${source} history`, userId, message(err));
+    }
+  };
 
   if (getIntegration(userId, 'garmin')) {
     try {
       const list = await userGarminGet<unknown>(userId, `/activitylist-service/activities/search/activities?start=0&limit=${activitySourceLimit(userId,'garmin',requested)}`);
       saveResult('garmin',list);
+      if (requested === undefined) await history('garmin', (page) => userGarminGet<unknown>(userId, `/activitylist-service/activities/search/activities?start=${page * HISTORY_PAGE}&limit=${HISTORY_PAGE}`));
     } catch (err) {
       errors.push({ source: 'garmin', message: message(err) });
     }
@@ -340,6 +403,7 @@ export async function syncActivities(userId: string, count?: number) {
     try {
       const list = await stravaGet<unknown>(userId, `/athlete/activities?per_page=${activitySourceLimit(userId,'strava',requested)}`);
       saveResult('strava',list);
+      if (requested === undefined) await history('strava', (page) => stravaGet<unknown>(userId, `/athlete/activities?per_page=${HISTORY_PAGE}&page=${page + 1}`));
     } catch (err) {
       errors.push({ source: 'strava', message: message(err) });
     }

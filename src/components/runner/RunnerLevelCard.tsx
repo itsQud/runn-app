@@ -5,6 +5,7 @@ import { errorText, type RunnerLevel } from '../../lib/api';
 import { t } from '../../i18n/i18n';
 import { Card, CardTitle, ErrorNote, Icon } from '../ui';
 import { btn } from '../styles';
+import { href } from '../../router';
 
 export const LEVEL_META: Record<RunnerLevel, { label: () => string; text: () => string; icon: string }> = {
   beginner: { label: () => t('Beginner'), text: () => t('Starting out or coming back: short, easy runs, walk breaks are fine.'), icon: 'directions_walk' },
@@ -65,7 +66,7 @@ export function RunnerLevelCard() {
       {est && (
         <div className="mt-4 rounded-xl bg-surface-container-low p-4 text-sm font-body text-on-surface-variant">
           <p className="font-label font-semibold text-on-surface">
-            {est.runs ? t('Estimate from your last 12 weeks: {level}', { level: LEVEL_META[est.level].label() }) : t('Estimate: {level}', { level: LEVEL_META[est.level].label() })}
+            {est.runs ? t('Estimate from your last six months: {level}', { level: LEVEL_META[est.level].label() }) : t('Estimate: {level}', { level: LEVEL_META[est.level].label() })}
           </p>
           <ul className="mt-1 list-disc pl-5 space-y-0.5">
             {est.reasons.map((r) => (
@@ -75,6 +76,10 @@ export function RunnerLevelCard() {
           </ul>
           <p className="mt-2 text-xs">
             {info.source === 'manual' ? t('You chose your level yourself, so new runs don’t change it.') : t('Updated after every import. When in doubt, Runn rounds up.')}
+          </p>
+          <p className="mt-2 text-xs">
+            {t('Race results from the last six months count too.')}{' '}
+            <a className="font-semibold text-primary underline" href={href.forecast}>{t('Add a recent race result')}</a>
           </p>
           {info.source === 'manual' && (
             <button type="button" className={`${btn.ghost} mt-2`} disabled={busy} onClick={() => void save('auto')}>

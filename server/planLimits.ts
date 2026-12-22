@@ -29,6 +29,10 @@ export interface PlanLimits {
   /** The admin's limits for the runner's level. */
   maxDaysPerWeek: number;
   weeklyIncreasePct: number;
+  /** What the runner already handled in the last six months: below it, distance may come back faster. */
+  proven?: { weekKm: number; longKm: number } | null;
+  /** The plan's lighter week every N weeks (0 = never). */
+  recoveryEvery?: number;
   /** Which sessions go first when the level allows fewer days. */
   rules: PlanStyle['rules'];
   /** Already run in the calendar week the plan starts in; both count toward that week's limits. */
@@ -72,6 +76,32 @@ const DROP_ORDER: WorkoutKind[] = ['recovery', 'easy', 'intervals', 'tempo', 'lo
 /** The most a week may hold after weeks of `usualKm`. At least two more kilometres, so very short weeks can still grow. */
 export const weekLimitKm = (usualKm: number, increasePct: number) => Math.max(usualKm * (1 + increasePct / 100), usualKm + 2);
 
+/** Building back is allowed up to this share of the proven week; from there the level's limit applies again. */
+const REBUILD_TO = 0.8;
+const REBUILD_PCT = 20;
+/** Long runs then come back by this much a week, and never by more than a quarter. */
+const REBUILD_LONG_KM = 3;
+const REBUILD_LONG_PCT = 25;
+
+/** Where building back faster ends (0 = no such history). */
+export const rebuildWeekKm = (limits: Pick<PlanLimits, 'proven'>) => (limits.proven?.weekKm ?? 0) * REBUILD_TO;
+
+/** The most the next week may hold when the biggest recent week was `usualKm`. */
+export function weekCeilingKm(limits: Pick<PlanLimits, 'proven' | 'weeklyIncreasePct'>, usualKm: number) {
+  return Math.max(weekLimitKm(usualKm, limits.weeklyIncreasePct), Math.min(usualKm * (1 + REBUILD_PCT / 100), rebuildWeekKm(limits)));
+}
+
+/** The longest the next long run may be after one of `longestKm`, before the plan's and the level's own limits. */
+export function longCeilingKm(limits: Pick<PlanLimits, 'proven' | 'longRun'>, longestKm: number) {
+  // At least one more kilometre, so very short runs can still grow.
+  const usual = Math.max(longestKm * (1 + limits.longRun.overLongestPct / 100), longestKm + 1);
+  return Math.max(usual, Math.min(longestKm + REBUILD_LONG_KM, longestKm * (1 + REBUILD_LONG_PCT / 100), limits.proven?.longKm ?? 0));
+}
+
+/** A lighter week holds at most this share of the week before. A week the plan already wrote this light counts too. */
+const LIGHTER = 0.8;
+const ALREADY_LIGHTER = 0.85;
+
 type Cut = { km: number; why: string };
 /** Down to half a kilometre, so a cut never ends above its limit. */
 const halfKm = (km: number) => Math.floor(km * 2 + 1e-6) / 2;
@@ -82,8 +112,7 @@ function longestAllowed(limits: PlanLimits, base: number): Cut {
     { km: limits.longRun.maxKm, why: t('the longest run this plan allows') },
     { km: limits.levelMaxKm, why: t('the longest run for this running level') },
   ];
-  // At least one more kilometre, so very short runs can still grow.
-  if (base > 0) options.push({ km: Math.max(base * (1 + limits.longRun.overLongestPct / 100), base + 1), why: t('long runs grow step by step from the recent ones') });
+  if (base > 0) options.push({ km: longCeilingKm(limits, base), why: t('long runs grow step by step from the recent ones') });
   return options.reduce((a, b) => (b.km < a.km ? b : a));
 }
 
@@ -96,6 +125,9 @@ export function enforceLimits(plan: AiPlan, limits: PlanLimits, window: { from: 
   const cutKm = new Map<string, number>();
   let base = limits.longestRecentKm;
   let usualKm = limits.usualWeekKm;
+  // Full weeks since the last lighter one, and how much the week before held.
+  let building = 0;
+  let lastWeekKm = 0;
 
   for (const weekStart of [...new Set(workouts.map((w) => startOfWeek(w.date)))].sort()) {
     const before = limits.startWeek?.weekStart === weekStart ? limits.startWeek : { km: 0, days: 0 };
@@ -118,8 +150,11 @@ export function enforceLimits(plan: AiPlan, limits: PlanLimits, window: { from: 
     if (tooMany) adjustments.push(t('Week of {day}: removed runs: {n}. This level allows at most {max} days a week.', { day: dayLabel(weekStart), n: tooMany, max: limits.maxDaysPerWeek }));
 
     // The most this week may hold. When that is little, fewer runs of a useful length beat many tiny ones.
-    const maxKm = usualKm > 0 ? weekLimitKm(usualKm, limits.weeklyIncreasePct) : Infinity;
     const trained = planned().filter((w) => w.kind !== 'race');
+    const whole = weekStart >= window.from && addDays(weekStart, 6) <= window.to;
+    const grownKm = usualKm > 0 ? weekCeilingKm(limits, usualKm) : Infinity;
+    const lighterDue = whole && trained.length === planned().length && Boolean(limits.recoveryEvery) && building >= limits.recoveryEvery! - 1 && lastWeekKm > 0;
+    const maxKm = lighterDue ? Math.min(grownKm, lastWeekKm * LIGHTER) : grownKm;
     if (before.km + trained.reduce((s, w) => s + (w.distanceM ?? 0) / 1000, 0) > maxKm) {
       const fits = Math.max(FEWEST_RUNS, Math.floor((maxKm - before.km) / USEFUL_KM));
       const tiny = drop(trained.length - fits);
@@ -145,7 +180,6 @@ export function enforceLimits(plan: AiPlan, limits: PlanLimits, window: { from: 
 
     // The share of the week: from three runs on, not in a race week. A week the plan covers only partly
     // is measured against the runner's usual week, because its other days are not in the plan.
-    const whole = weekStart >= window.from && addDays(weekStart, 6) <= window.to;
     const usual = whole ? 0 : limits.usualWeekKm;
     const check = runs.length === week.length && (runs.length >= 3 || usual > 0);
     for (const w of check ? runs.filter((r) => r.kind === 'long') : []) {
@@ -173,10 +207,16 @@ export function enforceLimits(plan: AiPlan, limits: PlanLimits, window: { from: 
     for (let pass = 0; pass < 5; pass++) shrink(runs, 0);
     if (total() < from)
       adjustments.push(
-        t('Week of {day}: shortened from {from} to {to} km, so weekly distance grows by at most {n}%.', { day: dayLabel(weekStart), from: Math.round(from), to: Math.round(total() * 10) / 10, n: limits.weeklyIncreasePct }),
+        maxKm < grownKm
+          ? t('Week of {day}: made lighter, from {from} to {to} km. Every {n} weeks one is easier.', { day: dayLabel(weekStart), from: Math.round(from), to: Math.round(total() * 10) / 10, n: limits.recoveryEvery! })
+          : t('Week of {day}: shortened from {from} to {to} km, so weekly distance grows by at most {n}%.', { day: dayLabel(weekStart), from: Math.round(from), to: Math.round(total() * 10) / 10, n: Math.round((grownKm / usualKm - 1) * 100) }),
       );
     // A week that starts or ends midway says little about the usual week when nothing is known yet.
     if (usualKm > 0 || whole) usualKm = Math.max(usualKm, total());
+    if (whole) {
+      building = lastWeekKm > 0 && total() <= lastWeekKm * ALREADY_LIGHTER ? 0 : building + 1;
+      lastWeekKm = total();
+    }
     base = Math.max(base, ...runs.map((w) => w.distanceM! / 1000));
   }
 

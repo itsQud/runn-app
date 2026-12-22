@@ -156,7 +156,7 @@ export interface GoalPrediction {
   working: {
     runsUsed: number;
     runsNeeded: number;
-    method: 'heart_rate' | 'pace' | null;
+    method: 'heart_rate' | 'pace' | 'race' | null;
     restingHr: number | null;
     maxHr: number | null;
     baseTimeS: number | null;
@@ -213,7 +213,7 @@ export interface RaceForecast {
 export interface Insights {
   today: string;
   maxHr: number | null;
-  fitness: { vdot: number; method: 'heart_rate' | 'pace'; basedOn: number; restingHr?: number; maxHr?: number } | null;
+  fitness: { vdot: number; method: 'heart_rate' | 'pace' | 'race'; basedOn: number; restingHr?: number; maxHr?: number } | null;
   predictions: { key: string; label: string; distanceM: number; timeS: number }[] | null;
   vdotTrend: { weekStart: string; vdot: number | null }[];
   weeks: { weekStart: string; plannedDistanceM: number; actualDistanceM: number; adherence: Adherence }[];

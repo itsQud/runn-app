@@ -18,6 +18,7 @@ import { clearAvailability, setAvailability } from '../availabilityPlan.ts';
 import { lastSync, syncEverything } from '../syncAll.ts';
 import { getProfile } from '../onboarding.ts';
 import { ownerRaceForecast, recordOwnerRaceForecast, removeVerifiedRaceFinish, saveVerifiedRaceFinish, validRaceFinish } from '../raceForecastData.ts';
+import { refreshLevel } from '../runnerLevel.ts';
 
 export const runnersRouter = Router();
 runnersRouter.use(requireUser);
@@ -348,6 +349,7 @@ runnersRouter.post(
       throw new HttpError(400, t('Enter a valid finish date and official finish time.'));
     }
     saveVerifiedRaceFinish(runner.id,randomUUID(),date,distanceM,seconds,new Date().toISOString());
+    refreshLevel(runner.id);
     res.status(204).end();
   }),
 );
@@ -358,6 +360,7 @@ runnersRouter.delete(
     const runner = runnerFor(req);
     if (runner.id !== req.user!.id || runner.role !== 'runner') throw new HttpError(403, t('Only the runner can manage their confirmed finishes.'));
     removeVerifiedRaceFinish(runner.id,param(req,'finishId'));
+    refreshLevel(runner.id);
     res.status(204).end();
   }),
 );

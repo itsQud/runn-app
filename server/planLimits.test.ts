@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { normalizePlan, type AiPlanRaw } from './aiCoach.ts';
+import { addDays, startOfWeek } from './analytics/dates.ts';
 import { planPaces, type PlanLimits } from './planLimits.ts';
 import { cleanStyle, defaultStyle } from './plans.ts';
 
@@ -130,4 +131,35 @@ test('when easy runs alone cannot make room, every run shrinks alike', () => {
   assert.ok(weekKm(plan, 4) <= 27.5);
   assert.ok(intervals < 10 && tempo < 12, 'quality sessions shrink too');
   assert.ok(easy > 3 && long >= tempo, `the long run is not squeezed to nothing: ${km(plan)}`);
+});
+
+const weeksOf = (kms: number[], longs: number[]) => kms.flatMap((total, i) => {
+  const d = (n: number) => addDays('2027-01-04', i * 7 + n);
+  return [s(d(1), 'easy', (total - longs[i]) / 2), s(d(3), 'easy', (total - longs[i]) / 2), s(d(6), 'long', longs[i])];
+});
+const block = (workouts: AiPlanRaw['workouts'], l: PlanLimits) => {
+  const p = normalizePlan({ assessment: 'a', message: 'm', weeks: [], workouts }, { from: '2027-01-04', to: '2027-02-28', availability: [], limits: l });
+  const totals = new Map<string, number>();
+  for (const w of p.workouts) totals.set(startOfWeek(w.date), (totals.get(startOfWeek(w.date)) ?? 0) + w.distanceM! / 1000);
+  return { kms: [...totals.values()], longs: p.workouts.filter((w) => w.kind === 'long').map((w) => w.distanceM! / 1000), adjustments: p.adjustments };
+};
+
+test('a runner building back to known distances may grow faster, and the usual limit returns after that', () => {
+  const back = limits({ usualWeekKm: 35, longestRecentKm: 14, proven: { weekKm: 69, longKm: 32 } });
+  const written = weeksOf([38, 44, 50, 42, 54], [15, 17.5, 20, 16, 21.5]);
+  assert.deepEqual(block(written, back).longs, [15, 17.5, 20, 16, 21.5]);
+  assert.deepEqual(block(written, back).adjustments, []);
+  assert.ok(block(written, { ...back, proven: null }).kms[2] < 48, 'without that history 10% a week');
+  const wild = block(weeksOf([70, 70, 70, 70], [28, 28, 28, 28]), back).kms;
+  assert.ok(wild[0] <= 42 && wild[1] <= wild[0] * 1.2 + 0.01 && wild[2] <= 55.2, String(wild));
+  assert.ok(wild[3] <= wild[2] * 1.1 + 0.01);
+  assert.ok(block(weeksOf([70], [40]), limits({ usualWeekKm: 90, longestRecentKm: 30, levelMaxKm: 32, proven: { weekKm: 69, longKm: 32 } })).longs[0] <= 32);
+});
+
+test('every fourth full week is lighter, unless the plan already has a lighter one', () => {
+  const flat = block(weeksOf([40, 40, 40, 40, 40, 40, 40, 40], Array(8).fill(15)), limits({ usualWeekKm: 40, longestRecentKm: 15, recoveryEvery: 4 }));
+  assert.deepEqual(flat.kms.map((x) => x <= 32), [false, false, false, true, false, false, false, true]);
+  const planned = block(weeksOf([40, 40, 30, 40, 40, 40], Array(6).fill(12)), limits({ usualWeekKm: 40, longestRecentKm: 15, recoveryEvery: 4 }));
+  assert.deepEqual(planned.adjustments, []);
+  assert.deepEqual(block(weeksOf([40, 40, 40, 40], Array(4).fill(15)), limits({ usualWeekKm: 40, longestRecentKm: 15, recoveryEvery: 0 })).adjustments, []);
 });

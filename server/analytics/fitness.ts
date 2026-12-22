@@ -1,5 +1,6 @@
 import type { Activity } from '../activities.ts';
 import { addDays, daysBetween } from './dates.ts';
+import { runHistory } from './history.ts';
 import { num, t, tn } from '../i18n.ts';
 
 // Fitness and race predictions based on Jack Daniels' VDOT model.
@@ -44,8 +45,9 @@ export function paceAtFraction(vdot: number, fraction: number): number {
 
 export interface FitnessEstimate {
   vdot: number;
-  method: 'heart_rate' | 'pace';
-  basedOn: number; // number of runs used
+  /** 'race' = a confirmed race result says more than the training runs do. */
+  method: 'heart_rate' | 'pace' | 'race';
+  basedOn: number; // number of runs (or races) used
   /** Heart-rate method only: the resting and max HR the effort was measured against. */
   restingHr?: number;
   maxHr?: number;
@@ -182,7 +184,7 @@ export interface Factor {
 export interface PredictionWorking {
   runsUsed: number;
   runsNeeded: number;
-  method: 'heart_rate' | 'pace' | null;
+  method: 'heart_rate' | 'pace' | 'race' | null;
   restingHr: number | null;
   maxHr: number | null;
   /** Race time at today's fitness, before the endurance adjustment. */
@@ -384,4 +386,38 @@ export function predictGoal(goal: GoalInput, ctx: GoalContext): GoalPrediction {
     factors,
     working,
   };
+}
+
+// ---------- Race results ----------
+
+export interface RaceResult {
+  date: string;
+  distanceM: number;
+  seconds: number;
+}
+
+/** Race results count for six months. */
+const RACE_DAYS = 182;
+/** The first weeks after a race count in full. After that the result fades each week, faster when the runner runs less than before. */
+const RACE_FULL_WEEKS = 2;
+const FADE_TRAINING = 0.005;
+const FADE_STOPPED = 0.01;
+
+/** The best race result of the last six months as today's VDOT, or null. */
+export function raceForm(races: RaceResult[], activities: Activity[], asOf: string): number | null {
+  const recent = races.filter((r) => r.date <= asOf && r.date > addDays(asOf, -RACE_DAYS) && r.distanceM >= 3000 && r.seconds > 0);
+  if (!recent.length) return null;
+  const { provenWeekKm } = runHistory(activities, asOf);
+  const from = addDays(asOf, -WINDOW_DAYS);
+  const weeklyKm = activities.filter((a) => a.isRun && a.date > from && a.date <= asOf).reduce((s, a) => s + (a.distanceM ?? 0) / 1000, 0) / (WINDOW_DAYS / 7);
+  const kept = provenWeekKm > 0 ? Math.min(1, weeklyKm / provenWeekKm) : 0;
+  const fade = FADE_STOPPED - (FADE_STOPPED - FADE_TRAINING) * kept;
+  return Math.max(...recent.map((r) => vdotFromRace(r.distanceM, r.seconds) * (1 - fade * Math.max(0, daysBetween(r.date, asOf) / 7 - RACE_FULL_WEEKS))));
+}
+
+/** Today's form: the estimate from training runs, or a recent race result when that shows more. */
+export function currentForm(activities: Activity[], races: RaceResult[], asOf: string, maxHr?: number, restingHr?: number): FitnessEstimate | null {
+  const training = estimateFitness(activities, asOf, maxHr, restingHr);
+  const race = raceForm(races, activities, asOf);
+  return race != null && race > (training?.vdot ?? 0) ? { vdot: race, method: 'race', basedOn: 1 } : training;
 }

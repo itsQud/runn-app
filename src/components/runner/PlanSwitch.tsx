@@ -491,7 +491,7 @@ function Adapting({ trainer }: { trainer: boolean }) {
   );
 }
 
-/** What the plan was fitted to: the level and the last 12 weeks. */
+/** What the plan was fitted to: the level and the last six months. */
 function Basis({ preview }: { preview: SwitchPreview }) {
   const { level, reasons, goal } = preview.basis;
   return (

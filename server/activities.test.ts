@@ -1,20 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAccount } from './accounts.ts';
-import { get, run } from './db.ts';
-import { activitySourceLimit, fromGarmin, fromStrava, importHistory, isRunType, listActivities, mergeRows, parseActivityImport, saveActivities, type GarminRaw, type StravaRaw } from './activities.ts';
+import { get, getIntegration, run, saveIntegration } from './db.ts';
+import { getActivityDetails } from './activityDetails.ts';
+import { activitySourceLimit, fromGarmin, importHistory, isRunType, listActivities, mergeRows, parseActivityImport, saveActivities, syncActivities, type GarminRaw } from './activities.ts';
 import { addDays } from './analytics/dates.ts';
 
 const rawGarmin:GarminRaw = {activityId:8000001,activityName:'Synthetic local run',
   activityType:{typeKey:'trail_running'},startTimeLocal:'2026-03-29 03:15:00',
   distance:10000,movingDuration:0,duration:3900,averageHR:150};
-const rawStrava:StravaRaw = {id:8000011,name:'Synthetic second copy',sport_type:'TrailRun',
-  start_date_local:'2026-03-29T03:16:00Z',distance:10030,moving_time:3850,max_heartrate:172,total_elevation_gain:300};
+// A copy imported from Strava before it was removed: such rows stay and still merge.
+const stravaRow:ReturnType<typeof fromGarmin> = {id:'strava-8000011',source:'strava',name:'Synthetic second copy',type:'Trail Run',
+  start_local:'2026-03-29T03:16:00',date:'2026-03-29',distance_m:10030,duration_s:3850,avg_hr:null,max_hr:172,elevation_m:300,calories:null};
 const runner=(name:string)=>createAccount({name,email:name+'@example.invalid',role:'runner'});
 const last=(id:string)=>get<{last_sync_at:string|null}>('SELECT last_sync_at FROM users WHERE id=?',id)?.last_sync_at;
 
 test('strict import isolates malformed rows without aborting good activity and uses observed duration fallback',()=>{
-  const parsed=parseActivityImport('garmin',[
+  const parsed=parseActivityImport([
     null,{...rawGarmin,activityId:undefined},{...rawGarmin,activityId:0},{...rawGarmin,startTimeLocal:'2026-02-31 16:00:00'},
     {...rawGarmin,startTimeLocal:undefined},rawGarmin,rawGarmin,
   ]);
@@ -24,9 +26,9 @@ test('strict import isolates malformed rows without aborting good activity and u
   assert.equal(parsed.rows[0].duration_s,3900);
   assert.equal(isRunType(parsed.rows[0].type),true);
   assert.equal(isRunType('Track Cycling'),false);
-  assert.deepEqual(parseActivityImport('strava',[]),{rows:[],received:0,discarded:0});
-  assert.throws(()=>parseActivityImport('garmin',{message:'unexpected payload'}),/Invalid Garmin/);
-  assert.throws(()=>parseActivityImport('strava',null),/Invalid Strava/);
+  assert.deepEqual(parseActivityImport([]),{rows:[],received:0,discarded:0});
+  assert.throws(()=>parseActivityImport({message:'unexpected payload'}),/Invalid Garmin/);
+  assert.throws(()=>parseActivityImport(null),/Invalid Garmin/);
 });
 
 test('same runner updates its corrected start, while global-ID conflict never touches another owner',()=>{
@@ -45,18 +47,17 @@ test('same runner updates its corrected start, while global-ID conflict never to
   assert.equal(activity.distanceM,10000);
 });
 
-test('empty import does not falsely mark sync and Strava does not suppress Garmin first import',()=>{
+test('empty import does not falsely mark sync and an old Strava activity does not suppress Garmin first import',()=>{
   const a=runner('synthetic-activity-owner-c');
   assert.deepEqual(saveActivities(a.id,[]),{stored:0,discarded:0,conflicts:0});
   assert.equal(last(a.id),null);
   const malformed=fromGarmin({...rawGarmin,activityId:8000007,startTimeLocal:'bad'});
   assert.equal(saveActivities(a.id,[malformed]).discarded,1);
   assert.equal(last(a.id),null);
-  saveActivities(a.id,[fromStrava({...rawStrava,id:8000008})]);
+  saveActivities(a.id,[{...stravaRow,id:'strava-8000008'}]);
   assert(last(a.id));
   assert.equal(activitySourceLimit(a.id,'garmin'),100);
-  assert.equal(activitySourceLimit(a.id,'strava'),40);
-  assert.equal(activitySourceLimit(a.id,'strava',7),7);
+  assert.equal(activitySourceLimit(a.id,'garmin',7),7);
   assert.equal(activitySourceLimit(a.id,'garmin',250),100);
   // A prior calendar/sync timestamp isn't evidence of a Garmin activity.
   run('UPDATE users SET last_sync_at=? WHERE id=?','2026-12-01T04:30:00Z',a.id);
@@ -64,13 +65,13 @@ test('empty import does not falsely mark sync and Strava does not suppress Garmi
 });
 
 test('provider duplicate merges one run with Garmin metrics, but not different sport or ambiguous candidates',()=>{
-  const g=fromGarmin(rawGarmin),s=fromStrava(rawStrava);
+  const g=fromGarmin(rawGarmin),s=stravaRow;
   const merged=mergeRows([s,g]);
   assert.equal(merged.length,1);
   assert.deepEqual(merged[0].sources,['garmin','strava']);
   assert.equal(merged[0].distanceM,g.distance_m);
   assert.equal(merged[0].maxHr,172);
-  assert.equal(mergeRows([g,fromStrava({...rawStrava,sport_type:'Ride'})]).length,2);
+  assert.equal(mergeRows([g,{...stravaRow,type:'Ride'}]).length,2);
   assert.equal(mergeRows([g,{...s,duration_s:1500}]).length,2);
   assert.equal(mergeRows([g,{...s,start_local:'bad'}]).length,2);
   assert.equal(mergeRows([g,s,{...s,id:'strava-8000012',start_local:'2026-03-29T03:16:25'}]).length,3);
@@ -78,7 +79,7 @@ test('provider duplicate merges one run with Garmin metrics, but not different s
 });
 
 test('missing distance does not create an unsupported duplicate',()=>{
-  const g=fromGarmin(rawGarmin),s=fromStrava(rawStrava);
+  const g=fromGarmin(rawGarmin),s=stravaRow;
   assert.equal(mergeRows([g,{...s,distance_m:null,duration_s:null}]).length,2);
   assert.equal(mergeRows([g,{...s,distance_m:null,duration_s:3898}]).length,1);
   assert.equal(mergeRows([g,{...s,distance_m:null,duration_s:3898,start_local:'2026-03-29T03:17:30'}]).length,2);
@@ -103,4 +104,20 @@ test('a year of history is imported page by page, resumes after a failure and th
   assert.equal(asked.length,4,'done: no more requests');
   await importHistory(a.id,'garmin','c2',page,{today,pauseMs:0});
   assert.equal(asked.length,6,'a new connection starts over');
+});
+
+test('a Strava connection saved before Strava was removed is never used, and its old activities stay',async()=>{
+  const a=runner('synthetic-old-strava');
+  saveIntegration(a.id,'strava',{accessToken:'t',refreshToken:'r',expiresAt:0,athlete:{id:1,name:'Synthetic'}});
+  saveActivities(a.id,[{...stravaRow,id:'strava-8000031'}]);
+  const realFetch=globalThis.fetch;
+  const calls:string[]=[];
+  globalThis.fetch=(async(url:unknown)=>{calls.push(String(url));throw new Error('no network');}) as typeof fetch;
+  try{
+    assert.deepEqual(await syncActivities(a.id),{imported:0,errors:[],activityImports:[]});
+    assert.equal(await getActivityDetails(a.id,'strava-8000031',false),null);
+  }finally{globalThis.fetch=realFetch;}
+  assert.deepEqual(calls,[]);
+  assert.deepEqual(listActivities(a.id).map((x)=>x.id),['strava-8000031']);
+  assert.ok(getIntegration(a.id,'strava'),'the saved connection is left in place');
 });

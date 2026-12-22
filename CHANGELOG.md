@@ -9,6 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Removed
+- „Strava“ ir „Google Calendar“ duomenų šaltiniuose. Naujos veiklos iš „Strava“ nebeimportuojamos, o anksčiau importuotos lieka. Privati kalendoriaus nuoroda nebeveikia, todėl ją prenumeruojantys kalendoriai („Google“, „Apple“, „Outlook“) nustoja atsinaujinti.
 - Senas plano skaičiavimas pagal tikslo laiką, kuris po trumpų bėgimų galėjo įrašyti labai ilgą ir greitą bėgimą.
 - RUNN treneris ištrintas iš programėlės: savaitės pasiūlymai, savijautos žymėjimas, penki vertinimai, dienos patarimai, bėgimų įžvalgos, mityba ir mokama prenumerata. Kas dar moka už seną prenumeratą, nustatymuose gali atšaukti mokėjimą.
 - Privatumo politikoje (LT ir EN) nebėra RUNN trenerio ir jo prenumeratos. Tiksliau aprašyta, kada duomenys siunčiami Anthropic: tik aktyvuojant ar lyginant planą.

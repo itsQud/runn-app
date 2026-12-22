@@ -24,7 +24,7 @@ onboardingRouter.get(
     res.json({
       profile: getProfile(u.id),
       suggestions: suggestions(u),
-      connected: { garmin: Boolean(getIntegration(u.id, 'garmin')), strava: Boolean(getIntegration(u.id, 'strava')) },
+      connected: { garmin: Boolean(getIntegration(u.id, 'garmin')) },
     });
   }),
 );

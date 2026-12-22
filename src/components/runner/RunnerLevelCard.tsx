@@ -1,4 +1,4 @@
-// Settings → Profile: the runner's level. Estimated from recent runs (Garmin/Strava), changeable any time.
+// Settings → Profile: the runner's level. Estimated from recent runs (imported), changeable any time.
 import { useState } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { errorText, type RunnerLevel } from '../../lib/api';

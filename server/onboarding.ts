@@ -42,7 +42,7 @@ export interface OnboardingAnswers extends MaxHrSettings {
   weekdayTime?: OnboardingSessionTier;
   injury?: 'no' | 'past' | 'now';
   speedWork?: Quality;
-  watch?: 'garmin' | 'strava' | 'none';
+  watch?: 'garmin' | 'other' | 'none';
 }
 
 export interface Profile {
@@ -144,7 +144,7 @@ export function saveAnswers(userId: string, answers: OnboardingAnswers, dismisse
   return next;
 }
 
-/** Numbers from Garmin/Strava to suggest answers (null when there are fewer than 4 weeks of runs). */
+/** Numbers from imported runs to suggest answers (null when there are fewer than 4 weeks of runs). */
 export function suggestions(user: User, today = todayLocal()) {
   if (runnCoachAvailable(user)) return null; // No reading provider history for adaptive onboarding.
   const ins = buildInsights(user, today);
@@ -236,7 +236,7 @@ export function cleanAnswers(body: unknown): OnboardingAnswers {
     weekdayTime: oneOf(b.weekdayTime, ONBOARDING_SESSION_TIERS),
     injury: oneOf(b.injury, ['no', 'past', 'now'] as const),
     speedWork: oneOf(b.speedWork, ['mixed', 'intervals', 'tempo', 'hills', 'sprints'] as const),
-    watch: oneOf(b.watch, ['garmin', 'strava', 'none'] as const),
+    watch: oneOf(b.watch, ['garmin', 'other', 'none'] as const),
   };
   if(out.runWeekdays?.length&&out.longRunWeekdays) out.longRunWeekdays=out.longRunWeekdays.filter(d=>out.runWeekdays!.includes(d));
   const r = b.race as Record<string, unknown> | undefined;

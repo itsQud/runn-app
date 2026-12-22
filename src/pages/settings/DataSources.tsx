@@ -1,12 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { timeAgo, useIntegrations } from '../../integrations/IntegrationsContext';
-import { StravaWizard } from '../../components/wizard/StravaWizard';
 import { OuraWizard } from '../../components/wizard/OuraWizard';
 import { primaryButton, secondaryButton } from '../../components/wizard/Wizard';
 import { Icon, Page, PageHeader } from '../../components/ui';
 import { SettingsTabs } from './SettingsTabs';
 import { t, tn } from '../../i18n/i18n';
-import { CalendarFeedCard } from '../../components/runner/CalendarFeedCard';
 
 function StatusPill({ connected, legacy }: { connected: boolean; legacy?: boolean }) {
   if(connected&&legacy) return <span className="px-2.5 py-1 rounded-md text-xs bg-surface-container-high font-semibold">{t('Legacy connection')}</span>;
@@ -113,11 +111,10 @@ function GarminMcpDetails({ url, token }: { url: string; token: string }) {
 }
 
 export const DataSources = () => {
-  const { loading, loadError, garmin, strava, suunto, startSuuntoSignIn, disconnectSuunto, suuntoReturn, clearSuuntoReturn, whoop, disconnectGarmin, disconnectStrava, stravaReturn, clearStravaReturn, whoopReturn, clearWhoopReturn, startWhoopSignIn, disconnectWhoop, oura, ouraReturn, clearOuraReturn, disconnectOura } =
+  const { loading, loadError, garmin, suunto, startSuuntoSignIn, disconnectSuunto, suuntoReturn, clearSuuntoReturn, whoop, disconnectGarmin, whoopReturn, clearWhoopReturn, startWhoopSignIn, disconnectWhoop, oura, ouraReturn, clearOuraReturn, disconnectOura } =
     useIntegrations();
-  const [open, setOpen] = useState<'strava' | 'oura' | null>(stravaReturn ? 'strava' : ouraReturn ? 'oura' : null);
+  const [open, setOpen] = useState<'oura' | null>(ouraReturn ? 'oura' : null);
   const garminAction = useAsyncAction();
-  const stravaAction = useAsyncAction();
   const suuntoAction = useAsyncAction();
   const suuntoNotice =
     suuntoReturn === 'connected'
@@ -140,7 +137,6 @@ export const DataSources = () => {
 
   const closeWizard = () => {
     setOpen(null);
-    clearStravaReturn();
     clearOuraReturn();
   };
 
@@ -180,24 +176,6 @@ export const DataSources = () => {
               </>
             ) : null}
             {garminAction.error && <p className="text-sm font-label text-error">{garminAction.error}</p>}
-          </SourceCard>
-
-          <SourceCard
-            icon="route"
-            name="Strava"
-            description={strava.connected ? `${strava.athlete?.name} · ${t('connected {ago}', { ago: timeAgo(strava.connectedAt) })}` : t('Runs and routes')}
-            connected={strava.connected}
-          >
-            {strava.connected ? (
-              <button type="button" className={secondaryButton} disabled={stravaAction.busy} onClick={() => void stravaAction.run(disconnectStrava)}>
-                {stravaAction.busy ? t('Disconnecting…') : t('Disconnect')}
-              </button>
-            ) : (
-              <button type="button" className={primaryButton} onClick={() => setOpen('strava')}>
-                {t('Connect')}
-              </button>
-            )}
-            {stravaAction.error && <p className="text-sm font-label text-error">{stravaAction.error}</p>}
           </SourceCard>
 
           <SourceCard
@@ -282,12 +260,9 @@ export const DataSources = () => {
             )}
             {suuntoAction.error && <p className="text-sm font-label text-error">{suuntoAction.error}</p>}
           </SourceCard>
-
-          <CalendarFeedCard />
         </div>
       )}
 
-      {open === 'strava' && <StravaWizard onClose={closeWizard} returned={stravaReturn} />}
       {open === 'oura' && <OuraWizard onClose={closeWizard} returned={ouraReturn} />}
     </Page>
   );

@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useIntegrations, type OuraReturn } from '../../integrations/IntegrationsContext';
-import { CopyValue } from './StravaWizard';
-import { DoneBlock, ErrorNote, inputClass, primaryButton, secondaryButton, Wizard } from './Wizard';
+import { CopyValue, DoneBlock, ErrorNote, inputClass, primaryButton, secondaryButton, Wizard } from './Wizard';
 import { t } from '../../i18n/i18n';
 
 type Step = 'setup' | 'signin' | 'done';

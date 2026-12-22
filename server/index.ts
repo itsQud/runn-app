@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { HttpError } from './auth.ts';
 import { GarminAuthError } from './garmin/auth.ts';
-import { migrateLegacyAppSettings } from './legacy.ts';
 import { authRouter } from './routes/auth.ts';
 import { adminRouter } from './routes/admin.ts';
 import { onboardingRouter } from './routes/onboarding.ts';
@@ -20,7 +19,6 @@ import { plansRouter } from './routes/plans.ts';
 import { planSwitchRouter } from './routes/planSwitch.ts';
 import { startPlanRequestJobs } from './planSwitch.ts';
 import { oauthRouter } from './routes/oauth.ts';
-import { calendarFeedPublicRouter, calendarFeedRouter } from './routes/calendarFeed.ts';
 import { langMiddleware, t } from './i18n.ts';
 import { runnTrainerRouter, stripeWebhookRouter } from './routes/runnTrainer.ts';
 import { startDailyUpdate } from './dailyUpdate.ts';
@@ -43,7 +41,6 @@ const PORT = Number((process.env.NODE_ENV === 'production' ? process.env.PORT : 
 // Public address of the web app (Vite proxies /api and /mcp here in development).
 const APP_ORIGIN = process.env.APP_ORIGIN ?? 'http://localhost:5173';
 
-migrateLegacyAppSettings();
 
 const app = express();
 app.disable('x-powered-by');
@@ -74,9 +71,6 @@ app.use('/api', adminRouter);
 app.use('/api', onboardingRouter);
 app.use('/api', translationsRouter);
 app.use('/api', oauthRouter(APP_ORIGIN));
-// Public calendar feed (secret link) must come before routers that require a signed-in user.
-app.use('/api', calendarFeedPublicRouter(APP_ORIGIN));
-app.use('/api', calendarFeedRouter(APP_ORIGIN));
 app.use('/api', integrationsRouter(APP_ORIGIN));
 app.use('/api', runnersRouter);
 app.use('/api', aiCoachRouter);
@@ -102,10 +96,7 @@ if (existsSync(join(DIST, 'index.html'))) {
 
 // Plain errors from lower layers that are meant for the user (kept in English in code, translated here).
 const USER_ERRORS = [
-  'Strava is not set up yet.',
-  'Strava is not connected.',
   'Garmin is not connected.',
-  'Strava rejected the app credentials or the sign-in code.',
   'Suunto is not set up yet.',
   'Suunto is not connected.',
   'The race needs to be at least two weeks away to build a plan.',

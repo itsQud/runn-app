@@ -47,7 +47,6 @@ Pagal poreikį:
 | Kintamasis | Kam |
 |---|---|
 | `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` | Runn trenerio prenumerata (8,90 €/mėn.). **Be jų viešame serveryje prenumeratos įjungti negalima.** |
-| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Strava prijungimas |
 | `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET` | WHOOP prijungimas (žr. `docs/WHOOP.md`) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | „Tęsti su Google“ (kaip gauti: `docs/SOCIAL-SIGNIN.md`) |
 | `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | „Tęsti su Apple“ |
@@ -67,7 +66,6 @@ Pagal poreikį:
 
 Pakeiskite `jūsų-domenas.lt` savo domenu:
 
-- **Strava** (strava.com/settings/api): „Authorization Callback Domain“ = `jūsų-domenas.lt`
 - **Google** (console.cloud.google.com → Credentials): Authorized redirect URI = `https://jūsų-domenas.lt/api/auth/oauth/google/callback`
 - **Apple** (Services ID): Return URL = `https://jūsų-domenas.lt/api/auth/oauth/apple/callback`
 - **Stripe** (Developers → Webhooks): endpoint `https://jūsų-domenas.lt/api/stripe/webhook`, įvykiai `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`

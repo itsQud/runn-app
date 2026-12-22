@@ -232,7 +232,7 @@ export function Roster() {
               </li>
             ))}
           </ul>
-          <p className="text-xs font-label text-on-surface-variant">{t('Runners’ Garmin and Strava data refreshes when you open the roster (at most every 30 minutes).')}</p>
+          <p className="text-xs font-label text-on-surface-variant">{t('Runners’ data refreshes when you open the roster (at most every 30 minutes).')}</p>
         </>
       )}
     </Page>

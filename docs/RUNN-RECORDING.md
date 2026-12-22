@@ -1,10 +1,12 @@
 # RUNN GPS recording
 
-## Browser release
+## Browser recorder: removed
 
-Use the centre Record action, select Run or Walk, grant location, and wait for an acceptable fresh fix. Browser high accuracy is a hint; RUNN neither selects GNSS constellations/frequencies nor claims dual-band. Hiding or leaving the recording view pauses the session. Screen Wake Lock is opportunistic, not background execution. Drafts are owner-keyed in session storage; they restore paused after reload in that tab and are removed on save/discard. The browser does not upload positions until Save. An optional online OpenStreetMap tile layer receives viewed tile coordinates and IP/referrer; the GPS overlay is computed locally. Recording works independently of the layer. No provider or coach sends, shared activity feed, public maps, or guessed heart rate/altitude/calories.
+The browser recorder was removed on 22 December 2026, because a browser stops GPS when the screen locks or the page is hidden. The website shows no Record button, and `#/record` opens Activities. The same frontend inside the Capacitor app (`isNativeRecordingPlatform()`) still shows Record and uses `NativeRecordActivity`.
 
-Owner-only /api/recordings lists summaries, fetches one track, stores bounded tracks with exact retry protection, and deletes. The recording screen intentionally holds a separate history so a phone route isn't duplicated or treated as an imported training stimulus. Test over unreliable network, after refresh, at 320px, denying location, and in a desktop browser as well as a real phone outdoors.
+Kept for the phone apps: `native/`, `src/lib/activityRecorder.ts`, `src/lib/nativeRecording.ts` and the owner-only `/api/recordings`, which lists summaries, fetches one track, stores bounded tracks with exact retry protection, and deletes. Recordings saved from the browser stay in `activity_recordings`; the website has no screen for them, so requests for a copy or deletion are handled by email (see the privacy policy). The privacy policy must describe phone recording again before an app is released.
+
+Recordings are a separate history, not imported activities, so a phone route isn't duplicated. There are no provider or coach sends, shared feed or public maps, and no guessed heart rate, altitude or calories.
 
 ## Native work still required
 

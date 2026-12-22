@@ -9,6 +9,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 ## [Unreleased]
 
 ### Removed
+- Mygtukas „Grąžinti ankstesnį planą“ kalendoriuje.
 - Veiklos įrašymas svetainėje: naršyklė sustabdo GPS, kai užrakinamas telefono ekranas. Sugrįš su telefono programėlėmis. Anksčiau išsaugoti GPS įrašai neištrinti.
 - „Strava“ ir „Google Calendar“ duomenų šaltiniuose. Naujos veiklos iš „Strava“ nebeimportuojamos, o anksčiau importuotos lieka. Privati kalendoriaus nuoroda nebeveikia, todėl ją prenumeruojantys kalendoriai („Google“, „Apple“, „Outlook“) nustoja atsinaujinti.
 - Senas plano skaičiavimas pagal tikslo laiką, kuris po trumpų bėgimų galėjo įrašyti labai ilgą ir greitą bėgimą.
@@ -35,7 +36,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Visas plano valdymas – vienoje kalendoriaus juostoje: savaitė ir mėnuo, „Atnaujinti“ ir „Ištrinti“. Trinant galima rinktis rodomą savaitę, rodomą mėnesį arba visas būsimas treniruotes.
 - „Treniruočių plano“ puslapyje liko tik tavo planas ir kalendorius su nustatymais.
 - „Igno planas“ yra įprastas katalogo planas, jį keičia tik treneris arba administratorius.
-- Planų kataloge paspaudus planą atsidaro jo puslapis su mygtukais „Aktyvuoti“ ir „Palyginti“. Aktyvuojant planas priderinamas prie bėgimo lygio ir paskutinių treniruočių, parodomos savaitės, o patvirtinus jos atsiranda kalendoriuje. Per 7 dienas galima grąžinti ankstesnį planą. Kol kas planą be trenerio patvirtinimo aktyvuoja ir bėgikas su treneriu.
+- Planų kataloge paspaudus planą atsidaro jo puslapis su mygtukais „Aktyvuoti“ ir „Palyginti“. Aktyvuojant planas priderinamas prie bėgimo lygio ir paskutinių treniruočių, parodomos savaitės, o patvirtinus jos atsiranda kalendoriuje. Kol kas planą be trenerio patvirtinimo aktyvuoja ir bėgikas su treneriu.
 - Plano palyginimas aiškesnis: pagrindinių skirtumų lentelė (bėgimai, laikas, ilgiausias bėgimas, kokybiškos treniruotės) ir ar planas tinka tikslui.
 - Runner home now follows the RUNN progress-center design: seven-day distance-first cards, five separate assessments, editable coaching preferences, and dedicated goal, recovery, forecast and race screens using existing data and the single coach engine.
 

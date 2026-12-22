@@ -1,13 +1,13 @@
 import { refreshLevel } from './runnerLevel.ts';
 import { all, get, getIntegration, run, saveIntegration, tx } from './db.ts';
 import { userGarminGet } from './garmin/api.ts';
-import { stravaGet } from './strava.ts';
 import { suuntoGet } from './suunto.ts';
 import { syncGarminWellness, syncOuraWellness, syncSuuntoWellness, syncWhoopWellness } from './wellness.ts';
 import { whoopCollection, whoopLocal } from './whoop.ts';
 import { ouraList } from './oura.ts';
 import { addDays, todayLocal } from './analytics/dates.ts';
 
+/** 'strava' stays for activities imported before Strava was removed; nothing new comes from it. */
 export type Source = 'garmin' | 'strava' | 'suunto' | 'whoop' | 'oura';
 /** When the same workout comes from several services, the first one's numbers win (watches first). */
 const SOURCE_RANK: Record<Source, number> = { garmin: 0, suunto: 1, strava: 2, whoop: 3, oura: 4 };
@@ -101,59 +101,25 @@ export function fromGarmin(a: GarminRaw): ActivityRow {
   };
 }
 
-export interface StravaRaw {
-  id: number;
-  name: string;
-  sport_type?: string;
-  type?: string;
-  start_date_local: string;
-  distance?: number;
-  moving_time?: number;
-  average_heartrate?: number;
-  max_heartrate?: number;
-  total_elevation_gain?: number;
-  calories?: number;
-}
-
-export function fromStrava(a: StravaRaw): ActivityRow {
-  const start = validLocalStart(a.start_date_local) ?? '';
-  return {
-    id: `strava-${a.id}`,
-    source: 'strava',
-    name: typeof a.name==='string' && a.name ? a.name : 'Activity',
-    type: prettyType(typeof a.sport_type==='string' ? a.sport_type : typeof a.type==='string' ? a.type : 'activity'),
-    start_local: start,
-    date: start.slice(0, 10),
-    distance_m: pos(a.distance),
-    duration_s: pos(a.moving_time),
-    avg_hr: pos(a.average_heartrate),
-    max_hr: pos(a.max_heartrate),
-    elevation_m: finite(a.total_elevation_gain),
-    calories: pos(a.calories),
-  };
-}
-
-export function parseActivityImport(source:'garmin'|'strava',payload:unknown) {
-  if(!Array.isArray(payload))throw new Error(source==='garmin'?'Invalid Garmin activity list.':'Invalid Strava activity list.');
+export function parseActivityImport(payload:unknown) {
+  if(!Array.isArray(payload))throw new Error('Invalid Garmin activity list.');
   const rows:ActivityRow[]=[];
   const seen=new Set<number>();
   for(const entry of payload){
     if(!entry||typeof entry!=='object'||Array.isArray(entry))continue;
     const raw=entry as Record<string,unknown>;
-    const id=source==='garmin'?raw.activityId:raw.id;
-    const local=source==='garmin'?raw.startTimeLocal:raw.start_date_local;
-    if(!providerActivityId(id)||!validLocalStart(local)||seen.has(id))continue;
-    seen.add(id);
-    rows.push(source==='garmin'?fromGarmin(entry as GarminRaw):fromStrava(entry as StravaRaw));
+    if(!providerActivityId(raw.activityId)||!validLocalStart(raw.startTimeLocal)||seen.has(raw.activityId))continue;
+    seen.add(raw.activityId);
+    rows.push(fromGarmin(entry as GarminRaw));
   }
   return {rows,received:payload.length,discarded:payload.length-rows.length};
 }
-export function activitySourceLimit(userId:string,source:'garmin'|'strava',requested?:number):number {
+export function activitySourceLimit(userId:string,source:'garmin',requested?:number):number {
   if(typeof requested==='number'&&Number.isFinite(requested)&&requested>=1)return Math.min(100,Math.trunc(requested));
   return get('SELECT 1 FROM activities WHERE user_id = ? AND source = ? LIMIT 1',userId,source)?40:100;
 }
 
-/** How far back a runner's Garmin and Strava history is imported, once per connection. */
+/** How far back a runner's Garmin history is imported, once per connection. */
 const HISTORY_DAYS = 365;
 const HISTORY_PAGE = 100;
 /** Pages one sync may fetch, with a pause between them so the service doesn't limit us. The next sync carries on. */
@@ -175,7 +141,7 @@ run(`CREATE TABLE IF NOT EXISTS history_imports (
  */
 export async function importHistory(
   userId: string,
-  source: 'garmin' | 'strava',
+  source: 'garmin',
   connectedAt: string,
   fetchPage: (page: number) => Promise<unknown>,
   opts: { today?: string; pauseMs?: number } = {},
@@ -189,7 +155,7 @@ export async function importHistory(
     if (i) await new Promise((resolve) => setTimeout(resolve, opts.pauseMs ?? HISTORY_PAUSE_MS));
     // New activities push the list along, so a later sync starts one page back.
     const page = i === 0 ? Math.max(0, state.pages - 1) : state.pages;
-    const parsed = parseActivityImport(source, await fetchPage(page));
+    const parsed = parseActivityImport(await fetchPage(page));
     stored += saveActivities(userId, parsed.rows.filter((r) => r.date >= oldest)).stored;
     state.pages = page + 1;
     state.done = Number(parsed.received < HISTORY_PAGE || parsed.rows.some((r) => r.date !== '' && r.date < oldest));
@@ -367,16 +333,16 @@ export async function syncActivities(userId: string, count?: number) {
   count ??= get<{ last_sync_at: string | null }>('SELECT last_sync_at FROM users WHERE id = ?', userId)?.last_sync_at ? 40 : 100;
   const errors: { source: Source; message: string }[] = [];
   let imported = 0;
-  const activityImports:{source:'garmin'|'strava';received:number;stored:number;discarded:number;conflicts:number}[]=[];
-  const saveResult=(source:'garmin'|'strava',payload:unknown)=>{
-    const parsed=parseActivityImport(source,payload);
+  const activityImports:{source:'garmin';received:number;stored:number;discarded:number;conflicts:number}[]=[];
+  const saveResult=(source:'garmin',payload:unknown)=>{
+    const parsed=parseActivityImport(payload);
     const saved=saveActivities(userId,parsed.rows);
     imported+=saved.stored;
     activityImports.push({source,received:parsed.received,...saved,discarded:parsed.discarded+saved.discarded});
   };
   const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
   // Older runs are extra: when they fail, the new ones are in and the next sync tries again.
-  const history = async (source: 'garmin' | 'strava', fetchPage: (page: number) => Promise<unknown>) => {
+  const history = async (source: 'garmin', fetchPage: (page: number) => Promise<unknown>) => {
     try {
       imported += await importHistory(userId, source, getIntegration(userId, source)!.connectedAt, fetchPage);
     } catch (err) {
@@ -397,15 +363,6 @@ export async function syncActivities(userId: string, count?: number) {
       await syncGarminWellness(userId);
     } catch (err) {
       errors.push({ source: 'garmin', message: message(err) });
-    }
-  }
-  if (getIntegration(userId, 'strava')) {
-    try {
-      const list = await stravaGet<unknown>(userId, `/athlete/activities?per_page=${activitySourceLimit(userId,'strava',requested)}`);
-      saveResult('strava',list);
-      if (requested === undefined) await history('strava', (page) => stravaGet<unknown>(userId, `/athlete/activities?per_page=${HISTORY_PAGE}&page=${page + 1}`));
-    } catch (err) {
-      errors.push({ source: 'strava', message: message(err) });
     }
   }
   if (getIntegration(userId, 'suunto')) {

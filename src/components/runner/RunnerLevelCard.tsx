@@ -1,4 +1,4 @@
-// Settings → Running level: the runner's level. Estimated from recent runs (Garmin/Strava), changeable any time.
+// Settings → Running level: the runner's level. Estimated from recent runs (imported), changeable any time.
 import { useState } from 'react';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { errorText, type RunnerLevel } from '../../lib/api';
@@ -38,7 +38,7 @@ export function RunnerLevelCard() {
     <Card className="p-6">
       <CardTitle>{t('Running level')}</CardTitle>
       <p className="text-sm font-body text-on-surface-variant">
-        {t('The level is estimated from your runs of the last 12 weeks and race results of the last six months, and updated after every import until you choose one yourself. It decides how many days a week your plan has, how long the longest run is and how fast the weekly distance grows.')}
+        {t('The level is estimated from your runs of the last 12 weeks and race results of the last 12 months, and updated after every import until you choose one yourself. It decides how many days a week your plan has, how long the longest run is and how fast the weekly distance grows.')}
       </p>
       <div role="radiogroup" aria-label={t('Running level')} className="mt-4 grid sm:grid-cols-2 gap-2">
         {ORDER.map((l) => {

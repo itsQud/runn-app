@@ -19,7 +19,7 @@ function Pop({ on, delay = 0, from = 'translateY(18px) scale(0.94)', className =
 
 const card = 'rounded-2xl bg-surface-container-lowest shadow-[0_24px_48px_-24px_rgba(47,28,106,0.45)] ring-1 ring-black/5';
 
-// ---------- 1. Connect Garmin or Strava ----------
+// ---------- 1. Connect Garmin or Oura ----------
 
 function ServiceRow({ name, tile, on, delay }: { name: string; tile: string; on: boolean; delay: number }) {
   return (
@@ -45,7 +45,7 @@ export function ConnectScene({ on }: { on: boolean }) {
           <p className="font-headline text-[17px] text-ink">{t('Data sources')}</p>
           <div className="mt-3 space-y-2">
             <ServiceRow name="Garmin Connect" tile="bg-[#111]" on={on} delay={900} />
-            <ServiceRow name="Strava" tile="bg-[#fc5200]" on={on} delay={1300} />
+            <ServiceRow name="Oura Ring" tile="bg-[#8a7a5c]" on={on} delay={1300} />
           </div>
           <div className="mt-4 rounded-xl bg-surface-container-lowest p-3 shadow-sm">
             <p className="text-[10px] font-semibold text-ink">{t('Activities imported')}</p>
@@ -61,7 +61,7 @@ export function ConnectScene({ on }: { on: boolean }) {
           </div>
         </div>
       </Device></div>
-      {/* Garmin and Strava pop out of the phone */}
+      {/* Garmin and Oura pop out of the phone */}
       <Pop on={on} delay={200} from="translate(110px, -40px) scale(0.4)" className="absolute -left-6 top-[330px]">
         <div className={`${card} flex items-center gap-3 px-4 py-3`}>
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#111] text-white">
@@ -75,11 +75,11 @@ export function ConnectScene({ on }: { on: boolean }) {
       </Pop>
       <Pop on={on} delay={450} from="translate(-110px, -80px) scale(0.4)" className="absolute -right-6 top-[405px]">
         <div className={`${card} flex items-center gap-3 px-4 py-3`}>
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#fc5200] text-white">
-            <Icon name="route" />
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#8a7a5c] text-white">
+            <Icon name="radio_button_unchecked" />
           </span>
           <div>
-            <p className="text-sm font-semibold text-ink">Strava</p>
+            <p className="text-sm font-semibold text-ink">Oura Ring</p>
             <p className="text-xs text-success">✓ {t('Connected in 2 steps')}</p>
           </div>
         </div>

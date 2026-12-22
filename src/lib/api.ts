@@ -236,7 +236,7 @@ export interface RunnerOverview {
     units: Units;
     isDemo: boolean;
     lastSyncAt: string | null;
-    connections: Record<Source, boolean>;
+    connections: Record<Exclude<Source, 'strava'>, boolean>;
     profile?: { days?: number; daysOptions?: number[]; longRunWeekdays?: number[]; longRunDay?: 'sat' | 'sun' | 'weekday'; weekdayTime?: string; injury?: 'no' | 'past' | 'now'; aim?: string; race?: { surface: 'road' | 'trail' } } | null;
   };
   coach: { id: string; name: string } | null;

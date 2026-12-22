@@ -49,7 +49,7 @@
   <ul>
     <li><strong>Paskyra:</strong> vardas, el. pašto adresas, slaptažodžio maiša (jei jungiatės slaptažodžiu), vaidmuo (bėgikas ar treneris), kalba ir nustatymai.</li>
     <li><strong>Prisijungimas su Google ar Apple:</strong> gauname tik jūsų vardą, el. pašto adresą ir paskyros identifikatorių (leidimai <code>openid</code>, <code>email</code>, <code>profile</code>). Jūsų Google slaptažodžio nematome ir prie kitų Google duomenų (Gmail, Drive, kalendoriaus ir t. t.) neprieiname.</li>
-    <li><strong>Treniruotės ir sveikata:</strong> jei prijungiate Garmin, Strava, Suunto, WHOOP ar Oura, importuojame jūsų treniruotes (laikas, atstumas, tempas, pulsas, galia, kadencija, maršrutas ir kiti įrašyti duomenys), miegą, ramybės pulsą, HRV, atsigavimo ir pasirengimo rodiklius bei kūno temperatūros nuokrypį.</li>
+    <li><strong>Treniruotės ir sveikata:</strong> jei prijungiate Garmin, Suunto, WHOOP ar Oura, importuojame jūsų treniruotes (laikas, atstumas, tempas, pulsas, galia, kadencija, maršrutas ir kiti įrašyti duomenys), miegą, ramybės pulsą, HRV, atsigavimo ir pasirengimo rodiklius bei kūno temperatūros nuokrypį. Strava prijungti nebegalima ir naujų duomenų iš jos negauname; anksčiau importuotos treniruotės lieka saugomos su jūsų paskyra.</li>
     <li><strong>Planai ir tikslai:</strong> treniruočių planai, tikslinės varžybos, pastabos, dienos, kai negalite treniruotis.</li>
     <li><strong>Mokėjimai:</strong> Runn šiuo metu nieko neparduoda. Jei anksčiau turėjote mokamą prenumeratą, mokėjimus apdorojo Stripe. Mes kortelės duomenų nematėme ir nesaugome, tik prenumeratos būseną.</li>
     <li><strong>Techniniai duomenys:</strong> prisijungimo slapukas (tik tam, kad liktumėte prisijungę), apsilankymų dienos ir serverio žurnalai klaidoms taisyti. Reklaminių ar sekimo slapukų nenaudojame.</li>
@@ -75,7 +75,7 @@
   <ul>
     <li><strong>Hostinger</strong> – serveris, kuriame veikia Runn ir saugoma duomenų bazė.</li>
     <li><strong>Google ir Apple</strong> – tik prisijungimui, jei jį pasirenkate.</li>
-    <li><strong>Garmin, Strava, Suunto, WHOOP, Oura</strong> – tik jei juos prijungiate; iš jų gauname duomenis, o į Garmin Connect galime nusiųsti suplanuotas treniruotes, jei to paprašote.</li>
+    <li><strong>Garmin, Suunto, WHOOP, Oura</strong> – tik jei juos prijungiate; iš jų gauname duomenis, o į Garmin Connect galime nusiųsti suplanuotas treniruotes, jei to paprašote.</li>
     <li><strong>Anthropic (Claude)</strong> – tik kai jūs arba jūsų treneris aktyvuojate ar palyginate planą: savaites jame parengia dirbtinis intelektas, todėl siunčiami jūsų treniruočių, tikslo, profilio ir atsigavimo duomenys. Anthropic šių duomenų nenaudoja savo modeliams mokyti.</li>
     <li><strong>Stripe</strong> – tik anksčiau pirktoms prenumeratoms.</li>
     <li><strong>El. pašto paslauga</strong> – sisteminiams laiškams išsiųsti.</li>
@@ -107,7 +107,7 @@
   <ul>
     <li><strong>Account:</strong> name, email address, a password hash (if you sign in with a password), role (runner or trainer), language and settings.</li>
     <li><strong>Sign in with Google or Apple:</strong> we receive only your name, email address and account identifier (scopes <code>openid</code>, <code>email</code>, <code>profile</code>). We never see your Google password and have no access to other Google data (Gmail, Drive, Calendar and so on).</li>
-    <li><strong>Training and health:</strong> if you connect Garmin, Strava, Suunto, WHOOP or Oura, we import your workouts (time, distance, pace, heart rate, power, cadence, route and other recorded data), sleep, resting heart rate, HRV, recovery and readiness scores and body temperature deviation.</li>
+    <li><strong>Training and health:</strong> if you connect Garmin, Suunto, WHOOP or Oura, we import your workouts (time, distance, pace, heart rate, power, cadence, route and other recorded data), sleep, resting heart rate, HRV, recovery and readiness scores and body temperature deviation. Strava can no longer be connected and we receive no new data from it; workouts imported earlier are still stored with your account.</li>
     <li><strong>Plans and goals:</strong> training plans, goal races, notes and days you can't train.</li>
     <li><strong>Payments:</strong> Runn sells nothing at the moment. If you had a paid subscription before, Stripe processed the payments. We never saw or stored card details, only the subscription status.</li>
     <li><strong>Technical data:</strong> a sign-in cookie (only to keep you signed in), visit days and server logs used to fix errors. We use no advertising or tracking cookies.</li>
@@ -133,7 +133,7 @@
   <ul>
     <li><strong>Hostinger</strong>: the server that runs Runn and stores the database.</li>
     <li><strong>Google and Apple</strong>: only for signing in, if you choose to.</li>
-    <li><strong>Garmin, Strava, Suunto, WHOOP, Oura</strong>: only if you connect them. We receive data from them, and can send planned workouts to Garmin Connect when you ask.</li>
+    <li><strong>Garmin, Suunto, WHOOP, Oura</strong>: only if you connect them. We receive data from them, and can send planned workouts to Garmin Connect when you ask.</li>
     <li><strong>Anthropic (Claude)</strong>: only when you or your trainer activate or compare a plan. AI writes the weeks in it, so your training, goal, profile and recovery data is sent for that. Anthropic does not use this data to train its models.</li>
     <li><strong>Stripe</strong>: only for subscriptions bought earlier.</li>
     <li><strong>An email service</strong>: to send system emails.</li>

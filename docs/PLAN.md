@@ -108,11 +108,8 @@ The history counts the same whether the level was estimated or picked by hand (`
 These are estimates and the app labels them that way.
 
 ### Activity details
-- Clicking an activity opens a drawer (90% of the screen). The server fetches the full recording once and caches it: Garmin activity details (every metric stream), splits and summary; or Strava streams and laps. Demo activities get a generated recording.
+- Clicking an activity opens a drawer (90% of the screen). The server fetches the full recording once and caches it: Garmin activity details (every metric stream), splits and summary. Demo activities get a generated recording.
 - One chart per metric on a shared distance/time axis with one hover cursor; every sample is drawn (no smoothing). Also km splits, device laps, heart-rate zones (% of max HR) and the route.
-
-### Google Calendar
-- A private, unguessable iCalendar link per runner (Settings → Data sources). All planned workouts from 4 weeks ago onwards as all-day events, in the runner's language. Calendar apps refresh it themselves; the link can be renewed (old one stops working) or turned off.
 
 ### Send the plan to Garmin
 - Runner only, with Garmin connected. Covers today plus the next 6 weeks; rest days are not sent.

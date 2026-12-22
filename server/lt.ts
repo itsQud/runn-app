@@ -108,11 +108,7 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'Garmin did not accept that email and password.': 'Garmin nepriėmė šio el. pašto ir slaptažodžio.',
   'Garmin sign-in did not return a ticket. Try again.': 'Garmin prisijungimas nepavyko. Bandykite dar kartą.',
   'Client ID should be a number and Client Secret a long code. Copy both from strava.com/settings/api.': 'Client ID turi būti skaičius, o Client Secret – ilgas kodas. Nukopijuokite abu iš strava.com/settings/api.',
-  'Strava did not recognise that Client ID and Client Secret.': 'Strava neatpažino šių Client ID ir Client Secret.',
-  'Strava is not set up yet.': 'Strava dar nenustatyta.',
-  'Strava is not connected.': 'Strava neprijungta.',
   'Garmin is not connected.': 'Garmin neprijungtas.',
-  'Strava rejected the app credentials or the sign-in code.': 'Strava atmetė programos duomenis arba prisijungimo kodą.',
 
   // ---- AI coach ----
   'The AI coach is not set up yet. Add an Anthropic API key first.': 'DI treneris dar nenustatytas. Pirmiausia pridėkite Anthropic API raktą.',
@@ -347,8 +343,6 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Nothing to save.": "Nėra ką išsaugoti.",
   "You can’t remove your own admin rights.": "Negalite atimti administratoriaus teisių patys sau.",
   "Only runners can have the Runn trainer.": "Runn trenerį gali turėti tik bėgikai.",
-  "Garmin or Strava is not connected.": "Garmin ar Strava neprijungti.",
-  "Garmin, Strava or WHOOP is not connected.": "Garmin, Strava ar WHOOP neprijungti.",
   "Runs, sleep and recovery imported from {sources}.": "Bėgimai, miegas ir atsigavimas importuoti iš {sources}.",
   "Runs imported from {sources}.": "Bėgimai importuoti iš {sources}.",
   "Your trainer updates the plan.": "Planą atnaujina jūsų treneris.",
@@ -377,7 +371,6 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "You can turn them back on in Settings.": "Vėl įjungti galite nustatymuose.",
   "Too many attempts. Try again in {min} min.": "Per daug bandymų. Bandykite po {min} min.",
   // Suunto
-  "Garmin, Suunto, Strava, WHOOP or Oura is not connected.": "Garmin, Suunto, Strava, WHOOP ar Oura neprijungti.",
   "Could not read sleep and recovery data from Suunto.": "Nepavyko nuskaityti miego ir atsigavimo duomenų iš Suunto.",
   "Suunto is not set up yet.": "Suunto dar nenustatytas.",
   "Suunto is not connected.": "Suunto neprijungtas.",
@@ -387,10 +380,8 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   "Copy the Client ID and Client Secret from your application on developer.ouraring.com.": "Nukopijuokite Client ID ir Client Secret iš savo programėlės developer.ouraring.com.",
   "Oura is not set up on this server yet.": "Oura šiame serveryje dar nesukonfigūruota.",
   "Oura did not recognise that Client ID and Client Secret.": "Oura neatpažino šių Client ID ir Client Secret.",
-  "Garmin, Strava or Oura is not connected.": "Garmin, Strava ar Oura neprijungti.",
   "Oura readiness only {v}.": "Oura pasirengimas tik {v}.",
   "Body temperature {v} °C above your normal.": "Kūno temperatūra {v} °C aukštesnė nei įprastai.",
-  "Garmin, Strava, WHOOP or Oura is not connected.": "Garmin, Strava, WHOOP ar Oura neprijungti.",
   "Could not read sleep and recovery data from Oura.": "Nepavyko nuskaityti miego ir atsigavimo duomenų iš Oura.",
   // Sleep below the watch’s sleep need
   "Slept {time}, but needed {need}.": "Miegota {time}, o reikėjo {need}.",
@@ -467,4 +458,5 @@ export const LT: Record<string, string | readonly [string, string, string]> = {
   'Week of {day}: made lighter, from {from} to {to} km. Every {n} weeks one is easier.': 'Savaitė nuo {day}: palengvinta nuo {from} iki {to} km. Kas {n} savaites viena būna lengvesnė.',
   "No runs in the last 12 weeks yet: the plan starts gently and grows with you.": "Per paskutines 12 savaičių bėgimų dar nėra: planas prasidės švelniai ir augs kartu su jumis.",
   'Week of {day}: removed runs: {n}, so the others stay long enough.': 'Savaitė nuo {day}: pašalinta bėgimų: {n}, kad kiti liktų pakankamai ilgi.',
+  "Garmin, Suunto, WHOOP or Oura is not connected.": "Garmin, Suunto, WHOOP ar Oura neprijungti.",
 };

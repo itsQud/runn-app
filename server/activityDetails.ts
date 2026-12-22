@@ -2,14 +2,13 @@
 // other metric the watch recorded, plus km splits, device laps and the route.
 //
 // Garmin: /activity-service/activity/{id}/details (all metric streams) + /splits + the summary.
-// Strava: /activities/{id}/streams + /laps.
+// Strava: no longer fetched; recordings saved before it was removed are still shown.
 // Suunto: /v3/workouts/{key} with the stream extensions (shapes only partly documented by Suunto).
 // Demo activities get a realistic generated recording so the screen can be tried without a watch.
 // Fetched once and cached (recordings don't change).
 
 import { get, run } from './db.ts';
 import { userGarminGet } from './garmin/api.ts';
-import { stravaGet } from './strava.ts';
 import { suuntoGet } from './suunto.ts';
 
 const CACHE_VERSION = 2; // 2: demo accounts with a real watch get their real recordings
@@ -156,45 +155,6 @@ async function fromGarmin(userId: string, garminId: string): Promise<Omit<Activi
   for (const [k, v] of Object.entries(summary?.summaryDTO ?? {})) if (GARMIN_SUMMARY[k] && isNum(v)) s[GARMIN_SUMMARY[k]] = v;
   if (isNum(summary?.vO2MaxValue)) s.vo2Max = summary!.vO2MaxValue!;
   return { source: 'garmin', ...parseGarminDetails(details), laps: garminLaps(splits), summary: s };
-}
-
-// ---------- Strava ----------
-
-type StravaStreams = Record<string, { data: (number | [number, number] | null)[] }>;
-
-export function parseStravaStreams(streams: StravaStreams): Pick<ActivityDetails, 'time' | 'distance' | 'series' | 'route'> {
-  const num = (k: string) => (streams[k]?.data as (number | null)[] | undefined)?.map((v) => (isNum(v) ? v : null));
-  const time = (num('time') ?? []).map((v, i) => v ?? i);
-  const series: Record<string, (number | null)[]> = {};
-  const add = (key: string, values?: (number | null)[]) => values?.some(isNum) && (series[key] = values);
-  add('heartRate', num('heartrate'));
-  add('power', num('watts'));
-  add('speed', num('velocity_smooth'));
-  add('cadence', num('cadence')?.map((v) => (v == null ? null : v * 2))); // Strava reports one-foot cadence for runs
-  add('elevation', num('altitude'));
-  add('grade', num('grade_smooth'));
-  add('temperature', num('temp'));
-  const latlng = streams.latlng?.data as ([number, number] | null)[] | undefined;
-  return { time, distance: num('distance') ?? time.map(() => null), series, route: latlng?.filter((p): p is [number, number] => Array.isArray(p)) ?? null };
-}
-
-async function fromStrava(userId: string, stravaId: string): Promise<Omit<ActivityDetails, 'splits'>> {
-  const keys = 'time,distance,heartrate,watts,cadence,altitude,velocity_smooth,latlng,grade_smooth,temp';
-  const [streams, laps, act] = await Promise.all([
-    stravaGet<StravaStreams>(userId, `/activities/${stravaId}/streams?keys=${keys}&key_by_type=true`),
-    stravaGet<{ distance: number; moving_time: number; average_heartrate?: number; average_watts?: number; average_cadence?: number; total_elevation_gain?: number }[]>(userId, `/activities/${stravaId}/laps`).catch(() => []),
-    stravaGet<Record<string, unknown>>(userId, `/activities/${stravaId}`).catch(() => ({}) as Record<string, unknown>),
-  ]);
-  const s: Record<string, number> = {};
-  const pick: Record<string, string> = { average_heartrate: 'avgHr', max_heartrate: 'maxHr', average_watts: 'avgPower', max_watts: 'maxPower', weighted_average_watts: 'normalizedPower', total_elevation_gain: 'elevationGain', calories: 'calories', average_speed: 'avgSpeed', max_speed: 'maxSpeed', suffer_score: 'relativeEffort' };
-  for (const [k, v] of Object.entries(act)) if (pick[k] && isNum(v)) s[pick[k]] = v;
-  if (isNum(act.average_cadence)) s.avgCadence = (act.average_cadence as number) * 2;
-  return {
-    source: 'strava',
-    ...parseStravaStreams(streams),
-    laps: laps.map((l, i) => ({ index: i + 1, distanceM: l.distance, durationS: l.moving_time, avgHr: l.average_heartrate, avgPower: l.average_watts, avgCadence: l.average_cadence ? l.average_cadence * 2 : undefined, elevationGainM: l.total_elevation_gain })),
-    summary: s,
-  };
 }
 
 // ---------- Suunto ----------
@@ -458,6 +418,9 @@ export async function getActivityDetails(userId: string, activityId: string, isD
   const cached = get<{ data: string }>('SELECT data FROM activity_details WHERE activity_id = ? AND user_id = ? AND version = ?', activityId, userId, CACHE_VERSION);
   if (cached) return JSON.parse(cached.data) as ActivityDetails;
 
+  // Strava was removed: an activity whose recording wasn't saved before that has only its summary.
+  if (row.source === 'strava' && row.id.startsWith('strava-')) return null;
+
   let base: Omit<ActivityDetails, 'splits'>;
   // Only seeded demo activities get a generated recording; a demo account connected to a real watch
   // shows what the watch recorded.
@@ -468,7 +431,7 @@ export async function getActivityDetails(userId: string, activityId: string, isD
   } else if (row.source === 'suunto') {
     base = await fromSuunto(userId, row.id.replace(/^suunto-/, ''));
   } else {
-    base = await fromStrava(userId, row.id.replace(/^strava-/, ''));
+    return null;
   }
   fillSummary(base);
   const details: ActivityDetails = { ...base, splits: kmSplits(base) };

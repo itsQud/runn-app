@@ -1,6 +1,6 @@
 // The daily update: once a day, at one set time, every runner is brought up to date in one queue.
 //
-// For each runner, in turn (a "waterfall"): import runs, sleep and recovery from Garmin/Strava, let
+// For each runner, in turn (a "waterfall"): import runs, sleep and recovery from the connected services, let
 // the Runn trainer read them and check today's session (Auto mode may change it), refresh the
 // calendar insight, send the next days to the Garmin watch, and email the runner if the plan changed.
 //
@@ -68,7 +68,7 @@ export function dailyQueue(day: string): User[] {
   return runners
     .filter((u) => !done.has(u.id))
     .filter((u) => {
-      const connected = Boolean(getIntegration(u.id, 'garmin') || getIntegration(u.id, 'strava') || getIntegration(u.id, 'suunto') || getIntegration(u.id, 'whoop') || getIntegration(u.id, 'oura'));
+      const connected = Boolean(getIntegration(u.id, 'garmin') || getIntegration(u.id, 'suunto') || getIntegration(u.id, 'whoop') || getIntegration(u.id, 'oura'));
       // A demo account joins only once someone connected a real watch to it.
       return u.is_demo ? connected : connected || hasRunnTrainer(u);
     })

@@ -112,7 +112,7 @@ Atidarykite `https://runn.jusu-domenas.lt`. Pirmą kartą HTTPS sertifikatas gau
 
 ## 10. Kitų paslaugų adresai
 
-Strava, Google, Apple ir Stripe adresai tokie patys, kaip aprašyta [DEPLOY-hostinger.md](DEPLOY-hostinger.md), 5 skyriuje.
+Google, Apple ir Stripe adresai tokie patys, kaip aprašyta [DEPLOY-hostinger.md](DEPLOY-hostinger.md), 5 skyriuje.
 Raktus įrašykite į `/etc/runn.env` ir paleiskite `sudo systemctl restart runn`.
 
 ## Jei kas neveikia

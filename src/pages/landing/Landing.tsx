@@ -108,7 +108,7 @@ function Hero() {
 function WorksWith() {
   const items = [
     { icon: 'watch', name: 'Garmin Connect' },
-    { icon: 'route', name: 'Strava' },
+    { icon: 'radio_button_unchecked', name: 'Oura Ring' },
     { icon: 'neurology', name: t('Claude AI (optional)') },
     { icon: 'translate', name: t('Lithuanian & English') },
     { icon: 'smartphone', name: t('Phone & desktop') },

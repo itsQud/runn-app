@@ -52,6 +52,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Trenerio klausimyne maksimalus pulsas nurodomas atskirai nuo treniruotės piko. Savaitės bėgimai pateikiami su aiškiais treniruotės žingsniais.
 
 ### Added
+- Administratoriaus skiltyje „Treniruočių planai“ peržiūros laukia aštuoni nauji planai: „Nuo ėjimo iki 5 km“, „Trys bėgimai per savaitę“, „Kontroliuojamas slenkstis“, „Greitas 5–10 km“, „Kalvos ir jėga“, „Maratono ištvermė“, „Maratonas be 30 km bėgimų“ ir „10-20-30“. Bėgikai juos mato tik patvirtintus.
 - Varžybų puslapyje atsirado filtras pagal šalį. Pradžioje rodomos Lietuvos varžybos, o pasirinkus „Visos šalys“ – visas katalogas.
 - Savaitės struktūros grafikas rodo bendrą trukmę valandomis ir minutėmis, o treniruočių proporcijas – procentais. Klausimyne bėgimui skiriamą laiką galima rinktis kas 15 minučių.
 - Apatinės juostos įrašymo simbolis atveria GPS bėgimo ir ėjimo ekraną su privačia trasa ir atkarpomis. Bandomosios telefono versijos naudoja vietines GPS paslaugas.

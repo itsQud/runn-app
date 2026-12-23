@@ -34,18 +34,25 @@ const account = (where: string, value: string) => get<Account>(`SELECT id, email
 /** Only a trainer or an admin may own the plan, because the owner is who edits it. */
 const mayOwn = (u: Account | undefined, admins: string[]) => Boolean(u && (u.role === 'trainer' || isAdmin(u) || admins.includes(u.email.toLowerCase())));
 
-/** Who the plan belongs to: the author if they are a trainer or an admin, else the first admin. */
-function authorId(env: NodeJS.ProcessEnv, currentId?: string): string | undefined {
-  const admins = (env.RUNN_ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-  const author = account('lower(email)', authorEmail(env));
-  if (mayOwn(author, admins)) return author!.id;
-  // Without the author, an owner who may still edit the plan keeps it.
-  if (currentId && mayOwn(account('id', currentId), admins)) return currentId;
-  for (const email of admins) {
+const adminEmails = (env: NodeJS.ProcessEnv) => (env.RUNN_ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+
+/** The first configured admin with an account, else the oldest admin account. */
+export function firstAdminId(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  for (const email of adminEmails(env)) {
     const u = account('lower(email)', email);
     if (u) return u.id;
   }
   return get<{ id: string }>('SELECT id FROM users WHERE is_admin = 1 AND is_demo = 0 ORDER BY created_at LIMIT 1')?.id;
+}
+
+/** Who the plan belongs to: the author if they are a trainer or an admin, else the first admin. */
+function authorId(env: NodeJS.ProcessEnv, currentId?: string): string | undefined {
+  const admins = adminEmails(env);
+  const author = account('lower(email)', authorEmail(env));
+  if (mayOwn(author, admins)) return author!.id;
+  // Without the author, an owner who may still edit the plan keeps it.
+  if (currentId && mayOwn(account('id', currentId), admins)) return currentId;
+  return firstAdminId(env);
 }
 
 /** The text the plan was first created with; it promised weekly recalculation, which catalog plans don't do. */

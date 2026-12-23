@@ -29,6 +29,7 @@ import { ensureDemoAccounts } from './seed.ts';
 import { adjustPendingFlags } from './availabilityPlan.ts';
 import { versionLabel } from './version.ts';
 import { ensureIgnoPlan } from './ignoPlan.ts';
+import { ensureCatalogSeeds } from './catalogSeeds.ts';
 
 try {
   process.loadEnvFile('.env.local');
@@ -124,6 +125,7 @@ if (!process.env.ANTHROPIC_API_KEY) {
 applyServerOverrides();
 ensureDemoAccounts();
 ensureIgnoPlan();
+ensureCatalogSeeds();
 adjustPendingFlags();
 startDailyUpdate();
 startPlanRequestJobs();

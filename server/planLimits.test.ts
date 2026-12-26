@@ -171,3 +171,22 @@ test('a returning runner starts from what a recent run and their earlier weeks s
   assert.equal(restartWeekKm({ proven }, 0), 0);
   assert.equal(restartWeekKm({ proven: null }, 10.5), 0, 'an injury or no history: no head start');
 });
+
+test('a shortened hard session never holds the whole run to its hard pace', () => {
+  const p = planPaces(style.pace, 40)!;
+  const fast = Math.round(p.interval);
+  const week = (hardKm: number) => [s('2027-01-05', 'intervals', hardKm, fast, '10 × 800 m.'), s('2027-01-07', 'easy', 6), s('2027-01-10', 'long', 8)].map((w) => (w.kind === 'intervals' ? { ...w, title: 'Hills 10 × 60 s' } : w));
+  const cut = write(week(14), limits({ longestRecentKm: 7 })).workouts[0];
+  assert.ok(cut.distanceM! < 14000);
+  assert.equal(cut.kind, 'intervals');
+  assert.equal(cut.title, 'Hills', 'no repeats that no longer fit');
+  assert.equal(cut.paceSPerKm, undefined, 'the watch must not ask for it from the first metre');
+  assert.match(cut.notes!, new RegExp(`${cut.distanceM! / 1000} km in all\\. Warm up.*Hard part: \\d:\\d\\d/km`));
+
+  const tiny = write(week(6), limits({ longestRecentKm: 7, usualWeekKm: 8 })).workouts.find((w) => w.date === '2027-01-05')!;
+  assert.ok(tiny.distanceM! < 5000);
+  assert.equal(tiny.kind, 'easy', 'too short for hard work');
+  assert.equal(tiny.paceSPerKm, Math.round(p.easy));
+  assert.match(tiny.notes!, /comfortable/);
+  assert.equal(write([s('2027-01-05', 'tempo', 9, fast)], limits()).workouts[0].notes, 'Steady.', 'an uncut session is left as written');
+});

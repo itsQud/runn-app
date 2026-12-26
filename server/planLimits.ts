@@ -4,7 +4,8 @@ import type { AiPlan } from './aiCoach.ts';
 import { addDays, startOfWeek } from './analytics/dates.ts';
 import { paceAtFraction, timeForVdot, vdotFromRace } from './analytics/fitness.ts';
 import type { WorkoutKind } from './analytics/compliance.ts';
-import { dayLabel, t } from './i18n.ts';
+import { fmtPace } from './analytics/simpleCoach.ts';
+import { dayLabel, num, t } from './i18n.ts';
 import type { PlanStyle, SessionType } from './plans.ts';
 
 /** Training paces for one runner, seconds per km. */
@@ -128,11 +129,32 @@ function longestAllowed(limits: PlanLimits, base: number): Cut {
 
 const RULE_FOR: Partial<Record<WorkoutKind, SessionType>> = { easy: 'easy', recovery: 'easy', long: 'long', tempo: 'tempo', intervals: 'intervals' };
 
+/** Below this a warm-up and cool-down leave no room for hard work. */
+const QUALITY_MIN_KM = 5;
+
+/** A shortened tempo or interval session: the text matches the distance, and the pace no longer covers the whole run. */
+function rewriteCut(w: AiPlan['workouts'][number], paces: PlanPaces | null) {
+  if (w.distanceM! / 1000 < QUALITY_MIN_KM) {
+    w.kind = 'easy';
+    w.title = t('Easy run');
+    w.paceSPerKm = paces ? Math.round(paces.easy) : undefined;
+    w.notes = t('Shortened to fit the plan. Keep the effort comfortable.');
+    return;
+  }
+  if (/\d/.test(w.title)) w.title = w.kind === 'tempo' ? t('Tempo run') : /hill|kaln/i.test(w.title) ? t('Hills') : /sprint/i.test(w.title) ? t('Sprints') : t('Intervals');
+  // The watch would hold the whole run to the session's pace, warm-up included, so the pace moves into the text.
+  const pace = w.paceSPerKm ? ` ${t('Hard part: {pace}/km.', { pace: fmtPace(w.paceSPerKm) })}` : '';
+  w.paceSPerKm = undefined;
+  w.notes = t('Shortened to fit the plan: {km} km in all. Warm up, do as much of the hard part as fits, and leave room for a cool-down.', { km: num(w.distanceM! / 1000) }) + pace;
+}
+
 /** Applies the limits to a written plan. Races are left alone. Returns the plan with what was changed added to adjustments. */
 export function enforceLimits(plan: AiPlan, limits: PlanLimits, window: { from: string; to: string }): AiPlan {
   const adjustments = [...plan.adjustments];
   let workouts = plan.workouts.map((w) => ({ ...w }));
   const cutKm = new Map<string, number>();
+  // Tempo and interval sessions that lost distance; their text and pace are settled at the end.
+  const cutQuality = new Set<(typeof workouts)[number]>();
   let base = limits.longestRecentKm;
   let usualKm = limits.usualWeekKm;
   // Full weeks since the last lighter one, and how much the week before held.
@@ -180,6 +202,10 @@ export function enforceLimits(plan: AiPlan, limits: PlanLimits, window: { from: 
       if (limit.why) adjustments.push(t('Shortened the {day} run from {from} to {to} km: {why}.', { day: dayLabel(w.date), from: Math.round(from * 10) / 10, to, why: limit.why }));
       cut(from - to);
       w.distanceM = Math.round(to * 1000);
+      if (w.kind === 'tempo' || w.kind === 'intervals') {
+        cutQuality.add(w);
+        return;
+      }
       // The text was written for the longer run.
       if (/\d/.test(w.title)) w.title = w.kind === 'long' ? t('Long run') : t('Run');
       w.notes = w.kind === 'long' ? t('A calm, even effort. You should be able to talk the whole way.') : t('Shortened to fit the plan. Keep the effort comfortable.');
@@ -231,6 +257,7 @@ export function enforceLimits(plan: AiPlan, limits: PlanLimits, window: { from: 
   }
 
   const paces = limits.paces;
+  for (const w of cutQuality) rewriteCut(w, paces);
   let slowed = 0;
   for (const w of workouts) {
     if (w.paceSPerKm == null || w.kind === 'race') continue;

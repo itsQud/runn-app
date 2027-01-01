@@ -1,4 +1,5 @@
 # Runs on every pull request and every push to the main branch: typecheck + build, server tests, translations.
+# On main, when all of that passes, it also hands the commit to the server and waits until it is live.
 name: CI
 
 on:
@@ -19,3 +20,43 @@ jobs:
       - run: npm run build
       - run: npm run test:server
       - run: npm run i18n:check
+
+  # The server checks the `live` branch every minute and deploys it (deploy/oracle/update.sh --auto),
+  # so GitHub needs no key to the server. This job moves the branch, then waits for the site.
+  deploy:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    concurrency:
+      group: deploy-live
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Move the live branch to this commit
+        run: |
+          git fetch -q origin '+refs/heads/live*:refs/remotes/origin/live*'
+          if git rev-parse -q --verify origin/live >/dev/null && git merge-base --is-ancestor "$GITHUB_SHA" origin/live; then
+            echo "live already has this commit"
+          else
+            git push origin "$GITHUB_SHA:refs/heads/live"
+          fi
+      - name: Wait until the site runs it
+        run: |
+          for _ in $(seq 1 120); do
+            body="$(curl -fsS --max-time 10 "https://runn.holymoly.tech/version.json?t=$(date +%s)" 2>/dev/null || true)"
+            commit="$(jq -r '.commit // empty' <<<"$body" 2>/dev/null || true)"
+            failed="$(jq -r '.failed // empty' <<<"$body" 2>/dev/null || true)"
+            if [ "$failed" = "$GITHUB_SHA" ]; then
+              echo "::error::The deploy failed and the site went back to $commit. On the server: journalctl -u runn-deploy"; exit 1
+            fi
+            if [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+              git cat-file -e "$commit" 2>/dev/null || git fetch -q origin main
+              if git merge-base --is-ancestor "$GITHUB_SHA" "$commit" 2>/dev/null; then echo "Live: $commit"; exit 0; fi
+            fi
+            sleep 15
+          done
+          echo "::error::The site did not pick up this commit in 30 minutes. On the server: systemctl status runn-deploy.timer, journalctl -u runn-deploy"; exit 1

@@ -35,6 +35,28 @@ git push --follow-tags
 
 The tag starts `.github/workflows/release.yml`, which checks that the tag matches `package.json` and creates the GitHub Release with that version's changelog section as notes.
 
-Then deploy as usual (`deploy/oracle/update.sh` or Hostinger). The version at the bottom of Admin confirms what is live.
+Pushing the release commit to `main` also deploys it (below). The version at the bottom of Admin confirms what is live.
 
 Releases are not needed for every merge: release when a set of changes goes to users, or at least once a week while working actively.
+
+## Deploying
+
+**Merging to `main` deploys.** Nobody has to run anything, and no one's computer has to be on.
+
+1. CI runs on `main`. When everything passes, its `deploy` job moves the `live` branch to that commit. Never push to `live` yourself.
+2. The server checks `live` every minute (`runn-deploy.timer`). On a new commit it backs up the database, builds, restarts and checks that the site answers.
+3. If the build or the check fails, the server goes back to the previous commit and doesn't retry the broken one. Going back changes the code only, not the database, so keep schema changes additive.
+4. The `deploy` job waits for the site to run the commit (`https://runn.holymoly.tech/version.json`). If it fails, GitHub emails whoever merged.
+
+The site can be unavailable for a moment while it builds and restarts, as with a deploy by hand.
+
+On the server:
+
+| What | Command |
+|---|---|
+| Turn automatic deploys on / off | `bash /opt/runn/deploy/oracle/auto-deploy.sh on` / `off` |
+| What was deployed, when | `tail /var/lib/runn/deploy.log` |
+| Why a deploy failed | `journalctl -u runn-deploy` |
+| Deploy `main` by hand, or retry a failed commit | `DEPLOY_BY="name: what" bash /opt/runn/deploy/oracle/update.sh` |
+
+Automatic deploys stop, and the `deploy` job fails, while the live service runs a staged copy or `/opt/runn` has local changes. Undo a bad change by reverting its pull request on GitHub: the revert deploys itself.

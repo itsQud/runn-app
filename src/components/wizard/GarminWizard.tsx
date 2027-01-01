@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useIntegrations } from '../../integrations/IntegrationsContext';
-import { DoneBlock, ErrorNote, inputClass, primaryButton, secondaryButton, Wizard } from './Wizard';
+import { DoneBlock, ErrorNote, Wizard } from './Wizard';
+import { btn, inputClass } from '../styles';
 import { t } from '../../i18n/i18n';
 
 type Step = 'intro' | 'signin' | 'mfa' | 'done';
@@ -62,23 +63,23 @@ export function GarminWizard({ onClose }: { onClose: () => void }) {
       footer={
         step === 'intro' ? (
           <>
-            <button type="button" className={secondaryButton} onClick={onClose}>
+            <button type="button" className={btn.secondary} onClick={onClose}>
               {t('Cancel')}
             </button>
-            <button type="button" data-autofocus className={primaryButton} onClick={() => setStep('signin')}>
+            <button type="button" data-autofocus className={btn.primary} onClick={() => setStep('signin')}>
               {t('Next')}
             </button>
           </>
         ) : step === 'done' ? (
-          <button type="button" data-autofocus className={primaryButton} onClick={onClose}>
+          <button type="button" data-autofocus className={btn.primary} onClick={onClose}>
             {t('Finish')}
           </button>
         ) : (
           <>
-            <button type="button" className={secondaryButton} disabled={busy} onClick={() => setStep(step === 'mfa' ? 'signin' : 'intro')}>
+            <button type="button" className={btn.secondary} disabled={busy} onClick={() => setStep(step === 'mfa' ? 'signin' : 'intro')}>
               {t('Back')}
             </button>
-            <button type="submit" form={formId} className={primaryButton} disabled={busy}>
+            <button type="submit" form={formId} className={btn.primary} disabled={busy}>
               {busy ? t('Connecting…') : step === 'mfa' ? t('Verify') : t('Connect')}
             </button>
           </>

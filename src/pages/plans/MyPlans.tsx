@@ -4,7 +4,7 @@ import { useApi } from '../../lib/useApi';
 import { href } from '../../router';
 import { formatDate } from '../../lib/format';
 import { t } from '../../i18n/i18n';
-import { Card, EmptyState, ErrorNote, Icon, Loading, Page, PageHeader } from '../../components/ui';
+import { Card, EmptyState, ErrorNote, Icon, Loading, MainCard, Page, PageHeader } from '../../components/ui';
 import { btn } from '../../components/styles';
 import { statusLabel, type Plan } from '../../lib/plans';
 
@@ -20,22 +20,28 @@ export function MyPlansPage() {
       <PageHeader
         eyebrow={t('Training plans')}
         title={t('My plans')}
-        subtitle={t('A plan describes a training style. Runners see it once an admin approves it.')}
-        actions={
-          <a href={href.newPlan} className={btn.primary}>
-            <Icon name="add" className="text-base" /> {t('New plan')}
-          </a>
-        }
       />
       {!data ? (
         error ? <ErrorNote message={error} /> : <Loading />
       ) : data.plans.length === 0 ? (
-        <EmptyState icon="list_alt" title={t('No plans yet')}>
+        <EmptyState main icon="list_alt" title={t('No plans yet')}>
+          <p>{t('A plan describes a training style. Runners see it once an admin approves it.')}</p>
           <a href={href.newPlan} className={btn.primary}>
             {t('Create your first plan')}
           </a>
         </EmptyState>
       ) : (
+        <>
+        <MainCard
+          eyebrow={t('My plans')}
+          value={data.plans.length}
+          text={t('A plan describes a training style. Runners see it once an admin approves it.')}
+          actions={
+            <a href={href.newPlan} className={btn.primary}>
+              <Icon name="add" className="text-base" /> {t('New plan')}
+            </a>
+          }
+        />
         <Card className="divide-y divide-outline-variant/30">
           {data.plans.map((p) => (
             <a key={p.id} href={href.plan(p.id)} className="flex items-center gap-3 p-4 hover:bg-surface-container-low">
@@ -50,6 +56,7 @@ export function MyPlansPage() {
             </a>
           ))}
         </Card>
+        </>
       )}
     </Page>
   );

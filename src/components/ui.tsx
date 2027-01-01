@@ -1,8 +1,8 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { t } from '../i18n/i18n';
 import { ParticleOrb } from './ParticleOrb';
-
-
+import { hero } from './styles';
+import './pages.css';
 
 // Small shared building blocks so every page looks the same.
 
@@ -31,35 +31,79 @@ export function Icon({ name, className = '', filled, style }: { name: string; cl
   );
 }
 
-export function PageHeader({ eyebrow, title, subtitle, actions }: { eyebrow?: string; title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
+/** The top of every signed-in page: a small line, the title, and at most a few actions. */
+export function PageHeader({ eyebrow, title, subtitle, actions }: { eyebrow?: ReactNode; title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    // On phones the bottom menu already says where you are: only the actions show.
-    <header className={`flex-col md:flex-row md:items-end justify-between gap-4 ${actions ? 'flex' : 'hidden md:flex'}`}>
-      <div className="min-w-0 hidden md:block">
-        {eyebrow && <p className="text-on-surface-variant font-label text-xs uppercase tracking-[0.18em] mb-2">{eyebrow}</p>}
-        <h1 className="font-headline text-3xl md:text-4xl font-light text-on-surface tracking-tight">{title}</h1>
-        {subtitle && <div className="text-sm font-label text-on-surface-variant mt-2">{subtitle}</div>}
+    <header className="page-head">
+      <div>
+        <div className="page-eyebrow">{eyebrow}</div>
+        <h1 className="page-title">{title}</h1>
+        {subtitle && <div className="page-subtitle">{subtitle}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }
 
+/** Sections of a page, one look everywhere. The open one is scrolled into view when they don't all fit. */
+export function PageTabs({ label, tabs }: { label: string; tabs: { key: string; label: string; icon: string; href: string; active: boolean }[] }) {
+  const active = useRef<HTMLAnchorElement>(null);
+  const current = tabs.find((x) => x.active)?.key;
+  useEffect(() => {
+    const el = active.current;
+    const nav = el?.parentElement;
+    const center = () => {
+      if (el && nav) nav.scrollLeft += el.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - el.clientWidth) / 2;
+    };
+    center();
+    // The tabs change width once the web fonts are in.
+    void document.fonts?.ready.then(center);
+  }, [current]);
+  return (
+    <nav aria-label={label} className="page-tabs" data-few={tabs.length <= 4 || undefined}>
+      {tabs.map((tab) => (
+        <a key={tab.key} ref={tab.active ? active : undefined} href={tab.href} aria-current={tab.active ? 'page' : undefined}>
+          <Icon name={tab.icon} filled={tab.active} /> {tab.label}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 export function Card({ children, className = '', as: Tag = 'section' }: { children: ReactNode; className?: string; as?: 'section' | 'div' | 'li' | 'article' }) {
-  return <Tag className={`bg-surface-container-lowest rounded-2xl border border-outline-variant/20 ${className}`}>{children}</Tag>;
+  return <Tag className={`card bg-surface-container-lowest ${className}`}>{children}</Tag>;
+}
+
+/** The page's one main card, in the brand's lime: what the page is about, its key figure and the next step. */
+export function MainCard({ eyebrow, badge, title, value, text, actions, children }: { eyebrow?: ReactNode; badge?: ReactNode; title?: ReactNode; value?: ReactNode; text?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
+  return (
+    <section className={hero}>
+      {(eyebrow || badge) && (
+        <div className="main-card-top">
+          <p className="main-card-eyebrow">{eyebrow}</p>
+          {badge}
+        </div>
+      )}
+      {title && <h2 className="main-card-title">{title}</h2>}
+      {value != null && <p className="main-card-value">{value}</p>}
+      {text && <div className="main-card-text">{text}</div>}
+      {children}
+      {actions && <div className="main-card-actions">{actions}</div>}
+    </section>
+  );
 }
 
 export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 mb-3 md:mb-4">
-      <h2 className="font-headline text-base md:text-lg text-on-surface">{children}</h2>
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-4">
+      <h2 className="section-title">{children}</h2>
       {action}
     </div>
   );
 }
 
-export function Page({ children, wide }: { children: ReactNode; wide?: boolean }) {
-  return <div className={`flex-1 w-full mx-auto px-3 sm:px-6 md:px-10 py-4 md:py-10 space-y-4 md:space-y-8 ${wide ? 'max-w-7xl' : 'max-w-5xl'}`}>{children}</div>;
+export function Page({ children }: { children: ReactNode }) {
+  return <div className="page">{children}</div>;
 }
 
 export function ErrorNote({ message, onRetry }: { message?: string; onRetry?: () => void }) {
@@ -87,11 +131,12 @@ export function Loading({ label, large }: { label?: string; large?: boolean }) {
   );
 }
 
-export function EmptyState({ icon, title, children }: { icon: string; title: string; children?: ReactNode }) {
+/** `main`: the page has nothing else to show, so this is its main card. */
+export function EmptyState({ icon, title, children, main }: { icon: string; title: string; children?: ReactNode; main?: boolean }) {
   return (
-    <div className="bg-surface-container-low rounded-2xl p-8 md:p-10 text-center space-y-3">
+    <div className={`${main ? hero : 'card card-pad bg-surface-container-lowest'} flex flex-col items-center justify-center gap-3 text-center`}>
       <Icon name={icon} className="text-4xl text-on-surface-variant" />
-      <p className="font-headline text-lg text-on-surface">{title}</p>
+      <p className="section-title">{title}</p>
       {children && <div className="text-sm font-body text-on-surface-variant max-w-md mx-auto space-y-3">{children}</div>}
     </div>
   );
@@ -99,7 +144,7 @@ export function EmptyState({ icon, title, children }: { icon: string; title: str
 
 export function DemoBadge() {
   return (
-    <span className="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant text-[10px] font-label font-semibold uppercase tracking-wide">
+    <span className="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant text-xs font-label font-semibold uppercase tracking-wide">
       {t('Demo')}
     </span>
   );
@@ -186,7 +231,7 @@ export function Modal({
             {subtitle && <p className="text-sm font-label text-on-surface-variant mt-1">{subtitle}</p>}
           </div>
           {!locked && (
-            <button type="button" aria-label={t('Close')} onClick={onClose} className="text-on-surface-variant hover:text-on-surface p-1 -m-1">
+            <button type="button" aria-label={t('Close')} onClick={onClose} className="-m-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface">
               <Icon name="close" />
             </button>
           )}

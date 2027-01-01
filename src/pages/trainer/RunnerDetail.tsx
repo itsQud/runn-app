@@ -12,7 +12,7 @@ import { SevenDays } from '../../components/runner/SevenDays';
 import { TodayCard } from '../../components/runner/TodayCard';
 import { OUTLOOK } from '../../components/runner/statusMeta';
 import { todayIso } from '../../lib/format';
-import { DemoBadge, ErrorNote, Icon, Loading, Page } from '../../components/ui';
+import { DemoBadge, ErrorNote, Icon, Loading, Page, PageHeader, PageTabs } from '../../components/ui';
 import { btn } from '../../components/styles';
 import { t } from '../../i18n/i18n';
 
@@ -73,11 +73,6 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
     }
   };
 
-  const initials = runner.name
-    .split(/\s+/)
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join('');
   const facts = [
     runner.isDemo ? t('Demo data') : connected ? t('Data from {sources}', { sources: connected }) : t('No data source connected'),
     insights.data?.goal && pred ? `${insights.data.goal.raceName} · ${OUTLOOK[pred.outlook].label}${pred.probability != null ? ` ${Math.round(pred.probability * 100)}%` : ''}` : null,
@@ -89,23 +84,17 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
   ].filter(Boolean);
 
   return (
-    <Page wide>
-      {/* Header: back to the roster, who this is, sync. Kept quiet: the section's main card is the accent. */}
-      <div className="space-y-2 md:space-y-3">
-        <a href={href.home} className="inline-flex items-center gap-1 text-xs md:text-sm font-label text-on-surface-variant hover:text-on-surface">
-          <Icon name="arrow_back" className="!text-[16px]" /> {t('Roster')}
-        </a>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 md:w-12 md:h-12 shrink-0 rounded-[9999px] bg-surface-container-high text-on-surface-variant flex items-center justify-center font-headline text-sm md:text-base">{initials}</span>
-            <div className="min-w-0">
-              <h1 className="font-headline text-xl md:text-3xl text-on-surface tracking-tight flex items-center gap-2">
-                <span className="truncate">{runner.name}</span> {runner.isDemo && <DemoBadge />}
-              </h1>
-              <p className="text-[11px] md:text-xs font-label text-on-surface-variant">{facts.join(' · ')}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-1">
+    <Page>
+      <PageHeader
+        eyebrow={
+          <a href={href.home} className="-my-3.5 inline-flex min-h-11 items-center align-top gap-1 hover:text-on-surface">
+            <Icon name="arrow_back" className="text-base" /> {t('Roster')}
+          </a>
+        }
+        title={<>{runner.name} {runner.isDemo && <span className="inline-flex h-0 items-center align-middle tracking-normal"><DemoBadge /></span>}</>}
+        subtitle={facts.join(' · ')}
+        actions={
+          <>
             {(runner.connections.garmin || runner.connections.suunto || runner.connections.whoop || runner.connections.oura) && (
               <SyncButton
                 runnerId={id}
@@ -117,31 +106,17 @@ export function RunnerDetail({ id, tab }: { id: string; tab: RunnerTab }) {
                 }}
               />
             )}
-            <button type="button" className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-lg sm:rounded-xl text-on-surface-variant hover:bg-surface-container-high" onClick={() => void remove()} aria-label={t('Remove runner from roster')} title={t('Remove runner from roster')}>
-              <Icon name="person_remove" className="!text-[18px] sm:!text-xl" />
+            <button type="button" className="grid h-11 w-11 place-items-center rounded-full text-on-surface-variant hover:bg-surface-container-high hover:text-error" onClick={() => void remove()} aria-label={t('Remove runner from roster')} title={t('Remove runner from roster')}>
+              <Icon name="person_remove" className="text-xl" />
             </button>
-          </div>
-        </div>
-        <ErrorNote message={removeError} />
-      </div>
+          </>
+        }
+      />
+      <ErrorNote message={removeError} />
 
-      <nav aria-label={t('Runner sections')} className="flex sm:gap-1 border-b border-outline-variant/20">
-        {TABS.map((item) => (
-          <a
-            key={item.tab}
-            href={href.runner(id, item.tab)}
-            aria-current={tab === item.tab ? 'page' : undefined}
-            className={`flex flex-1 sm:flex-none flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 px-1 sm:px-4 py-2 md:py-3 text-[11px] sm:text-sm font-label whitespace-nowrap border-b-2 -mb-px transition-colors ${
-              tab === item.tab ? 'border-primary text-primary font-semibold' : 'border-transparent text-on-surface-variant hover:text-on-surface'
-            }`}
-          >
-            <Icon name={item.icon} className="!text-[18px] md:!text-xl" filled={tab === item.tab} />
-            {item.label()}
-          </a>
-        ))}
-      </nav>
+      <PageTabs label={t('Runner sections')} tabs={TABS.map((x) => ({ key: x.tab, label: x.label(), icon: x.icon, href: href.runner(id, x.tab), active: tab === x.tab }))} />
 
-      <div key={key} className="space-y-4 md:space-y-8">
+      <div key={key} className="page-stack">
         {tab === 'today' && <RunnerToday id={id} units={runner.units} coachNote={t('Recover well.')} />}
         {tab === 'calendar' && (
           <>

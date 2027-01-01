@@ -123,7 +123,7 @@ export function GarminSyncCard({ planVersion = 0 }: { planVersion?: number }) {
             return (
               <li key={`${i.date}-${i.status}`} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
                 <span className="w-24 text-xs font-label text-on-surface-variant">{formatDate(i.date)}</span>
-                <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-label font-semibold ${m.cls}`}>
+                <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-label font-semibold ${m.cls}`}>
                   <Icon name={m.icon} className="text-sm" /> {m.label()}
                 </span>
                 <span className={`flex-1 min-w-0 text-sm font-label ${i.status === 'removed' ? 'line-through text-on-surface-variant' : 'text-on-surface'}`}>

@@ -6,7 +6,7 @@ import { useApi } from '../../lib/useApi';
 import { href } from '../../router';
 import { formatDate } from '../../lib/format';
 import { t } from '../../i18n/i18n';
-import { Card, ErrorNote, Icon, Loading } from '../../components/ui';
+import { Card, EmptyState, ErrorNote, Icon, Loading, MainCard } from '../../components/ui';
 import { btn, inputClass } from '../../components/styles';
 import { type Plan } from '../../lib/plans';
 import { StatusPill } from './MyPlans';
@@ -28,7 +28,7 @@ function Row({ plan, onChanged }: { plan: Plan; onChanged: () => void }) {
     }
   };
   return (
-    <div className="p-4 space-y-2">
+    <div className="card-pad space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="font-label font-semibold text-on-surface">{plan.style.name}</p>
@@ -71,15 +71,19 @@ export function AdminPlans() {
   const { data, error, reload } = useApi<{ plans: Plan[] }>('/api/admin/plans');
   if (!data) return error ? <ErrorNote message={error} /> : <Loading />;
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-body text-on-surface-variant max-w-3xl">{t('Plans waiting for review come first. Runners only see approved plans.')}</p>
-        <a href={href.newPlan} className={btn.primary}>
-          <Icon name="add" className="text-base" /> {t('New plan')}
-        </a>
-      </div>
+    <>
+      <MainCard
+        eyebrow={t('Waiting for review')}
+        value={data.plans.filter((p) => p.status === 'pending').length}
+        text={t('Plans waiting for review come first. Runners only see approved plans.')}
+        actions={
+          <a href={href.newPlan} className={btn.primary}>
+            <Icon name="add" className="text-base" /> {t('New plan')}
+          </a>
+        }
+      />
       {data.plans.length === 0 ? (
-        <p className="text-sm font-body text-on-surface-variant">{t('No plans yet')}</p>
+        <EmptyState icon="list_alt" title={t('No plans yet')} />
       ) : (
         <Card className="divide-y divide-outline-variant/30">
           {data.plans.map((p) => (
@@ -87,6 +91,6 @@ export function AdminPlans() {
           ))}
         </Card>
       )}
-    </div>
+    </>
   );
 }

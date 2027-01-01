@@ -33,19 +33,19 @@
 .ritmas-shell-header {
   position: sticky; top: 0; z-index: 30; min-height: 3.75rem;
   display: flex; align-items: center; justify-content: space-between; gap: .65rem;
-  padding-inline: clamp(.85rem, 3.75vw, 2.5rem);
+  padding-inline: 1rem;
   background: var(--color-surface, var(--ritmas-canvas));
   border-bottom: 1px solid color-mix(in srgb, var(--color-on-surface, var(--ritmas-ink)) 12%, transparent);
 }
 .ritmas-shell-account {
   display: flex; align-items: center; gap: .5rem; min-height: 44px;
   padding: .2rem .42rem .2rem .2rem; border-radius: 2rem;
-  font-size: .82rem; font-weight: 650; color: var(--color-on-surface, var(--ritmas-ink));
+  font-size: .875rem; font-weight: 650; color: var(--color-on-surface, var(--ritmas-ink));
 }
 .ritmas-shell-account:hover, .ritmas-shell-account[aria-expanded=true] { background: var(--color-surface-container, #eae8df); }
 .ritmas-shell-avatar {
   display: grid; place-items: center; height: 2rem; min-width: 2rem; border-radius: 50%;
-  font-size: .72rem; color: var(--color-on-secondary-container); background: var(--color-secondary-container);
+  font-size: .75rem; color: var(--color-on-secondary-container); background: var(--color-secondary-container);
 }
 .ritmas-shell-account-panel {
   position: absolute; z-index: 50; inset-inline-end: 0; top: calc(100% + .4rem);
@@ -71,7 +71,7 @@
 .ritmas-shell-tabs a {
   display: grid; place-items: center; align-content: center; gap: .22rem;
   min-height: 48px; min-width: 0; padding: .2rem .15rem; text-align: center;
-  font-size: clamp(.625rem, 2.6vw, .75rem); line-height: 1.15; font-weight: 560;
+  font-size: .75rem; line-height: 1.15; font-weight: 560;
   border-radius: .75rem; overflow-wrap: anywhere;
 }
 .ritmas-shell-tabs a[aria-current=page] { background: #324839; color: #fff; font-weight: 730; }
@@ -86,7 +86,7 @@
   .ritmas-shell-rail .ritmas-shell-logo { margin: 0 .4rem; width: max-content; }
   .ritmas-shell-context {
     margin: 2.7rem .65rem .75rem; color: #becbbf; text-transform: uppercase;
-    font-size: .625rem; line-height: 1.4; font-weight: 700; letter-spacing: .13em;
+    font-size: .75rem; line-height: 1.4; font-weight: 700; letter-spacing: .13em;
   }
   .ritmas-shell-rail-list { display: grid; gap: .25rem; }
   .ritmas-shell-rail-link {
@@ -96,10 +96,11 @@
   .ritmas-shell-rail-link[aria-current=page] { color: #fff; background: #324839; font-weight: 700; box-shadow: inset 2px 0 #b5c5a6; }
   .ritmas-shell-rail-link:hover { background: #344a3c; }
   .ritmas-shell-rail-foot { margin-top: auto; padding-top: 1rem; }
-  .ritmas-shell-privacy { display: inline-block; padding: .65rem; color: #becbbf; font-size: .7rem; text-underline-offset: .2em; }
+  .ritmas-shell-privacy { display: inline-block; padding: .65rem; color: #becbbf; font-size: .75rem; text-underline-offset: .2em; }
   .ritmas-shell-privacy:hover { text-decoration: underline; }
   .ritmas-shell-content { margin-left: var(--ritmas-rail); padding-bottom: 0; }
-  .ritmas-shell-stage { display: block; font-size: .8rem; font-weight: 720; color: var(--color-on-surface-variant, #536050); }
+  .ritmas-shell-header { padding-inline: 2.5rem; }
+  .ritmas-shell-stage { display: block; font-size: .875rem; font-weight: 720; color: var(--color-on-surface-variant, #536050); }
   .ritmas-shell-tabs, .ritmas-shell-account-admin { display: none; }
 }
 
@@ -135,20 +136,6 @@
 .ritmas-auth-action:disabled { opacity: .62; cursor: not-allowed; }
 .ritmas-auth-switch { font-weight: 720; color: var(--color-on-surface, var(--ritmas-ink)); text-decoration: underline; text-underline-offset: .2em; }
 .ritmas-auth-switch:hover { text-decoration-thickness: 2px; }
-.ritmas-settings-tab {
-  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
-  min-height: 44px; padding: .35rem clamp(.42rem, 2vw, .9rem); border-radius: .65rem;
-  font-size: .82rem; text-align: center;
-}
-.ritmas-settings-tab[aria-current=page] {
-  background: var(--color-surface-container-high, #e1e9d8); color: var(--color-on-surface, #253729);
-  font-weight: 720;
-}
-.ritmas-settings-tab:hover:not([aria-current]) { background: var(--color-surface-container-low, #f3f1e9); }
-.ritmas-profile-grid {
-  display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1rem; min-width: 0;
-}
-.ritmas-profile-grid > * { min-width: 0; }
 @media (min-width: 1024px) {
   .ritmas-auth { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
   .ritmas-auth-main { padding: clamp(2rem, 4vw, 4.5rem); }
@@ -172,9 +159,6 @@
   .ritmas-auth-headline strong { font-weight: 760; }
   .ritmas-auth-story-foot { font-size: .75rem; color: #e0eadb; max-width: 24rem; }
 }
-@media (min-width: 1180px) {
-  .ritmas-profile-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
-}
 
 html[data-theme='dark'] :is(.ritmas-shell, .ritmas-auth) {
   --ritmas-pine: #111d16;
@@ -192,3 +176,20 @@ html[data-theme='dark'] .ritmas-shell-period { color: var(--color-primary); }
 
 /* Record is a symbol-only destination, with a persistent accessible name. */
 .ritmas-shell-tabs a[data-record] .ritmas-shell-tab-icon{width:2.55rem;height:2.55rem;border-radius:50%;}
+
+/* One shell for runners, trainers and administrators. */
+.ritmas-shell .ritmas-shell-logo { font-size:1.75rem; font-style:italic; letter-spacing:-.065em; text-transform:lowercase; }
+.ritmas-shell .ritmas-shell-mark { display:none; }
+.ritmas-shell .ritmas-shell-period { color:var(--color-primary); }
+.ritmas-shell .ritmas-shell-rail { background:var(--color-surface); color:var(--color-on-surface); border-right:1px solid var(--color-outline-variant); }
+.ritmas-shell .ritmas-shell-context { color:var(--color-on-surface-variant); }
+.ritmas-shell .ritmas-shell-rail-link:hover { background:var(--color-surface-container-low); }
+.ritmas-shell .ritmas-shell-rail-link[aria-current=page],
+.ritmas-shell .ritmas-shell-tabs a[aria-current=page]:not([data-record]) { background:var(--color-ritmas-action); color:var(--color-ritmas-ink); box-shadow:none; }
+@media (min-width:768px) { .ritmas-shell .ritmas-shell-logo { font-size:2.25rem; } }
+
+/* Phone: the runner's sections that don't fit in the bottom menu. */
+.center-subnav { display:flex; gap:2px; overflow-x:auto; padding:.5rem; border-bottom:1px solid var(--color-outline-variant); scrollbar-width:none; }
+.center-subnav a { display:inline-flex; flex:1 0 auto; align-items:center; justify-content:center; min-height:44px; padding-inline:.625rem; border-radius:var(--radius-full); font-size:.875rem; white-space:nowrap; }
+.center-subnav a[aria-current=page] { background:var(--color-ritmas-action); color:var(--color-ritmas-ink); font-weight:700; }
+@media (min-width:768px) { .center-subnav { display:none; } }

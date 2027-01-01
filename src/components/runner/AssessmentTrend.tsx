@@ -39,7 +39,7 @@ export function AssessmentTrend({series,through,period,lt,units}:{series:Series;
       <span className="tabular-nums">{coverage} {l('tašk.','pts')} · {val(latest.value)}</span>
     </div>
     <div className="flex items-stretch gap-1">
-      <div className="flex shrink-0 flex-col justify-between py-1 text-[10px] tabular-nums text-on-surface-variant">
+      <div className="flex shrink-0 flex-col justify-between py-1 text-xs tabular-nums text-on-surface-variant">
         <span>{val(max)}</span>{max!==min&&<span>{val(min)}</span>}
       </div>
       <svg viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true" className="h-14 min-w-0 flex-1 text-primary">
@@ -49,7 +49,7 @@ export function AssessmentTrend({series,through,period,lt,units}:{series:Series;
         {graph.map(g=><circle key={g.p.date} cx={g.x} cy={g.y} r={g.p.date===selected.date?3.5:2.1} fill="currentColor"/>)}
       </svg>
     </div>
-    <div className="flex flex-wrap justify-between gap-1 text-[10px] text-on-surface-variant"><span>{first}</span><span>{through}</span></div>
+    <div className="flex flex-wrap justify-between gap-1 text-xs text-on-surface-variant"><span>{first}</span><span>{through}</span></div>
     {delta!=null&&<p className="tabular-nums">{l('Nuo pirmo iki paskutinio taško:','First to last:')} {difference(delta)}</p>}
     <label className="flex flex-wrap items-baseline justify-between gap-1">
       <span>{l('Matavimas','Observation')} <b>{val(selected.value)}</b></span>

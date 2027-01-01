@@ -2,13 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '../../i18n/i18n';
 import { Icon } from '../ui';
 
-export const inputClass =
-  'w-full rounded-lg bg-surface-container-low border border-outline-variant/40 px-3 py-2.5 font-body text-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/40';
-export const primaryButton =
-  'px-6 py-2.5 bg-primary text-on-primary rounded-full font-label text-sm font-semibold hover:bg-primary-container transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed';
-export const secondaryButton =
-  'px-5 py-2.5 bg-surface-container-high hover:bg-surface-variant text-on-surface rounded-full font-label text-sm transition-colors disabled:opacity-50';
-
 export function CopyValue({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   return (

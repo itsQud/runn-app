@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { num, t, useLang } from '../../i18n/i18n';
 import { api, errorText, type RaceForecast, type RaceForecastDistance, type RaceForecastEstimate } from '../../lib/api';
 import { formatDate, formatRaceTime, parseTime } from '../../lib/format';
-import { btn, inputClass } from '../styles';
+import { btn, hero, inputClass } from '../styles';
 import { Card, CardTitle, ErrorNote, Field } from '../ui';
 import { EstimateRange } from '../VisualEvidence';
 
@@ -53,7 +53,7 @@ export function ForecastEstimatePair({ row, goalDate }: { row: RaceForecastDista
   </div>;
 }
 
-export function RaceForecastPanel({ data, runnerId, reload }: { data: RaceForecast; runnerId: string; reload: () => void }) {
+export function RaceForecastPanel({ data, runnerId, reload, isHero }: { data: RaceForecast; runnerId: string; reload: () => void; isHero?: boolean }) {
   const lt=useLang()==='lt';
   const label=(a:string,b:string)=>lt?a:b;
   const [busy,setBusy] = useState(false);
@@ -88,16 +88,17 @@ export function RaceForecastPanel({ data, runnerId, reload }: { data: RaceForeca
     catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
   }
-  return <Card className="ritmas-progress-panel">
-    <CardTitle>{t('Personal race forecasts')}</CardTitle>
+  return <div className="page-stack"><Card className={isHero ? hero : 'card-pad'}>
+    {isHero ? <h2 className="main-card-title">{t('Personal race forecasts')}</h2> : <CardTitle>{t('Personal race forecasts')}</CardTitle>}
     <div className="grid gap-3 md:grid-cols-2">
-      {data.distances.map((row) => <section key={row.distanceM} className="min-w-0 rounded-xl border border-outline-variant p-3">
-        <h3 className="mb-2 font-semibold">{distanceLabel(row.distanceM)}</h3>
+      {data.distances.map((row) => <section key={row.distanceM} className="min-w-0 rounded-full border border-outline-variant p-4">
+        <h3 className="mb-2 font-headline text-base font-semibold">{distanceLabel(row.distanceM)}</h3>
         <ForecastEstimatePair row={row} goalDate={data.goalDate} />
       </section>)}
     </div>
-    {Boolean(data.savedComparisons?.length)&&<details className="mt-4 border-t border-outline-variant pt-3">
-      <summary className="cursor-pointer font-semibold">{label('Užfiksuotos prognozės ir finišai','Saved estimates and finishes')}</summary>
+    </Card>
+    {Boolean(data.savedComparisons?.length)&&<Card className="card-pad"><details>
+      <summary className="section-title min-h-11 cursor-pointer content-center">{label('Užfiksuotos prognozės ir finišai','Saved estimates and finishes')}</summary>
         <ul className="space-y-2 text-sm">{data.savedComparisons?.map(r=><li key={r.finishId} className="rounded-lg border border-outline-variant p-2.5">
           <strong>{longDate(r.raceDate)} · {distanceLabel(r.distanceM)}</strong>
           <div>{label('Faktinis finišas:','Actual finish:')} {formatRaceTime(r.actualSeconds)}</div>
@@ -106,16 +107,16 @@ export function RaceForecastPanel({ data, runnerId, reload }: { data: RaceForeca
               <>{formatRaceTime(Math.abs(r.snapshot.errorSeconds))} {r.snapshot.errorSeconds>0?label('lėčiau','slower'):label('greičiau','faster')} · {num(r.snapshot.absErrorPct,1)}%</>}</div>
           </>:<div className="text-on-surface-variant">{label('Šiam finišui tinkamo ankstesnio įverčio nėra.','No eligible earlier estimate for this finish.')}</div>}
         </li>)}</ul>
-    </details>}
-    <details className="mt-4 border-t border-outline-variant pt-3" open={!data.finishes.length || undefined}>
-      <summary className="cursor-pointer font-semibold">{t('Manage confirmed race finishes')}</summary>
+    </details></Card>}
+    <Card className="card-pad"><details open={!data.finishes.length || undefined}>
+      <summary className="section-title min-h-11 cursor-pointer content-center">{t('Manage confirmed race finishes')}</summary>
       <ErrorNote message={error} />
-      <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => void save(e)}>
+      <form className="mt-4 grid gap-4 sm:grid-cols-3" onSubmit={(e) => void save(e)}>
         <Field label={t('Race date')}><input name="date" type="date" max={data.asOf.slice(0,10)} required className={inputClass} /></Field>
         <Field label={t('Distance')}><select name="distance" className={inputClass}>{DISTANCES.map((d) => <option key={d} value={d}>{distanceLabel(d)}</option>)}</select></Field>
         <Field label={t('Official finish time')}><input name="time" placeholder="3:30:00" required className={inputClass} /></Field>
         <label className="flex items-start gap-2 text-sm sm:col-span-3"><input type="checkbox" name="confirmed" required />{t('This is a confirmed race result.')}</label>
-        <button type="submit" className={btn.primary} disabled={busy}>{t('Save race finish')}</button>
+        <button type="submit" className={`${btn.primary} sm:justify-self-start`} disabled={busy}>{t('Save race finish')}</button>
       </form>
       {data.finishes.length > 0 && <ul className="mt-4 space-y-2 text-sm">
         {data.finishes.map((r) => <li key={r.id} className="flex flex-wrap items-center gap-2">
@@ -123,6 +124,6 @@ export function RaceForecastPanel({ data, runnerId, reload }: { data: RaceForeca
           <button type="button" className={btn.ghost} disabled={busy} onClick={() => void remove(r.id)}>{t('Remove')}</button>
         </li>)}
       </ul>}
-    </details>
-  </Card>;
+    </details></Card>
+  </div>;
 }

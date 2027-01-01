@@ -30,10 +30,10 @@ function navItems(role: 'runner' | 'trainer', route: Route): NavItem[] {
     ...(isNativeRecordingPlatform() ? [{ label: getLang()==='lt'?'Įrašyti':'Record', icon: 'record', href: href.record, active: route.name === 'record' }] : []),
     { label: t('Activities'), icon: 'directions_run', href: href.activities, active: route.name === 'activities' },
     { label: t('Goal'), icon: 'flag', href: href.goal, active: route.name === 'goal' },
-    { label: t('Progress'), icon: 'hub', href: href.progress, active: route.name === 'progress' },
-    { label: getLang()==='lt'?'Atsigavimas':'Recovery', icon: 'verified', href: href.recovery, active: route.name === 'recovery' },
-    { label: getLang()==='lt'?'Prognozės':'Predictions', icon: 'sports', href: href.forecast, active: route.name === 'forecast' },
-    { label: getLang()==='lt'?'Varžybos':'Races', icon: 'flag', href: href.races, active: route.name === 'races' },
+    { label: t('Progress'), icon: 'monitoring', href: href.progress, active: route.name === 'progress' },
+    { label: getLang()==='lt'?'Atsigavimas':'Recovery', icon: 'bedtime', href: href.recovery, active: route.name === 'recovery' },
+    { label: getLang()==='lt'?'Prognozės':'Predictions', icon: 'timer', href: href.forecast, active: route.name === 'forecast' },
+    { label: getLang()==='lt'?'Varžybos':'Races', icon: 'emoji_events', href: href.races, active: route.name === 'races' },
     { label: t('Settings'), icon: 'settings', href: href.profile, active: route.name === 'profile' || route.name === 'coach' || route.name === 'level' || route.name === 'data-sources' || route.name === 'plans' || route.name === 'plan-edit' },
   ];
 }
@@ -126,7 +126,9 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   const sectionName = adminActive ? adminItem?.label : items.find((item) => item.active)?.label;
 
   return (
-    <div className="ritmas-shell min-h-screen" data-runner={me.role==='runner'}>
+    <div className="ritmas-shell min-h-screen">
+      {/* A button, not a link: the address after # is the page. */}
+      <button type="button" className="skip-link" onClick={() => document.getElementById('main')?.focus()}>{t('Skip to content')}</button>
       <nav aria-label={t('Main')} className="ritmas-shell-rail">
         <Logo />
         <p className="ritmas-shell-context">{me.role === 'trainer' ? t('Trainer workspace') : t('Runner workspace')}</p>
@@ -164,7 +166,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
           </div>
         </header>
         {me.role==='runner'&&<nav className="center-subnav" aria-label={getLang()==='lt'?'Progreso skiltys':'Progress sections'}>{items.filter(i=>[href.goal,href.recovery,href.forecast,href.races].includes(i.href)).map(i=><a key={i.href} href={i.href} aria-current={i.active?'page':undefined}>{i.label}</a>)}</nav>}
-        <main className="min-w-0 flex-1 flex flex-col">{children}</main>
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 flex flex-col outline-none">{children}</main>
         <footer className="md:hidden px-6 pt-2 pb-4 text-center text-xs text-on-surface-variant">
           <a href={href.privacy} className="hover:underline">{t('Privacy policy')}</a>
         </footer>

@@ -16,7 +16,7 @@ export const DAY_STATUS: Record<DayStatus, { label: string; icon: string; classN
 
 export const ACTIVITY_LABEL: Record<ActivityLabel, { label: string; icon: string; className: string }> = {
   on_plan: { get label() { return t('On plan'); }, icon: 'event_available', className: 'bg-secondary-container text-on-secondary-container' },
-  partial: { get label() { return t('Partly on plan'); }, icon: 'contrast', className: 'bg-[#ffe7c2] text-[#5c3b00]' },
+  partial: { get label() { return t('Partly on plan'); }, icon: 'contrast', className: 'bg-warning-container text-on-warning-container' },
   off_plan: { get label() { return t('Off plan'); }, icon: 'event_busy', className: 'bg-tertiary-fixed text-on-tertiary-fixed-variant' },
   not_evaluated: { get label() { return t('Not evaluated'); }, icon: 'history', className: 'bg-surface-container-high text-on-surface-variant' },
   cross_training: { get label() { return t('Cross-training'); }, icon: 'fitness_center', className: 'bg-surface-container-high text-on-surface-variant' },

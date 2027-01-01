@@ -13,9 +13,10 @@ const SHAPES: Record<string, string> = {
   expand_more: 'm6 9 6 6 6-6',
   person: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm-11 13v-1a7 7 0 1 1 14 0v1',
   logout: 'M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5m-1-8h11m-4-4 4 4-4 4',
-  sports: 'M3 12h9a4 4 0 1 1 4 4h-3l-5 4H3v-8Zm4 0V7h5l4 2h3m-9 7h3',
-  hub: 'M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM8 6l2 3m6-3-2 3m-6 9 2-3m6 3-2-3M8 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm12 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM8 19a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm12 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
-  verified: 'm5 12 4 4 10-10',
+  monitoring: 'M4 20V10m5.3 10v-6m5.4 6v-8M20 20V9M4 6l5.5 3.5L14 6l6-3',
+  bedtime: 'M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z',
+  timer: 'M20 13.5a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM12 9.5v4l2.5 1.5M9.5 2.5h5',
+  emoji_events: 'M7 4h10v5a5 5 0 0 1-10 0V4Zm0 2H4v1a4 4 0 0 0 3.5 4M17 6h3v1a4 4 0 0 1-3.5 4M12 14v5m-4 1h8',
 };
 export function RitmasIcon({ name, filled, className }: { name: string; filled?: boolean; className?: string }) {
   const shape = SHAPES[name];

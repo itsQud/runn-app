@@ -86,7 +86,7 @@ export function SocialButtons({ mode, role }: { mode: 'login' | 'signup'; role: 
         ) : (
           <button key={it.id} type="button" disabled title={t('This sign-in option is not set up yet.')} className={`${base} ${it.cls} cursor-not-allowed opacity-45`}>
             {it.logo} {it.label}
-            {providers && <span className="text-[11px] font-normal opacity-80">{t('not set up yet')}</span>}
+            {providers && <span className="text-xs font-normal opacity-80">{t('not set up yet')}</span>}
           </button>
         );
       })}

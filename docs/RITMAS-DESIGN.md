@@ -22,6 +22,15 @@ These links are first-party product material; not a claim that we tested authent
 - The editorial image embeds an optimized WebP in public/landing/ritmas-dawn.svg; the graphic is generated for RUNN and is not an event photograph.
 - Fonts are served first-party to avoid blank labels, raw ligature text and remote font requests. Lexend/Manrope ship Latin and Latin Extended (including Lithuanian); see public/fonts for licenses. Material Symbols Outlined is a subset covering the app's current icon names. When adding an icon, regenerate the subset against the current frontend strings or use the existing inline SVG pictogram component.
 
+## One layout for signed-in pages (standing requirement)
+
+Build every signed-in page from `Page`, `PageHeader`, `PageTabs`, `MainCard` and `Card` in `src/components/ui.tsx`.
+Widths, gaps, card padding, corners, type sizes and control height are tokens in `src/components/pages.css`; don't set them per page.
+
+- Each page has exactly one lime main card: what the page is about, its key figure and the next step.
+- A dialog opened from a main card is rendered outside it, because the card redefines the colour tokens.
+- Buttons and fields are at least 44 px high, text at least 12 px.
+
 ## Graphics first, text last (standing requirement)
 
 Applies to implementation, review and maintenance on every RUNN screen (phone first), including all new analytical engines. Do not remove calculations, source facts, warnings, actions, or access controls to simplify the view.

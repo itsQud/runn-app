@@ -9,8 +9,8 @@ import { addDays, formatDate, todayIso } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { href } from '../../router';
 import { num, t } from '../../i18n/i18n';
-import { Card, CardTitle, ErrorNote, Icon, Loading } from '../ui';
-import { btn, btnCompact, hero, SERIES } from '../styles';
+import { Card, CardTitle, ErrorNote, Icon, Loading, MainCard } from '../ui';
+import { btn, hero, SERIES } from '../styles';
 import { NoticeCard } from '../NoticeCard';
 import { SleepPanel } from './SleepPanel';
 
@@ -191,7 +191,7 @@ function Stat({
         open ? 'bg-surface-container ring-1 ring-outline-variant' : empty ? 'bg-surface-container-high/60 opacity-60' : 'bg-surface-container-low hover:bg-surface-container'
       }`}
     >
-      <p className="flex items-center gap-1 text-[11px] md:text-xs font-label text-on-surface-variant">
+      <p className="flex items-center gap-1 text-xs font-label text-on-surface-variant">
         <Icon name={m.icon} className="!text-[14px] md:!text-base" /> <span className="truncate">{m.label()}</span>
         <Icon name={open ? 'expand_less' : 'expand_more'} className="ml-auto !text-[16px] md:!text-lg" />
       </p>
@@ -199,9 +199,9 @@ function Stat({
         {empty ? <span className="font-label text-xs text-on-surface-variant">{t('no data')}</span> : m.fmt(value)}
         {off && <Icon name="error" filled className="ml-1 !text-[15px] md:!text-base text-on-surface-variant align-middle" />}
       </p>
-      {note && !empty && <p className="text-[11px] font-label text-on-surface-variant">{note}</p>}
+      {note && !empty && <p className="text-xs font-label text-on-surface-variant">{note}</p>}
       {!empty && (c.day != null || c.week != null) && (
-        <p className="mt-1.5 border-t border-outline-variant/40 pt-1.5 text-[10px] md:text-[11px] leading-snug font-label text-on-surface-variant tabular-nums">
+        <p className="mt-1.5 border-t border-outline-variant/40 pt-1.5 text-xs leading-snug font-label text-on-surface-variant tabular-nums">
           {c.day != null && <span className="block">{t('{d} vs the day before', { d: m.delta(c.day) })}</span>}
           {c.week != null && <span className="block">{t('{d} vs last week', { d: m.delta(c.week) })}</span>}
         </p>
@@ -287,7 +287,7 @@ function MetricChart({ m, r, s, points, source }: { m: Metric; r: Readiness; s: 
           );
         })}
       </svg>
-      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-label text-on-surface-variant">
+      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-label text-on-surface-variant">
         {ref && <span>{ref.label}</span>}
         {missing > 0 && (
           <span className="inline-flex items-center gap-1">
@@ -366,14 +366,10 @@ export function RecoveryCard({
   if (!r) {
     // Nothing from this morning: say why, briefly (runner only; trainers don't need the nudge).
     if (!self) return null;
-    return (
-      <NoticeCard
-        icon="bedtime"
-        title={t('Sleep and recovery')}
-        text={sources.length ? t('No sleep data from last night yet. Wear your watch or ring to bed and sync in the morning.') : t('Connect Garmin, WHOOP or an Oura Ring and Runn will take your sleep, resting heart rate and HRV into account.')}
-        action={sources.length ? undefined : { href: href.dataSources, label: t('Connect') }}
-      />
-    );
+    const why = sources.length ? t('No sleep data from last night yet. Wear your watch or ring to bed and sync in the morning.') : t('Connect Garmin, WHOOP or an Oura Ring and Runn will take your sleep, resting heart rate and HRV into account.');
+    const connect = sources.length ? undefined : { href: href.dataSources, label: t('Connect') };
+    if (!isHero) return <NoticeCard icon="bedtime" title={t('Sleep and recovery')} text={why} action={connect} />;
+    return <MainCard eyebrow={t('This morning')} title={t('Sleep and recovery')} text={why} actions={connect && <a href={connect.href} className={btn.primary}>{connect.label}</a>} />;
   }
 
   const lvl = LEVEL[r.level];
@@ -391,12 +387,12 @@ export function RecoveryCard({
   };
 
   return (
-    <Card className={isHero ? `p-4 md:p-7 ${hero}` : 'p-4 md:p-6'}>
+    <Card className={isHero ? hero : 'card-pad'}>
       <CardTitle>
         <span className="inline-flex items-center gap-1.5">
           {t('Sleep and recovery')}
           <span
-            className={`ml-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] md:text-xs font-label font-semibold ${
+            className={`ml-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-label font-semibold ${
               r.level === 'good' ? 'bg-primary/10 text-primary' : 'bg-error-container text-on-error-container'
             }`}
           >
@@ -418,17 +414,17 @@ export function RecoveryCard({
             ))}
           </ul>
           {!self && (
-            <p className="mt-2 text-[11px] md:text-xs font-label text-on-surface-variant">{t('The runner sees this too. Consider an easier day.')}</p>
+            <p className="mt-2 text-xs font-label text-on-surface-variant">{t('The runner sees this too. Consider an easier day.')}</p>
           )}
           {self && hardToday && !todayFlagged && (
-            <button type="button" className={`${btn.secondary} ${btnCompact} mt-3`} disabled={busy} onClick={() => void makeEasy()}>
+            <button type="button" className={`${btn.secondary} mt-3`} disabled={busy} onClick={() => void makeEasy()}>
               <Icon name="battery_3_bar" className="!text-[16px]" /> {t('Make today easy instead of “{title}”', { title: hardToday })}
             </button>
           )}
           <ErrorNote message={error ?? undefined} />
         </div>
       )}
-      <p className="mt-2 text-[10px] md:text-[11px] font-label text-on-surface-variant">
+      <p className="mt-2 text-xs font-label text-on-surface-variant">
         {t('From {source}, morning of {date}. Compared with the last four weeks.', { source, date: formatDate(r.date, { month: 'long', day: 'numeric' }) })}
       </p>
     </Card>

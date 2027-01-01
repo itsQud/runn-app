@@ -11,7 +11,7 @@ import { href } from '../../router';
 import { num, t } from '../../i18n/i18n';
 import { planFacts } from '../../lib/planDiff';
 import { ParticleOrb } from '../ParticleOrb';
-import { Card, ErrorNote, Field, Icon, Loading, Modal } from '../ui';
+import { Card, ErrorNote, Field, Icon, Loading, MainCard, Modal } from '../ui';
 import { btn, inputClass } from '../styles';
 import { PlanWeeks } from '../../pages/runner/PlanWeeks';
 import { useMe } from '../../auth/AuthContext';
@@ -755,21 +755,18 @@ export function PlanHeader({ runnerId, self, onChanged }: { runnerId: string; se
 
   return (
     <>
-      <Card className="p-4 space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <Icon name="route" className="text-2xl text-primary" />
-          <div className="min-w-0 flex-1 basis-48">
-            <p className="text-[11px] font-label font-bold uppercase tracking-widest text-primary">{self ? t('Your plan') : t('Plan')}</p>
-            <p className="font-headline text-on-surface break-words">{s.plan.name}</p>
-            {facts.length > 0 && <p className="text-xs font-label text-on-surface-variant">{facts.join(' · ')}</p>}
-          </div>
-          {(self || !p) && (
-            <button type="button" className={`${btn.secondary} w-full sm:w-auto`} onClick={() => setExploring(true)} disabled={Boolean(s.needsApproval && self && p)}>
+      <MainCard
+        eyebrow={self ? t('Your plan') : t('Plan')}
+        title={s.plan.name}
+        text={facts.length > 0 ? facts.join(' · ') : undefined}
+        actions={
+          (self || !p) && (
+            <button type="button" className={btn.primary} onClick={() => setExploring(true)} disabled={Boolean(s.needsApproval && self && p)}>
               <Icon name="storefront" className="text-base" /> {self ? t('Explore plans') : t('Apply a plan')}
             </button>
-          )}
-        </div>
-
+          )
+        }
+      >
         {self && !s.block && <p className="text-sm font-label text-on-surface-variant">{t('This plan has no weeks in your calendar yet. Open it in the plan list and activate it.')}</p>}
         {s.updateAvailable && <p className="text-sm font-label text-on-surface-variant">{t('A newer version of this plan is out.')}</p>}
         {s.retired && <p className="text-sm font-label text-on-surface-variant">{t('This plan is no longer in the marketplace. Your sessions stay as they are.')}</p>}
@@ -814,7 +811,7 @@ export function PlanHeader({ runnerId, self, onChanged }: { runnerId: string; se
           </p>
         )}
         <ErrorNote message={error} />
-      </Card>
+      </MainCard>
       {exploring && <Marketplace runnerId={runnerId} mode={mode} onClose={() => setExploring(false)} onChanged={changed} />}
       {reviewing && (
         <RequestReview
@@ -839,8 +836,8 @@ export function TrainerRequestsCard() {
   if (!data?.requests.length) return null;
   return (
     <>
-      <Card className="p-4 space-y-2">
-        <p className="text-[11px] font-label font-bold uppercase tracking-widest text-primary">{t('Plan requests')}</p>
+      <Card className="card-pad space-y-2">
+        <h2 className="section-title">{t('Plan requests')}</h2>
         <ul className="divide-y divide-outline-variant/20">
           {data.requests.map((r) => (
             <li key={r.id} className="py-2 flex flex-wrap items-center gap-3">

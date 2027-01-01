@@ -7,7 +7,7 @@ import { api, errorText } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
 import { locale, num, t, tn } from '../../i18n/i18n';
 import { ParticleOrb } from '../../components/ParticleOrb';
-import { Card, CardTitle, ErrorNote, Icon, Loading } from '../../components/ui';
+import { Card, CardTitle, ErrorNote, Icon, Loading, MainCard } from '../../components/ui';
 import { btn } from '../../components/styles';
 
 type Kind = 'sync' | 'claude';
@@ -107,25 +107,10 @@ function Details({ id }: { id: number }) {
   );
 }
 
-function Summary({ kind, summary, days, setDays }: { kind: Kind; summary: LogPage['summary']; days: number; setDays: (d: number) => void }) {
+function Summary({ kind, summary }: { kind: Kind; summary: LogPage['summary'] }) {
   return (
-    <Card className="p-6 overflow-x-auto">
-      <CardTitle
-        action={
-          <div className="flex gap-1">
-            {[1, 7, 30].map((d) => (
-              <button key={d} type="button" onClick={() => setDays(d)} className={`${btn.ghost} ${d === days ? 'bg-primary-fixed/60' : ''}`}>
-                {d === 1 ? t('24 h') : t('{n} days (log)', { n: d })}
-              </button>
-            ))}
-          </div>
-        }
-      >
-        {kind === 'claude' ? t('Claude requests by kind') : t('Sync requests by kind')}
-      </CardTitle>
-      <p className="mb-3 text-sm font-body text-on-surface-variant">
-        {t('{n} requests, {e} failed', { n: num(summary.total), e: num(summary.errors) })}
-      </p>
+    <Card className="card-pad overflow-x-auto">
+      <CardTitle>{kind === 'claude' ? t('Claude requests by kind') : t('Sync requests by kind')}</CardTitle>
       {summary.rows.length === 0 ? (
         <p className="text-sm font-body text-on-surface-variant">{t('No requests in this period.')}</p>
       ) : (
@@ -197,13 +182,24 @@ export function RequestLogs({ kind }: { kind: Kind }) {
   };
 
   return (
-    <div className="space-y-6">
-      <p className="text-sm font-body text-on-surface-variant">
-        {kind === 'claude'
+    <>
+      <MainCard
+        eyebrow={t('Requests')}
+        badge={
+          <div className="flex gap-1">
+            {[1, 7, 30].map((d) => (
+              <button key={d} type="button" aria-pressed={d === days} onClick={() => setDays(d)} className={d === days ? btn.primary : btn.ghost}>
+                {d === 1 ? t('24 h') : t('{n} days (log)', { n: d })}
+              </button>
+            ))}
+          </div>
+        }
+        value={num(data.summary.total)}
+        text={<><p className="font-semibold text-on-surface">{t('{n} failed', { n: num(data.summary.errors) })}</p>{kind === 'claude'
           ? t('Every request sent to Claude: what it asked, what came back, and how many times it had to be sent. Kept for 30 days.')
-          : t('Every request a sync sent to connected services: what was asked, what came back, and which retry it was. Kept for 30 days; tokens and passwords are never stored.')}
-      </p>
-      <Summary kind={kind} summary={data.summary} days={days} setDays={setDays} />
+          : t('Every request a sync sent to connected services: what was asked, what came back, and which retry it was. Kept for 30 days; tokens and passwords are never stored.')}</>}
+      />
+      <Summary kind={kind} summary={data.summary} />
       <Card className="overflow-x-auto">
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-outline-variant/40">
           <label className="inline-flex items-center gap-2 text-sm font-label text-on-surface">
@@ -246,7 +242,7 @@ export function RequestLogs({ kind }: { kind: Kind }) {
           </div>
         )}
       </Card>
-    </div>
+    </>
   );
 }
 

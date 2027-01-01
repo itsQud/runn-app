@@ -73,7 +73,7 @@ function compactDistance(distanceM: number, units: 'km' | 'mi'): string {
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-surface-container-low px-3 py-2">
-      <p className="text-[11px] font-medium text-on-surface-variant">{label}</p>
+      <p className="text-xs font-medium text-on-surface-variant">{label}</p>
       <p className="mt-0.5 font-semibold tabular-nums">{value}</p>
     </div>
   );
@@ -148,7 +148,7 @@ export function PlanWeeks({ plan }: { plan: Pick<AiPlan, 'weeks' | 'workouts' | 
                   }
                 >
                   <Icon name={KIND_META[w.kind].icon} style={{ fontSize: 17 }} />
-                  <span className="max-w-full truncate px-0.5 text-[9px] font-semibold leading-none tabular-nums">
+                  <span className="max-w-full truncate px-0.5 text-xs font-semibold leading-none tabular-nums">
                     {time ?? distance}
                   </span>
                 </button>
@@ -210,19 +210,19 @@ export function PlanWeeks({ plan }: { plan: Pick<AiPlan, 'weeks' | 'workouts' | 
 
           {selectedWeekByStart?.focus && (
             <div>
-              <p className="text-[11px] font-medium text-on-surface-variant">{t('Week focus')}</p>
+              <p className="text-xs font-medium text-on-surface-variant">{t('Week focus')}</p>
               <p className="text-sm">{stored(selectedWeekByStart.focus)}</p>
             </div>
           )}
 
           <div>
-            <p className="text-[11px] font-medium text-on-surface-variant">{t('Purpose')}</p>
+            <p className="text-xs font-medium text-on-surface-variant">{t('Purpose')}</p>
             <p className="text-sm">{PURPOSE[selected.kind]()}</p>
           </div>
 
           {selected.notes && (
             <div>
-              <p className="text-[11px] font-medium text-on-surface-variant">{t('How to run it')}</p>
+              <p className="text-xs font-medium text-on-surface-variant">{t('How to run it')}</p>
               <p className="text-sm leading-relaxed">{stored(selected.notes)}</p>
             </div>
           )}

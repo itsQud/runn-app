@@ -3,7 +3,7 @@ import { useAuth, useMe } from '../../auth/AuthContext';
 import { api, errorText, type Units } from '../../lib/api';
 import { PlanCatalog } from '../plans/PlanCatalog';
 import { RunnerLevelCard } from '../../components/runner/RunnerLevelCard';
-import { Card, CardTitle, ErrorNote, Field, Icon, Page, PageHeader } from '../../components/ui';
+import { Card, CardTitle, ErrorNote, Field, Icon, MainCard, Page, PageHeader } from '../../components/ui';
 import { href } from '../../router';
 import { useSection } from '../../lib/sections';
 import { btn, inputClass } from '../../components/styles';
@@ -37,9 +37,9 @@ function ProfileCard() {
   };
 
   return (
-    <Card className="p-4 sm:p-6">
-      <CardTitle>{t('Profile')}</CardTitle>
-      <form onSubmit={submit} className="space-y-4 max-w-lg">
+    <Card className="card-pad">
+      <CardTitle>{t('Your details')}</CardTitle>
+      <form onSubmit={submit} className="grid items-start gap-x-6 gap-y-4 md:grid-cols-2">
         <Field label={t('Name')}>
           <input className={inputClass} required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
@@ -48,14 +48,13 @@ function ProfileCard() {
         </Field>
         <fieldset>
           <legend className="text-sm font-label font-semibold text-on-surface mb-2">{t('Distance units')}</legend>
-          <div className="inline-flex max-w-full flex-wrap rounded-xl bg-surface-container p-1">
+          <div className="ritmas-segment">
             {(['km', 'mi'] as const).map((u) => (
               <button
                 key={u}
                 type="button"
                 aria-pressed={units === u}
                 onClick={() => setUnits(u)}
-                className={`min-h-11 px-4 py-1.5 rounded-lg text-sm font-label ${units === u ? 'bg-surface-container-lowest shadow-sm text-on-surface font-semibold' : 'text-on-surface-variant'}`}
               >
                 {u === 'km' ? t('Kilometres') : t('Miles')}
               </button>
@@ -68,9 +67,9 @@ function ProfileCard() {
             <span className="block text-xs font-body text-on-surface-variant">{t('Improves the fitness estimate. Leave empty to use the highest heart rate from your recent activities.')}</span>
           </Field>
         )}
-        <ErrorNote message={error} />
-        <div className="flex items-center gap-3">
-          <button type="submit" className={`${btn.primary} min-h-11`} disabled={busy}>
+        <div className="flex flex-wrap items-center gap-3 md:col-span-2">
+          <ErrorNote message={error} />
+          <button type="submit" className={btn.primary} disabled={busy}>
             {busy ? t('Saving…') : t('Save')}
           </button>
           {saved && (
@@ -104,13 +103,13 @@ function PersonalTrainer() {
     }
   };
   return (
-    <div className="rounded-2xl border border-outline-variant/40 p-5 flex flex-col gap-3">
-      <div className="flex items-center gap-3">
+    <Card className="card-pad flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <span className="w-11 h-11 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant flex items-center justify-center">
           <Icon name="sports" />
         </span>
-        <div className="flex-1 min-w-0">
-          <p className="font-label font-semibold text-on-surface">{coach ? coach.name : t('Personal trainer')}</p>
+        <div className="flex-1 basis-48 min-w-0">
+          <h2 className="section-title">{coach ? coach.name : t('Personal trainer')}</h2>
           <p className="text-sm font-body text-on-surface-variant">
             {coach ? t('Your trainer manages your plan and goal and can see your activities and availability.') : t('Got an invite code from your trainer? They’ll write your plan and see your training.')}
           </p>
@@ -132,7 +131,7 @@ function PersonalTrainer() {
             e.preventDefault();
             void run(() => joinCoach(code));
           }}
-          className="flex gap-2"
+          className="flex max-w-lg gap-2"
         >
           <input
             className={`${inputClass} uppercase tracking-[0.2em] font-headline`}
@@ -148,7 +147,7 @@ function PersonalTrainer() {
         </form>
       )}
       <ErrorNote message={error} />
-    </div>
+    </Card>
   );
 }
 
@@ -168,25 +167,12 @@ function StillPayingNote() {
     }
   };
   return (
-    <div className="rounded-2xl border border-outline-variant/40 p-5 space-y-3">
+    <Card className="card-pad space-y-4">
       <p className="font-body text-on-surface">{t('Your subscription is no longer offered, but the monthly payment is still on.')}</p>
       <button type="button" className={btn.primary} disabled={busy} onClick={() => void cancel()}>
         {t('Cancel the payment')}
       </button>
       <ErrorNote message={error} />
-    </div>
-  );
-}
-
-export function CoachCard() {
-  const me=useMe();
-  return (
-    <Card className="p-6">
-      <div className="space-y-4">
-        {me.stillPaying && <StillPayingNote />}
-        <PlanCatalog />
-        <PersonalTrainer />
-      </div>
     </Card>
   );
 }
@@ -196,7 +182,7 @@ function InviteCodeCard() {
   const { newInviteCode } = useAuth();
   const [busy, setBusy] = useState(false);
   return (
-    <Card className="p-6">
+    <Card className="card-pad">
       <CardTitle>{t('Invite code')}</CardTitle>
       <p className="text-sm font-body text-on-surface-variant mb-4">{t('Runners enter this code in their settings to join your roster.')}</p>
       <div className="flex flex-wrap items-center gap-3">
@@ -227,19 +213,20 @@ export function ProfileSettings() {
     <Page>
       <PageHeader eyebrow={t('Settings')} title={t('Profile')} />
       <SettingsTabs active="profile" />
-      <div className="ritmas-profile-grid">
-        <ProfileCard />
-        <div className="grid min-w-0 content-start gap-4">
-          {me.role === 'runner' && (
-            <a href={href.welcome} className="flex items-center gap-3 min-w-0 min-h-14 rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-4 text-sm font-label text-on-surface hover:bg-surface-container-low">
-              <Icon name="quiz" className="text-xl text-primary" />
-              <span className="flex-1">{t('Update my answers (level, goal, days)')}</span>
-              <Icon name="chevron_right" className="text-lg text-on-surface-variant" />
+      <MainCard
+        eyebrow={me.role === 'runner' ? t('Runner') : t('Trainer')}
+        title={me.name}
+        text={me.email}
+        actions={
+          me.role === 'runner' && (
+            <a href={href.welcome} className={btn.primary}>
+              <Icon name="quiz" className="text-lg" /> {t('Update my answers (level, goal, days)')}
             </a>
-          )}
-          {me.role !== 'runner' && <InviteCodeCard />}
-        </div>
-      </div>
+          )
+        }
+      />
+      <ProfileCard />
+      {me.role !== 'runner' && <InviteCodeCard />}
     </Page>
   );
 }
@@ -259,11 +246,14 @@ export function LevelPage() {
 
 /** Settings → Trainer: the plan catalog and the personal trainer. */
 export function CoachPage() {
+  const me = useMe();
   return (
     <Page>
       <PageHeader eyebrow={t('Settings')} title={t('How you get your training')} />
       <SettingsTabs active="coach" />
-      <CoachCard />
+      {me.stillPaying && <StillPayingNote />}
+      <PlanCatalog />
+      <PersonalTrainer />
     </Page>
   );
 }

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useIntegrations, type OuraReturn } from '../../integrations/IntegrationsContext';
-import { CopyValue, DoneBlock, ErrorNote, inputClass, primaryButton, secondaryButton, Wizard } from './Wizard';
+import { CopyValue, DoneBlock, ErrorNote, Wizard } from './Wizard';
+import { btn, inputClass } from '../styles';
 import { t } from '../../i18n/i18n';
 
 type Step = 'setup' | 'signin' | 'done';
@@ -58,30 +59,30 @@ export function OuraWizard({ onClose, returned }: { onClose: () => void; returne
       footer={
         step === 'setup' ? (
           <>
-            <button type="button" className={secondaryButton} onClick={onClose}>
+            <button type="button" className={btn.secondary} onClick={onClose}>
               {t('Cancel')}
             </button>
-            <button type="submit" form="oura-setup" className={primaryButton} disabled={busy}>
+            <button type="submit" form="oura-setup" className={btn.primary} disabled={busy}>
               {busy ? t('Checking…') : t('Next')}
             </button>
           </>
         ) : step === 'signin' ? (
           <>
             {showSetupStep ? (
-              <button type="button" className={secondaryButton} disabled={busy} onClick={() => setStep('setup')}>
+              <button type="button" className={btn.secondary} disabled={busy} onClick={() => setStep('setup')}>
                 {t('Back')}
               </button>
             ) : (
-              <button type="button" className={secondaryButton} onClick={onClose}>
+              <button type="button" className={btn.secondary} onClick={onClose}>
                 {t('Cancel')}
               </button>
             )}
-            <button type="button" data-autofocus onClick={goToOura} disabled={busy} className={primaryButton}>
+            <button type="button" data-autofocus onClick={goToOura} disabled={busy} className={btn.primary}>
               {busy ? t('Opening Oura…') : t('Continue to Oura')}
             </button>
           </>
         ) : (
-          <button type="button" data-autofocus className={primaryButton} onClick={onClose}>
+          <button type="button" data-autofocus className={btn.primary} onClick={onClose}>
             {t('Finish')}
           </button>
         )

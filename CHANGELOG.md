@@ -18,6 +18,8 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Spalvų temų pasirinkimas nustatymuose. Visi mato vieną tamsią RUNN temą; šviesaus ir tamsaus režimo jungiklį pridėsime vėliau.
 
 ### Fixed
+- Telefone matomi visi meniu, nustatymų ir administravimo skirtukai bei puslapių pavadinimai, mygtukai nebeuždengia teksto, o smulkiausias tekstas ne mažesnis nei 12 px.
+- Pažangos, atsigavimo, prognozių ir varžybų ikonos meniu skiriasi ir atitinka puslapį. Laisvadienį vietoj „Peržiūrėti treniruotę“ rodoma „Atidaryti planą“.
 - Kol planas derinamas ar įrašomas, jo lango uždaryti negalima, todėl paruoštas planas nebedingsta.
 - Kalendorius lengviau skaitomas: ryškesni treniruočių taškai ir būsenų ženklai, didesni dienų pavadinimai, telefone matomas visas plano pavadinimas ir mygtukai telpa į mažiau vietos.
 - Nubėgus daugiau, nei suplanuota, treniruotė laikoma pilnai atlikta, o ne atlikta iš dalies.
@@ -27,6 +29,9 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Bėgimo lygio kortelėse ženkliukas „Įvertinimas“ ir tekstas nebeišlenda už rėmelio.
 
 ### Changed
+- Visi prisijungusio bėgiko, trenerio ir administratoriaus puslapiai vienodi: tas pats plotis, antraštės, šriftai, kortelių kampai, tarpai ir mygtukų aukštis.
+- Kiekvienas puslapis turi vieną pagrindinę žalią kortelę su svarbiausiu skaičiumi ar veiksmu.
+- „Šiandien“ atsigavimo kortelėje iškart matomas miegas, ramybės pulsas ir HRV.
 - „Šiandien“ kortelės žiedas sudarytas iš judančių dalelių: kuo daugiau kilometrų tą dieną, tuo smarkiau jos daužosi viena į kitą. Laisvadienį jos vos juda. Kas įrenginyje išjungęs animacijas, mato nejudantį žiedą.
 - Visur, kur programėlė kažką krauna, vietoj senos ikonos sukasi rutulys iš dalelių su „runn.“ viduje. Jį galima paliesti, suspausti ir įsukti. Kas įrenginyje išjungęs animacijas, mato nejudantį rutulį.
 - Rutulys iš dalelių rodomas ir tada, kai planas derinamas prie bėgiko, taip pat kraunant atsigavimą, tikslą ir senesnes veiklas.

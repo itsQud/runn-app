@@ -1,0 +1,82 @@
+/* One layout for every signed-in page: the same width, gaps, card padding, corners, type sizes and control
+   height. Pages are built from <Page>, <PageHeader>, <PageTabs>, <MainCard> and <Card> in ui.tsx. */
+:root {
+  --page-width: 80rem;
+  --page-gap: 1rem;
+  --card-pad: 1rem;
+  --card-radius: 1rem;
+  --control-height: 2.75rem;
+  --type-title: 1.75rem;
+  --type-main: 1.5rem;
+  --type-section: 1.125rem;
+  --type-value: 2.5rem;
+}
+@media (min-width: 768px) {
+  :root { --page-gap: 1.5rem; --card-pad: 1.5rem; --type-title: 2.5rem; --type-main: 1.75rem; --type-section: 1.25rem; --type-value: 3.5rem; }
+}
+
+.page { display:flex; flex-direction:column; gap:var(--page-gap); flex:1; width:100%; max-width:var(--page-width); margin-inline:auto; padding:var(--page-gap) 1rem; }
+.page > * { min-width:0; }
+@media (min-width: 768px) { .page { padding:2.5rem; } }
+.page-stack { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--page-gap); min-width:0; }
+.page-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--page-gap); min-width:0; }
+@media (min-width: 1024px) { .page-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+.page-head { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:1rem; }
+.page-head > div:first-child { flex:1 1 14rem; min-width:0; }
+.page-eyebrow { min-height:1rem; margin-bottom:.5rem; color:var(--color-on-surface-variant); font:600 .75rem/1rem var(--font-label); letter-spacing:.12em; text-transform:uppercase; }
+.page-title { color:var(--color-on-surface); font:600 var(--type-title)/1.15 var(--font-headline); letter-spacing:-.03em; overflow-wrap:anywhere; text-wrap:balance; }
+.page-subtitle { margin-top:.5rem; color:var(--color-on-surface-variant); font-size:.875rem; line-height:1.5; }
+.section-title { color:var(--color-on-surface); font:600 var(--type-section)/1.3 var(--font-headline); letter-spacing:-.02em; overflow-wrap:anywhere; }
+
+.card { min-width:0; border:1px solid var(--color-outline-variant); border-radius:var(--card-radius); }
+.card-pad { padding:var(--card-pad); }
+
+/* Sections inside a page (settings, admin, a trainer's view of a runner). */
+.page-tabs { display:flex; flex-wrap:wrap; gap:.25rem; }
+.page-tabs > a { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; min-height:var(--control-height); padding:.375rem .875rem; border-radius:var(--radius-full); color:var(--color-on-surface-variant); font-size:.875rem; white-space:nowrap; }
+.page-tabs > a:hover { background:var(--color-surface-container-low); color:var(--color-on-surface); }
+.page-tabs > a[aria-current=page] { background:var(--color-surface-container-high); color:var(--color-on-surface); font-weight:700; }
+.page-tabs .material-symbols-outlined { font-size:1.25rem; }
+@media (max-width: 767px) {
+  .page-tabs { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
+  .page-tabs[data-few] { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); overflow:visible; }
+  .page-tabs[data-few] > a { flex-direction:column; justify-content:flex-start; gap:.25rem; padding:.5rem .125rem; font-size:.75rem; line-height:1.2; text-align:center; white-space:normal; }
+}
+
+/* The one main card of a page: the brand's lime with dark ink. It redefines the colour tokens, so
+   buttons, fields, figures and charts placed inside stay readable without their own variants. */
+.main-card {
+  --color-on-surface:#10251c; --color-on-surface-variant:#36482a; --color-on-background:#10251c;
+  --color-primary:#10251c; --color-on-primary:#f1fbd2; --color-primary-fixed:#c4e04f; --color-on-primary-fixed:#10251c; --color-on-primary-fixed-variant:#10251c;
+  --color-primary-container:#2d4a35; --color-on-primary-container:#f1fbd2;
+  --color-surface:#e9fc9f; --color-surface-container-lowest:#f0fdb9; --color-surface-container-low:#e9fc9f; --color-surface-container:#cdea58;
+  --color-surface-container-high:#c6e350; --color-surface-container-highest:#b9d744; --color-surface-variant:#b9d744;
+  --color-outline:#566a2c; --color-outline-variant:#9db645;
+  --color-secondary:#1d4a2f; --color-on-secondary:#f1fbd2; --color-secondary-container:#1d4a2f; --color-on-secondary-container:#f1fbd2;
+  --color-tertiary:#15504a; --color-tertiary-container:#bfe08a; --color-on-tertiary-container:#10251c; --color-tertiary-fixed:#bfe08a; --color-on-tertiary-fixed-variant:#10251c;
+  --color-error:#8c1410; --color-on-error:#ffffff; --color-error-container:#ffdcd4; --color-on-error-container:#6d0f0a;
+  --color-warning:#663b00; --color-warning-container:#ffe7bd; --color-on-warning-container:#4f2e00;
+  --color-success:#1d5a34; --color-success-container:#1d4a2f; --color-on-success-container:#f1fbd2; --color-info:#1c4a78;
+  --color-chart:#1d4a2f; --color-chart-planned:#6a8a2c;
+  --rt-ink:var(--color-on-surface); --rt-muted:var(--color-on-surface-variant); --rt-paper:var(--color-surface-container-lowest); --rt-wash:var(--color-surface-container-low); --rt-line:var(--color-outline-variant);
+  color-scheme:light;
+  position:relative; overflow:hidden; display:flex; flex-direction:column; gap:1rem; min-height:13.5rem; padding:var(--card-pad);
+  border:1px solid var(--color-ritmas-action); border-radius:var(--card-radius); background:var(--color-ritmas-action); color:var(--color-on-surface);
+}
+.main-card > * { position:relative; min-width:0; }
+.main-card :where(a, button, input, select, textarea, summary):focus-visible { outline:2px solid var(--color-primary); outline-offset:2px; }
+.main-card-top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem 1rem; min-height:1.5rem; }
+.main-card-eyebrow { color:var(--color-on-surface-variant); font:600 .75rem/1.5rem var(--font-label); letter-spacing:.12em; text-transform:uppercase; }
+.main-card-title { color:var(--color-on-surface); font:600 var(--type-main)/1.2 var(--font-headline); letter-spacing:-.03em; overflow-wrap:anywhere; }
+/* A shared panel used as the main card: its heading takes the main card's size, the gap its spacing. */
+.main-card > :has(> .section-title) { margin-bottom:0; }
+.main-card > :has(> .section-title) > .section-title { font-size:var(--type-main); line-height:1.2; letter-spacing:-.03em; }
+.main-card-value { color:var(--color-on-surface); font:600 var(--type-value)/1.05 var(--font-headline); letter-spacing:-.045em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.main-card-text { max-width:44rem; color:var(--color-on-surface-variant); font-size:.875rem; line-height:1.5; }
+.main-card-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-top:auto; }
+.main-card-actions:empty { display:none; }
+/* The particle loader takes its colours from the tokens above. */
+
+.skip-link { position:fixed; left:1rem; top:-4rem; z-index:200; min-height:var(--control-height); padding:.5rem 1rem; border-radius:var(--radius-full); background:var(--color-ritmas-action); color:var(--color-ritmas-ink); font-size:.875rem; font-weight:700; }
+.skip-link:focus { top:.5rem; }

@@ -6,8 +6,8 @@ import { formatDate, formatRaceTime, metresToUnit, percent, raceDistanceLabel, u
 import { useApi } from '../../lib/useApi';
 import { href } from '../../router';
 import { OutlookPill } from '../../components/runner/status';
-import { Card, DemoBadge, EmptyState, ErrorNote, Icon, Loading, Page, PageHeader } from '../../components/ui';
-import { btn } from '../../components/styles';
+import { Card, DemoBadge, EmptyState, ErrorNote, Icon, Loading, MainCard, Page, PageHeader, Stat } from '../../components/ui';
+import { btn, inputClass } from '../../components/styles';
 import { num, t, tn } from '../../i18n/i18n';
 
 function attentionScore(r: RosterRunner) {
@@ -25,16 +25,16 @@ function InviteCard() {
   const me = useMe();
   const [copied, setCopied] = useState(false);
   return (
-    <Card className="p-5 flex flex-col sm:flex-row sm:items-center gap-4 bg-tertiary-fixed/30 border-tertiary/20">
-      <Icon name="person_add" className="text-tertiary text-3xl" />
-      <div className="flex-1">
-        <p className="font-headline text-on-surface">{t('Invite a runner')}</p>
+    <Card className="card-pad flex flex-wrap items-center gap-4">
+      <Icon name="person_add" className="text-primary" />
+      <div className="flex-1 basis-56">
+        <h2 className="section-title">{t('Invite a runner')}</h2>
         <p className="text-sm font-body text-on-surface-variant">
           {t('Share your code. The runner enters it in Settings → Coach and appears here.')}
         </p>
       </div>
-      <div className="flex items-center gap-2">
-        <code className="px-3 sm:px-4 py-2 rounded-lg bg-surface-container-lowest font-headline text-lg tracking-[0.12em] sm:tracking-[0.2em] whitespace-nowrap text-on-surface border border-outline-variant/30">
+      <div className="flex flex-wrap items-center gap-2">
+        <code className="inline-flex min-h-11 items-center px-4 rounded-full bg-surface-container-low font-headline text-lg tracking-[0.12em] sm:tracking-[0.2em] whitespace-nowrap text-on-surface border border-outline-variant/30">
           {me.inviteCode}
         </code>
         <button
@@ -91,47 +91,40 @@ export function Roster() {
   const avgAdh = withAdh.length ? withAdh.reduce((s, r) => s + (r.adherence6w ?? 0), 0) / withAdh.length : null;
 
   return (
-    <Page wide>
+    <Page>
       <PageHeader eyebrow={t('Trainer workspace')} title={t('Your runners')} subtitle={data ? tn(runners.length, '{n} runner', '{n} runners') : undefined} />
+      {runners.length > 0 && (
+        <MainCard eyebrow={t('Avg adherence (6 wk)')} value={percent(avgAdh)}>
+          <dl className="mt-auto grid grid-cols-3 gap-4">
+            <Stat label={t('Runners')} value={runners.length} />
+            <Stat label={t('On track for goal')} value={onTrack} />
+            <Stat label={t('At risk')} value={atRisk} />
+          </dl>
+        </MainCard>
+      )}
+      {data && runners.length === 0 && (
+        <EmptyState main icon="groups" title={t('No runners yet')}>
+          <p>{t('Share your invite code. Runners join from their Settings page and then show up here with their plan, progress and goal.')}</p>
+        </EmptyState>
+      )}
       <TrainerRequestsCard />
-
       <InviteCard />
       <ErrorNote message={error} onRetry={reload} />
       {loading && !data && <Loading label={t('Loading your runners…')} />}
 
-      {data && runners.length === 0 && (
-        <EmptyState icon="groups" title={t('No runners yet')}>
-          <p>{t('Share your invite code above. Runners join from their Settings page and then show up here with their plan, progress and goal.')}</p>
-        </EmptyState>
-      )}
-
       {runners.length > 0 && (
         <>
-          <dl className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {[
-              { label: t('Runners'), value: runners.length, icon: 'groups' },
-              { label: t('On track for goal'), value: onTrack, icon: 'trending_up' },
-              { label: t('At risk'), value: atRisk, icon: 'trending_down' },
-              { label: t('Avg adherence (6 wk)'), value: percent(avgAdh), icon: 'event_available' },
-            ].map((s) => (
-              <Card key={s.label} as="div" className="p-4 flex items-center gap-3">
-                <Icon name={s.icon} className="text-primary" />
-                <div>
-                  <dt className="text-xs font-label text-on-surface-variant">{s.label}</dt>
-                  <dd className="font-headline text-2xl text-on-surface">{s.value}</dd>
-                </div>
-              </Card>
-            ))}
-          </dl>
-
-          <div className="flex items-center justify-end gap-2 text-sm font-label">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="section-title">{t('Runners')}</h2>
+            <div className="flex items-center gap-2 text-sm font-label">
             <label htmlFor="roster-sort" className="text-on-surface-variant">
               {t('Sort by')}
             </label>
-            <select id="roster-sort" value={sort} onChange={(e) => setSort(e.target.value as 'attention' | 'name')} className="rounded-lg bg-surface-container-low border border-outline-variant/40 px-2 py-1.5 text-sm">
+            <select id="roster-sort" value={sort} onChange={(e) => setSort(e.target.value as 'attention' | 'name')} className={`${inputClass} !w-auto`}>
               <option value="attention">{t('Needs attention')}</option>
               <option value="name">{t('Name')}</option>
             </select>
+            </div>
           </div>
 
           {/* Desktop table */}
@@ -198,7 +191,7 @@ export function Roster() {
             {runners.map((r) => (
               <li key={r.id}>
                 <a href={href.runner(r.id)} className="block">
-                  <Card as="div" className="p-4 space-y-3 hover:border-primary/40">
+                  <Card as="div" className="card-pad space-y-3 hover:border-primary/40">
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="font-headline text-lg text-on-surface flex items-center gap-2">
@@ -212,17 +205,17 @@ export function Roster() {
                     </div>
                     <dl className="grid grid-cols-3 gap-2 text-center">
                       <div>
-                        <dt className="text-[11px] font-label text-on-surface-variant">{t('Adherence')}</dt>
+                        <dt className="text-xs font-label text-on-surface-variant">{t('Adherence')}</dt>
                         <dd className="font-headline text-on-surface">{percent(r.adherence6w)}</dd>
                       </div>
                       <div>
-                        <dt className="text-[11px] font-label text-on-surface-variant">{t('This week')}</dt>
+                        <dt className="text-xs font-label text-on-surface-variant">{t('This week')}</dt>
                         <dd className="font-headline text-on-surface">
                           {num(metresToUnit(r.weekKm * 1000, u), 0)}/{num(metresToUnit(r.weekPlannedKm * 1000, u), 0)}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-[11px] font-label text-on-surface-variant">{t('Fitness')}</dt>
+                        <dt className="text-xs font-label text-on-surface-variant">{t('Fitness')}</dt>
                         <dd className="font-headline text-on-surface">{r.vdot ? num(r.vdot, 1) : '–'}</dd>
                       </div>
                     </dl>

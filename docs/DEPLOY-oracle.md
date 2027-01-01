@@ -93,7 +93,8 @@ Atidarykite `https://runn.jusu-domenas.lt`. Pirmą kartą HTTPS sertifikatas gau
 
 ## 9. Kasdienis naudojimas
 
-- **Atnaujinti į naujausią kodą** (po kiekvieno push į GitHub):
+- **Automatinis atnaujinimas:** vieną kartą serveryje įjunkite `bash /opt/runn/deploy/oracle/auto-deploy.sh on`. Tada kiekvienas sujungimas į `main`, praėjęs patikras, pats atsiduria svetainėje. Kaip tai veikia: [RELEASING.md](RELEASING.md#deploying).
+- **Atnaujinti į naujausią kodą rankiniu būdu:**
 
   ```bash
   bash /opt/runn/deploy/oracle/update.sh
@@ -114,24 +115,6 @@ Atidarykite `https://runn.jusu-domenas.lt`. Pirmą kartą HTTPS sertifikatas gau
 
 Google, Apple ir Stripe adresai tokie patys, kaip aprašyta [DEPLOY-hostinger.md](DEPLOY-hostinger.md), 5 skyriuje.
 Raktus įrašykite į `/etc/runn.env` ir paleiskite `sudo systemctl restart runn`.
-
-## 11. Automatinis diegimas
-
-Sujungus PR į `main`, GitHub paleidžia testus (`.github/workflows/ci.yml`), o jiems praėjus prisijungia prie serverio ir įdiegia tą commitą.
-Prieš diegimą padaroma duomenų bazės kopija (`before-update-….db`, laikoma 20 naujausių). Jei nauja versija nepasileidžia, serveris grįžta į ankstesnę, o GitHub rodo klaidą.
-
-Paruošiama vieną kartą:
-
-1. Sukurkite atskirą raktą tik diegimui: `ssh-keygen -t ed25519 -N '' -C github-deploy -f deploy-key`
-2. Serveryje, diegiančio vartotojo `~/.ssh/authorized_keys`, pridėkite eilutę. Su šiuo raktu galima paleisti tik diegimą:
-   `restrict,command="/opt/runn/deploy/oracle/ci-deploy.sh" ssh-ed25519 AAAA… github-deploy`
-3. GitHub → **Settings → Secrets and variables → Actions → Secrets**:
-   - `DEPLOY_SSH_KEY`: privatus raktas (visas `deploy-key` failas), tada failą ištrinkite
-   - `DEPLOY_TARGET`: `vartotojas@serverio-adresas`
-   - `DEPLOY_KNOWN_HOSTS`: serverio rakto eilutė iš savo `known_hosts` failo, kurioje įrašytas tas pats adresas
-4. Skiltyje **Variables** pridėkite `DEPLOY_ENABLED` = `true`.
-
-Laikinai sustabdyti: `DEPLOY_ENABLED` pakeiskite į `false`. Atšaukti prieigą: ištrinkite eilutę iš `authorized_keys`.
 
 ## Jei kas neveikia
 

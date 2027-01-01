@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
 import { t } from '../../i18n/i18n';
-import { ErrorNote, Icon, Loading } from '../../components/ui';
+import { ErrorNote, Icon, Loading, MainCard } from '../../components/ui';
 import { btn } from '../../components/styles';
 import type { Catalog } from '../../lib/plans';
 import { useMe } from '../../auth/AuthContext';
@@ -18,16 +18,19 @@ export function PlanCatalog() {
   const [exploring, setExploring] = useState(false);
   if (!data) return error ? <ErrorNote message={error} /> : <Loading />;
   return (
-    <div className="rounded-2xl border border-outline-variant/40 p-5 flex flex-wrap items-center justify-between gap-3">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-label text-on-surface-variant">{t('Training plan')}</p>
-        <p className="font-label font-semibold text-on-surface">{data.plan.name}</p>
-      </div>
-      <button type="button" className={btn.secondary} onClick={() => setExploring(true)}>
-        <Icon name="storefront" className="text-base" /> {t('Explore plans')}
-      </button>
+    <>
+      <MainCard
+        eyebrow={t('Training plan')}
+        title={data.plan.name}
+        text={data.plan.authorName ? t('by {name}', { name: data.plan.authorName }) : undefined}
+        actions={
+          <button type="button" className={btn.primary} onClick={() => setExploring(true)}>
+            <Icon name="storefront" className="text-base" /> {t('Explore plans')}
+          </button>
+        }
+      />
       {exploring && <Marketplace runnerId={me.id} mode={data.needsApproval ? 'ask' : 'self'} onClose={() => setExploring(false)} onChanged={reload} />}
-    </div>
+    </>
   );
 }
 

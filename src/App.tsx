@@ -28,7 +28,7 @@ const NativeRecording = lazy(() => import('./pages/runner/NativeRecordActivity')
 function NotFound() {
   return (
     <Page>
-      <EmptyState icon="explore_off" title={t('This page doesn’t exist')}>
+      <EmptyState main icon="explore_off" title={t('This page doesn’t exist')}>
         <a href={href.home} className={btn.primary}>
           {t('Go home')}
         </a>

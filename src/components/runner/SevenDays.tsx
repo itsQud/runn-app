@@ -1,4 +1,4 @@
-// Calendar's main card: yesterday, today and the next five days at a glance. Each day shows the
+// Yesterday, today and the next five days at a glance. Each day shows the
 // planned session as an icon and distance, whether it was done, and opens the day on tap.
 import { useState } from 'react';
 import { useMe } from '../../auth/AuthContext';
@@ -7,7 +7,6 @@ import { addDays, formatDate, formatDistance, KIND_META, todayIso } from '../../
 import { useApi } from '../../lib/useApi';
 import { stored, t } from '../../i18n/i18n';
 import { Card, Icon, Loading } from '../ui';
-import { hero } from '../styles';
 import { DayModal } from './DayModal';
 import { StatusIcon } from './status';
 
@@ -23,9 +22,9 @@ export function SevenDays({ runnerId, canEditPlan, version, onChanged }: { runne
   const w = todayDay?.workout;
 
   return (
-    <Card className={`p-4 md:p-6 ${hero}`}>
+    <Card className="card-pad">
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[11px] font-label font-bold uppercase tracking-widest text-primary">{t('Next days')}</p>
+        <h2 className="section-title">{t('Next days')}</h2>
         {w && w.kind !== 'rest' && (
           <p className="truncate text-sm font-label text-on-surface">
             <span className="text-on-surface-variant">{t('Today')}:</span> <span className="font-semibold">{stored(w.title)}</span>
@@ -61,7 +60,7 @@ export function SevenDays({ runnerId, canEditPlan, version, onChanged }: { runne
                           : 'bg-surface-container-lowest text-on-surface hover:bg-surface-container-low'
                 }`}
               >
-                <span className={`text-[10px] md:text-xs font-label uppercase ${isToday ? 'text-on-primary/80' : 'text-on-surface-variant'}`}>
+                <span className={`text-xs font-label uppercase ${isToday ? 'text-on-primary/80' : 'text-on-surface-variant'}`}>
                   {formatDate(d.date, { weekday: 'short' })}
                 </span>
                 <span className="font-headline text-lg md:text-2xl leading-tight tabular-nums">{Number(d.date.slice(8))}</span>
@@ -72,10 +71,10 @@ export function SevenDays({ runnerId, canEditPlan, version, onChanged }: { runne
                 >
                   <Icon name={session ? KIND_META[wk.kind].icon : flag === 'unavailable' ? 'block' : 'bedtime'} className="text-lg md:text-xl" />
                 </span>
-                <span className={`mt-1 text-[10px] md:text-xs font-label tabular-nums ${isToday ? 'text-on-primary' : ''}`}>
+                <span className={`mt-1 text-xs font-label tabular-nums ${isToday ? 'text-on-primary' : ''}`}>
                   {session && wk.distanceM != null ? formatDistance(wk.distanceM, me.units, 0) : '–'}
                 </span>
-                <span className="hidden md:block mt-0.5 w-full truncate text-center text-[11px] font-label opacity-80">{wk ? stored(wk.title) : ''}</span>
+                <span className="hidden md:block mt-0.5 w-full truncate text-center text-xs font-label opacity-80">{wk ? stored(wk.title) : ''}</span>
                 {d.status && ['completed', 'partial', 'missed'].includes(d.status) && (
                   <span className="absolute -right-1 -top-1">
                     <StatusIcon status={d.status} className="scale-75" />

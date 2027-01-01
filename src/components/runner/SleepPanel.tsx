@@ -49,7 +49,7 @@ function useWidth() {
   return [ref, w] as const;
 }
 
-const FONT = 11; // the same size as the card's other small text (text-[11px])
+const FONT = 11; // the same size as the card's other small text (text-xs)
 
 function NightTimeline({ s }: { s: SleepSummary }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -135,10 +135,10 @@ function NightTimeline({ s }: { s: SleepSummary }) {
           );
         })}
       </svg>
-      <p className="mt-1 min-h-[1.25rem] text-[11px] font-label text-on-surface-variant tabular-nums">
+      <p className="mt-1 min-h-[1.25rem] text-xs font-label text-on-surface-variant tabular-nums">
         {shown ? <NightLine n={shown} /> : t('Point at a night for details. Each row is a night; the date is the morning.')}
       </p>
-      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-label text-on-surface-variant">
+      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs font-label text-on-surface-variant">
         {STAGES.map((st) => (
           <span key={st.key} className="inline-flex items-center gap-1">
             <svg width="10" height="8" aria-hidden>
@@ -190,9 +190,9 @@ const REGULARITY = {
 function Fact({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div className="rounded-lg bg-surface-container-low p-2.5 min-w-0">
-      <p className="text-[11px] font-label text-on-surface-variant">{label}</p>
+      <p className="text-xs font-label text-on-surface-variant">{label}</p>
       <p className="font-headline text-base text-on-surface tabular-nums">{value}</p>
-      {note && <p className="text-[11px] font-label text-on-surface-variant leading-snug">{note}</p>}
+      {note && <p className="text-xs font-label text-on-surface-variant leading-snug">{note}</p>}
     </div>
   );
 }
@@ -268,7 +268,7 @@ export function SleepPanel({ s }: { s: SleepSummary }) {
         )}
       </div>
 
-      <p className="mt-3 text-[11px] font-label text-on-surface-variant leading-relaxed">
+      <p className="mt-3 text-xs font-label text-on-surface-variant leading-relaxed">
         {t('How much is right: under {low} is too little for an adult who trains; {low}–{high} is the healthy range; over {high} is more than most adults need, and often a sign of illness or of sleep you are making up for. Your own need is what counts: {need}.', {
           low: fmtSleep(s.lowS),
           high: fmtSleep(s.highS),

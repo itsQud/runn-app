@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { timeAgo, useIntegrations } from '../../integrations/IntegrationsContext';
 import { OuraWizard } from '../../components/wizard/OuraWizard';
-import { primaryButton, secondaryButton } from '../../components/wizard/Wizard';
-import { Icon, Loading, Page, PageHeader } from '../../components/ui';
+import { btn } from '../../components/styles';
+import { Card, ErrorNote, Icon, Loading, MainCard, Page, PageHeader } from '../../components/ui';
 import { SettingsTabs } from './SettingsTabs';
 import { t, tn } from '../../i18n/i18n';
 
@@ -17,21 +17,21 @@ function StatusPill({ connected, legacy }: { connected: boolean; legacy?: boolea
 
 function SourceCard(props: { icon: string; name: string; description: string; connected: boolean; legacy?:boolean; children: ReactNode }) {
   return (
-    <section className="bg-surface-container-lowest rounded-xl p-6 md:p-8 border border-outline-variant/15 space-y-5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary">
+    <Card className="card-pad flex flex-col items-start gap-4 [&>*]:max-w-full">
+      <div className="flex w-full flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
+          <div className="w-11 h-11 shrink-0 rounded-full bg-surface-container flex items-center justify-center text-primary">
             <Icon name={props.icon} />
           </div>
           <div>
-            <h3 className="font-headline text-xl text-on-surface">{props.name}</h3>
+            <h2 className="section-title">{props.name}</h2>
             <p className="text-sm font-label text-on-surface-variant">{props.description}</p>
           </div>
         </div>
         <StatusPill connected={props.connected} legacy={props.legacy} />
       </div>
       {props.children}
-    </section>
+    </Card>
   );
 }
 
@@ -73,7 +73,7 @@ function GarminMcpDetails({ url, token }: { url: string; token: string }) {
   }, [url, token]);
 
   return (
-    <details className="rounded-lg bg-surface-container-low p-4 text-sm font-label">
+    <details className="w-full rounded-full bg-surface-container-low p-4 text-sm font-label">
       <summary className="cursor-pointer text-on-surface font-semibold">
         {t('MCP connection')} {tools ? `· ${tn(tools.length, '{n} tool', '{n} tools')}` : error ? `· ${t('problem')}` : `· ${t('checking…')}`}
       </summary>
@@ -140,19 +140,26 @@ export const DataSources = () => {
     clearOuraReturn();
   };
 
+  const connected = [garmin.connected && 'Garmin', whoop.connected && 'WHOOP', oura.connected && 'Oura', suunto.connected && 'Suunto'].filter(Boolean);
+
   return (
     <Page>
-      <PageHeader eyebrow={t('Settings')} title={t('Data sources')} subtitle={t('Connect once; new runs are imported automatically and matched to your plan.')} />
+      <PageHeader eyebrow={t('Settings')} title={t('Data sources')} />
       <SettingsTabs active="data-sources" />
 
       {loadError ? (
-        <p role="alert" className="text-sm font-label text-on-error-container bg-error-container rounded-lg p-4">
-          {loadError}
-        </p>
+        <ErrorNote message={loadError} />
       ) : loading ? (
         <Loading />
       ) : (
-        <div className="space-y-6">
+        <>
+        <MainCard
+          eyebrow={t('Connected')}
+          value={`${connected.length} / 4`}
+          title={connected.length ? connected.join(', ') : t('Nothing connected yet')}
+          text={t('Connect once; new runs are imported automatically and matched to your plan.')}
+        />
+        <div className="page-grid">
           <SourceCard
             icon="watch"
             name="Garmin Connect"
@@ -160,7 +167,7 @@ export const DataSources = () => {
             connected={garmin.connected}
             legacy
           >
-            <div className="space-y-2 rounded-lg bg-surface-container-low p-4 text-sm">
+            <div className="w-full space-y-2 rounded-full bg-surface-container-low p-4 text-sm">
               <p>{t('Saved Garmin runs are used only after you give explicit consent.')}</p>
               {Boolean(garmin.storedRuns) && <p>{t('Stored Garmin runs: {count}', {count:garmin.storedRuns??0})} · {garmin.firstRunDate} – {garmin.lastRunDate}</p>}
               {garmin.lastAttempt === 'not-authorized' && <p>{t('Garmin did not authorize the last activity request.')}</p>}
@@ -170,7 +177,7 @@ export const DataSources = () => {
             {garmin.connected ? (
               <>
                 {garmin.mcpUrl && garmin.mcpToken && <GarminMcpDetails url={garmin.mcpUrl} token={garmin.mcpToken} />}
-                <button type="button" className={secondaryButton} disabled={garminAction.busy} onClick={() => void garminAction.run(disconnectGarmin)}>
+                <button type="button" className={btn.secondary} disabled={garminAction.busy} onClick={() => void garminAction.run(disconnectGarmin)}>
                   {garminAction.busy ? t('Disconnecting…') : t('Disconnect')}
                 </button>
               </>
@@ -193,11 +200,11 @@ export const DataSources = () => {
               </p>
             )}
             {whoop.connected ? (
-              <button type="button" className={secondaryButton} disabled={whoopAction.busy} onClick={() => void whoopAction.run(disconnectWhoop)}>
+              <button type="button" className={btn.secondary} disabled={whoopAction.busy} onClick={() => void whoopAction.run(disconnectWhoop)}>
                 {whoopAction.busy ? t('Disconnecting…') : t('Disconnect')}
               </button>
             ) : whoop.configured ? (
-              <button type="button" className={primaryButton} disabled={whoopAction.busy} onClick={() => void whoopAction.run(startWhoopSignIn)}>
+              <button type="button" className={btn.primary} disabled={whoopAction.busy} onClick={() => void whoopAction.run(startWhoopSignIn)}>
                 {whoopAction.busy ? t('Opening WHOOP…') : t('Connect')}
               </button>
             ) : (
@@ -217,18 +224,18 @@ export const DataSources = () => {
             connected={oura.connected}
           >
             {oura.connected ? (
-              <button type="button" className={secondaryButton} disabled={ouraAction.busy} onClick={() => void ouraAction.run(disconnectOura)}>
+              <button type="button" className={btn.secondary} disabled={ouraAction.busy} onClick={() => void ouraAction.run(disconnectOura)}>
                 {ouraAction.busy ? t('Disconnecting…') : t('Disconnect')}
               </button>
             ) : oura.configured ? (
               <>
                 <p className="text-sm font-body text-on-surface-variant">{t('You sign in with your Oura account on Oura’s page and allow access. Your password never reaches Runn.')}</p>
-                <button type="button" className={primaryButton} disabled={ouraAction.busy} onClick={() => void ouraAction.run(startOuraSignIn)}>
+                <button type="button" className={btn.primary} disabled={ouraAction.busy} onClick={() => void ouraAction.run(startOuraSignIn)}>
                   {ouraAction.busy ? t('Opening Oura…') : t('Connect')}
                 </button>
               </>
             ) : oura.canSetUp ? (
-              <button type="button" className={primaryButton} onClick={() => setOpen('oura')}>
+              <button type="button" className={btn.primary} onClick={() => setOpen('oura')}>
                 {t('Set up Oura')}
               </button>
             ) : (
@@ -254,13 +261,13 @@ export const DataSources = () => {
               </p>
             )}
             {suunto.connected ? (
-              <button type="button" className={secondaryButton} disabled={suuntoAction.busy} onClick={() => void suuntoAction.run(disconnectSuunto)}>
+              <button type="button" className={btn.secondary} disabled={suuntoAction.busy} onClick={() => void suuntoAction.run(disconnectSuunto)}>
                 {suuntoAction.busy ? t('Disconnecting…') : t('Disconnect')}
               </button>
             ) : suunto.configured ? (
               <>
                 <p className="text-sm font-body text-on-surface-variant">{t('You sign in on Suunto’s site and allow Runn to read your workouts and sleep. Your password never reaches Runn.')}</p>
-                <button type="button" className={primaryButton} disabled={suuntoAction.busy} onClick={() => void suuntoAction.run(startSuuntoSignIn)}>
+                <button type="button" className={btn.primary} disabled={suuntoAction.busy} onClick={() => void suuntoAction.run(startSuuntoSignIn)}>
                   {suuntoAction.busy ? t('Opening Suunto…') : t('Connect')}
                 </button>
               </>
@@ -270,6 +277,7 @@ export const DataSources = () => {
             {suuntoAction.error && <p className="text-sm font-label text-error">{suuntoAction.error}</p>}
           </SourceCard>
         </div>
+        </>
       )}
 
       {open === 'oura' && <OuraWizard onClose={closeWizard} returned={ouraReturn} />}

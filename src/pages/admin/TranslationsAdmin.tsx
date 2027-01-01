@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, errorText } from '../../lib/api';
 import { applyOverrides, DEFAULTS, loadOverrides, type Scope, type Value } from '../../i18n/overrides';
 import { t } from '../../i18n/i18n';
-import { Card, ErrorNote, Icon } from '../../components/ui';
+import { Card, ErrorNote, Icon, MainCard } from '../../components/ui';
 import { btn, inputClass } from '../../components/styles';
 import { loadTextPages, TEXT_PAGES, type TextPage } from './textPages';
 
@@ -37,12 +37,12 @@ function Row({ scope, k, current, changed, onSaved }: { scope: Scope; k: string;
     <li className="grid gap-2 py-3 md:grid-cols-[1fr_1.3fr_auto] md:items-start">
       <div className="min-w-0">
         <p className="text-sm font-body text-on-surface-variant break-words">{k}</p>
-        {changed && <span className="mt-1 inline-block rounded-full bg-primary-fixed px-2 py-0.5 text-[11px] font-label text-on-primary-fixed">{t('Changed')}</span>}
+        {changed && <span className="mt-1 inline-block rounded-full bg-primary-fixed px-2 py-0.5 text-xs font-label text-on-primary-fixed">{t('Changed')}</span>}
       </div>
       <div className="space-y-1.5">
         {draft.map((v, i) => (
           <div key={i}>
-            {plural && <span className="text-[11px] font-label text-on-surface-variant">{[t('1, 21, 31…'), t('2–9, 22…'), t('0, 10–20…')][i]}</span>}
+            {plural && <span className="text-xs font-label text-on-surface-variant">{[t('1, 21, 31…'), t('2–9, 22…'), t('0, 10–20…')][i]}</span>}
             <textarea
               className={`${inputClass} min-h-[2.5rem] text-sm`}
               rows={Math.min(4, Math.ceil(v.length / 60) || 1)}
@@ -102,15 +102,14 @@ export function TranslationsAdmin() {
   const changedCount = Object.keys(overrides?.[scope] ?? {}).length;
 
   return (
-    <Card className="p-6 space-y-4">
-      <div>
-        <h2 className="font-headline text-xl text-on-surface">{t('Translations')}</h2>
-        <p className="text-sm font-body text-on-surface-variant">
-          {t('Change any Lithuanian text. Keep {placeholders} like {n} or {name} as they are. Changes show for everyone straight away (others see them after reloading the page).')}
-        </p>
-      </div>
+    <>
+    <MainCard
+      eyebrow={t('Texts')}
+      value={rows.length}
+      text={t('Change any Lithuanian text. Keep {placeholders} like {n} or {name} as they are. Changes show for everyone straight away (others see them after reloading the page).')}
+    >
       <div className="flex flex-wrap items-center gap-3">
-        <div role="tablist" className="inline-flex rounded-xl bg-surface-container p-1">
+        <div role="tablist" className="flex max-w-full rounded-full bg-surface-container p-1">
           {(['app', 'server'] as const).map((s) => (
             <button
               key={s}
@@ -121,7 +120,7 @@ export function TranslationsAdmin() {
                 setScope(s);
                 setShown(PAGE);
               }}
-              className={`rounded-lg px-3 py-1.5 text-sm font-label font-semibold ${scope === s ? 'bg-surface-container-lowest text-on-surface shadow-sm' : 'text-on-surface-variant'}`}
+              className={`min-h-11 rounded-full px-3 py-1.5 text-sm font-label font-semibold ${scope === s ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}`}
             >
               {s === 'app' ? t('App screens') : t('Server messages and plans')}
             </button>
@@ -130,6 +129,7 @@ export function TranslationsAdmin() {
         <input
           className={`${inputClass} max-w-sm`}
           type="search"
+          aria-label={t('Search in English or Lithuanian')}
           placeholder={t('Search in English or Lithuanian')}
           value={query}
           onChange={(e) => {
@@ -160,7 +160,8 @@ export function TranslationsAdmin() {
           <input type="checkbox" checked={onlyChanged} onChange={(e) => setOnlyChanged(e.target.checked)} /> {t('Only changed ({n})', { n: changedCount })}
         </label>
       </div>
-      <p className="text-xs font-label text-on-surface-variant">{t('{n} texts', { n: rows.length })}</p>
+    </MainCard>
+    <Card className="card-pad space-y-4">
       {overrides === null ? null : (
         <ul className="divide-y divide-outline-variant/40">
           {rows.slice(0, shown).map((r) => (
@@ -174,5 +175,6 @@ export function TranslationsAdmin() {
         </button>
       )}
     </Card>
+    </>
   );
 }

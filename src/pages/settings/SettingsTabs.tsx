@@ -1,4 +1,4 @@
-import { RitmasIcon } from '../../components/layout/RitmasIcon';
+import { PageTabs } from '../../components/ui';
 import { useMe } from '../../auth/AuthContext';
 import { href } from '../../router';
 import { useSection } from '../../lib/sections';
@@ -14,19 +14,5 @@ export function SettingsTabs({ active }: { active: 'profile' | 'level' | 'coach'
     { key: 'coach', label: t('Trainer'), icon: 'sports', href: href.coach },
     { key: 'data-sources', label: t('Data sources'), icon: 'hub', href: href.dataSources },
   ] as const;
-  return (
-    <nav aria-label={t('Settings sections')} className="ritmas-settings-tabs flex flex-wrap gap-1">
-      {tabs.map((tab) => (
-        <a
-          key={tab.key}
-          href={tab.href}
-          aria-current={active === tab.key ? 'page' : undefined}
-          className="ritmas-settings-tab"
-        >
-          <RitmasIcon name={tab.icon} className="hidden min-[380px]:inline-block" filled={active === tab.key} />
-          {tab.label}
-        </a>
-      ))}
-    </nav>
-  );
+  return <PageTabs label={t('Settings sections')} tabs={tabs.map((tab) => ({ ...tab, active: tab.key === active }))} />;
 }

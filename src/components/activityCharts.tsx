@@ -175,7 +175,7 @@ const MetricChart = memo(function MetricChart({ meta, xs, time, values, xMax, wi
           <g key={`${b.from}-${b.to}`}>
             <rect x={PAD.left} y={y} width={geo.innerW} height={h} fill={bandColor(b)} fillOpacity={0.1} />
             {h >= 14 && (
-              <text x={width - PAD.right - 6} y={y + 12} textAnchor="end" className="text-[10px] font-label font-semibold" fill={bandColor(b)}>
+              <text x={width - PAD.right - 6} y={y + 12} textAnchor="end" className="text-xs font-label font-semibold" fill={bandColor(b)}>
                 {b.label}
               </text>
             )}
@@ -184,7 +184,7 @@ const MetricChart = memo(function MetricChart({ meta, xs, time, values, xMax, wi
         {geo.ticks.map((v) => (
           <g key={v}>
             <line x1={PAD.left} x2={width - PAD.right} y1={geo.sy(v)} y2={geo.sy(v)} stroke="var(--color-surface-variant)" strokeWidth={1} strokeOpacity={0.6} />
-            <text x={PAD.left - 8} y={geo.sy(v) + 4} textAnchor="end" className="fill-on-surface-variant text-[11px] font-label tabular-nums">
+            <text x={PAD.left - 8} y={geo.sy(v) + 4} textAnchor="end" className="fill-on-surface-variant text-xs font-label tabular-nums">
               {meta.format(v)}
             </text>
           </g>
@@ -193,7 +193,7 @@ const MetricChart = memo(function MetricChart({ meta, xs, time, values, xMax, wi
         <path d={geo.line} fill="none" stroke={SERIES.actual} strokeWidth={2.25} strokeLinejoin="round" strokeLinecap="round" />
         <line x1={PAD.left} x2={width - PAD.right} y1={geo.sy(geo.avg)} y2={geo.sy(geo.avg)} stroke="var(--color-on-surface)" strokeOpacity={0.45} strokeDasharray="4 4" strokeWidth={1} />
         {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-          <text key={f} x={PAD.left + f * geo.innerW} y={H - 6} textAnchor={f === 0 ? 'start' : f === 1 ? 'end' : 'middle'} className="fill-on-surface-variant text-[11px] font-label tabular-nums">
+          <text key={f} x={PAD.left + f * geo.innerW} y={H - 6} textAnchor={f === 0 ? 'start' : f === 1 ? 'end' : 'middle'} className="fill-on-surface-variant text-xs font-label tabular-nums">
             {xLabel(f * xMax)}
           </text>
         ))}
@@ -205,7 +205,7 @@ const MetricChart = memo(function MetricChart({ meta, xs, time, values, xMax, wi
         )}
       </svg>
       {meta.bands && (
-        <p className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-[11px] font-label text-on-surface-variant">
+        <p className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs font-label text-on-surface-variant">
           {[...new Set(meta.bands.map((b) => b.label))].map((label) => {
             const first = meta.bands!.find((b) => b.label === label)!;
             const secs = meta.bands!.reduce((sum, b, i) => sum + (b.label === label ? (bandSecs[i] ?? 0) : 0), 0);

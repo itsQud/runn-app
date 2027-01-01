@@ -5,7 +5,7 @@ import type { Insights } from '../../lib/api';
 import { formatDate, formatDistance, formatRaceTime, metresToUnit, percent, unitLabel } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 import { GroupedBarChart, Legend, LineChart, Ring } from '../charts';
-import { SERIES } from '../styles';
+import { hero, SERIES } from '../styles';
 import { Card, CardTitle, ErrorNote, Loading, Stat } from '../ui';
 import { RaceForecastPanel } from './RaceForecastPanel';
 import { GoalCard } from './GoalCard';
@@ -36,32 +36,26 @@ export function ProgressView({ runnerId, canEditGoal, focused=false }: { runnerI
 
   return (
     <div className="ritmas-feature ritmas-progress">
-      <header className="ritmas-feature-head">
-        <div>
-          <p className="ritmas-kicker">{t('Progress')}</p>
-          <h2 className="ritmas-feature-title">{lithuanian ? 'Tavo bėgimo pažanga' : 'Your running progress'}</h2>
-        </div>
-      </header>
       <ErrorNote message={error} onRetry={reload} />
 
       {/* Observed activity and plan adherence precede projections. */}
       {show.adherence && (
-      <Card className="ritmas-progress-facts">
+      <Card className={hero}>
+        <p className="main-card-eyebrow">{t('Last 6 weeks')}</p>
         <div className="ritmas-progress-facts-inner">
           <div className="ritmas-progress-ring flex items-center gap-4">
             <Ring value={a.rate} label={t('Plan adherence {pct}', { pct: percent(a.rate) })} />
             <div>
-              <p className="font-headline text-lg text-on-surface">{t('Plan adherence')}</p>
-              <p className="text-xs font-label text-on-surface-variant">{t('Last 6 weeks')}</p>
-              <p className="text-xs font-label text-on-surface-variant mt-1">
+              <h2 className="main-card-title">{t('Plan adherence')}</h2>
+              <p className="text-sm font-label text-on-surface-variant mt-1">
                 {t('{done} done · {partly} partly · {missed} missed', { done: a.completed, partly: a.partial, missed: a.missed })}{a.excused ? ` · ${t('{n} excused', { n: a.excused })}` : ''}
               </p>
             </div>
           </div>
           <dl className="ritmas-progress-stat-grid">
-            <Stat label={t('Avg per week')} value={`${num(metresToUnit(data.avgWeeklyKm * 1000, u), 0)} ${unitLabel(u)}`} hint={t('last 6 weeks')} />
-            <Stat label={t('Longest run')} value={`${num(metresToUnit(data.longestRunKm * 1000, u), 1)} ${unitLabel(u)}`} hint={t('last 6 weeks')} />
-            <Stat label={t('Unplanned runs')} value={a.unplanned} hint={t('last 6 weeks')} />
+            <Stat label={t('Avg per week')} value={`${num(metresToUnit(data.avgWeeklyKm * 1000, u), 0)} ${unitLabel(u)}`} />
+            <Stat label={t('Longest run')} value={`${num(metresToUnit(data.longestRunKm * 1000, u), 1)} ${unitLabel(u)}`} />
+            <Stat label={t('Unplanned runs')} value={a.unplanned} />
 
           </dl>
         </div>
@@ -138,7 +132,6 @@ export function ProgressView({ runnerId, canEditGoal, focused=false }: { runnerI
 
         {!focused && show.predictions && !data.raceForecast && (
         <Card className="ritmas-progress-panel">
-          <p className="ritmas-kicker">{lithuanian ? 'Įvertis' : 'Estimate'}</p>
           <CardTitle>{t('Race predictions today')}</CardTitle>
           {data.predictions ? (
             <table className="w-full text-sm font-label">

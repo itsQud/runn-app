@@ -147,8 +147,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
     <div className="ritmas-feature ritmas-calendar">
       <header className="ritmas-feature-head ritmas-calendar-head">
         <div>
-          <p className="ritmas-kicker">{t('Calendar')}</p>
-          <h2 className="ritmas-feature-title" aria-live="polite">
+          <h2 className="section-title" aria-live="polite">
             {view === 'week' ? `${formatDate(weekStart, { month: 'short', day: 'numeric' })} – ${formatDate(weekEnd, { month: 'short', day: 'numeric' })}` : formatMonth(month)}
           </h2>
         </div>
@@ -238,7 +237,7 @@ export function CalendarView({ runnerId, canEditPlan, canEditAvailability, onCha
                   {days.slice(row * 7, row * 7 + 7).map((d) => (
                     <DayCell key={d.date} day={d} today={today} outside={d.date.slice(0, 7) !== month.slice(0, 7)} fresh={fresh.has(d.date)} onSeen={() => seen(d.date)} onOpen={() => setOpenDate(d.date)} />
                   ))}
-                  <div className="px-2 py-2 text-right text-[11px] font-label text-on-surface-variant bg-surface-container-low/50 flex flex-col justify-center">
+                  <div className="px-2 py-2 text-right text-xs font-label text-on-surface-variant bg-surface-container-low/50 flex flex-col justify-center">
                     {totals.done > 0 || totals.planned > 0 ? (
                       <>
                         <span className="text-on-surface font-semibold">{num(metresToUnit(totals.done, u), wholeOrTenth(totals.done))}</span>
@@ -342,19 +341,19 @@ function DayCell({ day, today, outside, fresh, onSeen, onOpen }: { day: Calendar
         )}
       </div>
       {day.availability && (
-        <p className={`text-[11px] font-label font-semibold mb-1 flex items-center gap-0.5 ${!isToday ? 'text-on-surface-variant' : day.availability.status === 'unavailable' ? 'text-on-error-container' : 'text-on-warning-container'}`}>
+        <p className={`text-xs font-label font-semibold mb-1 flex items-center gap-0.5 ${!isToday ? 'text-on-surface-variant' : day.availability.status === 'unavailable' ? 'text-on-error-container' : 'text-on-warning-container'}`}>
           <Icon name={day.availability.status === 'unavailable' ? 'block' : 'battery_3_bar'} className="text-[12px]" />
           {day.availability.status === 'unavailable' ? t('Can’t train') : t('Low')}
         </p>
       )}
       {w && (
-        <div className={`rounded-md px-1.5 py-1 text-[11px] font-label leading-tight ${isToday ? KIND_META[w.kind].chip : isPast ? 'bg-surface-container-highest text-on-surface-variant' : 'bg-surface-container text-on-surface-variant'}`}>
+        <div className={`rounded-md px-1.5 py-1 text-xs font-label leading-tight ${isToday ? KIND_META[w.kind].chip : isPast ? 'bg-surface-container-highest text-on-surface-variant' : 'bg-surface-container text-on-surface-variant'}`}>
           <p className="font-semibold line-clamp-2">{stored(w.title)}</p>
           {w.distanceM != null && <p>{formatDistance(w.distanceM, me.units, w.distanceM % 1000 ? 1 : 0)}</p>}
         </div>
       )}
       {(ran > 0 || other.length > 0) && (
-        <p className={`mt-1 min-w-0 text-[11px] font-label flex items-center gap-1 ${isToday ? 'text-on-surface' : 'text-on-surface-variant'}`}>
+        <p className={`mt-1 min-w-0 text-xs font-label flex items-center gap-1 ${isToday ? 'text-on-surface' : 'text-on-surface-variant'}`}>
           <Icon name="directions_run" className={`shrink-0 text-[13px] ${isToday ? 'text-primary' : 'text-on-surface-variant'}`} />
           <span className="truncate">{ran > 0 ? formatDistance(ran, me.units) : tMaybe(other[0].type)}</span>
         </p>
@@ -381,7 +380,7 @@ function AgendaRow({ day, today, fresh, onSeen, onOpen, savedWorkoutLabel }: { d
       }`}
     >
       <div className="ritmas-agenda-date w-11 shrink-0 text-center">
-        <p className="text-[11px] font-label uppercase text-on-surface-variant">{formatDate(day.date, { weekday: 'short' })}</p>
+        <p className="text-xs font-label uppercase text-on-surface-variant">{formatDate(day.date, { weekday: 'short' })}</p>
         <p className={`font-headline text-lg ${isToday ? 'text-primary' : 'text-on-surface'}`}>{Number(day.date.slice(8))}</p>
       </div>
       <div className="flex-1 min-w-0">

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api, errorText } from '../../lib/api';
 import { t } from '../../i18n/i18n';
-import { Card, ErrorNote, Icon, Loading } from '../../components/ui';
+import { Card, ErrorNote, Icon, Loading, MainCard } from '../../components/ui';
 import { btn, inputClass } from '../../components/styles';
 
 type Level = 'beginner' | 'recreational' | 'intermediate' | 'advanced';
@@ -65,21 +65,34 @@ export function TrainerSettings() {
   const set = (l: Level, k: keyof LevelIntensity, v: string | number) => setLevels({ ...levels, [l]: { ...levels[l], [k]: v } });
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm font-body text-on-surface-variant max-w-3xl">
-        {t('How hard plans are for each runner level. These limits are used when a trainer previews or applies a catalog plan; plans already written stay as they are.')}
-      </p>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <>
+      <MainCard
+        eyebrow={t('Limits')}
+        title={t('How hard plans may be')}
+        text={t('How hard plans are for each runner level. These limits are used when a trainer previews or applies a catalog plan; plans already written stay as they are.')}
+        actions={
+          <>
+            <button type="button" className={btn.primary} disabled={!dirty || busy} onClick={() => void send('PUT')}>
+              {busy ? t('Saving…') : t('Save')}
+            </button>
+            <button type="button" className={btn.secondary} disabled={busy} onClick={() => void send('DELETE')}>
+              <Icon name="undo" className="text-base" /> {t('Back to defaults')}
+            </button>
+          </>
+        }
+      />
+      <ErrorNote message={error} />
+      <div className="grid gap-[var(--page-gap)] md:grid-cols-2 xl:grid-cols-4">
         {LEVELS.map((lv) => (
-          <Card key={lv.id} className="p-5 space-y-3">
-            <p className="flex items-center gap-2 font-headline text-lg text-on-surface">
+          <Card key={lv.id} className="card-pad space-y-4">
+            <h2 className="section-title flex items-center gap-2">
               <Icon name={lv.icon} className="text-primary" /> {lv.label()}
-            </p>
+            </h2>
             {FIELDS.map((f) => (
               <label key={f.key} className="block">
                 <span className="flex items-baseline justify-between text-xs font-label text-on-surface-variant">
                   {f.label()}
-                  <span className="font-semibold text-on-surface tabular-nums">
+                  <span className="shrink-0 whitespace-nowrap pl-2 font-semibold text-on-surface tabular-nums">
                     {levels[lv.id][f.key]}
                     {f.unit && ` ${f.unit}`}
                   </span>
@@ -108,15 +121,6 @@ export function TrainerSettings() {
           </Card>
         ))}
       </div>
-      <ErrorNote message={error} />
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={btn.primary} disabled={!dirty || busy} onClick={() => void send('PUT')}>
-          {busy ? t('Saving…') : t('Save')}
-        </button>
-        <button type="button" className={btn.ghost} disabled={busy} onClick={() => void send('DELETE')}>
-          <Icon name="undo" className="text-base" /> {t('Back to defaults')}
-        </button>
-      </div>
-    </div>
+    </>
   );
 }

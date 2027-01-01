@@ -90,7 +90,7 @@ export function SyncButton({ runnerId, lastSyncAt, onSynced }: { runnerId: strin
               key={s.key}
               tabIndex={0}
               aria-label={`${s.title()}: ${STATE_LABEL[state]()}`}
-              className={`group relative flex h-6 w-3 sm:h-10 sm:w-10 items-center justify-center sm:rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              className={`group relative flex h-11 w-3 sm:w-11 items-center justify-center sm:rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 ok ? 'sm:bg-secondary-container sm:text-on-secondary-container' : 'sm:bg-surface-container-high sm:text-on-surface-variant/70'
               }`}
             >
@@ -111,15 +111,15 @@ export function SyncButton({ runnerId, lastSyncAt, onSynced }: { runnerId: strin
           type="button"
           onClick={() => void sync()}
           disabled={busy}
-          className="group relative ml-1 flex h-6 sm:h-10 items-center gap-1 sm:gap-1.5 rounded-lg sm:rounded-xl px-1 sm:px-3 text-on-surface-variant sm:text-on-surface sm:bg-surface-container-high hover:bg-surface-container-highest disabled:opacity-70"
+          className="group relative ml-1 flex h-11 items-center gap-1 sm:gap-1.5 rounded-full px-2 sm:px-3 text-on-surface-variant sm:text-on-surface sm:bg-surface-container-high hover:bg-surface-container-highest disabled:opacity-70"
           aria-label={t('Sync again')}
         >
           {busy ? <ParticleOrb size={18} /> : <Icon name="sync" className="!text-[14px] sm:!text-xl" />}
-          <span className="text-[11px] sm:text-xs font-label tabular-nums text-on-surface-variant">{busy ? t('Syncing…') : when ? timeAgo(when) : t('never')}</span>
+          <span className="text-xs font-label tabular-nums text-on-surface-variant">{busy ? t('Syncing…') : when ? timeAgo(when) : t('never')}</span>
           <Tip title={t('Sync again')} lines={[t('Imports new data, updates the plan and sends it to the watch.')]} />
         </button>
       </div>
-      {error && <span className="max-w-xs text-[11px] font-label text-error">{error}</span>}
+      {error && <span className="max-w-xs text-xs font-label text-error">{error}</span>}
     </div>
   );
 }

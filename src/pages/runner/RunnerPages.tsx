@@ -27,7 +27,7 @@ export function RunnerCalendarPage() {
   const [calendarKey, setCalendarKey] = useState(0);
   const [headerKey, setHeaderKey] = useState(0);
   return (
-    <Page wide>
+    <Page>
       <CenterHeader title={getLang()==='lt'?'Treniruočių planas':'Training plan'}/>
       <PlanHeader key={`header-${headerKey}`} runnerId={me.id} self onChanged={() => setCalendarKey((k) => k + 1)} />
       {overview.loading && !overview.data && <Loading label={t('Loading calendar…')} />}
@@ -45,8 +45,7 @@ export function RunnerActivitiesPage() {
   const connected = overview.data?.runner.connections;
   return (
     <Page>
-      {overview.data && (connected?.garmin || connected?.suunto) && (
-        <div className="flex justify-end">
+      <CenterHeader title={t('Activities')} actions={overview.data && (connected?.garmin || connected?.suunto) && (
           <SyncButton
             runnerId={me.id}
             lastSyncAt={overview.data.runner.lastSyncAt}
@@ -55,8 +54,7 @@ export function RunnerActivitiesPage() {
               setKey((k) => k + 1);
             }}
           />
-        </div>
-      )}
+      )} />
       <ActivityList
         key={key}
         runnerId={me.id}
@@ -76,7 +74,8 @@ export function RunnerProgressPage() {
   const me = useMe();
   const overview = useOverview();
   return (
-    <Page wide>
+    <Page>
+      <CenterHeader title={t('Progress')} />
       {overview.loading && !overview.data && <Loading label={t('Crunching the numbers…')} />}
       {overview.data && <ProgressView runnerId={me.id} canEditGoal={overview.data.canEditPlan} focused />}
     </Page>

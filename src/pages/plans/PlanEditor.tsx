@@ -7,8 +7,8 @@ import { useMe } from '../../auth/AuthContext';
 import { href } from '../../router';
 import { t } from '../../i18n/i18n';
 import { ParticleOrb } from '../../components/ParticleOrb';
-import { Card, ErrorNote, Icon, Loading, Page, PageHeader } from '../../components/ui';
-import { btn, inputClass } from '../../components/styles';
+import { Card, ErrorNote, Field, Icon, Loading, Page, PageHeader } from '../../components/ui';
+import { btn, hero, inputClass } from '../../components/styles';
 import { levelLabel, mixTotal, SESSION_TYPES, sessionLabel, statusLabel, type Plan, type PlanStyle, type Preview, type SessionType } from '../../lib/plans';
 import { formatDate, addDays } from '../../lib/format';
 
@@ -31,14 +31,14 @@ const PRESETS: { label: () => string; runner: TestRunner }[] = [
   { label: () => t('Advanced, half marathon in 8 weeks, 5 days'), runner: { level: 'advanced', goal: 'half', weeksToRace: 8, days: [0, 1, 3, 4, 6] } },
 ];
 
-function Section({ n, title, hint, children }: { n: number; title: string; hint?: string; children: ReactNode }) {
+function Section({ n, title, hint, children, main }: { n: number; title: string; hint?: string; children: ReactNode; main?: boolean }) {
   return (
-    <Card className="p-5 md:p-6 space-y-4">
+    <Card className={main ? hero : 'card-pad space-y-4'}>
       <div>
-        <p className="flex items-center gap-2 font-headline text-lg text-on-surface">
+        <h2 className="section-title flex items-center gap-2">
           <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-fixed text-sm font-label font-semibold text-primary">{n}</span>
           {title}
-        </p>
+        </h2>
         {hint && <p className="mt-1 text-sm font-body text-on-surface-variant">{hint}</p>}
       </div>
       {children}
@@ -70,7 +70,7 @@ function Choice<T extends string | number>({ value, options, onChange }: { value
           type="button"
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`rounded-full border px-3 py-1.5 text-sm font-label ${o.value === value ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant/60 text-on-surface hover:bg-surface-container-low'}`}
+          className={`min-h-11 rounded-full border px-4 py-1.5 text-sm font-label ${o.value === value ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant/60 text-on-surface hover:bg-surface-container-low'}`}
         >
           {o.label}
         </button>
@@ -199,7 +199,7 @@ function PreviewPanel({ style }: { style: PlanStyle }) {
                   type="button"
                   aria-pressed={on}
                   onClick={() => setRunner({ ...runner, days: on ? runner.days.filter((x) => x !== i) : [...runner.days, i].sort() })}
-                  className={`h-9 w-11 rounded-lg border text-sm font-label ${on ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant/60 text-on-surface'}`}
+                  className={`h-11 w-11 rounded-lg border text-sm font-label ${on ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant/60 text-on-surface'}`}
                 >
                   {d}
                 </button>
@@ -298,25 +298,32 @@ export function PlanEditor({ id }: { id: string | null }) {
         }
       />
 
-      {plan && (
-        <Card className="p-4 flex flex-wrap items-center gap-3">
-          <span className="rounded-full bg-surface-container px-3 py-1 text-sm font-label font-semibold text-on-surface">{statusLabel(plan.status)}</span>
-          {plan.live && plan.status !== 'approved' && <span className="text-sm font-body text-on-surface-variant">{t('Runners still see the approved version until this one is approved.')}</span>}
-          {plan.hidden && <span className="text-sm font-body text-on-surface-variant">{t('Hidden from the catalog.')}</span>}
-          {plan.reviewNote && plan.status === 'rejected' && <p className="w-full text-sm font-body text-error">{plan.reviewNote}</p>}
-        </Card>
-      )}
-
-      <Section n={1} title={t('Identity')}>
-        <input className={inputClass} placeholder={t('Plan name')} maxLength={60} value={style.name} onChange={(e) => set('name', e.target.value)} />
+      <Section main n={1} title={t('Identity')}>
+        {plan && (
+          <div className="flex flex-wrap items-center gap-3 text-sm font-body text-on-surface-variant">
+            <span className="rounded-full bg-primary px-3 py-1 font-label font-semibold text-on-primary">{statusLabel(plan.status)}</span>
+            {plan.live && plan.status !== 'approved' && <span>{t('Runners still see the approved version until this one is approved.')}</span>}
+            {plan.hidden && <span>{t('Hidden from the catalog.')}</span>}
+            {plan.reviewNote && plan.status === 'rejected' && <p className="w-full text-error">{plan.reviewNote}</p>}
+          </div>
+        )}
+        <Field label={t('Plan name')}>
+        <input className={inputClass} maxLength={60} value={style.name} onChange={(e) => set('name', e.target.value)} />
+        </Field>
+        <Field label={t('Short description')}>
         <input className={inputClass} placeholder={t('One-line pitch, e.g. Short, sharp 15–20 minute sprint sessions')} maxLength={140} value={style.pitch} onChange={(e) => set('pitch', e.target.value)} />
-        <textarea className={inputClass} rows={3} maxLength={1500} placeholder={t('Description runners see')} value={style.description} onChange={(e) => set('description', e.target.value)} />
+        </Field>
+        <Field label={t('Description runners see')}>
+        <textarea className={inputClass} rows={3} maxLength={1500} value={style.description} onChange={(e) => set('description', e.target.value)} />
+        </Field>
+        <Field label={t('Style tags')}>
         <input
           className={inputClass}
           placeholder={t('Style tags, separated by commas (Intervals, Long & easy, Mixed…)')}
           value={style.tags.join(', ')}
           onChange={(e) => set('tags', e.target.value.split(',').map((x) => x.trimStart()).slice(0, 5))}
         />
+        </Field>
       </Section>
 
       <Section n={2} title={t('Session mix')} hint={t('What share of training goes to each type of session. Adds up to 100%.')}>
@@ -480,7 +487,7 @@ export function PlanEditor({ id }: { id: string | null }) {
       </Section>
 
       <ErrorNote message={error} />
-      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-t border-outline-variant/30 bg-surface/95 px-4 py-3 backdrop-blur">
+      <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-t border-outline-variant/30 bg-surface/95 px-4 py-3 backdrop-blur">
         <button type="button" className={btn.secondary} disabled={busy || (!dirty && Boolean(plan))} onClick={() => void save()}>
           {busy ? t('Saving…') : t('Save draft')}
         </button>

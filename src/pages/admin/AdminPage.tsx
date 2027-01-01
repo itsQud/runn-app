@@ -6,7 +6,7 @@ import { useApi } from '../../lib/useApi';
 import { formatDate } from '../../lib/format';
 import { SECTION_PAGES } from '../../lib/sections';
 import { locale, num, t } from '../../i18n/i18n';
-import { Card, CardTitle, ErrorNote, Icon, Loading, Page, PageHeader } from '../../components/ui';
+import { Card, CardTitle, ErrorNote, Field, Icon, Loading, MainCard, Page, PageHeader, PageTabs } from '../../components/ui';
 import { btn, inputClass } from '../../components/styles';
 import { TranslationsAdmin } from './TranslationsAdmin';
 import { TrainerSettings } from './TrainerSettings';
@@ -59,22 +59,9 @@ const TAB_META: Record<AdminTab, { label: () => string; icon: string }> = {
 
 export function AdminPage({ tab }: { tab: AdminTab }) {
   return (
-    <Page wide>
+    <Page>
       <PageHeader eyebrow={t('Admin')} title={TAB_META[tab].label()} />
-      <nav aria-label={t('Admin')} className="flex gap-1 overflow-x-auto border-b border-outline-variant/40 -mt-2">
-        {ADMIN_TABS.map((id) => (
-          <a
-            key={id}
-            href={`#/admin/${id}`}
-            aria-current={id === tab ? 'page' : undefined}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm font-label font-semibold border-b-2 -mb-px ${
-              id === tab ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface'
-            }`}
-          >
-            <Icon name={TAB_META[id].icon} className="text-base" /> {TAB_META[id].label()}
-          </a>
-        ))}
-      </nav>
+      <PageTabs label={t('Admin')} tabs={ADMIN_TABS.map((id) => ({ key: id, label: TAB_META[id].label(), icon: TAB_META[id].icon, href: `#/admin/${id}`, active: id === tab }))} />
       {tab === 'overview' && <Overview />}
       {tab === 'users' && <Users />}
       {tab === 'groups' && <Groups />}
@@ -93,7 +80,7 @@ function AppVersion() {
   const { data } = useApi<{ version: string; commit: string | null; startedAt: string }>('/api/admin/version');
   if (!data) return null;
   return (
-    <p className="pt-4 text-xs font-label text-on-surface-variant tabular-nums">
+    <p className="text-xs font-label text-on-surface-variant tabular-nums">
       {t('Version')} {data.version}
       {data.commit && <> · <a className="underline hover:text-on-surface" href={`https://github.com/itsQud/runn-app/commit/${data.commit}`} target="_blank" rel="noreferrer">{data.commit}</a></>}
       {' · '}{t('running since')} {new Date(data.startedAt).toLocaleString(locale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
@@ -105,11 +92,11 @@ function AppVersion() {
 
 function Kpi({ icon, label, value, note }: { icon: string; label: string; value: string; note?: string }) {
   return (
-    <Card className="p-5">
+    <Card className="card-pad">
       <p className="flex items-center gap-1.5 text-xs font-label text-on-surface-variant">
         <Icon name={icon} className="text-base text-primary" /> {label}
       </p>
-      <p className="mt-2 font-headline text-3xl text-on-surface tabular-nums">{value}</p>
+      <p className="mt-2 font-headline text-3xl font-semibold text-on-surface tabular-nums">{value}</p>
       {note && <p className="mt-1 text-xs font-label text-on-surface-variant">{note}</p>}
     </Card>
   );
@@ -152,9 +139,9 @@ function Overview() {
   const { data, error, reload } = useApi<Stats>('/api/admin/stats');
   if (!data) return error ? <ErrorNote message={error} onRetry={reload} /> : <Loading />;
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Kpi icon="visibility" label={t('Visitors today')} value={num(data.visitors.today)} note={t('{n} in 7 days · {m} in 30 days', { n: num(data.visitors.last7), m: num(data.visitors.last30) })} />
+    <>
+      <MainCard eyebrow={t('Visitors today')} value={num(data.visitors.today)} text={t('{n} in 7 days · {m} in 30 days', { n: num(data.visitors.last7), m: num(data.visitors.last30) })} />
+      <div className="grid gap-[var(--page-gap)] sm:grid-cols-3">
         <Kpi icon="person_add" label={t('New accounts, 30 days')} value={num(data.signups.last30)} note={t('{n} in 7 days', { n: num(data.signups.last7) })} />
         <Kpi
           icon="shopping_cart"
@@ -164,12 +151,12 @@ function Overview() {
         />
         <Kpi icon="credit_card" label={t('Old subscriptions still paying')} value={num(data.stillPaying)} note={t('The subscription is no longer offered. Cancel these in Stripe.')} />
       </div>
-      <Card className="p-6 grid md:grid-cols-3 gap-6">
+      <Card className="card-pad grid md:grid-cols-3 gap-6">
         <DailyBars data={data.daily} field="visitors" label={t('Visitors per day, last 30 days')} />
         <DailyBars data={data.daily} field="signups" label={t('New accounts per day')} />
         <DailyBars data={data.daily} field="purchases" label={t('Purchases per day')} />
       </Card>
-      <Card className="p-6">
+      <Card className="card-pad">
         <CardTitle>{t('Accounts')}</CardTitle>
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           {[
@@ -186,7 +173,7 @@ function Overview() {
         </dl>
         <p className="mt-4 text-xs font-label text-on-surface-variant">{t('Visitors are counted once a day per browser, without storing who they are.')}</p>
       </Card>
-    </div>
+    </>
   );
 }
 
@@ -222,11 +209,14 @@ function Users() {
   if (!data) return error ? <ErrorNote message={error} onRetry={reload} /> : <Loading />;
   const custom = data.groups.filter((g) => !g.builtin);
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <input className={`${inputClass} max-w-xs`} placeholder={t('Search by name or email')} value={q} onChange={(e) => setQ(e.target.value)} />
-        <span className="text-sm font-label text-on-surface-variant">{t('{n} users', { n: users.length })}</span>
-      </div>
+    <>
+      <MainCard eyebrow={t('Users')} value={num(users.length)}>
+        <div className="mt-auto max-w-md">
+          <Field label={t('Search by name or email')}>
+            <input type="search" className={inputClass} value={q} onChange={(e) => setQ(e.target.value)} />
+          </Field>
+        </div>
+      </MainCard>
       <ErrorNote message={error} />
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -300,7 +290,7 @@ function Users() {
         </table>
       </Card>
       <p className="text-xs font-label text-on-surface-variant">{t('Built-in groups follow the account (role, demo). Custom groups are set here by hand.')}</p>
-    </div>
+    </>
   );
 }
 
@@ -326,10 +316,8 @@ function Groups() {
   const setAll = (g: Group, keys: string[], visible: boolean) => void save(`/api/admin/groups/${g.id}/sections`, 'PUT', { sections: Object.fromEntries(keys.map((k) => [k, visible])) });
 
   return (
-    <div className="space-y-6">
-      <p className="text-sm font-body text-on-surface-variant max-w-3xl">
-        {t('Tick the cards each group sees. A user sees a card when at least one of their groups sees it, so to hide a card from someone, untick it in all of their groups.')}
-      </p>
+    <>
+      <MainCard eyebrow={t('Groups')} value={num(list.length)} text={t('Tick the cards each group sees. A user sees a card when at least one of their groups sees it, so to hide a card from someone, untick it in all of their groups.')} />
       <ErrorNote message={err} />
       {SECTION_PAGES().map((page) => {
         const keys = page.sections.map((s) => s.key);
@@ -338,20 +326,20 @@ function Groups() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-outline-variant/40">
-                  <th className="p-3 text-left">
-                    <span className="flex items-center gap-1.5 font-headline text-base text-on-surface">
+                  <th className="min-w-40 p-3 text-left">
+                    <span className="section-title flex items-center gap-1.5">
                       <Icon name={page.icon} className="text-lg text-primary" /> {page.page}
                     </span>
                   </th>
                   {list.map((g) => (
                     <th key={g.id} className="p-3 text-center align-bottom min-w-24">
                       <span className="block text-xs font-label font-semibold text-on-surface">{g.name}</span>
-                      <span className="block text-[11px] font-label text-on-surface-variant">{t('{n} users', { n: g.members })}</span>
-                      <span className="mt-1 flex justify-center gap-2 text-[11px] font-label">
-                        <button type="button" className="text-primary" onClick={() => setAll(g, keys, true)}>
+                      <span className="block text-xs font-label text-on-surface-variant">{t('{n} users', { n: g.members })}</span>
+                      <span className="mt-1 flex justify-center gap-1 text-xs font-label">
+                        <button type="button" className="min-h-8 px-2 text-primary hover:underline" onClick={() => setAll(g, keys, true)}>
                           {t('All')}
                         </button>
-                        <button type="button" className="text-on-surface-variant" onClick={() => setAll(g, keys, false)}>
+                        <button type="button" className="min-h-8 px-2 text-on-surface-variant hover:underline" onClick={() => setAll(g, keys, false)}>
                           {t('None')}
                         </button>
                       </span>
@@ -381,7 +369,7 @@ function Groups() {
           </Card>
         );
       })}
-      <Card className="p-6">
+      <Card className="card-pad">
         <CardTitle>{t('Custom groups')}</CardTitle>
         <form
           className="flex flex-wrap gap-2"
@@ -391,7 +379,7 @@ function Groups() {
             void save('/api/admin/groups', 'POST', { name: name.trim() }).then(() => setName(''));
           }}
         >
-          <input className={`${inputClass} max-w-xs`} placeholder={t('e.g. Beta testers')} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+          <input aria-label={t('Group name')} className={`${inputClass} max-w-xs`} placeholder={t('e.g. Beta testers')} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
           <button type="submit" className={btn.primary} disabled={!name.trim()}>
             <Icon name="add" className="text-base" /> {t('Create group')}
           </button>
@@ -412,6 +400,6 @@ function Groups() {
         </ul>
         <p className="mt-3 text-xs font-label text-on-surface-variant">{t('Add people to a custom group on the Users tab.')}</p>
       </Card>
-    </div>
+    </>
   );
 }

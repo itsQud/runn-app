@@ -248,7 +248,7 @@ export function Ring({ value, size = 88, label, quiet }: { value: number | null;
   const r = (size - 10) / 2;
   const c = 2 * Math.PI * r;
   const v = value ?? 0;
-  const color = value == null || v === 0 ? 'transparent' : quiet ? 'var(--color-on-surface-variant)' : v >= 0.8 ? '#1b6d24' : v >= 0.6 ? 'var(--color-chart)' : '#ba1a1a';
+  const color = value == null || v === 0 ? 'transparent' : quiet ? 'var(--color-on-surface-variant)' : v >= 0.6 ? 'var(--color-chart)' : 'var(--color-error)';
   return (
     <div className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} role="img" aria-label={label}>

@@ -19,3 +19,30 @@ jobs:
       - run: npm run build
       - run: npm run test:server
       - run: npm run i18n:check
+
+  # After a merge to main, once the checks pass: puts that commit on runn.holymoly.tech.
+  # Off until the repository variable DEPLOY_ENABLED is "true". Setup: docs/DEPLOY-oracle.md, section 11.
+  deploy:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: {}
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    steps:
+      - name: Deploy over SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_TARGET: ${{ secrets.DEPLOY_TARGET }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 "$DEPLOY_TARGET" "$GITHUB_SHA"
+      - name: Check the live site
+        run: curl -fsS -o /dev/null --retry 5 --retry-all-errors --max-time 20 https://runn.holymoly.tech/

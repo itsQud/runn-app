@@ -35,6 +35,6 @@ git push --follow-tags
 
 The tag starts `.github/workflows/release.yml`, which checks that the tag matches `package.json` and creates the GitHub Release with that version's changelog section as notes.
 
-Then deploy as usual (`deploy/oracle/update.sh` or Hostinger). The version at the bottom of Admin confirms what is live.
+Every merge to `main` deploys itself once its checks pass (see [DEPLOY-oracle.md](DEPLOY-oracle.md), section 11); by hand: `deploy/oracle/update.sh`. The version at the bottom of Admin confirms what is live.
 
 Releases are not needed for every merge: release when a set of changes goes to users, or at least once a week while working actively.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createAccount } from './accounts.ts';
 import { run } from './db.ts';
-import { missingNight, retryDelays, retryUntilNight, WELLNESS_RETRIES, type RetryDeps } from './wellnessRetry.ts';
+import { lateDelay, missingNight, retryDelays, retryUntilNight, WELLNESS_RETRIES, type RetryDeps } from './wellnessRetry.ts';
 
 const runner = (name: string) => createAccount({ name, email: `${name}-${Date.now()}-${Math.random()}@example.com`, role: 'runner', password: 'password1' });
 const withGarmin = (name: string) => {
@@ -94,4 +94,36 @@ test('stops when Garmin is disconnected meanwhile', async () => {
   const r = withGarmin('gone');
   const d = deps({ sync: async (id) => void run("DELETE FROM integrations WHERE user_id = ? AND provider = 'garmin'", id) });
   assert.deepEqual(await retryUntilNight(r, d), { tries: 1, complete: false });
+});
+
+test('late tries run every half hour from 7:00 to noon', () => {
+  const at = (iso: string) => lateDelay(new Date(iso), 'Europe/Vilnius');
+  assert.equal(at('2027-01-02T04:59:00Z'), null, '6:59');
+  assert.equal(at('2027-01-02T05:00:00Z'), 1800000, '7:00');
+  assert.equal(at('2027-01-02T09:30:00Z'), 1800000, '11:30, the last one at 12:00');
+  assert.equal(at('2027-01-02T09:31:00Z'), null, '11:31');
+  assert.equal(at('2027-01-02T22:30:00Z'), null, 'after midnight');
+});
+
+test('a late night is saved without waking the Runn trainer', async () => {
+  const r = withGarmin('sleeper');
+  let calls = 0;
+  const d = deps({
+    late: () => 9000,
+    sync: async (id) => {
+      if (++calls === 7) night(id, day, 27000, 55);
+    },
+  });
+  assert.deepEqual(await retryUntilNight(r, d), { tries: 7, complete: true });
+  assert.deepEqual(d.waits.slice(5), [9000, 9000]);
+  assert.equal(d.arrivals, 0, 'no Claude call');
+});
+
+test('late tries stop at noon, and do not start when only HRV is missing', async () => {
+  const r = withGarmin('noon');
+  let left = 3;
+  assert.deepEqual(await retryUntilNight(r, deps({ late: () => (left-- > 0 ? 1 : null) })), { tries: 8, complete: false });
+  const h = withGarmin('nohrv');
+  night(h.id, day, 27000, null);
+  assert.deepEqual(await retryUntilNight(h, deps({ late: () => 1 })), { tries: 5, complete: false });
 });

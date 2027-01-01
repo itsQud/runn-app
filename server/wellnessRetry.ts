@@ -3,11 +3,16 @@
 // sleep or HRV missing, the sleep and recovery import is tried again, up to 5 more times, waiting
 // longer each time (2, 4, 8, 16 and 32 minutes by default, about an hour in all).
 //
-// Once the night is in, the Runn trainer reads it again (a recommendation the runner already acted on
+// Many runners are still asleep when those end. So while the sleep is still missing in the morning
+// (7:00 to 12:00), the import goes on every half hour until noon. These late tries only read from the
+// watch's service: they never start the Runn trainer or a dish, so they cost no Claude tokens.
+//
+// When the night comes in on one of the first five, the Runn trainer reads it again (a recommendation the runner already acted on
 // is kept), a session changed in Auto mode goes to the watch, and today's dish can be queued.
 //
 // Retries live in memory: a restart drops the pending ones, and the next sync starts them again.
-// Settings (environment): RUNN_WELLNESS_RETRY_MS (120000 – the first wait; each next one is double).
+// Settings (environment): RUNN_WELLNESS_RETRY_MS (120000 – the first wait; each next one is double),
+// RUNN_TZ (Europe/Vilnius – the zone of the morning hours above).
 
 import { USER_COLUMNS, type User } from './auth.ts';
 import { get, getIntegration } from './db.ts';
@@ -26,6 +31,20 @@ const FIRST_WAIT_MS = Math.max(0, Number(process.env.RUNN_WELLNESS_RETRY_MS ?? 2
 /** The waits before each retry: 1×, 2×, 4×, 8×, 16× the first one. */
 export const retryDelays = (first = FIRST_WAIT_MS, times = WELLNESS_RETRIES) => Array.from({ length: times }, (_, i) => first * 2 ** i);
 
+const LATE_EVERY_MS = 30 * 60 * 1000;
+const LATE_FROM_HOUR = 7; // earlier, the daily update at 7:00 starts its own retries
+const LATE_UNTIL_HOUR = 12;
+const TZ = process.env.RUNN_TZ ?? 'Europe/Vilnius';
+
+/** The wait before the next late try, or null when it would fall outside the morning. */
+export function lateDelay(now = new Date(), tz = TZ): number | null {
+  const parts = new Intl.DateTimeFormat('en', { timeZone: tz, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(now);
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  const minute = part('hour') * 60 + part('minute');
+  if (minute < LATE_FROM_HOUR * 60 || minute + LATE_EVERY_MS / 60000 > LATE_UNTIL_HOUR * 60) return null;
+  return LATE_EVERY_MS;
+}
+
 /** What of last night is still missing: sleep and/or HRV (empty when both are in). */
 export function missingNight(userId: string, today = todayLocal()): ('sleep' | 'hrv')[] {
   const row = get<{ sleep_s: number | null; hrv_ms: number | null }>('SELECT sleep_s, hrv_ms FROM wellness WHERE user_id = ? AND date = ?', userId, today);
@@ -41,7 +60,9 @@ export interface RetryDeps {
   /** One retry of the import; `retry` is its number (1 = the first retry). */
   sync: (userId: string, retry: number) => Promise<unknown>;
   missing: (userId: string) => ('sleep' | 'hrv')[];
-  /** Called once when the night came in on a retry. */
+  /** After those: the wait before the next late try, or null to stop. */
+  late?: () => number | null;
+  /** Called when something of the night came in on one of the first retries, never on a late try. */
   arrived: (runner: User) => Promise<void>;
   log: (msg: string) => void;
 }
@@ -77,6 +98,23 @@ export async function retryUntilNight(runner: User, deps: RetryDeps): Promise<{ 
       return { tries, complete: true };
     }
   }
+  // Late tries: only while the sleep itself is missing (some watches never send HRV).
+  while (missing.includes('sleep')) {
+    const ms = deps.late?.() ?? null;
+    if (ms == null) break;
+    await deps.wait(ms);
+    if (!wellnessSources(runner.id).length) return { tries, complete: false };
+    missing = deps.missing(runner.id);
+    if (!missing.includes('sleep')) break; // another sync brought it in meanwhile
+    tries++;
+    try {
+      await deps.sync(runner.id, tries);
+    } catch (err) {
+      deps.log(`[wellness] late try ${tries} for ${runner.id} failed: ${message(err)}`);
+    }
+    missing = deps.missing(runner.id);
+  }
+  if (!missing.length) return { tries, complete: true };
   deps.log(`[wellness] ${runner.id}: still no ${missing.join(' and ')} for today after ${tries} retries`);
   return { tries, complete: false };
 }
@@ -96,6 +134,8 @@ async function nightArrived(runner: User) {
 }
 
 const pending = new Set<string>();
+/** The newest run per runner: a sync during the late tries starts a new run, and the older one stops. */
+const latestRun = new Map<string, symbol>();
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms).unref());
 
 /**
@@ -107,6 +147,8 @@ export function scheduleWellnessRetry(runner: User, today = todayLocal()): boole
   if (pending.has(runner.id)) return false;
   if (!missingNight(runner.id, today).length) return false;
   pending.add(runner.id);
+  const thisRun = Symbol(runner.id);
+  latestRun.set(runner.id, thisRun);
   const startedMissing = missingNight(runner.id, today);
   const started = performance.now();
   const trigger = 'sleep & HRV retry';
@@ -118,6 +160,11 @@ export function scheduleWellnessRetry(runner: User, today = todayLocal()): boole
       sync: (id, retry) => withLogContext({ retry }, () => syncWellness(id)),
       // The day can turn over during the retries: keep asking about the morning they started for.
       missing: (id) => missingNight(id, today),
+      late: () => {
+        if (latestRun.get(runner.id) !== thisRun) return null;
+        pending.delete(runner.id); // from here on, a sync may start its own first five retries
+        return lateDelay();
+      },
       arrived: nightArrived,
       log: (m) => console.log(m),
     }),
@@ -135,12 +182,16 @@ export function scheduleWellnessRetry(runner: User, today = todayLocal()): boole
         attempts: tries,
         ok: complete,
         durationMs: performance.now() - started,
-        request: { day: today, missingAtStart: startedMissing, maxRetries: WELLNESS_RETRIES },
+        request: { day: today, missingAtStart: startedMissing, maxRetries: WELLNESS_RETRIES, lateTriesUntil: `${LATE_UNTIL_HOUR}:00` },
         response: { retries: tries, complete, stillMissing },
         error: complete ? null : stillMissing.length ? `still missing: ${stillMissing.join(', ')}` : 'stopped (disconnected)',
       });
     })
     .catch((err) => console.error('[wellness] retry', runner.id, message(err)))
-    .finally(() => pending.delete(runner.id));
+    .finally(() => {
+      if (latestRun.get(runner.id) !== thisRun) return; // a newer run owns these now
+      latestRun.delete(runner.id);
+      pending.delete(runner.id);
+    });
   return true;
 }

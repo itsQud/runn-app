@@ -1,0 +1,10 @@
+[Unit]
+Description=Runn automatic deploy (puts the live branch on the site when it moved)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User={{USER}}
+ExecStart=/usr/bin/env bash /opt/runn/deploy/oracle/update.sh --auto
+TimeoutStartSec=30min

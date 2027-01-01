@@ -93,7 +93,8 @@ Atidarykite `https://runn.jusu-domenas.lt`. Pirmą kartą HTTPS sertifikatas gau
 
 ## 9. Kasdienis naudojimas
 
-- **Atnaujinti į naujausią kodą** (po kiekvieno push į GitHub):
+- **Automatinis atnaujinimas:** vieną kartą serveryje įjunkite `bash /opt/runn/deploy/oracle/auto-deploy.sh on`. Tada kiekvienas sujungimas į `main`, praėjęs patikras, pats atsiduria svetainėje. Kaip tai veikia: [RELEASING.md](RELEASING.md#deploying).
+- **Atnaujinti į naujausią kodą rankiniu būdu:**
 
   ```bash
   bash /opt/runn/deploy/oracle/update.sh

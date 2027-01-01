@@ -18,6 +18,7 @@ Every pull request adds a line under **Unreleased**, in the section that fits:
 - Spalvų temų pasirinkimas nustatymuose. Visi mato vieną tamsią RUNN temą; šviesaus ir tamsaus režimo jungiklį pridėsime vėliau.
 
 ### Fixed
+- Jei ryte laikrodis miego dar neatsiuntė, Runn jo ieško kas pusvalandį iki 12:00, o ne tik iki maždaug 8:00. Todėl miegas atsiranda ir atsikėlus vėliau.
 - Telefone matomi visi meniu, nustatymų ir administravimo skirtukai bei puslapių pavadinimai, mygtukai nebeuždengia teksto, o smulkiausias tekstas ne mažesnis nei 12 px.
 - Pažangos, atsigavimo, prognozių ir varžybų ikonos meniu skiriasi ir atitinka puslapį. Laisvadienį vietoj „Peržiūrėti treniruotę“ rodoma „Atidaryti planą“.
 - Kol planas derinamas ar įrašomas, jo lango uždaryti negalima, todėl paruoštas planas nebedingsta.
